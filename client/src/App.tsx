@@ -10,15 +10,40 @@ import Venues from "@/pages/venues";
 import CheckIn from "@/pages/check-in";
 import Profile from "@/pages/profile";
 import Admin from "@/pages/admin";
+import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/venues" component={Venues} />
-      <Route path="/venue/:id" component={CheckIn} />
-      <Route path="/profile" component={Profile} />
-      <Route path="/admin" component={Admin} />
+      
+      {/* Protected Routes */}
+      <Route path="/venues">
+        <ProtectedRoute>
+          <Venues />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/venue/:id">
+        {(params) => (
+          <ProtectedRoute>
+            <CheckIn />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
+      <Route path="/profile">
+        <ProtectedRoute>
+          <Profile />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/admin">
+        <ProtectedRoute>
+          <Admin />
+        </ProtectedRoute>
+      </Route>
+      
       <Route component={NotFound} />
     </Switch>
   );

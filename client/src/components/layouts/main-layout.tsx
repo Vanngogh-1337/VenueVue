@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut } from "@/lib/api";
-import { MapPin } from "lucide-react";
+import { MapPin, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -12,32 +13,40 @@ interface MainLayoutProps {
 export default function MainLayout({ children }: MainLayoutProps) {
   const [location] = useLocation();
   const { toast } = useToast();
+  const { user, isAuthenticated, logout } = useAuth();
   
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
     queryFn: () => getCurrentUser(),
+    enabled: isAuthenticated
   });
 
   const handleLogout = async () => {
     try {
-      await checkOut();
-      queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
+      // First check out from any venue if checked in
+      if (currentUser) {
+        await checkOut();
+      }
+      
+      // Then log out from the application
+      await logout();
+      
       toast({
         title: "Logged Out",
-        description: "You have been checked out",
+        description: "You have been logged out successfully",
         variant: "default",
       });
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to check out",
+        description: "Failed to log out",
         variant: "destructive",
       });
     }
   };
 
-  // Only show navigation when the user has accessed the app (not on home page)
-  const showNavigation = location !== '/';
+  // Only show navigation when the user is authenticated and not on home page
+  const showNavigation = isAuthenticated && location !== '/';
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -49,16 +58,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
             <h1 className="font-bold text-2xl text-primary">VenueView</h1>
           </div>
           
-          {currentUser && (
+          {isAuthenticated && (
             <div className="flex items-center space-x-4">
-              <span className="font-medium">{currentUser.displayName}</span>
+              <span className="font-medium">{user?.username || (currentUser && currentUser.displayName)}</span>
               <Button 
                 variant="ghost" 
                 size="sm" 
                 onClick={handleLogout}
                 className="text-sm text-gray-600 hover:text-primary"
               >
-                Log out
+                <LogOut className="h-4 w-4 mr-1" /> Log out
               </Button>
             </div>
           )}

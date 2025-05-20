@@ -46,6 +46,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(401).json({ message: 'Authentication required' });
     }
     
+    // Add user object to request
+    req.user = { id: userId, username: '' };
+    
     next();
   };
   
@@ -238,7 +241,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/checkin', async (req, res) => {
+  app.post('/api/checkin', requireAuth, async (req: AuthRequest, res) => {
     try {
       const parseResult = insertCheckInSchema.safeParse(req.body);
       
@@ -249,8 +252,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Use session ID as user identifier
-      const sessionId = req.session.id;
+      // Get authenticated user ID from session
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(401).json({ message: 'User not found' });
+      }
+      
+      // Use userId as the sessionId
+      const sessionId = userId.toString();
       
       // First check if user is already checked in
       const existingCheckIn = await storage.getCheckInBySessionId(sessionId);
@@ -260,11 +275,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.deleteCheckIn(existingCheckIn.id);
       }
       
-      // Create new check-in
-      const checkIn = await storage.createCheckIn({
+      // Create new check-in with the user's session ID
+      const checkInData = {
         ...parseResult.data,
+      };
+      
+      // Add sessionId to the data using type assertion
+      const fullCheckInData = {
+        ...checkInData,
         sessionId
-      });
+      } as InsertCheckIn;
+      
+      const checkIn = await storage.createCheckIn(fullCheckInData);
       
       res.status(201).json(checkIn);
     } catch (error) {
@@ -273,9 +295,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/user/current', async (req, res) => {
+  app.get('/api/user/current', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const sessionId = req.session.id;
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      // Use userId as sessionId for check-in
+      const sessionId = req.user.id.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       
       if (!checkIn) {
