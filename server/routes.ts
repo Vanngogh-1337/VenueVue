@@ -84,12 +84,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           password
         });
         
-        console.log('User created successfully:', username);
+        console.log('User created successfully:', newUser);
         
         // Automatically log the user in by setting session
         req.session.userId = newUser.id;
         
-        return res.status(201).json({ 
+        return res.json({ 
           success: true, 
           message: 'User registered successfully',
           userId: newUser.id,
@@ -122,9 +122,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      console.log('Login attempt:', username);
+      
       const user = await storage.getUserByUsername(username);
+      console.log('Found user:', user);
       
       if (!user || user.password !== password) {
+        console.log('Login failed: invalid credentials');
         return res.status(401).json({ 
           success: false,
           message: 'Invalid username or password' 
@@ -133,8 +137,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Store user ID in session
       req.session.userId = user.id;
+      console.log('Login successful, set session:', req.session);
       
-      res.json({ 
+      return res.json({ 
         success: true,
         message: 'Login successful',
         userId: user.id,
