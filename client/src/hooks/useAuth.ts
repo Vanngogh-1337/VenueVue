@@ -30,14 +30,17 @@ export function useAuth(): AuthState & {
     queryKey: ['/api/auth/user'],
     queryFn: async () => {
       try {
+        console.log('Fetching user auth state...');
         const res = await fetch('/api/auth/user', { credentials: 'include' });
         if (!res.ok) {
           if (res.status === 401) {
+            console.log('User not authenticated');
             return { success: false, user: null };
           }
           throw new Error('Failed to get current user');
         }
         const data = await res.json();
+        console.log('Current authenticated user:', data);
         return data;
       } catch (error) {
         console.error("Auth error:", error);

@@ -39,17 +39,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }));
   
   // Authentication middleware
-  const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+  const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
     const userId = req.session.userId;
     
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
     
-    // Add user object to request
-    req.user = { id: userId, username: '' };
-    
-    next();
+    try {
+      // Get the actual user from the database
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        console.log('User not found for session ID:', userId);
+        // Clear invalid session
+        req.session.destroy(() => {});
+        return res.status(401).json({ message: 'User not found' });
+      }
+      
+      // Add complete user object to request
+      req.user = { 
+        id: user.id, 
+        username: user.username 
+      };
+      
+      next();
+    } catch (error) {
+      console.error('Auth middleware error:', error);
+      return res.status(500).json({ message: 'Internal server error' });
+    }
   };
   
   // User creation route
