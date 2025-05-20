@@ -114,7 +114,10 @@ export default function CheckInModal({
           
           <div>
             <Label htmlFor="tag">Tag</Label>
-            <Select value={formData.tag} onValueChange={handleTagChange}>
+            <Select 
+              value={formData.tag || "none"} 
+              onValueChange={handleTagChange}
+            >
               <SelectTrigger id="tag" className="w-full mt-1">
                 <SelectValue placeholder="Select a tag (optional)" />
               </SelectTrigger>
