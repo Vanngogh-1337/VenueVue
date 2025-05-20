@@ -52,8 +52,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   };
   
-  // Auth routes
-  app.post('/api/auth/register', async (req, res) => {
+  // User creation route
+  app.post('/api/users', async (req, res) => {
     console.log('Register request received:', req.body);
     try {
       const { username, password } = req.body;

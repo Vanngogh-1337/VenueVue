@@ -75,8 +75,27 @@ export default function Home() {
     
     setIsRegisterLoading(true);
     try {
-      // Use the apiRequest utility to make the request
-      const response = await fetch('/api/auth/register', {
+      // Create the demo users list to check against
+      const demoUsers = [
+        { username: 'timmy', password: '13qeadzc@#WESDXC' },
+        { username: 'jimmy', password: '13qeadzc@#WESDXC' }
+      ];
+      
+      // Check if trying to register a demo user
+      const isDemoUser = demoUsers.find(user => user.username === registerForm.username);
+      
+      if (isDemoUser) {
+        toast({
+          title: "Demo Account",
+          description: `This is a demo account. Use password: 13qeadzc@#WESDXC`,
+          variant: "destructive",
+        });
+        setIsRegisterLoading(false);
+        return;
+      }
+      
+      // Create the user
+      const response = await fetch('/api/users', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -87,26 +106,21 @@ export default function Home() {
         })
       });
       
-      let errorMessage = 'Failed to create account';
-      
-      try {
+      // Check for errors
+      if (!response.ok) {
         const data = await response.json();
-        if (!response.ok) {
-          errorMessage = data.message || errorMessage;
-          throw new Error(errorMessage);
-        }
-      } catch (jsonError) {
-        if (!response.ok) {
-          throw new Error(errorMessage);
-        }
+        throw new Error(data.message || 'Failed to create account');
       }
       
+      // Success! Show a message and reset the form
       toast({
         title: "Account Created",
         description: "Your account has been created successfully. You can now log in.",
         variant: "default",
       });
       
+      // Auto login if we want
+      // await login(registerForm.username, registerForm.password);
       // Reset the register form
       setRegisterForm({ username: '', password: '', confirmPassword: '' });
       
