@@ -338,7 +338,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/reaction', async (req, res) => {
+  app.post('/api/reaction', requireAuth, async (req: AuthRequest, res) => {
     try {
       const parseResult = insertReactionSchema.safeParse(req.body);
       
