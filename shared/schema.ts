@@ -1,0 +1,77 @@
+import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Users Table
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
+});
+
+export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
+  password: true,
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+
+// Venues Table
+export const venues = pgTable("venues", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  location: text("location").notNull(),
+  description: text("description").notNull(),
+  imageUrl: text("image_url").notNull(),
+  activeUsers: integer("active_users").default(0),
+});
+
+export const insertVenueSchema = createInsertSchema(venues).omit({
+  id: true,
+  activeUsers: true,
+});
+
+export type InsertVenue = z.infer<typeof insertVenueSchema>;
+export type Venue = typeof venues.$inferSelect;
+
+// Check-ins Table
+export const checkIns = pgTable("check_ins", {
+  id: serial("id").primaryKey(),
+  displayName: text("display_name").notNull(),
+  status: text("status").notNull(),
+  tag: text("tag"),
+  venueId: integer("venue_id").notNull(),
+  boosted: boolean("boosted").default(false),
+  boostExpiry: timestamp("boost_expiry"),
+  sessionId: text("session_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCheckInSchema = createInsertSchema(checkIns).omit({
+  id: true,
+  boosted: true,
+  boostExpiry: true,
+  createdAt: true,
+});
+
+export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
+export type CheckIn = typeof checkIns.$inferSelect;
+
+// Reactions Table (for tracking interactions)
+export const reactions = pgTable("reactions", {
+  id: serial("id").primaryKey(),
+  fromUserId: text("from_user_id").notNull(), // Using session ID
+  toUserId: integer("to_user_id").notNull(), // Using check-in ID
+  type: text("type").notNull(), // 'wave', 'like', 'message'
+  venueId: integer("venue_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertReactionSchema = createInsertSchema(reactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertReaction = z.infer<typeof insertReactionSchema>;
+export type Reaction = typeof reactions.$inferSelect;

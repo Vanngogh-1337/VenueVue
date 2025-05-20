@@ -1,0 +1,228 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema } from "@shared/schema";
+import session from "express-session";
+import MemoryStore from "memorystore";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+  
+  // Setup session middleware
+  const SessionStore = MemoryStore(session);
+  app.use(session({
+    store: new SessionStore({
+      checkPeriod: 86400000 // Prune expired entries every 24h
+    }),
+    secret: process.env.SESSION_SECRET || 'venueview_secret',
+    resave: false,
+    saveUninitialized: true,
+    cookie: { 
+      secure: process.env.NODE_ENV === 'production', 
+      maxAge: 86400000 // 24 hours
+    }
+  }));
+  
+  // API routes
+  app.get('/api/venues', async (req, res) => {
+    try {
+      const venues = await storage.getVenues();
+      res.json(venues);
+    } catch (error) {
+      console.error('Error fetching venues:', error);
+      res.status(500).json({ message: 'Failed to fetch venues' });
+    }
+  });
+  
+  app.get('/api/venues/:id', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const venue = await storage.getVenue(venueId);
+      
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      res.json(venue);
+    } catch (error) {
+      console.error('Error fetching venue:', error);
+      res.status(500).json({ message: 'Failed to fetch venue' });
+    }
+  });
+  
+  app.post('/api/venues', async (req, res) => {
+    try {
+      const parseResult = insertVenueSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid venue data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const venue = await storage.createVenue(parseResult.data);
+      res.status(201).json(venue);
+    } catch (error) {
+      console.error('Error creating venue:', error);
+      res.status(500).json({ message: 'Failed to create venue' });
+    }
+  });
+  
+  app.put('/api/venues/:id', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const parseResult = insertVenueSchema.partial().safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid venue data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const updatedVenue = await storage.updateVenue(venueId, parseResult.data);
+      
+      if (!updatedVenue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      res.json(updatedVenue);
+    } catch (error) {
+      console.error('Error updating venue:', error);
+      res.status(500).json({ message: 'Failed to update venue' });
+    }
+  });
+  
+  app.delete('/api/venues/:id', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const deleted = await storage.deleteVenue(venueId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting venue:', error);
+      res.status(500).json({ message: 'Failed to delete venue' });
+    }
+  });
+  
+  app.get('/api/venue/:id/users', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const checkIns = await storage.getCheckIns(venueId);
+      res.json(checkIns);
+    } catch (error) {
+      console.error('Error fetching users at venue:', error);
+      res.status(500).json({ message: 'Failed to fetch users at venue' });
+    }
+  });
+  
+  app.post('/api/checkin', async (req, res) => {
+    try {
+      const parseResult = insertCheckInSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid check-in data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      // Use session ID as user identifier
+      const sessionId = req.session.id;
+      
+      // First check if user is already checked in
+      const existingCheckIn = await storage.getCheckInBySessionId(sessionId);
+      
+      // If already checked in, remove the old check-in
+      if (existingCheckIn) {
+        await storage.deleteCheckIn(existingCheckIn.id);
+      }
+      
+      // Create new check-in
+      const checkIn = await storage.createCheckIn({
+        ...parseResult.data,
+        sessionId
+      });
+      
+      res.status(201).json(checkIn);
+    } catch (error) {
+      console.error('Error creating check-in:', error);
+      res.status(500).json({ message: 'Failed to check in' });
+    }
+  });
+  
+  app.get('/api/user/current', async (req, res) => {
+    try {
+      const sessionId = req.session.id;
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (!checkIn) {
+        return res.status(404).json({ message: 'Not checked in' });
+      }
+      
+      res.json(checkIn);
+    } catch (error) {
+      console.error('Error fetching current user:', error);
+      res.status(500).json({ message: 'Failed to fetch current user' });
+    }
+  });
+  
+  app.post('/api/boost', async (req, res) => {
+    try {
+      const sessionId = req.session.id;
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (!checkIn) {
+        return res.status(404).json({ message: 'Not checked in' });
+      }
+      
+      const boostedCheckIn = await storage.boostCheckIn(checkIn.id);
+      res.json(boostedCheckIn);
+    } catch (error) {
+      console.error('Error boosting profile:', error);
+      res.status(500).json({ message: 'Failed to boost profile' });
+    }
+  });
+  
+  app.post('/api/reaction', async (req, res) => {
+    try {
+      const parseResult = insertReactionSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid reaction data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const reaction = await storage.createReaction(parseResult.data);
+      res.status(201).json(reaction);
+    } catch (error) {
+      console.error('Error creating reaction:', error);
+      res.status(500).json({ message: 'Failed to create reaction' });
+    }
+  });
+  
+  app.post('/api/checkout', async (req, res) => {
+    try {
+      const sessionId = req.session.id;
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (checkIn) {
+        await storage.deleteCheckIn(checkIn.id);
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error checking out:', error);
+      res.status(500).json({ message: 'Failed to check out' });
+    }
+  });
+  
+  return httpServer;
+}
