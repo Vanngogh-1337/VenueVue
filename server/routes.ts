@@ -189,7 +189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put('/api/venues/:id', async (req, res) => {
+  app.put('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
       const parseResult = insertVenueSchema.partial().safeParse(req.body);
@@ -214,7 +214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.delete('/api/venues/:id', async (req, res) => {
+  app.delete('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
       const deleted = await storage.deleteVenue(venueId);
@@ -230,7 +230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/venue/:id/users', async (req, res) => {
+  app.get('/api/venue/:id/users', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
       const checkIns = await storage.getCheckIns(venueId);
@@ -316,9 +316,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/boost', async (req, res) => {
+  app.post('/api/boost', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const sessionId = req.session.id;
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const sessionId = userId.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       
       if (!checkIn) {
@@ -352,9 +357,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/checkout', async (req, res) => {
+  app.post('/api/checkout', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const sessionId = req.session.id;
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const sessionId = userId.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       
       if (checkIn) {
