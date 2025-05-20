@@ -23,7 +23,6 @@ export default function ProfileEditModal({
 }: ProfileEditModalProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState({
-    displayName: currentUser.displayName,
     status: currentUser.status,
     tag: currentUser.tag as string | null,
   });
@@ -42,20 +41,10 @@ export default function ProfileEditModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.displayName) {
-      toast({
-        title: "Error",
-        description: "Display name is required",
-        variant: "destructive",
-      });
-      return;
-    }
-    
     setIsSubmitting(true);
     try {
       // Use the same check-in API but with updated values
       await checkIn({
-        displayName: formData.displayName,
         status: formData.status || "Just hanging out",
         tag: formData.tag || null,
         venueId: currentUser.venueId,
@@ -87,17 +76,7 @@ export default function ProfileEditModal({
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="displayName">Display Name</Label>
-            <Input
-              id="displayName"
-              name="displayName"
-              value={formData.displayName}
-              onChange={handleChange}
-              required
-              className="w-full mt-1"
-            />
-          </div>
+          {/* Display name field removed - will use authenticated username instead */}
           
           <div>
             <Label htmlFor="status">Status Message</Label>
