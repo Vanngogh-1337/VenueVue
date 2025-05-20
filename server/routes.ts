@@ -1,9 +1,24 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertVenueSchema, insertCheckInSchema, insertReactionSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
+
+// Auth middleware
+interface AuthRequest extends Request {
+  user?: {
+    id: number;
+    username: string;
+  }
+}
+
+// Add userId to session
+declare module 'express-session' {
+  interface SessionData {
+    userId: number;
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -23,8 +38,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }));
   
-  // API routes
-  app.get('/api/venues', async (req, res) => {
+  // Authentication middleware
+  const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+    const userId = req.session.userId;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Authentication required' });
+    }
+    
+    next();
+  };
+  
+  // Auth routes
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ 
+          success: false,
+          message: 'Username and password are required' 
+        });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user || user.password !== password) {
+        return res.status(401).json({ 
+          success: false,
+          message: 'Invalid username or password' 
+        });
+      }
+      
+      // Store user ID in session
+      req.session.userId = user.id;
+      
+      res.json({ 
+        success: true,
+        message: 'Login successful',
+        userId: user.id,
+        username: user.username
+      });
+    } catch (error) {
+      console.error('Login error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: 'Internal server error' 
+      });
+    }
+  });
+  
+  app.get('/api/auth/logout', (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ 
+          success: false,
+          message: 'Failed to logout' 
+        });
+      }
+      
+      res.json({ 
+        success: true,
+        message: 'Logged out successfully' 
+      });
+    });
+  });
+  
+  app.get('/api/auth/user', async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      
+      if (!userId) {
+        return res.status(401).json({ 
+          success: false,
+          message: 'Not authenticated' 
+        });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ 
+          success: false,
+          message: 'User not found' 
+        });
+      }
+      
+      // Don't send the password to the client
+      const { password, ...safeUser } = user;
+      
+      res.json({ 
+        success: true,
+        user: safeUser
+      });
+    } catch (error) {
+      console.error('Auth user error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: 'Internal server error' 
+      });
+    }
+  });
+  
+  // Protected API routes - require authentication
+  app.get('/api/venues', requireAuth, async (req, res) => {
     try {
       const venues = await storage.getVenues();
       res.json(venues);
