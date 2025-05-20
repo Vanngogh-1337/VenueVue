@@ -119,8 +119,8 @@ export default function Home() {
         variant: "default",
       });
       
-      // Auto login if we want
-      // await login(registerForm.username, registerForm.password);
+      // Auto login the user
+      await login(registerForm.username, registerForm.password);
       // Reset the register form
       setRegisterForm({ username: '', password: '', confirmPassword: '' });
       

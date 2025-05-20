@@ -86,6 +86,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log('User created successfully:', username);
         
+        // Automatically log the user in by setting session
+        req.session.userId = newUser.id;
+        
         return res.status(201).json({ 
           success: true, 
           message: 'User registered successfully',

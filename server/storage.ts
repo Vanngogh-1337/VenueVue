@@ -107,9 +107,12 @@ export class MemStorage implements IStorage {
   }
   
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
+    const foundUser = Array.from(this.users.values()).find(
       (user) => user.username === username,
     );
+    
+    console.log('Looking for username:', username, 'Found:', foundUser ? 'Yes' : 'No');
+    return foundUser;
   }
   
   async createUser(insertUser: InsertUser): Promise<User> {
