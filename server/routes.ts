@@ -154,7 +154,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/venues/:id', async (req, res) => {
+  app.get('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
       const venue = await storage.getVenue(venueId);
@@ -170,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/venues', async (req, res) => {
+  app.post('/api/venues', requireAuth, async (req, res) => {
     try {
       const parseResult = insertVenueSchema.safeParse(req.body);
       
