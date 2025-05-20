@@ -75,6 +75,7 @@ export default function Home() {
     
     setIsRegisterLoading(true);
     try {
+      // Use the apiRequest utility to make the request
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
@@ -83,8 +84,7 @@ export default function Home() {
         body: JSON.stringify({
           username: registerForm.username,
           password: registerForm.password,
-        }),
-        credentials: 'include'
+        })
       });
       
       const data = await response.json();
@@ -102,10 +102,14 @@ export default function Home() {
       // Reset the register form
       setRegisterForm({ username: '', password: '', confirmPassword: '' });
       
-      // Switch to login tab
-      document.querySelector('[data-state="inactive"][value="login"]')?.click();
+      // Switch to login tab - using a better method
+      const loginTab = document.querySelector('[value="login"]');
+      if (loginTab instanceof HTMLElement) {
+        loginTab.click();
+      }
       
     } catch (error) {
+      console.error('Registration error:', error);
       toast({
         title: "Registration Failed",
         description: error instanceof Error ? error.message : "Failed to create account",

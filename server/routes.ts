@@ -54,10 +54,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Auth routes
   app.post('/api/auth/register', async (req, res) => {
+    console.log('Register request received:', req.body);
     try {
       const { username, password } = req.body;
       
       if (!username || !password) {
+        console.log('Missing username or password');
         return res.status(400).json({ 
           success: false, 
           message: 'Username and password are required' 
@@ -68,27 +70,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingUser = await storage.getUserByUsername(username);
       
       if (existingUser) {
+        console.log('Username already exists:', username);
         return res.status(409).json({ 
           success: false, 
           message: 'Username already exists' 
         });
       }
       
-      // Create the new user
-      const newUser = await storage.createUser({
-        username,
-        password
-      });
-      
-      res.status(201).json({ 
-        success: true, 
-        message: 'User registered successfully',
-        userId: newUser.id,
-        username: newUser.username
-      });
+      try {
+        // Create the new user
+        const newUser = await storage.createUser({
+          username,
+          password
+        });
+        
+        console.log('User created successfully:', username);
+        
+        return res.status(201).json({ 
+          success: true, 
+          message: 'User registered successfully',
+          userId: newUser.id,
+          username: newUser.username
+        });
+      } catch (createError) {
+        console.error('Error creating user:', createError);
+        return res.status(500).json({ 
+          success: false, 
+          message: 'Failed to create user' 
+        });
+      }
     } catch (error) {
       console.error('Registration error:', error);
-      res.status(500).json({ 
+      return res.status(500).json({ 
         success: false, 
         message: 'Failed to register user' 
       });
