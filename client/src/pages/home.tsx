@@ -87,10 +87,18 @@ export default function Home() {
         })
       });
       
-      const data = await response.json();
+      let errorMessage = 'Failed to create account';
       
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to create account');
+      try {
+        const data = await response.json();
+        if (!response.ok) {
+          errorMessage = data.message || errorMessage;
+          throw new Error(errorMessage);
+        }
+      } catch (jsonError) {
+        if (!response.ok) {
+          throw new Error(errorMessage);
+        }
       }
       
       toast({

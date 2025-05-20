@@ -114,7 +114,15 @@ export class MemStorage implements IStorage {
   
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userId++;
-    const user: User = { ...insertUser, id };
+    
+    // Create the user with proper typing
+    const user: User = { 
+      id,
+      username: insertUser.username,
+      password: insertUser.password
+    };
+    
+    console.log('Creating new user:', { id, username: user.username });
     this.users.set(id, user);
     return user;
   }
