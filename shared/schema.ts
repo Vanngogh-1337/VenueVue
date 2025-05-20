@@ -53,10 +53,9 @@ export const insertCheckInSchema = createInsertSchema(checkIns).omit({
   boosted: true,
   boostExpiry: true,
   createdAt: true,
-  sessionId: true,
 });
 
-export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
+export type InsertCheckIn = z.infer<typeof insertCheckInSchema> & { sessionId: string };
 export type CheckIn = typeof checkIns.$inferSelect;
 
 // Reactions Table (for tracking interactions)

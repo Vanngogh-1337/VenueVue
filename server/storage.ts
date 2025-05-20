@@ -201,12 +201,15 @@ export class MemStorage implements IStorage {
     
     // Ensure tag is either a string or null, not undefined
     const checkIn: CheckIn = {
-      ...insertCheckIn,
       id,
+      displayName: insertCheckIn.displayName,
+      status: insertCheckIn.status,
+      venueId: insertCheckIn.venueId,
+      tag: insertCheckIn.tag || null,
+      sessionId: insertCheckIn.sessionId,
       boosted: false,
       boostExpiry: null,
-      createdAt: now,
-      tag: insertCheckIn.tag || null
+      createdAt: now
     };
     
     this.checkIns.set(id, checkIn);
