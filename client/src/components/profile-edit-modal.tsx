@@ -25,7 +25,7 @@ export default function ProfileEditModal({
   const [formData, setFormData] = useState({
     displayName: currentUser.displayName,
     status: currentUser.status,
-    tag: currentUser.tag || '',
+    tag: currentUser.tag as string | null,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -35,7 +35,8 @@ export default function ProfileEditModal({
   };
 
   const handleTagChange = (value: string) => {
-    setFormData(prev => ({ ...prev, tag: value }));
+    // Use null for "none" value, otherwise use the selected tag
+    setFormData(prev => ({ ...prev, tag: value === "none" ? null : value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -117,7 +118,7 @@ export default function ProfileEditModal({
                 <SelectValue placeholder="Select a tag (optional)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 <SelectItem value="Networking">Networking</SelectItem>
                 <SelectItem value="Single">Single</SelectItem>
                 <SelectItem value="New in Town">New in Town</SelectItem>

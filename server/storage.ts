@@ -57,6 +57,17 @@ export class MemStorage implements IStorage {
     
     // Add sample venues
     this.initSampleVenues();
+    
+    // Add test user accounts
+    this.createUser({
+      username: "timmy",
+      password: "13qeadzc@#WESDXC"
+    });
+    
+    this.createUser({
+      username: "jimmy",
+      password: "13qeadzc@#WESDXC"
+    });
   }
   
   private initSampleVenues() {
@@ -156,9 +167,11 @@ export class MemStorage implements IStorage {
       return undefined;
     }
     
+    const currentActiveUsers = venue.activeUsers || 0;
+    
     const updatedVenue: Venue = {
       ...venue,
-      activeUsers: Math.max(0, venue.activeUsers + delta)
+      activeUsers: Math.max(0, currentActiveUsers + delta)
     };
     
     this.venues.set(id, updatedVenue);
@@ -186,12 +199,14 @@ export class MemStorage implements IStorage {
     const id = this.checkInId++;
     const now = new Date();
     
+    // Ensure tag is either a string or null, not undefined
     const checkIn: CheckIn = {
       ...insertCheckIn,
       id,
       boosted: false,
       boostExpiry: null,
-      createdAt: now
+      createdAt: now,
+      tag: insertCheckIn.tag || null
     };
     
     this.checkIns.set(id, checkIn);
