@@ -36,7 +36,7 @@ export async function getVenueUsers(venueId: number) {
   return res.json() as Promise<CheckIn[]>;
 }
 
-export async function checkIn(checkInData: Omit<InsertCheckIn, "sessionId">) {
+export async function checkIn(checkInData: Omit<InsertCheckIn, "sessionId" | "displayName">) {
   const res = await apiRequest('POST', '/api/checkin', checkInData);
   return res.json() as Promise<CheckIn>;
 }

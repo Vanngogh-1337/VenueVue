@@ -25,7 +25,6 @@ export default function CheckInModal({
 }: CheckInModalProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState({
-    displayName: '',
     status: '',
     tag: null as string | null,
   });
@@ -44,19 +43,9 @@ export default function CheckInModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.displayName) {
-      toast({
-        title: "Error",
-        description: "Display name is required",
-        variant: "destructive",
-      });
-      return;
-    }
-    
     setIsSubmitting(true);
     try {
       await checkIn({
-        displayName: formData.displayName,
         status: formData.status || "Just hanging out",
         tag: formData.tag || null,
         venueId,
@@ -65,7 +54,6 @@ export default function CheckInModal({
       onSuccess();
       // Reset form
       setFormData({
-        displayName: '',
         status: '',
         tag: null,
       });
@@ -88,17 +76,7 @@ export default function CheckInModal({
         </DialogHeader>
         
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="displayName">Display Name</Label>
-            <Input
-              id="displayName"
-              name="displayName"
-              value={formData.displayName}
-              onChange={handleChange}
-              required
-              className="w-full mt-1"
-            />
-          </div>
+          {/* Display name removed - will use authenticated username instead */}
           
           <div>
             <Label htmlFor="status">Status Message</Label>

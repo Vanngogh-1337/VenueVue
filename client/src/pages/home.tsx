@@ -5,14 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MapPin, Users, Zap, LogIn } from "lucide-react";
+import { MapPin, Users, Zap, LogIn, UserPlus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Home() {
   const [_, setLocation] = useLocation();
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [registerForm, setRegisterForm] = useState({ 
+    username: '', 
+    password: '', 
+    confirmPassword: '' 
+  });
   const [isLoading, setIsLoading] = useState(false);
+  const [isRegisterLoading, setIsRegisterLoading] = useState(false);
   const { isAuthenticated, login } = useAuth();
+  const { toast } = useToast();
   
   // If already authenticated, redirect to venues page
   useEffect(() => {
@@ -25,6 +34,11 @@ export default function Home() {
     const { name, value } = e.target;
     setLoginForm(prev => ({ ...prev, [name]: value }));
   };
+  
+  const handleRegisterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setRegisterForm(prev => ({ ...prev, [name]: value }));
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +47,72 @@ export default function Home() {
       await login(loginForm.username, loginForm.password);
     } finally {
       setIsLoading(false);
+    }
+  };
+  
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validate password match
+    if (registerForm.password !== registerForm.confirmPassword) {
+      toast({
+        title: "Passwords Don't Match",
+        description: "Please make sure your passwords match",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Validate password length
+    if (registerForm.password.length < 6) {
+      toast({
+        title: "Password Too Short",
+        description: "Password must be at least 6 characters long",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsRegisterLoading(true);
+    try {
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: registerForm.username,
+          password: registerForm.password,
+        }),
+        credentials: 'include'
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to create account');
+      }
+      
+      toast({
+        title: "Account Created",
+        description: "Your account has been created successfully. You can now log in.",
+        variant: "default",
+      });
+      
+      // Reset the register form
+      setRegisterForm({ username: '', password: '', confirmPassword: '' });
+      
+      // Switch to login tab
+      document.querySelector('[data-state="inactive"][value="login"]')?.click();
+      
+    } catch (error) {
+      toast({
+        title: "Registration Failed",
+        description: error instanceof Error ? error.message : "Failed to create account",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRegisterLoading(false);
     }
   };
 
@@ -46,8 +126,9 @@ export default function Home() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-1">
+            <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">Login</TabsTrigger>
+              <TabsTrigger value="register">Register</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4 mt-4">
@@ -92,6 +173,53 @@ export default function Home() {
                   <b>Demo Accounts:</b> Use "timmy" or "jimmy" with the password "13qeadzc@#WESDXC"
                 </p>
               </div>
+            </TabsContent>
+            <TabsContent value="register">
+              <form onSubmit={handleRegister} className="space-y-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="register-username">Username</Label>
+                  <Input
+                    id="register-username"
+                    name="username"
+                    type="text"
+                    required
+                    placeholder="Choose a username"
+                    value={registerForm.username}
+                    onChange={handleRegisterChange}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="register-password">Password</Label>
+                  <Input
+                    id="register-password"
+                    name="password"
+                    type="password"
+                    required
+                    placeholder="Choose a password"
+                    value={registerForm.password}
+                    onChange={handleRegisterChange}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm Password</Label>
+                  <Input
+                    id="confirm-password"
+                    name="confirmPassword"
+                    type="password"
+                    required
+                    placeholder="Confirm your password"
+                    value={registerForm.confirmPassword}
+                    onChange={handleRegisterChange}
+                  />
+                </div>
+                <Button 
+                  type="submit"
+                  className="w-full"
+                  disabled={isRegisterLoading}
+                >
+                  {isRegisterLoading ? "Creating Account..." : "Create Account"}
+                </Button>
+              </form>
             </TabsContent>
           </Tabs>
         </CardContent>

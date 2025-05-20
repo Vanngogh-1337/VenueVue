@@ -53,6 +53,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
   
   // Auth routes
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Username and password are required' 
+        });
+      }
+      
+      // Check if username already exists
+      const existingUser = await storage.getUserByUsername(username);
+      
+      if (existingUser) {
+        return res.status(409).json({ 
+          success: false, 
+          message: 'Username already exists' 
+        });
+      }
+      
+      // Create the new user
+      const newUser = await storage.createUser({
+        username,
+        password
+      });
+      
+      res.status(201).json({ 
+        success: true, 
+        message: 'User registered successfully',
+        userId: newUser.id,
+        username: newUser.username
+      });
+    } catch (error) {
+      console.error('Registration error:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: 'Failed to register user' 
+      });
+    }
+  });
+
   app.post('/api/auth/login', async (req, res) => {
     try {
       const { username, password } = req.body;
@@ -243,7 +285,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post('/api/checkin', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const parseResult = insertCheckInSchema.safeParse(req.body);
+      // Modified schema to not require displayName which will come from the authenticated user
+      const modifiedCheckInSchema = insertCheckInSchema.omit({ displayName: true });
+      const parseResult = modifiedCheckInSchema.safeParse(req.body);
       
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -275,9 +319,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.deleteCheckIn(existingCheckIn.id);
       }
       
-      // Create new check-in with the user's session ID
+      // Create new check-in with the user's session ID and username as display name
       const checkInData = {
         ...parseResult.data,
+        displayName: user.username // Use the authenticated user's username as display name
       };
       
       // Add sessionId to the data using type assertion
