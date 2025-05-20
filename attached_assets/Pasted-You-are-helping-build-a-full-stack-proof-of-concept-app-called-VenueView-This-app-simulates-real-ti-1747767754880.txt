@@ -1,0 +1,114 @@
+You are helping build a full-stack proof-of-concept app called VenueView. This app simulates real-time social interaction at physical venues using check-in logic and a beacon-style presence system. The project is organized into two folders: frontend and backend.
+
+Your job is to implement the key features listed below using Node.js, Express, and basic HTML/CSS/JavaScript.
+
+🎯 Goal
+Build a functioning MVP (Minimum Viable Product) of VenueView that demonstrates:
+
+User check-in to a venue
+
+Profile + status setup
+
+Display of other users at the same venue
+
+Limited access for users outside the venue
+
+Basic venue creation
+
+Profile “boost” feature
+
+📁 Folder Structure
+pgsql
+Copy
+Edit
+VenueView_Prototype/
+├── frontend/
+│   ├── index.html          ← Main frontend UI
+│   ├── style.css           ← Styling
+│   └── app.js              ← Frontend logic (JS)
+├── backend/
+│   ├── server.js           ← Node.js + Express backend
+│   └── package.json        ← Dependencies
+└── README.md               ← Project summary
+✅ Features to Implement
+1. Simulated Beaconing / Check-In System
+Create a form where users select a venue and “check in”.
+
+Save that session in memory or via Replit DB/Firebase.
+
+Treat “check-in” as beacon activation: only checked-in users can interact.
+
+2. User Profile + Status
+After check-in, prompt user to:
+
+Enter a display name
+
+Select a status message (e.g. "Here to party")
+
+Choose a tag (e.g. single, tourist, networking)
+
+Store this data as a user object tied to a venue.
+
+3. In-Venue Guest View
+Display a list of users currently checked in to the same venue.
+
+Show each user’s:
+
+Display name
+
+Status message
+
+Tag
+
+Add optional reaction buttons (like 👋, 👍, etc.).
+
+4. Outside View Restrictions
+If a user is not checked in:
+
+Let them browse venues and see who’s there
+
+Do not allow them to interact (no reactions or messages)
+
+5. Venue Management
+Create a simple form to:
+
+Add a new venue (name, location, description)
+
+View active venues and number of check-ins
+
+Save venues in Replit DB or in-memory for now.
+
+6. Profile Boost Feature
+Users should be able to click “Boost My Profile”
+
+This elevates their name to the top of the guest list for 5 minutes
+
+Show a visual indicator (like 🔥 or ⭐)
+
+⚙️ Tech Requirements
+Frontend: HTML, CSS, JavaScript (or React if preferred)
+
+Backend: Node.js with Express
+
+Database: Use Replit DB or Firebase (for simplicity)
+
+Live Features: Use socket.io if implementing real-time chat
+
+🧠 Development Notes
+Don’t build user accounts yet — simulate sessions with local memory or Replit DB
+
+Focus on simulating venue presence logic and real-world interaction flow
+
+Keep all code modular and easy to extend
+
+Keep styling clean and mobile-friendly
+
+🔄 Suggested API Routes (for backend/server.js)
+js
+Copy
+Edit
+POST   /checkin           // user check-in with name/status/tag
+GET    /venue/:id/users   // get list of users checked in to a venue
+POST   /venue             // create a new venue
+GET    /venues            // list all venues
+POST   /boost             // mark user as boosted
