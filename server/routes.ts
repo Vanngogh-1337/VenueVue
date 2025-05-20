@@ -188,8 +188,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
   
+  // Current user endpoint - required for authentication checking
   app.get('/api/auth/user', async (req, res) => {
     try {
+      console.log('Checking auth status, session:', req.session);
+      
       const userId = req.session.userId;
       
       if (!userId) {
@@ -200,8 +203,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const user = await storage.getUser(userId);
+      console.log('Found user for auth check:', user);
       
       if (!user) {
+        // Session has user ID but user not found - clear invalid session
+        req.session.destroy(() => {});
         return res.status(404).json({ 
           success: false,
           message: 'User not found' 
@@ -211,15 +217,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Don't send the password to the client
       const { password, ...safeUser } = user;
       
-      res.json({ 
+      return res.json({ 
         success: true,
         user: safeUser
       });
     } catch (error) {
-      console.error('Auth user error:', error);
-      res.status(500).json({ 
+      console.error('Error checking authentication:', error);
+      return res.status(500).json({ 
         success: false,
-        message: 'Internal server error' 
+        message: 'Failed to authenticate' 
       });
     }
   });
