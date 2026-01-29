@@ -1,0 +1,53 @@
+# VenueVue - Social Presence Platform
+
+## Overview
+VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins.
+
+## Current Features (MVP)
+- **Authentication**: Login/registration with session-based auth
+- **Venue Browsing**: Search and explore venues with active user counts
+- **Manual Check-in**: Check into venues with status message and social tags
+- **Guest Feed**: See who's at a venue with real-time user list
+- **Reactions**: Wave, Like, or Say Hi to other users at your venue
+- **Profile Boost**: Move to the top of the user list for 5 minutes
+
+## Tech Stack
+- **Frontend**: React, Tailwind CSS, shadcn/ui components
+- **Backend**: Node.js, Express
+- **State**: TanStack Query for data fetching
+- **Routing**: Wouter
+- **Database**: In-memory storage (MemStorage)
+
+## Project Structure
+```
+/client
+  /src
+    /pages         - Home, Venues, Check-in, Profile, Admin
+    /components    - UI components (VenueCard, UserCard, CheckInModal)
+    /hooks         - Custom hooks (useAuth)
+    /lib           - API functions, query client
+/server
+  routes.ts        - API endpoints
+  storage.ts       - Data storage layer
+/shared
+  schema.ts        - Data models (Users, Venues, CheckIns, Reactions)
+```
+
+## API Routes
+- `POST /api/auth/login` - User login
+- `POST /api/users` - User registration
+- `GET /api/auth/user` - Get current authenticated user
+- `GET /api/venues` - List all venues
+- `GET /api/venues/:id` - Get venue details
+- `GET /api/venue/:id/users` - Get users at a venue
+- `POST /api/checkin` - Check into a venue
+- `POST /api/boost` - Boost your profile
+- `POST /api/checkout` - Check out from venue
+- `POST /api/reaction` - Send reaction to another user
+
+## Test Accounts
+- Username: `timmy`, Password: `13qeadzc@#WESDXC`
+- Username: `jimmy`, Password: `13qeadzc@#WESDXC`
+
+## Running the App
+The app runs on port 5000 using the "Start application" workflow which executes `npm run dev`.
