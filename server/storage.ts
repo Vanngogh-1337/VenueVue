@@ -3,7 +3,9 @@ import {
   checkIns as checkInsTable, type CheckIn, type InsertCheckIn,
   reactions as reactionsTable, type Reaction, type InsertReaction,
   users, type User, type InsertUser,
-  matches as matchesTable, type Match, type InsertMatch
+  matches as matchesTable, type Match, type InsertMatch,
+  type Message, type InsertMessage,
+  type DirectMessage, type InsertDirectMessage
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -40,6 +42,16 @@ export interface IStorage {
   getMatchesByUser(userId: number): Promise<Match[]>;
   updateMatchStatus(id: number, status: string): Promise<Match | undefined>;
   getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined>;
+  
+  // Message operations (venue chat)
+  createMessage(message: InsertMessage): Promise<Message>;
+  getMessagesByVenue(venueId: number, limit?: number): Promise<Message[]>;
+  
+  // Direct message operations
+  createDirectMessage(dm: InsertDirectMessage): Promise<DirectMessage>;
+  getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]>;
+  getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]>;
+  markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -48,12 +60,16 @@ export class MemStorage implements IStorage {
   private checkIns: Map<number, CheckIn>;
   private reactions: Map<number, Reaction>;
   private matches: Map<number, Match>;
+  private messages: Map<number, Message>;
+  private directMessages: Map<number, DirectMessage>;
   
   private userId: number;
   private venueId: number;
   private checkInId: number;
   private reactionId: number;
   private matchId: number;
+  private messageId: number;
+  private directMessageId: number;
   
   constructor() {
     this.users = new Map();
@@ -61,12 +77,16 @@ export class MemStorage implements IStorage {
     this.checkIns = new Map();
     this.reactions = new Map();
     this.matches = new Map();
+    this.messages = new Map();
+    this.directMessages = new Map();
     
     this.userId = 1;
     this.venueId = 1;
     this.checkInId = 1;
     this.reactionId = 1;
     this.matchId = 1;
+    this.messageId = 1;
+    this.directMessageId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -383,6 +403,113 @@ export class MemStorage implements IStorage {
         (match.userId1 === userId1 && match.userId2 === userId2) ||
         (match.userId1 === userId2 && match.userId2 === userId1)
     );
+  }
+  
+  // Message methods (venue chat)
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const id = this.messageId++;
+    const now = new Date();
+    
+    const message: Message = {
+      id,
+      venueId: insertMessage.venueId,
+      senderId: insertMessage.senderId,
+      content: insertMessage.content,
+      createdAt: now
+    };
+    
+    this.messages.set(id, message);
+    return message;
+  }
+  
+  async getMessagesByVenue(venueId: number, limit: number = 50): Promise<Message[]> {
+    const venueMessages = Array.from(this.messages.values())
+      .filter(msg => msg.venueId === venueId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      })
+      .slice(0, limit);
+    
+    return venueMessages;
+  }
+  
+  // Direct message methods
+  async createDirectMessage(insertDM: InsertDirectMessage): Promise<DirectMessage> {
+    const id = this.directMessageId++;
+    const now = new Date();
+    
+    const dm: DirectMessage = {
+      id,
+      fromUserId: insertDM.fromUserId,
+      toUserId: insertDM.toUserId,
+      content: insertDM.content,
+      createdAt: now,
+      read: false
+    };
+    
+    this.directMessages.set(id, dm);
+    return dm;
+  }
+  
+  async getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]> {
+    return Array.from(this.directMessages.values())
+      .filter(dm => 
+        (dm.fromUserId === userId1 && dm.toUserId === userId2) ||
+        (dm.fromUserId === userId2 && dm.toUserId === userId1)
+      )
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return aTime - bTime;
+      });
+  }
+  
+  async getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]> {
+    const allDMs = Array.from(this.directMessages.values());
+    const userDMs = allDMs.filter(dm => dm.fromUserId === userId || dm.toUserId === userId);
+    
+    const conversationMap = new Map<number, { lastMessage: DirectMessage; unreadCount: number }>();
+    
+    for (const dm of userDMs) {
+      const otherUserId = dm.fromUserId === userId ? dm.toUserId : dm.fromUserId;
+      
+      const existing = conversationMap.get(otherUserId);
+      const dmTime = dm.createdAt?.getTime() ?? 0;
+      const existingTime = existing?.lastMessage.createdAt?.getTime() ?? 0;
+      
+      if (!existing || dmTime > existingTime) {
+        const unreadCount = allDMs.filter(
+          m => m.fromUserId === otherUserId && m.toUserId === userId && !m.read
+        ).length;
+        
+        conversationMap.set(otherUserId, {
+          lastMessage: dm,
+          unreadCount
+        });
+      }
+    }
+    
+    return Array.from(conversationMap.entries())
+      .map(([otherUserId, data]) => ({
+        userId: otherUserId,
+        lastMessage: data.lastMessage,
+        unreadCount: data.unreadCount
+      }))
+      .sort((a, b) => {
+        const aTime = a.lastMessage.createdAt?.getTime() ?? 0;
+        const bTime = b.lastMessage.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void> {
+    Array.from(this.directMessages.entries()).forEach(([id, dm]) => {
+      if (dm.fromUserId === fromUserId && dm.toUserId === toUserId && !dm.read) {
+        this.directMessages.set(id, { ...dm, read: true });
+      }
+    });
   }
 }
 

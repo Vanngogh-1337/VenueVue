@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 
@@ -556,6 +556,142 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching matches:', error);
       res.status(500).json({ message: 'Failed to fetch matches' });
+    }
+  });
+  
+  // Venue messaging routes
+  app.post('/api/venue/:venueId/messages', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user.id;
+      
+      const sessionId = userId.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (!checkIn || checkIn.venueId !== venueId) {
+        return res.status(403).json({ message: 'You must be checked in at this venue to send messages' });
+      }
+      
+      const parseResult = insertMessageSchema.safeParse({
+        venueId,
+        senderId: userId,
+        content: req.body.content
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid message data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const message = await storage.createMessage(parseResult.data);
+      res.status(201).json(message);
+    } catch (error) {
+      console.error('Error sending venue message:', error);
+      res.status(500).json({ message: 'Failed to send message' });
+    }
+  });
+  
+  app.get('/api/venue/:venueId/messages', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const messages = await storage.getMessagesByVenue(venueId, limit);
+      res.json(messages);
+    } catch (error) {
+      console.error('Error fetching venue messages:', error);
+      res.status(500).json({ message: 'Failed to fetch messages' });
+    }
+  });
+  
+  // Direct messaging routes
+  app.post('/api/dm', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { toUserId, content } = req.body;
+      const fromUserId = req.user.id;
+      
+      if (!toUserId || typeof toUserId !== 'number') {
+        return res.status(400).json({ message: 'Target user ID is required' });
+      }
+      
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ message: 'Message content is required' });
+      }
+      
+      const match = await storage.getMatchByUsers(fromUserId, toUserId);
+      
+      if (!match || match.status !== 'matched') {
+        return res.status(403).json({ message: 'You can only message users you are matched with' });
+      }
+      
+      const parseResult = insertDirectMessageSchema.safeParse({
+        fromUserId,
+        toUserId,
+        content: content.trim()
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid message data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const dm = await storage.createDirectMessage(parseResult.data);
+      res.status(201).json(dm);
+    } catch (error) {
+      console.error('Error sending direct message:', error);
+      res.status(500).json({ message: 'Failed to send message' });
+    }
+  });
+  
+  app.get('/api/dm/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const currentUserId = req.user.id;
+      const otherUserId = parseInt(req.params.userId);
+      
+      const match = await storage.getMatchByUsers(currentUserId, otherUserId);
+      
+      if (!match || match.status !== 'matched') {
+        return res.status(403).json({ message: 'You can only view messages with matched users' });
+      }
+      
+      await storage.markMessagesAsRead(otherUserId, currentUserId);
+      
+      const messages = await storage.getDirectMessages(currentUserId, otherUserId);
+      res.json(messages);
+    } catch (error) {
+      console.error('Error fetching direct messages:', error);
+      res.status(500).json({ message: 'Failed to fetch messages' });
+    }
+  });
+  
+  app.get('/api/conversations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const conversations = await storage.getConversations(userId);
+      res.json(conversations);
+    } catch (error) {
+      console.error('Error fetching conversations:', error);
+      res.status(500).json({ message: 'Failed to fetch conversations' });
     }
   });
   
