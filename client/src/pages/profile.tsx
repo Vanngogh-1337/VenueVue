@@ -1,15 +1,22 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getCurrentUser, getVenue } from "@/lib/api";
+import { getCurrentUser, getVenue, toggleDatingMode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin } from "lucide-react";
+import { MapPin, Heart } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
+  const { user } = useAuth();
+  const { toast } = useToast();
   
   const { data: currentUser, isLoading: userLoading, refetch: refetchUser } = useQuery({
     queryKey: ['/api/user/current'],
@@ -21,6 +28,33 @@ export default function Profile() {
     queryFn: () => getVenue(currentUser!.venueId),
     enabled: !!currentUser?.venueId,
   });
+
+  const { data: authData } = useQuery<{ success: boolean; user: { id: number; username: string; datingMode: boolean } }>({
+    queryKey: ['/api/auth/user'],
+  });
+
+  const datingModeMutation = useMutation({
+    mutationFn: toggleDatingMode,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: data.user?.datingMode ? "Dating Mode Enabled" : "Dating Mode Disabled",
+        description: data.user?.datingMode 
+          ? "You can now see and be seen by other users in dating mode" 
+          : "Dating mode has been turned off",
+        variant: "default",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to toggle dating mode",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const isDatingMode = authData?.user?.datingMode ?? false;
 
   const getTagStyle = (tag: string | null) => {
     if (!tag) return '';
@@ -102,6 +136,26 @@ export default function Profile() {
           ) : null}
 
           <div className="pt-4 border-t border-gray-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <Heart className={`h-5 w-5 ${isDatingMode ? 'text-pink-500' : 'text-gray-400'}`} />
+                <Label htmlFor="dating-mode" className="font-medium">
+                  Dating Mode
+                </Label>
+              </div>
+              <Switch
+                id="dating-mode"
+                checked={isDatingMode}
+                onCheckedChange={() => datingModeMutation.mutate()}
+                disabled={datingModeMutation.isPending}
+              />
+            </div>
+            <p className="text-sm text-gray-500 mb-4">
+              {isDatingMode 
+                ? "You're visible to other singles. Look for the ❤️ button on profiles!" 
+                : "Enable to see and be seen by other users in dating mode"}
+            </p>
+            
             <Button 
               onClick={() => setShowEditModal(true)} 
               variant="outline"

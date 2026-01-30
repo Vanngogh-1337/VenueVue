@@ -10,6 +10,7 @@ import Venues from "@/pages/venues";
 import CheckIn from "@/pages/check-in";
 import Profile from "@/pages/profile";
 import Admin from "@/pages/admin";
+import Matches from "@/pages/matches";
 import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
@@ -41,6 +42,12 @@ function Router() {
       <Route path="/admin">
         <ProtectedRoute>
           <Admin />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/matches">
+        <ProtectedRoute>
+          <Matches />
         </ProtectedRoute>
       </Route>
       

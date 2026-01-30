@@ -63,3 +63,20 @@ export async function createReaction(reaction: Omit<InsertReaction, "fromUserId"
   const res = await apiRequest('POST', '/api/reaction', reaction);
   return res.json();
 }
+
+// Dating API
+export async function toggleDatingMode() {
+  const res = await apiRequest('POST', '/api/dating/toggle', {});
+  return res.json();
+}
+
+export async function likeUser(targetUserId: number) {
+  const res = await apiRequest('POST', '/api/dating/like', { targetUserId });
+  return res.json();
+}
+
+export async function getMatches() {
+  const res = await fetch('/api/dating/matches', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch matches');
+  return res.json();
+}

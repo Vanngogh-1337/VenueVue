@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut } from "@/lib/api";
-import { MapPin, LogOut } from "lucide-react";
+import { MapPin, LogOut, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -100,6 +100,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
               <Link href="/admin">
                 <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/admin' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
                   <span className="inline-block mr-2">⚙️</span> Admin
+                </a>
+              </Link>
+              
+              <Link href="/matches">
+                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/matches' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                  <Heart className="inline-block mr-2 h-4 w-4" /> Matches
                 </a>
               </Link>
             </div>
