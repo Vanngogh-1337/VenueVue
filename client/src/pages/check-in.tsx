@@ -1,24 +1,40 @@
 import { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import { getVenue, getVenueUsers, getCurrentUser, checkOut } from "@/lib/api";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
+import UserProfileModal from "@/components/user-profile-modal";
+import ReservationModal from "@/components/reservation-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { boostProfile } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
+import type { Event, Rsvp } from "@shared/schema";
 
 export default function CheckIn() {
   const { toast } = useToast();
   const [match, params] = useRoute('/venue/:id');
   const [_, setLocation] = useLocation();
   const [showCheckInModal, setShowCheckInModal] = useState(false);
+  const [showReservationModal, setShowReservationModal] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<string>("");
   const [isLeavingVenue, setIsLeavingVenue] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+
+  const handleOpenProfile = (userId: number) => {
+    setSelectedUserId(userId);
+    setShowProfileModal(true);
+  };
+
+  const handleCloseProfile = () => {
+    setShowProfileModal(false);
+    setSelectedUserId(null);
+  };
 
   useEffect(() => {
     if (!match) {
@@ -44,6 +60,41 @@ export default function CheckIn() {
     queryKey: ['/api/user/current'],
     queryFn: getCurrentUser,
   });
+
+  const { data: events, isLoading: eventsLoading } = useQuery<Event[]>({
+    queryKey: ['/api/venue', venueId, 'events'],
+    queryFn: () => getVenueEvents(venueId),
+    enabled: !!venueId,
+  });
+
+  const { data: userRsvps } = useQuery<Rsvp[]>({
+    queryKey: ['/api/user/rsvps'],
+    queryFn: getUserRSVPs,
+  });
+
+  const rsvpMutation = useMutation({
+    mutationFn: ({ eventId, status }: { eventId: number; status: 'going' | 'interested' | 'not_going' }) => 
+      createRSVP(eventId, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user/rsvps'] });
+      toast({
+        title: "RSVP Updated!",
+        description: "Your response has been recorded",
+        variant: "default",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update RSVP",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const getUserRsvpForEvent = (eventId: number) => {
+    return userRsvps?.find(rsvp => rsvp.eventId === eventId);
+  };
 
   // Calculate time remaining until check-in expires (2 hours from check-in)
   useEffect(() => {
@@ -151,7 +202,7 @@ export default function CheckIn() {
     return (
       <div className="space-y-6 animate-pulse">
         <Skeleton className="h-64 w-full rounded-2xl" />
-        <div className="bg-white rounded-2xl shadow-sm p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
           <Skeleton className="h-8 w-1/3 mb-2" />
           <Skeleton className="h-4 w-1/4" />
         </div>
@@ -161,7 +212,7 @@ export default function CheckIn() {
 
   if (!venue) {
     return (
-      <div className="text-center py-16 bg-white rounded-2xl shadow-sm">
+      <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
         <span className="text-6xl mb-4 block">🏢</span>
         <p className="text-red-500 text-lg font-medium">Venue not found</p>
         <p className="text-gray-400 mt-2">Please select another venue</p>
@@ -174,15 +225,15 @@ export default function CheckIn() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Venue Hero Image */}
-      <div className="relative -mx-4 md:mx-0 md:rounded-2xl overflow-hidden shadow-lg">
-        <div className="h-64 md:h-80 bg-gray-200">
+      {/* Venue Hero Image - Full Width */}
+      <div className="relative -mx-4 md:-mx-6 lg:-mx-8 md:rounded-none overflow-hidden shadow-xl">
+        <div className="h-72 md:h-96 lg:h-[28rem] bg-gray-200">
           <img 
             src={venue.imageUrl} 
             alt={venue.name}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
         </div>
         
         {/* Back button */}
@@ -214,9 +265,9 @@ export default function CheckIn() {
       </div>
 
       {/* Check-in action bar */}
-      <div className="bg-white rounded-2xl shadow-sm p-5">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-gray-600">{venue.description}</p>
+          <p className="text-gray-600 dark:text-gray-300">{venue.description}</p>
           <div className="flex-shrink-0">
             {isCheckedInHere ? (
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
@@ -267,10 +318,64 @@ export default function CheckIn() {
         </div>
       </div>
 
-      {/* User list */}
-      <div className="bg-white rounded-2xl shadow-sm p-6">
+      {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
+            <Users className="h-5 w-5 mr-2 text-primary" />
+            Who's Here
+          </h3>
+          <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-xs font-bold px-3 py-1 rounded-full animate-pulse">
+            {usersLoading ? '...' : `${sortedUsers.length} live`}
+          </span>
+        </div>
+
+        {usersLoading ? (
+          <div className="flex space-x-3 overflow-x-auto pb-2">
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="w-14 h-14 rounded-full flex-shrink-0" />
+            ))}
+          </div>
+        ) : sortedUsers.length === 0 ? (
+          <div className="text-center py-6 text-gray-400">
+            <span className="text-3xl block mb-2">👥</span>
+            <p className="text-sm">No one here yet. Be the first!</p>
+          </div>
+        ) : (
+          <div className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
+            {sortedUsers.map((user) => {
+              const userId = parseInt(user.sessionId);
+              return (
+                <button
+                  key={user.id}
+                  onClick={() => !isNaN(userId) && handleOpenProfile(userId)}
+                  className="relative flex-shrink-0 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-110"
+                  title={user.displayName}
+                >
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+                    <span>{user.displayName.charAt(0)}</span>
+                  </div>
+                  {user.boosted && (
+                    <div className="absolute -right-1 -top-1 text-sm">🔥</div>
+                  )}
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-gray-900/80 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                    {user.displayName}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <p className="text-xs text-gray-400 mt-3 text-center">
+          Tap on a profile to view details
+        </p>
+      </div>
+
+      {/* User list - Detailed Cards */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-gray-900">People Here</h3>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white">People Here</h3>
           <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-1.5 rounded-full">
             {usersLoading ? '...' : `${sortedUsers.length} active`}
           </span>
@@ -279,7 +384,7 @@ export default function CheckIn() {
         {usersLoading ? (
           <div className="space-y-4">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="flex items-start space-x-4 p-4 rounded-xl bg-gray-50 animate-pulse">
+              <div key={i} className="flex items-start space-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700 animate-pulse">
                 <Skeleton className="w-14 h-14 rounded-full" />
                 <div className="flex-1">
                   <Skeleton className="h-5 w-1/4 mb-2" />
@@ -294,7 +399,7 @@ export default function CheckIn() {
             ))}
           </div>
         ) : sortedUsers.length === 0 ? (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-gray-500 dark:text-gray-400">
             <span className="text-5xl mb-4 block opacity-50">👥</span>
             <p className="font-medium text-lg">No one here yet</p>
             <p className="text-sm mt-1 text-gray-400">Be the first to check in!</p>
@@ -311,6 +416,7 @@ export default function CheckIn() {
                   user={user} 
                   isCheckedIn={isCheckedInHere}
                   currentUserId={currentUser?.id}
+                  onOpenProfile={handleOpenProfile}
                 />
               </div>
             ))}
@@ -318,9 +424,91 @@ export default function CheckIn() {
         )}
 
         {!isCheckedInHere && (
-          <div className="mt-6 bg-gradient-to-r from-blue-50 to-teal-50 rounded-xl p-4 text-sm text-gray-600 flex items-center border border-blue-100">
+          <div className="mt-6 bg-gradient-to-r from-blue-50 to-teal-50 dark:from-blue-900/30 dark:to-teal-900/30 rounded-xl p-4 text-sm text-gray-600 dark:text-gray-300 flex items-center border border-blue-100 dark:border-blue-800">
             <span className="text-primary mr-3 text-xl">💡</span>
             <span>Check in to interact with people at this venue</span>
+          </div>
+        )}
+      </div>
+
+      {/* Events Section */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center">
+            <Calendar className="h-5 w-5 mr-2 text-primary" />
+            Upcoming Events
+          </h3>
+          <Button 
+            onClick={() => setShowReservationModal(true)}
+            className="bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium rounded-full"
+          >
+            <CalendarCheck className="h-4 w-4 mr-2" />
+            Make Reservation
+          </Button>
+        </div>
+
+        {eventsLoading ? (
+          <div className="space-y-4">
+            {[...Array(2)].map((_, i) => (
+              <Skeleton key={i} className="h-24 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : !events || events.length === 0 ? (
+          <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+            <Calendar className="h-12 w-12 mx-auto mb-3 opacity-30" />
+            <p className="font-medium">No upcoming events</p>
+            <p className="text-sm mt-1 text-gray-400">Check back later for events at this venue</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {events.filter(event => new Date(event.eventDate) >= new Date()).map((event) => {
+              const userRsvp = getUserRsvpForEvent(event.id);
+              const eventDate = new Date(event.eventDate);
+              
+              return (
+                <div key={event.id} className="border border-gray-100 dark:border-gray-700 rounded-xl p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <div className="flex items-start gap-4">
+                    {event.imageUrl ? (
+                      <img src={event.imageUrl} alt={event.title} className="w-20 h-20 rounded-lg object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-primary/20 to-teal-500/20 flex items-center justify-center flex-shrink-0">
+                        <Calendar className="h-8 w-8 text-primary" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-semibold text-gray-900 dark:text-white">{event.title}</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mt-1">{event.description}</p>
+                      <div className="flex items-center gap-2 mt-2 text-sm text-primary">
+                        <Clock className="h-4 w-4" />
+                        <span>{eventDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-2 mt-4">
+                    <Button
+                      size="sm"
+                      variant={userRsvp?.status === 'going' ? 'default' : 'outline'}
+                      onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'going' })}
+                      disabled={rsvpMutation.isPending}
+                      className={userRsvp?.status === 'going' ? 'bg-green-500 hover:bg-green-600' : ''}
+                    >
+                      <Star className="h-4 w-4 mr-1" />
+                      Going
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={userRsvp?.status === 'interested' ? 'default' : 'outline'}
+                      onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'interested' })}
+                      disabled={rsvpMutation.isPending}
+                      className={userRsvp?.status === 'interested' ? 'bg-blue-500 hover:bg-blue-600' : ''}
+                    >
+                      Interested
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -335,6 +523,21 @@ export default function CheckIn() {
         venueId={venueId}
         venueName={venue.name}
         onSuccess={handleCheckInSuccess}
+      />
+
+      {/* User Profile Modal */}
+      <UserProfileModal 
+        userId={selectedUserId}
+        isOpen={showProfileModal}
+        onClose={handleCloseProfile}
+      />
+
+      {/* Reservation Modal */}
+      <ReservationModal
+        isOpen={showReservationModal}
+        onClose={() => setShowReservationModal(false)}
+        venueId={venueId}
+        venueName={venue?.name || ""}
       />
     </div>
   );

@@ -49,7 +49,7 @@ export default function VenueCard({ venue }: VenueCardProps) {
 
       {/* Venue details */}
       <div className="p-5 flex-grow">
-        <p className="text-gray-600 text-sm line-clamp-2">{venue.description}</p>
+        <p className="text-gray-600 dark:text-gray-300 text-sm line-clamp-2">{venue.description}</p>
       </div>
 
       {/* Action buttons */}
@@ -57,7 +57,7 @@ export default function VenueCard({ venue }: VenueCardProps) {
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
-            className="flex-1 text-gray-600 text-sm hover:text-primary hover:border-primary rounded-full transition-all"
+            className="flex-1 text-gray-600 dark:text-gray-300 text-sm hover:text-primary hover:border-primary dark:border-gray-600 dark:hover:border-primary rounded-full transition-all"
             onClick={viewVenueUsers}
           >
             <Users className="h-4 w-4 mr-1" /> See People

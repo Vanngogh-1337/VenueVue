@@ -7,6 +7,7 @@ interface AuthUser {
   id: number;
   username: string;
   isAdmin: boolean;
+  datingMode: boolean;
 }
 
 interface AuthState {

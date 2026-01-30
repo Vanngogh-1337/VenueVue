@@ -7,8 +7,26 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  userType: text("user_type").default("user"), // 'user' or 'venue'
   datingMode: boolean("dating_mode").default(false),
   isAdmin: boolean("is_admin").default(false),
+  // Profile fields
+  profilePictureUrl: text("profile_picture_url"),
+  bio: text("bio"),
+  interests: text("interests").array(),
+  lookingFor: text("looking_for").array(),
+  occupation: text("occupation"),
+  company: text("company"),
+  age: integer("age"),
+  city: text("city"),
+  photoGallery: text("photo_gallery").array(),
+  // Venue-specific fields (only used when userType is 'venue')
+  venueName: text("venue_name"),
+  venueDescription: text("venue_description"),
+  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'conference', 'school'
+  venueAddress: text("venue_address"),
+  venueCity: text("venue_city"),
+  venueImageUrl: text("venue_image_url"),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -16,7 +34,33 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
 });
 
+export const insertVenueUserSchema = createInsertSchema(users).pick({
+  username: true,
+  password: true,
+  userType: true,
+  venueName: true,
+  venueDescription: true,
+  venueType: true,
+  venueAddress: true,
+  venueCity: true,
+  venueImageUrl: true,
+});
+
+export const updateUserProfileSchema = createInsertSchema(users).pick({
+  profilePictureUrl: true,
+  bio: true,
+  interests: true,
+  lookingFor: true,
+  occupation: true,
+  company: true,
+  age: true,
+  city: true,
+  photoGallery: true,
+}).partial();
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type InsertVenueUser = z.infer<typeof insertVenueUserSchema>;
+export type UpdateUserProfile = z.infer<typeof updateUserProfileSchema>;
 export type User = typeof users.$inferSelect;
 
 // Venues Table
@@ -148,3 +192,61 @@ export const insertAnnouncementSchema = createInsertSchema(announcements).omit({
 
 export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
 export type Announcement = typeof announcements.$inferSelect;
+
+// Events Table
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  imageUrl: text("image_url"),
+  eventDate: timestamp("event_date").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventSchema = createInsertSchema(events).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+export type Event = typeof events.$inferSelect;
+
+// Reservations Table
+export const reservations = pgTable("reservations", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  userId: integer("user_id").notNull(),
+  date: timestamp("date").notNull(),
+  time: text("time").notNull(),
+  partySize: integer("party_size").notNull(),
+  notes: text("notes"),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertReservationSchema = createInsertSchema(reservations).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+});
+
+export type InsertReservation = z.infer<typeof insertReservationSchema>;
+export type Reservation = typeof reservations.$inferSelect;
+
+// RSVPs Table
+export const rsvps = pgTable("rsvps", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  userId: integer("user_id").notNull(),
+  status: text("status").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertRsvpSchema = createInsertSchema(rsvps).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertRsvp = z.infer<typeof insertRsvpSchema>;
+export type Rsvp = typeof rsvps.$inferSelect;

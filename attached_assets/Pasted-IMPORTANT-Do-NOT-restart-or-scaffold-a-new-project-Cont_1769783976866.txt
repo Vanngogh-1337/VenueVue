@@ -1,0 +1,239 @@
+IMPORTANT:
+Do NOT restart or scaffold a new project.
+Continue working within the existing VenueVue codebase.
+Only modify, extend, or refactor what already exists.
+
+The goal is to correct missing logic, incomplete UI/UX, and improperly implemented flows, and to elevate VenueVue to the standard of a modern, top-performing social app.
+
+---
+
+========================
+GLOBAL DESIGN & UI RULES
+========================
+
+1. Appearance MUST support:
+   - Dark Mode as default (black/charcoal background, soft contrast)
+   - Light Mode toggle (user-controlled)
+   - Modern social aesthetic inspired by:
+     - Instagram (profiles, feed, imagery)
+     - Tinder (cards, avatars, interactions)
+   - Rounded cards, soft shadows, subtle animations
+   - Mobile-first layout (everything optimized for phone screens)
+
+2. Use consistent UI components:
+   - Profile bubbles / avatar circles
+   - Card-based layouts
+   - Modals for profile editing
+   - Sticky top navigation bar
+   - Bottom navigation for main actions (Home, Venues, Profile)
+
+---
+
+========================
+USER REGISTRATION & ROLES
+========================
+
+On first entry, the app MUST present:
+
+- “Register as User”
+- “Register as Venue”
+
+These are two distinct flows.
+
+A. Register as User:
+   - Email / username (mock auth acceptable)
+   - Create profile immediately after registration
+
+B. Register as Venue:
+   - Venue name
+   - Venue description
+   - Interior photo upload (REQUIRED)
+   - Address / city
+   - Venue type (bar, club, café, school, conference, etc.)
+   - Enable venue-specific options (reservations, events)
+
+Admin access MUST be hidden from public users.
+Venue owners manage venues only through the venue account flow.
+No public admin buttons or links.
+
+---
+
+========================
+USER PROFILE — FULL SPEC
+========================
+
+User profiles MUST exist independently of check-in status.
+Profiles must be viewable and editable at all times.
+
+Profile must include the following sections:
+
+1. Profile Header:
+   - Profile picture upload (REQUIRED)
+   - Display name
+   - Age (optional)
+   - Location (city only)
+   - Online / Checked-in indicator (only when applicable)
+
+2. About Section:
+   - Short bio (free text)
+   - “What I’m here for” (selectable tags: Dating, Networking, Partying, Exploring, Studying)
+
+3. Interests Section:
+   - Multi-select interest tags (music, fitness, tech, art, travel, nightlife, food, etc.)
+   - Editable anytime
+
+4. Occupation / Education:
+   - Occupation title
+   - Company or school name
+   - Optional visibility toggle
+
+5. Pictures Section:
+   - Multiple image upload (gallery style)
+   - Swipeable / scrollable
+   - This section is currently MISSING and must be added
+
+6. 365 Outfit / Avatar View:
+   - Visual avatar or outfit selection
+   - Acts like a “character viewer”
+   - Clickable from profile bubbles in venues
+
+7. Profile Controls:
+   - “Customize Profile” button (clearly visible)
+   - Edit profile fields in a modal
+   - Save changes persistently
+
+Profiles MUST be viewable:
+- By anyone browsing venues
+- By users inside a venue
+- With limited fields if privacy settings restrict it
+
+---
+
+========================
+VENUE PAGE — REQUIRED UI
+========================
+
+Each venue page MUST show:
+
+1. Interior Image:
+   - Full-width image at top
+   - Same image uploaded during venue registration
+   - Used consistently everywhere the venue appears
+
+2. Venue Info:
+   - Name
+   - Description
+   - Venue type
+   - Current guest count (live)
+
+3. Checked-In Users Array:
+   - Visible to EVERYONE (checked-in or not)
+   - Display users as:
+     - Profile bubbles (avatar circles) or
+     - Square cards
+   - Clicking opens the user profile (read-only unless checked in)
+
+4. Check-In Button:
+   - Simulates beacon activation
+   - User becomes “present” at venue
+   - Presence auto-expires after a defined time (e.g. 2 hours)
+   - Manual “Leave Venue” button required
+
+5. Venue-Specific Options (MISSING — MUST ADD):
+   - Reservation / date selection
+   - Event list (upcoming events)
+   - RSVP buttons
+   - Venue announcements or promos
+
+---
+
+========================
+CHECK-IN & BEACON LOGIC
+========================
+
+Current check-in logic is incorrect and must be refactored.
+
+Required behavior:
+
+- Check-in simulates beacon presence
+- User is considered “inside” ONLY while:
+  - Beacon session is active
+  - Session has not expired
+- When beacon expires or user leaves:
+  - Remove user from venue guest list
+  - Disable in-venue messaging
+
+Add:
+- Auto-expiry timer
+- Manual check-out
+- Clear UI state changes when entering/exiting venue
+
+---
+
+========================
+INTERACTIONS & VISIBILITY
+========================
+
+Rules:
+
+- Anyone can see:
+  - Venue interior image
+  - Guest list (avatars)
+  - Basic profile info
+
+- Only checked-in users can:
+  - Send messages
+  - React to profiles
+  - Participate in dating mode
+  - Use in-venue chat
+
+---
+
+========================
+VENUE FEATURES (CUSTOMER SIDE)
+========================
+
+Venues MUST support:
+
+- Reservations (date + time selection)
+- RSVP for events
+- Venue-specific options (dress code, age limits, notes)
+- Promotions (time-based messages)
+- Capacity awareness (optional)
+
+---
+
+========================
+ESSENTIAL FEATURES YOU MUST ADD
+========================
+
+Use best practices from top-performing apps:
+
+- Persistent navigation (never dead-end screens)
+- Clear empty states (no blank pages)
+- Loading states and visual feedback
+- Error handling with user-friendly messages
+- Accessibility considerations (contrast, tap sizes)
+- Performance-conscious rendering (lists, images)
+- Privacy toggles for profile visibility
+- Scalable data models (users, venues, events, reservations)
+
+---
+
+========================
+IMPLEMENTATION RULES
+========================
+
+- Do NOT remove existing features
+- Do NOT simplify requirements
+- Do NOT leave placeholders for core logic
+- Explain which files are modified and why
+- Keep code modular and future-proof
+- Confirm each section once completed
+
+---
+
+FINAL GOAL:
+VenueVue should feel like a dark-mode, premium social app that merges real-world presence with digital identity, capable of scaling into dating, marketing, events, and attendance use cases.
+
+Proceed step by step.

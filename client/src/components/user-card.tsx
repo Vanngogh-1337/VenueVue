@@ -13,6 +13,7 @@ interface UserCardProps {
   currentUserDatingMode?: boolean;
   targetUserDatingMode?: boolean;
   matchStatus?: Match | null;
+  onOpenProfile?: (userId: number) => void;
 }
 
 export default function UserCard({ 
@@ -21,7 +22,8 @@ export default function UserCard({
   currentUserId,
   currentUserDatingMode = false,
   targetUserDatingMode = false,
-  matchStatus = null
+  matchStatus = null,
+  onOpenProfile
 }: UserCardProps) {
   const { toast } = useToast();
   const [isReacting, setIsReacting] = useState(false);
@@ -119,12 +121,22 @@ export default function UserCard({
 
   const showDatingHeart = currentUserDatingMode && targetUserDatingMode && user.id !== currentUserId;
   const isMatched = matchStatus?.status === 'matched';
+  
+  const handleAvatarClick = () => {
+    const userId = parseInt(user.sessionId);
+    if (!isNaN(userId) && onOpenProfile) {
+      onOpenProfile(userId);
+    }
+  };
 
   return (
-    <div className={`user-card flex items-start space-x-4 ${user.boosted ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200' : ''}`}>
-      {/* User avatar */}
-      <div className="relative flex-shrink-0">
-        <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+    <div className={`user-card flex items-start space-x-4 ${user.boosted ? 'bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/30 border-amber-200 dark:border-amber-700' : ''}`}>
+      {/* User avatar - clickable to view profile */}
+      <button 
+        onClick={handleAvatarClick}
+        className="relative flex-shrink-0 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-105"
+      >
+        <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md group-hover:shadow-lg transition-shadow ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
           <span>{user.displayName.charAt(0)}</span>
         </div>
         {user.boosted && (
@@ -132,19 +144,19 @@ export default function UserCard({
             🔥
           </div>
         )}
-      </div>
+      </button>
 
       {/* User details */}
       <div className="flex-grow min-w-0">
         <div className="flex items-center flex-wrap gap-2">
-          <h4 className="font-bold text-gray-900">{user.displayName}</h4>
+          <h4 className="font-bold text-gray-900 dark:text-white">{user.displayName}</h4>
           {user.tag && (
             <span className={`text-xs px-2.5 py-1 rounded-full font-medium border ${getTagStyle(user.tag)}`}>
               {user.tag}
             </span>
           )}
         </div>
-        <p className="text-gray-500 text-sm mt-1 truncate">{user.status}</p>
+        <p className="text-gray-500 dark:text-gray-400 text-sm mt-1 truncate">{user.status}</p>
         
         {/* Interaction buttons */}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -153,7 +165,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('wave')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
+            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -164,7 +176,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('like')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
+            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -175,7 +187,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('message')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
+            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >

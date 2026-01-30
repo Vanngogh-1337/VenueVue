@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 
@@ -84,7 +84,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users', async (req, res) => {
     console.log('Register request received:', req.body);
     try {
-      const { username, password } = req.body;
+      const { 
+        username, 
+        password, 
+        userType,
+        venueName,
+        venueDescription,
+        venueType,
+        venueAddress,
+        venueCity,
+        venueImageUrl
+      } = req.body;
       
       if (!username || !password) {
         console.log('Missing username or password');
@@ -92,6 +102,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: false, 
           message: 'Username and password are required' 
         });
+      }
+      
+      // Validate venue-specific fields if registering as venue
+      if (userType === 'venue') {
+        if (!venueName || !venueDescription || !venueType || !venueAddress || !venueCity) {
+          return res.status(400).json({ 
+            success: false, 
+            message: 'All venue fields are required for venue registration' 
+          });
+        }
       }
       
       // Check if username already exists
@@ -106,10 +126,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       try {
-        // Create the new user
+        // Create the new user with optional venue fields
         const newUser = await storage.createUser({
           username,
-          password
+          password,
+          userType: userType || 'user',
+          venueName: userType === 'venue' ? venueName : undefined,
+          venueDescription: userType === 'venue' ? venueDescription : undefined,
+          venueType: userType === 'venue' ? venueType : undefined,
+          venueAddress: userType === 'venue' ? venueAddress : undefined,
+          venueCity: userType === 'venue' ? venueCity : undefined,
+          venueImageUrl: userType === 'venue' ? venueImageUrl : undefined,
         });
         
         console.log('User created successfully:', newUser);
@@ -121,7 +148,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: true, 
           message: 'User registered successfully',
           userId: newUser.id,
-          username: newUser.username
+          username: newUser.username,
+          userType: newUser.userType
         });
       } catch (createError) {
         console.error('Error creating user:', createError);
@@ -414,6 +442,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching current user:', error);
       res.status(500).json({ message: 'Failed to fetch current user' });
+    }
+  });
+  
+  app.get('/api/user/:id', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (error) {
+      console.error('Error fetching user:', error);
+      res.status(500).json({ message: 'Failed to fetch user' });
+    }
+  });
+  
+  app.put('/api/user/profile', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const parseResult = updateUserProfileSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid profile data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const updatedUser = await storage.updateUserProfile(req.user.id, parseResult.data);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error updating user profile:', error);
+      res.status(500).json({ message: 'Failed to update profile' });
     }
   });
   
@@ -810,6 +889,234 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching all check-ins:', error);
       res.status(500).json({ message: 'Failed to fetch check-ins' });
+    }
+  });
+  
+  // Event routes
+  app.post('/api/venue/:id/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const venueId = parseInt(req.params.id);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const parseResult = insertEventSchema.safeParse({
+        venueId,
+        title: req.body.title,
+        description: req.body.description,
+        imageUrl: req.body.imageUrl,
+        eventDate: new Date(req.body.eventDate)
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid event data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const event = await storage.createEvent(parseResult.data);
+      res.status(201).json(event);
+    } catch (error) {
+      console.error('Error creating event:', error);
+      res.status(500).json({ message: 'Failed to create event' });
+    }
+  });
+  
+  app.get('/api/venue/:id/events', requireAuth, async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const events = await storage.getEventsByVenue(venueId);
+      res.json(events);
+    } catch (error) {
+      console.error('Error fetching venue events:', error);
+      res.status(500).json({ message: 'Failed to fetch events' });
+    }
+  });
+  
+  app.get('/api/events/:id', requireAuth, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid event ID' });
+      }
+      
+      const event = await storage.getEvent(eventId);
+      
+      if (!event) {
+        return res.status(404).json({ message: 'Event not found' });
+      }
+      
+      res.json(event);
+    } catch (error) {
+      console.error('Error fetching event:', error);
+      res.status(500).json({ message: 'Failed to fetch event' });
+    }
+  });
+  
+  // RSVP routes
+  app.post('/api/events/:id/rsvp', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const eventId = parseInt(req.params.id);
+      const { status } = req.body;
+      
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid event ID' });
+      }
+      
+      if (!status || !['going', 'interested', 'not_going'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid RSVP status' });
+      }
+      
+      const event = await storage.getEvent(eventId);
+      
+      if (!event) {
+        return res.status(404).json({ message: 'Event not found' });
+      }
+      
+      const existingRsvp = await storage.getRSVPByUserAndEvent(req.user.id, eventId);
+      
+      if (existingRsvp) {
+        const updatedRsvp = await storage.updateRSVP(existingRsvp.id, status);
+        return res.json(updatedRsvp);
+      }
+      
+      const parseResult = insertRsvpSchema.safeParse({
+        eventId,
+        userId: req.user.id,
+        status
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid RSVP data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const rsvp = await storage.createRSVP(parseResult.data);
+      res.status(201).json(rsvp);
+    } catch (error) {
+      console.error('Error creating RSVP:', error);
+      res.status(500).json({ message: 'Failed to create RSVP' });
+    }
+  });
+  
+  app.get('/api/events/:id/rsvps', requireAuth, async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid event ID' });
+      }
+      
+      const rsvps = await storage.getEventRSVPs(eventId);
+      res.json(rsvps);
+    } catch (error) {
+      console.error('Error fetching event RSVPs:', error);
+      res.status(500).json({ message: 'Failed to fetch RSVPs' });
+    }
+  });
+  
+  app.get('/api/user/rsvps', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const rsvps = await storage.getUserRSVPs(req.user.id);
+      res.json(rsvps);
+    } catch (error) {
+      console.error('Error fetching user RSVPs:', error);
+      res.status(500).json({ message: 'Failed to fetch RSVPs' });
+    }
+  });
+  
+  // Reservation routes
+  app.post('/api/venue/:id/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const venueId = parseInt(req.params.id);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const venue = await storage.getVenue(venueId);
+      
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      const parseResult = insertReservationSchema.safeParse({
+        venueId,
+        userId: req.user.id,
+        date: new Date(req.body.date),
+        time: req.body.time,
+        partySize: req.body.partySize,
+        notes: req.body.notes
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid reservation data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const reservation = await storage.createReservation(parseResult.data);
+      res.status(201).json(reservation);
+    } catch (error) {
+      console.error('Error creating reservation:', error);
+      res.status(500).json({ message: 'Failed to create reservation' });
+    }
+  });
+  
+  app.get('/api/user/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const reservations = await storage.getUserReservations(req.user.id);
+      res.json(reservations);
+    } catch (error) {
+      console.error('Error fetching user reservations:', error);
+      res.status(500).json({ message: 'Failed to fetch reservations' });
+    }
+  });
+  
+  app.get('/api/venue/:id/reservations', requireAuth, async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const reservations = await storage.getVenueReservations(venueId);
+      res.json(reservations);
+    } catch (error) {
+      console.error('Error fetching venue reservations:', error);
+      res.status(500).json({ message: 'Failed to fetch reservations' });
     }
   });
   

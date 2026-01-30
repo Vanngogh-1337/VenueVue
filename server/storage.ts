@@ -2,11 +2,14 @@ import {
   venues as venuesTable, type Venue, type InsertVenue,
   checkIns as checkInsTable, type CheckIn, type InsertCheckIn,
   reactions as reactionsTable, type Reaction, type InsertReaction,
-  users, type User, type InsertUser,
+  users, type User, type InsertUser, type UpdateUserProfile,
   matches as matchesTable, type Match, type InsertMatch,
   type Message, type InsertMessage,
   type DirectMessage, type InsertDirectMessage,
-  type Announcement, type InsertAnnouncement
+  type Announcement, type InsertAnnouncement,
+  type Event, type InsertEvent,
+  type Reservation, type InsertReservation,
+  type Rsvp, type InsertRsvp
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -16,6 +19,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined>;
+  updateUserProfile(userId: number, profile: UpdateUserProfile): Promise<User | undefined>;
   
   // Venue operations
   getVenues(): Promise<Venue[]>;
@@ -60,6 +64,24 @@ export interface IStorage {
   getAnnouncementsByVenue(venueId: number): Promise<Announcement[]>;
   getGlobalAnnouncements(): Promise<Announcement[]>;
   getVenueStats(venueId: number): Promise<{ totalCheckIns: number; currentUsers: number; totalReactions: number }>;
+  
+  // Event operations
+  createEvent(event: InsertEvent): Promise<Event>;
+  getEventsByVenue(venueId: number): Promise<Event[]>;
+  getEvent(id: number): Promise<Event | undefined>;
+  
+  // Reservation operations
+  createReservation(reservation: InsertReservation): Promise<Reservation>;
+  getUserReservations(userId: number): Promise<Reservation[]>;
+  getVenueReservations(venueId: number): Promise<Reservation[]>;
+  updateReservationStatus(id: number, status: string): Promise<Reservation | undefined>;
+  
+  // RSVP operations
+  createRSVP(rsvp: InsertRsvp): Promise<Rsvp>;
+  updateRSVP(id: number, status: string): Promise<Rsvp | undefined>;
+  getEventRSVPs(eventId: number): Promise<Rsvp[]>;
+  getUserRSVPs(userId: number): Promise<Rsvp[]>;
+  getRSVPByUserAndEvent(userId: number, eventId: number): Promise<Rsvp | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -71,6 +93,9 @@ export class MemStorage implements IStorage {
   private messages: Map<number, Message>;
   private directMessages: Map<number, DirectMessage>;
   private announcements: Map<number, Announcement>;
+  private events: Map<number, Event>;
+  private reservations: Map<number, Reservation>;
+  private rsvps: Map<number, Rsvp>;
   
   private userId: number;
   private venueId: number;
@@ -80,6 +105,9 @@ export class MemStorage implements IStorage {
   private messageId: number;
   private directMessageId: number;
   private announcementId: number;
+  private eventId: number;
+  private reservationId: number;
+  private rsvpId: number;
   
   constructor() {
     this.users = new Map();
@@ -90,6 +118,9 @@ export class MemStorage implements IStorage {
     this.messages = new Map();
     this.directMessages = new Map();
     this.announcements = new Map();
+    this.events = new Map();
+    this.reservations = new Map();
+    this.rsvps = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -99,6 +130,9 @@ export class MemStorage implements IStorage {
     this.messageId = 1;
     this.directMessageId = 1;
     this.announcementId = 1;
+    this.eventId = 1;
+    this.reservationId = 1;
+    this.rsvpId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -165,7 +199,15 @@ export class MemStorage implements IStorage {
     return foundUser;
   }
   
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createUser(insertUser: InsertUser & { 
+    userType?: string;
+    venueName?: string;
+    venueDescription?: string;
+    venueType?: string;
+    venueAddress?: string;
+    venueCity?: string;
+    venueImageUrl?: string;
+  }): Promise<User> {
     const id = this.userId++;
     
     // Create the user with proper typing
@@ -173,11 +215,27 @@ export class MemStorage implements IStorage {
       id,
       username: insertUser.username,
       password: insertUser.password,
+      userType: insertUser.userType || 'user',
       datingMode: false,
-      isAdmin: false
+      isAdmin: false,
+      profilePictureUrl: null,
+      bio: null,
+      interests: null,
+      lookingFor: null,
+      occupation: null,
+      company: null,
+      age: null,
+      city: null,
+      photoGallery: null,
+      venueName: insertUser.venueName || null,
+      venueDescription: insertUser.venueDescription || null,
+      venueType: insertUser.venueType || null,
+      venueAddress: insertUser.venueAddress || null,
+      venueCity: insertUser.venueCity || null,
+      venueImageUrl: insertUser.venueImageUrl || null,
     };
     
-    console.log('Creating new user:', { id, username: user.username });
+    console.log('Creating new user:', { id, username: user.username, userType: user.userType });
     this.users.set(id, user);
     return user;
   }
@@ -192,6 +250,30 @@ export class MemStorage implements IStorage {
     const updatedUser: User = {
       ...user,
       datingMode
+    };
+    
+    this.users.set(userId, updatedUser);
+    return updatedUser;
+  }
+  
+  async updateUserProfile(userId: number, profile: UpdateUserProfile): Promise<User | undefined> {
+    const user = this.users.get(userId);
+    
+    if (!user) {
+      return undefined;
+    }
+    
+    const updatedUser: User = {
+      ...user,
+      profilePictureUrl: profile.profilePictureUrl ?? user.profilePictureUrl,
+      bio: profile.bio ?? user.bio,
+      interests: profile.interests ?? user.interests,
+      lookingFor: profile.lookingFor ?? user.lookingFor,
+      occupation: profile.occupation ?? user.occupation,
+      company: profile.company ?? user.company,
+      age: profile.age ?? user.age,
+      city: profile.city ?? user.city,
+      photoGallery: profile.photoGallery ?? user.photoGallery,
     };
     
     this.users.set(userId, updatedUser);
@@ -623,6 +705,144 @@ export class MemStorage implements IStorage {
       currentUsers: venue?.activeUsers ?? 0,
       totalReactions: venueReactions.length
     };
+  }
+  
+  // Event methods
+  async createEvent(insertEvent: InsertEvent): Promise<Event> {
+    const id = this.eventId++;
+    const now = new Date();
+    
+    const event: Event = {
+      id,
+      venueId: insertEvent.venueId,
+      title: insertEvent.title,
+      description: insertEvent.description,
+      imageUrl: insertEvent.imageUrl ?? null,
+      eventDate: insertEvent.eventDate,
+      createdAt: now
+    };
+    
+    this.events.set(id, event);
+    return event;
+  }
+  
+  async getEventsByVenue(venueId: number): Promise<Event[]> {
+    return Array.from(this.events.values())
+      .filter(e => e.venueId === venueId)
+      .sort((a, b) => {
+        const aTime = a.eventDate?.getTime() ?? 0;
+        const bTime = b.eventDate?.getTime() ?? 0;
+        return aTime - bTime;
+      });
+  }
+  
+  async getEvent(id: number): Promise<Event | undefined> {
+    return this.events.get(id);
+  }
+  
+  // Reservation methods
+  async createReservation(insertReservation: InsertReservation): Promise<Reservation> {
+    const id = this.reservationId++;
+    const now = new Date();
+    
+    const reservation: Reservation = {
+      id,
+      venueId: insertReservation.venueId,
+      userId: insertReservation.userId,
+      date: insertReservation.date,
+      time: insertReservation.time,
+      partySize: insertReservation.partySize,
+      notes: insertReservation.notes ?? null,
+      status: 'pending',
+      createdAt: now
+    };
+    
+    this.reservations.set(id, reservation);
+    return reservation;
+  }
+  
+  async getUserReservations(userId: number): Promise<Reservation[]> {
+    return Array.from(this.reservations.values())
+      .filter(r => r.userId === userId)
+      .sort((a, b) => {
+        const aTime = a.date?.getTime() ?? 0;
+        const bTime = b.date?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getVenueReservations(venueId: number): Promise<Reservation[]> {
+    return Array.from(this.reservations.values())
+      .filter(r => r.venueId === venueId)
+      .sort((a, b) => {
+        const aTime = a.date?.getTime() ?? 0;
+        const bTime = b.date?.getTime() ?? 0;
+        return aTime - bTime;
+      });
+  }
+  
+  async updateReservationStatus(id: number, status: string): Promise<Reservation | undefined> {
+    const reservation = this.reservations.get(id);
+    
+    if (!reservation) {
+      return undefined;
+    }
+    
+    const updatedReservation: Reservation = {
+      ...reservation,
+      status
+    };
+    
+    this.reservations.set(id, updatedReservation);
+    return updatedReservation;
+  }
+  
+  // RSVP methods
+  async createRSVP(insertRsvp: InsertRsvp): Promise<Rsvp> {
+    const id = this.rsvpId++;
+    const now = new Date();
+    
+    const rsvp: Rsvp = {
+      id,
+      eventId: insertRsvp.eventId,
+      userId: insertRsvp.userId,
+      status: insertRsvp.status,
+      createdAt: now
+    };
+    
+    this.rsvps.set(id, rsvp);
+    return rsvp;
+  }
+  
+  async updateRSVP(id: number, status: string): Promise<Rsvp | undefined> {
+    const rsvp = this.rsvps.get(id);
+    
+    if (!rsvp) {
+      return undefined;
+    }
+    
+    const updatedRsvp: Rsvp = {
+      ...rsvp,
+      status
+    };
+    
+    this.rsvps.set(id, updatedRsvp);
+    return updatedRsvp;
+  }
+  
+  async getEventRSVPs(eventId: number): Promise<Rsvp[]> {
+    return Array.from(this.rsvps.values())
+      .filter(r => r.eventId === eventId);
+  }
+  
+  async getUserRSVPs(userId: number): Promise<Rsvp[]> {
+    return Array.from(this.rsvps.values())
+      .filter(r => r.userId === userId);
+  }
+  
+  async getRSVPByUserAndEvent(userId: number, eventId: number): Promise<Rsvp | undefined> {
+    return Array.from(this.rsvps.values())
+      .find(r => r.userId === userId && r.eventId === eventId);
   }
 }
 

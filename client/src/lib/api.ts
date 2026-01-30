@@ -1,5 +1,5 @@
 import { apiRequest } from "./queryClient";
-import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction } from "@shared/schema";
+import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction, UpdateUserProfile } from "@shared/schema";
 
 // Venue API
 export async function getVenues() {
@@ -137,5 +137,70 @@ export async function banUser(userId: number) {
 export async function getAllCheckIns() {
   const res = await fetch('/api/admin/checkins', { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch check-ins');
+  return res.json();
+}
+
+export async function updateUserProfile(profile: UpdateUserProfile) {
+  const res = await apiRequest('PUT', '/api/user/profile', profile);
+  return res.json();
+}
+
+export async function getUserById(userId: number) {
+  const res = await fetch(`/api/user/${userId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch user');
+  return res.json();
+}
+
+// Event API
+export async function getVenueEvents(venueId: number) {
+  const res = await fetch(`/api/venue/${venueId}/events`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch events');
+  return res.json();
+}
+
+export async function createVenueEvent(venueId: number, eventData: { title: string; description: string; imageUrl?: string; eventDate: string }) {
+  const res = await apiRequest('POST', `/api/venue/${venueId}/events`, eventData);
+  return res.json();
+}
+
+export async function getEvent(eventId: number) {
+  const res = await fetch(`/api/events/${eventId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch event');
+  return res.json();
+}
+
+// RSVP API
+export async function createRSVP(eventId: number, status: 'going' | 'interested' | 'not_going') {
+  const res = await apiRequest('POST', `/api/events/${eventId}/rsvp`, { status });
+  return res.json();
+}
+
+export async function getEventRSVPs(eventId: number) {
+  const res = await fetch(`/api/events/${eventId}/rsvps`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch RSVPs');
+  return res.json();
+}
+
+export async function getUserRSVPs() {
+  const res = await fetch('/api/user/rsvps', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch RSVPs');
+  return res.json();
+}
+
+// Reservation API
+export async function createReservation(venueId: number, reservationData: { date: string; time: string; partySize: number; notes?: string }) {
+  const res = await apiRequest('POST', `/api/venue/${venueId}/reservations`, reservationData);
+  return res.json();
+}
+
+export async function getUserReservations() {
+  const res = await fetch('/api/user/reservations', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch reservations');
+  return res.json();
+}
+
+export async function getVenueReservations(venueId: number) {
+  const res = await fetch(`/api/venue/${venueId}/reservations`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch reservations');
   return res.json();
 }
