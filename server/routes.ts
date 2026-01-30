@@ -340,9 +340,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post('/api/checkin', requireAuth, async (req: AuthRequest, res) => {
     try {
-      // Modified schema to not require displayName which will come from the authenticated user
+      // Modified schema to not require displayName (comes from authenticated user)
+      // sessionId is already omitted from insertCheckInSchema
       const modifiedCheckInSchema = insertCheckInSchema.omit({ displayName: true });
       const parseResult = modifiedCheckInSchema.safeParse(req.body);
+      
+      console.log('Check-in request body:', req.body);
+      console.log('Parse result:', parseResult);
       
       if (!parseResult.success) {
         return res.status(400).json({ 

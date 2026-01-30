@@ -79,34 +79,24 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <div className="bg-white shadow-sm mt-1">
           <div className="max-w-7xl mx-auto">
             <div className="flex overflow-x-auto">
-              <Link href="/venues">
-                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/venues' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  <MapPin className="inline-block mr-2 h-4 w-4" /> Venues
-                </a>
+              <Link href="/venues" className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/venues' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                <MapPin className="inline-block mr-2 h-4 w-4" /> Venues
               </Link>
               
-              <Link href={currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues'}>
-                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location.startsWith('/venue/') ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  <span className="inline-block mr-2">👥</span> People Here
-                </a>
+              <Link href={currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues'} className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location.startsWith('/venue/') ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                <span className="inline-block mr-2">👥</span> People Here
               </Link>
               
-              <Link href="/profile">
-                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/profile' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  <span className="inline-block mr-2">👤</span> Profile
-                </a>
+              <Link href="/profile" className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/profile' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                <span className="inline-block mr-2">👤</span> Profile
               </Link>
               
-              <Link href="/admin">
-                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/admin' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  <span className="inline-block mr-2">⚙️</span> Admin
-                </a>
+              <Link href="/admin" className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/admin' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                <span className="inline-block mr-2">⚙️</span> Admin
               </Link>
               
-              <Link href="/matches">
-                <a className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/matches' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-                  <Heart className="inline-block mr-2 h-4 w-4" /> Matches
-                </a>
+              <Link href="/matches" className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-colors duration-150 whitespace-nowrap ${location === '/matches' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+                <Heart className="inline-block mr-2 h-4 w-4" /> Matches
               </Link>
             </div>
           </div>
@@ -121,4 +111,3 @@ export default function MainLayout({ children }: MainLayoutProps) {
   );
 }
 
-import { queryClient } from "@/lib/queryClient";
