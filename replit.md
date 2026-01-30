@@ -1,15 +1,26 @@
 # VenueVue - Social Presence Platform
 
 ## Overview
-VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins.
+VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
 
 ## Current Features (MVP)
 - **Authentication**: Login/registration with session-based auth
-- **Venue Browsing**: Search and explore venues with active user counts
-- **Manual Check-in**: Check into venues with status message and social tags
+- **Venue Browsing**: Search and explore venues with interior images and active user counts
+- **Manual Check-in**: Check into venues with status message and social tags (2-hour auto-expiry)
 - **Guest Feed**: See who's at a venue with real-time user list
 - **Reactions**: Wave, Like, or Say Hi to other users at your venue
 - **Profile Boost**: Move to the top of the user list for 5 minutes
+- **Dating Mode**: Mutual matching system with heart buttons and matches page
+- **In-venue Messaging**: Real-time venue chat and DMs for matched users
+- **Admin Tools**: Announcements, user moderation (ban), venue analytics (admin only)
+- **Leave Venue**: Manual checkout with expiry timer display
+
+## UI Design
+- Modern social UX inspired by Instagram/Tinder
+- Mobile-first with bottom navigation bar
+- Gradient headers and accent colors (pink/coral for dating, teal for social)
+- Smooth animations and transitions
+- Venue interior hero images on venue pages
 
 ## Tech Stack
 - **Frontend**: React, Tailwind CSS, shadcn/ui components
