@@ -7,18 +7,22 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **Authentication**: Login/registration with session-based auth (User or Venue accounts)
 - **User Registration**: Create personal account with profile customization
 - **Venue Registration**: Create venue account with name, description, type, address, interior photo
-- **Venue Browsing**: Search and explore venues with interior images and active user counts
+- **Venue Browsing**: Search and explore venues with filters (type, city, guest count) and trending badges
 - **Manual Check-in**: Check into venues with status message and social tags (2-hour auto-expiry)
-- **Guest Feed**: See who's at a venue with real-time user list (visible to everyone)
-- **User Profiles**: Profile picture, bio, interests, occupation, photo gallery
-- **Profile Viewing**: Click any user avatar to see their full profile
+- **QR Check-in**: Venues have unique QR codes and 6-character codes for quick check-in
+- **Guest Feed**: See who's at a venue with real-time user list (respects ghost mode)
+- **User Profiles**: Profile picture upload with crop tool, bio, interests, occupation, photo gallery
+- **Profile Viewing**: Click any user avatar to see their full profile (respects visibility settings)
 - **Reactions**: Wave, Like, or Say Hi to other users at your venue
 - **Profile Boost**: Move to the top of the user list for 5 minutes
 - **Dating Mode**: Mutual matching system with heart buttons and matches page
-- **In-venue Messaging**: Real-time venue chat and DMs for matched users
+- **In-venue Messaging**: Real-time venue chat and DMs with emoji picker, timestamps, unread badges
+- **Block/Report**: Block and report users from profiles and chat
 - **Events & RSVP**: Venue events with Going/Interested RSVP buttons
 - **Reservations**: Book tables/spots at venues with date, time, party size
-- **Admin Tools**: Announcements, user moderation (ban), venue analytics (admin only)
+- **Privacy Controls**: Profile visibility (public/private/hidden), ghost mode, delete account
+- **Safety Features**: Community guidelines popup, onboarding walkthrough
+- **Admin Tools**: Announcements, user moderation (ban), report queue, venue analytics
 - **Leave Venue**: Manual checkout with expiry timer display
 
 ## UI Design
