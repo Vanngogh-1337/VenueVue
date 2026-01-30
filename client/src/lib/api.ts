@@ -110,3 +110,32 @@ export async function getConversations() {
   if (!res.ok) throw new Error('Failed to fetch conversations');
   return res.json();
 }
+
+// Admin API
+export async function createAnnouncement(venueId: number | null, content: string) {
+  const res = await apiRequest('POST', '/api/admin/announcement', { venueId, content });
+  return res.json();
+}
+
+export async function getAnnouncements(venueId: number | string) {
+  const res = await fetch(`/api/announcements/${venueId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch announcements');
+  return res.json();
+}
+
+export async function getVenueStats(venueId: number) {
+  const res = await fetch(`/api/admin/venues/${venueId}/stats`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch venue stats');
+  return res.json();
+}
+
+export async function banUser(userId: number) {
+  const res = await apiRequest('POST', `/api/admin/users/${userId}/ban`, {});
+  return res.json();
+}
+
+export async function getAllCheckIns() {
+  const res = await fetch('/api/admin/checkins', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch check-ins');
+  return res.json();
+}

@@ -5,7 +5,8 @@ import {
   users, type User, type InsertUser,
   matches as matchesTable, type Match, type InsertMatch,
   type Message, type InsertMessage,
-  type DirectMessage, type InsertDirectMessage
+  type DirectMessage, type InsertDirectMessage,
+  type Announcement, type InsertAnnouncement
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -52,6 +53,13 @@ export interface IStorage {
   getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]>;
   getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]>;
   markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void>;
+  
+  // Admin operations
+  updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined>;
+  createAnnouncement(announcement: InsertAnnouncement): Promise<Announcement>;
+  getAnnouncementsByVenue(venueId: number): Promise<Announcement[]>;
+  getGlobalAnnouncements(): Promise<Announcement[]>;
+  getVenueStats(venueId: number): Promise<{ totalCheckIns: number; currentUsers: number; totalReactions: number }>;
 }
 
 export class MemStorage implements IStorage {
@@ -62,6 +70,7 @@ export class MemStorage implements IStorage {
   private matches: Map<number, Match>;
   private messages: Map<number, Message>;
   private directMessages: Map<number, DirectMessage>;
+  private announcements: Map<number, Announcement>;
   
   private userId: number;
   private venueId: number;
@@ -70,6 +79,7 @@ export class MemStorage implements IStorage {
   private matchId: number;
   private messageId: number;
   private directMessageId: number;
+  private announcementId: number;
   
   constructor() {
     this.users = new Map();
@@ -79,6 +89,7 @@ export class MemStorage implements IStorage {
     this.matches = new Map();
     this.messages = new Map();
     this.directMessages = new Map();
+    this.announcements = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -87,14 +98,17 @@ export class MemStorage implements IStorage {
     this.matchId = 1;
     this.messageId = 1;
     this.directMessageId = 1;
+    this.announcementId = 1;
     
     // Add sample venues
     this.initSampleVenues();
     
-    // Add test user accounts
+    // Add test user accounts - timmy is admin
     this.createUser({
       username: "timmy",
       password: "13qeadzc@#WESDXC"
+    }).then(user => {
+      this.updateUserAdmin(user.id, true);
     });
     
     this.createUser({
@@ -159,7 +173,8 @@ export class MemStorage implements IStorage {
       id,
       username: insertUser.username,
       password: insertUser.password,
-      datingMode: false
+      datingMode: false,
+      isAdmin: false
     };
     
     console.log('Creating new user:', { id, username: user.username });
@@ -510,6 +525,71 @@ export class MemStorage implements IStorage {
         this.directMessages.set(id, { ...dm, read: true });
       }
     });
+  }
+  
+  // Admin methods
+  async updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined> {
+    const user = this.users.get(userId);
+    
+    if (!user) {
+      return undefined;
+    }
+    
+    const updatedUser: User = {
+      ...user,
+      isAdmin
+    };
+    
+    this.users.set(userId, updatedUser);
+    return updatedUser;
+  }
+  
+  async createAnnouncement(insertAnnouncement: InsertAnnouncement): Promise<Announcement> {
+    const id = this.announcementId++;
+    const now = new Date();
+    
+    const announcement: Announcement = {
+      id,
+      venueId: insertAnnouncement.venueId ?? null,
+      userId: insertAnnouncement.userId,
+      content: insertAnnouncement.content,
+      createdAt: now
+    };
+    
+    this.announcements.set(id, announcement);
+    return announcement;
+  }
+  
+  async getAnnouncementsByVenue(venueId: number): Promise<Announcement[]> {
+    return Array.from(this.announcements.values())
+      .filter(a => a.venueId === venueId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getGlobalAnnouncements(): Promise<Announcement[]> {
+    return Array.from(this.announcements.values())
+      .filter(a => a.venueId === null)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getVenueStats(venueId: number): Promise<{ totalCheckIns: number; currentUsers: number; totalReactions: number }> {
+    const venue = this.venues.get(venueId);
+    const venueCheckIns = Array.from(this.checkIns.values()).filter(c => c.venueId === venueId);
+    const venueReactions = Array.from(this.reactions.values()).filter(r => r.venueId === venueId);
+    
+    return {
+      totalCheckIns: venueCheckIns.length,
+      currentUsers: venue?.activeUsers ?? 0,
+      totalReactions: venueReactions.length
+    };
   }
 }
 

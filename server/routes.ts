@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 
@@ -10,6 +10,7 @@ interface AuthRequest extends Request {
   user?: {
     id: number;
     username: string;
+    isAdmin: boolean;
   }
 }
 
@@ -60,7 +61,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add complete user object to request
       req.user = { 
         id: user.id, 
-        username: user.username 
+        username: user.username,
+        isAdmin: user.isAdmin ?? false
       };
       
       next();
@@ -68,6 +70,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Auth middleware error:', error);
       return res.status(500).json({ message: 'Internal server error' });
     }
+  };
+  
+  // Admin middleware - must be used after requireAuth
+  const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user || !req.user.isAdmin) {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    next();
   };
   
   // User creation route
@@ -692,6 +702,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching conversations:', error);
       res.status(500).json({ message: 'Failed to fetch conversations' });
+    }
+  });
+  
+  // Admin routes
+  app.post('/api/admin/announcement', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { venueId, content } = req.body;
+      
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ message: 'Announcement content is required' });
+      }
+      
+      const parseResult = insertAnnouncementSchema.safeParse({
+        venueId: venueId ?? null,
+        userId: req.user.id,
+        content: content.trim()
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid announcement data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const announcement = await storage.createAnnouncement(parseResult.data);
+      res.status(201).json(announcement);
+    } catch (error) {
+      console.error('Error creating announcement:', error);
+      res.status(500).json({ message: 'Failed to create announcement' });
+    }
+  });
+  
+  app.get('/api/announcements/:venueId', requireAuth, async (req, res) => {
+    try {
+      const venueIdParam = req.params.venueId;
+      
+      if (venueIdParam === 'global') {
+        const announcements = await storage.getGlobalAnnouncements();
+        return res.json(announcements);
+      }
+      
+      const venueId = parseInt(venueIdParam);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const announcements = await storage.getAnnouncementsByVenue(venueId);
+      res.json(announcements);
+    } catch (error) {
+      console.error('Error fetching announcements:', error);
+      res.status(500).json({ message: 'Failed to fetch announcements' });
+    }
+  });
+  
+  app.get('/api/admin/venues/:venueId/stats', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const stats = await storage.getVenueStats(venueId);
+      res.json(stats);
+    } catch (error) {
+      console.error('Error fetching venue stats:', error);
+      res.status(500).json({ message: 'Failed to fetch venue stats' });
+    }
+  });
+  
+  app.post('/api/admin/users/:userId/ban', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      // Find and delete the user's check-in
+      const sessionId = userId.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (checkIn) {
+        await storage.deleteCheckIn(checkIn.id);
+        return res.json({ success: true, message: 'User has been banned (check-in removed)' });
+      }
+      
+      return res.json({ success: true, message: 'User was not checked in' });
+    } catch (error) {
+      console.error('Error banning user:', error);
+      res.status(500).json({ message: 'Failed to ban user' });
+    }
+  });
+  
+  // Get all check-ins for admin
+  app.get('/api/admin/checkins', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const checkIns = await storage.getCheckIns();
+      res.json(checkIns);
+    } catch (error) {
+      console.error('Error fetching all check-ins:', error);
+      res.status(500).json({ message: 'Failed to fetch check-ins' });
     }
   });
   

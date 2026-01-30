@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   datingMode: boolean("dating_mode").default(false),
+  isAdmin: boolean("is_admin").default(false),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -129,3 +130,20 @@ export const insertDirectMessageSchema = createInsertSchema(directMessages).omit
 
 export type InsertDirectMessage = z.infer<typeof insertDirectMessageSchema>;
 export type DirectMessage = typeof directMessages.$inferSelect;
+
+// Announcements Table
+export const announcements = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id"), // null means global announcement
+  userId: integer("user_id").notNull(), // creator
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAnnouncementSchema = createInsertSchema(announcements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
+export type Announcement = typeof announcements.$inferSelect;
