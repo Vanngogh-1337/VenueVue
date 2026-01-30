@@ -1,9 +1,11 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
+import { upload } from "./uploads";
+import QRCode from "qrcode";
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -226,6 +228,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
   
+  app.delete('/api/user/account', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { password } = req.body;
+      
+      if (!password) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password is required to delete account' 
+        });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ 
+          success: false, 
+          message: 'User not found' 
+        });
+      }
+      
+      if (user.password !== password) {
+        return res.status(401).json({ 
+          success: false, 
+          message: 'Incorrect password' 
+        });
+      }
+      
+      const deleted = await storage.deleteUser(userId);
+      
+      if (!deleted) {
+        return res.status(500).json({ 
+          success: false, 
+          message: 'Failed to delete account' 
+        });
+      }
+      
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Session destroy error:', err);
+        }
+      });
+      
+      return res.json({ 
+        success: true, 
+        message: 'Account deleted successfully' 
+      });
+    } catch (error) {
+      console.error('Delete account error:', error);
+      return res.status(500).json({ 
+        success: false, 
+        message: 'Failed to delete account' 
+      });
+    }
+  });
+  
   // Current user endpoint - required for authentication checking
   app.get('/api/auth/user', async (req, res) => {
     try {
@@ -272,7 +330,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues', requireAuth, async (req, res) => {
     try {
       const venues = await storage.getVenues();
-      res.json(venues);
+      
+      // Calculate active user count from active check-ins for each venue
+      const venuesWithActiveCount = await Promise.all(
+        venues.map(async (venue) => {
+          const activeUserCount = await storage.getVenueActiveUserCount(venue.id);
+          return {
+            ...venue,
+            activeUserCount,
+            isTrending: activeUserCount >= 10
+          };
+        })
+      );
+      
+      res.json(venuesWithActiveCount);
     } catch (error) {
       console.error('Error fetching venues:', error);
       res.status(500).json({ message: 'Failed to fetch venues' });
@@ -359,10 +430,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.id);
       const checkIns = await storage.getCheckIns(venueId);
-      res.json(checkIns);
+      
+      // Filter out users with ghost mode enabled
+      const visibleCheckIns = await Promise.all(
+        checkIns.map(async (checkIn) => {
+          // Find user by sessionId (which is the userId)
+          const userId = parseInt(checkIn.sessionId);
+          const user = await storage.getUser(userId);
+          // Filter out users with ghost mode enabled
+          if (user?.ghostMode) {
+            return null;
+          }
+          return checkIn;
+        })
+      );
+      
+      res.json(visibleCheckIns.filter(c => c !== null));
     } catch (error) {
       console.error('Error fetching users at venue:', error);
       res.status(500).json({ message: 'Failed to fetch users at venue' });
+    }
+  });
+  
+  app.get('/api/venue/:id/qr', requireAuth, async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const venue = await storage.getVenue(venueId);
+      
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      if (venue.qrCode) {
+        return res.json({ qrCode: venue.qrCode, checkInCode: venue.checkInCode });
+      }
+      
+      const checkInUrl = `venueview://checkin/${venueId}/${venue.checkInCode}`;
+      const qrCodeDataUrl = await QRCode.toDataURL(checkInUrl, {
+        width: 400,
+        margin: 2,
+        color: { dark: '#000000', light: '#ffffff' }
+      });
+      
+      await storage.updateVenueQRCode(venueId, qrCodeDataUrl);
+      
+      res.json({ qrCode: qrCodeDataUrl, checkInCode: venue.checkInCode });
+    } catch (error) {
+      console.error('Error generating QR code:', error);
+      res.status(500).json({ message: 'Failed to generate QR code' });
+    }
+  });
+  
+  app.post('/api/checkin/code', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { code, status, tag } = req.body;
+      
+      if (!code || typeof code !== 'string') {
+        return res.status(400).json({ message: 'Check-in code is required' });
+      }
+      
+      const venue = await storage.getVenueByCheckInCode(code.toUpperCase());
+      
+      if (!venue) {
+        return res.status(404).json({ message: 'Invalid check-in code' });
+      }
+      
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(401).json({ message: 'User not found' });
+      }
+      
+      const sessionId = userId.toString();
+      
+      const existingCheckIn = await storage.getCheckInBySessionId(sessionId);
+      if (existingCheckIn) {
+        await storage.deleteCheckIn(existingCheckIn.id);
+      }
+      
+      const fullCheckInData = {
+        venueId: venue.id,
+        status: status || 'Available',
+        tag: tag || null,
+        displayName: user.username,
+        sessionId
+      } as InsertCheckIn;
+      
+      const checkIn = await storage.createCheckIn(fullCheckInData);
+      
+      res.status(201).json({ checkIn, venue });
+    } catch (error) {
+      console.error('Error checking in with code:', error);
+      res.status(500).json({ message: 'Failed to check in' });
     }
   });
   
@@ -445,9 +609,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/user/:id', requireAuth, async (req, res) => {
+  app.get('/api/user/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.id);
+      const requesterId = req.user?.id;
       
       if (isNaN(userId)) {
         return res.status(400).json({ message: 'Invalid user ID' });
@@ -460,10 +625,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const { password, ...safeUser } = user;
+      
+      // Check profile visibility (own profile is always visible)
+      if (userId !== requesterId) {
+        if (user.profileVisibility === 'hidden') {
+          return res.status(403).json({ message: 'This profile is hidden' });
+        }
+        
+        // For "private" visibility, only show if matched
+        if (user.profileVisibility === 'private' && requesterId) {
+          const match = await storage.getMatchByUsers(requesterId, userId);
+          if (!match || match.status !== 'matched') {
+            return res.status(403).json({ message: 'This profile is private' });
+          }
+        }
+      }
+      
       res.json(safeUser);
     } catch (error) {
       console.error('Error fetching user:', error);
       res.status(500).json({ message: 'Failed to fetch user' });
+    }
+  });
+  
+  app.get('/api/user/:id/checkin', requireAuth, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const sessionId = userId.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (!checkIn) {
+        return res.status(404).json({ message: 'User not checked in' });
+      }
+      
+      res.json(checkIn);
+    } catch (error) {
+      console.error('Error fetching user check-in:', error);
+      res.status(500).json({ message: 'Failed to fetch user check-in' });
     }
   });
   
@@ -724,6 +927,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'You can only message users you are matched with' });
       }
       
+      // Check if either user has blocked the other
+      const isBlockedByRecipient = await storage.isBlocked(toUserId, fromUserId);
+      const hasBlockedRecipient = await storage.isBlocked(fromUserId, toUserId);
+      
+      if (isBlockedByRecipient || hasBlockedRecipient) {
+        return res.status(403).json({ message: 'Unable to send message to this user' });
+      }
+      
       const parseResult = insertDirectMessageSchema.safeParse({
         fromUserId,
         toUserId,
@@ -760,6 +971,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'You can only view messages with matched users' });
       }
       
+      // Check if either user has blocked the other
+      const isBlockedByOther = await storage.isBlocked(otherUserId, currentUserId);
+      const hasBlockedOther = await storage.isBlocked(currentUserId, otherUserId);
+      
+      if (isBlockedByOther || hasBlockedOther) {
+        return res.status(403).json({ message: 'Unable to view messages with this user' });
+      }
+      
       await storage.markMessagesAsRead(otherUserId, currentUserId);
       
       const messages = await storage.getDirectMessages(currentUserId, otherUserId);
@@ -782,6 +1001,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching conversations:', error);
       res.status(500).json({ message: 'Failed to fetch conversations' });
+    }
+  });
+  
+  app.get('/api/dm/unread-count', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const count = await storage.getUnreadMessageCount(req.user.id);
+      res.json({ count });
+    } catch (error) {
+      console.error('Error fetching unread count:', error);
+      res.status(500).json({ message: 'Failed to fetch unread count' });
+    }
+  });
+  
+  app.put('/api/dm/:userId/read', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const fromUserId = parseInt(req.params.userId);
+      
+      if (isNaN(fromUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      await storage.markMessagesAsRead(fromUserId, req.user.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error marking messages as read:', error);
+      res.status(500).json({ message: 'Failed to mark messages as read' });
     }
   });
   
@@ -1117,6 +1370,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching venue reservations:', error);
       res.status(500).json({ message: 'Failed to fetch reservations' });
+    }
+  });
+  
+  // Block user routes
+  app.post('/api/user/:id/block', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const blockedUserId = parseInt(req.params.id);
+      
+      if (isNaN(blockedUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      if (req.user.id === blockedUserId) {
+        return res.status(400).json({ message: 'Cannot block yourself' });
+      }
+      
+      const targetUser = await storage.getUser(blockedUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const alreadyBlocked = await storage.isBlocked(req.user.id, blockedUserId);
+      if (alreadyBlocked) {
+        return res.status(400).json({ message: 'User is already blocked' });
+      }
+      
+      const blockedUser = await storage.blockUser(req.user.id, blockedUserId);
+      res.status(201).json({ success: true, blockedUser });
+    } catch (error) {
+      console.error('Error blocking user:', error);
+      res.status(500).json({ message: 'Failed to block user' });
+    }
+  });
+  
+  app.delete('/api/user/:id/block', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const blockedUserId = parseInt(req.params.id);
+      
+      if (isNaN(blockedUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const unblocked = await storage.unblockUser(req.user.id, blockedUserId);
+      
+      if (!unblocked) {
+        return res.status(404).json({ message: 'Block relationship not found' });
+      }
+      
+      res.json({ success: true, message: 'User unblocked successfully' });
+    } catch (error) {
+      console.error('Error unblocking user:', error);
+      res.status(500).json({ message: 'Failed to unblock user' });
+    }
+  });
+  
+  app.get('/api/user/blocked', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const blockedUsers = await storage.getBlockedUsers(req.user.id);
+      res.json(blockedUsers);
+    } catch (error) {
+      console.error('Error fetching blocked users:', error);
+      res.status(500).json({ message: 'Failed to fetch blocked users' });
+    }
+  });
+  
+  // Report user routes
+  app.post('/api/user/:id/report', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const reportedUserId = parseInt(req.params.id);
+      
+      if (isNaN(reportedUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      if (req.user.id === reportedUserId) {
+        return res.status(400).json({ message: 'Cannot report yourself' });
+      }
+      
+      const targetUser = await storage.getUser(reportedUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const parseResult = insertReportSchema.safeParse({
+        reporterId: req.user.id,
+        reportedUserId,
+        reason: req.body.reason
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid report data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const report = await storage.createReport(parseResult.data);
+      res.status(201).json({ success: true, report });
+    } catch (error) {
+      console.error('Error creating report:', error);
+      res.status(500).json({ message: 'Failed to create report' });
+    }
+  });
+  
+  // Admin report routes
+  app.get('/api/admin/reports', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reports = await storage.getReports();
+      res.json(reports);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+      res.status(500).json({ message: 'Failed to fetch reports' });
+    }
+  });
+  
+  app.put('/api/admin/reports/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reportId = parseInt(req.params.id);
+      
+      if (isNaN(reportId)) {
+        return res.status(400).json({ message: 'Invalid report ID' });
+      }
+      
+      const { status } = req.body;
+      
+      if (!status || !['pending', 'reviewed', 'resolved', 'dismissed'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid status' });
+      }
+      
+      const updatedReport = await storage.updateReportStatus(reportId, status);
+      
+      if (!updatedReport) {
+        return res.status(404).json({ message: 'Report not found' });
+      }
+      
+      res.json({ success: true, report: updatedReport });
+    } catch (error) {
+      console.error('Error updating report status:', error);
+      res.status(500).json({ message: 'Failed to update report status' });
+    }
+  });
+  
+  // Privacy settings route
+  app.put('/api/user/privacy', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const parseResult = updateUserPrivacySchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid privacy data', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const updatedUser = await storage.updateUserPrivacy(req.user.id, parseResult.data);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error updating privacy settings:', error);
+      res.status(500).json({ message: 'Failed to update privacy settings' });
+    }
+  });
+  
+  // Image upload route
+  app.post('/api/upload/image', requireAuth, upload.single('image'), (req: AuthRequest, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: 'No image file provided' });
+      }
+      
+      const imageUrl = `/uploads/${req.file.filename}`;
+      res.json({ success: true, url: imageUrl });
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      res.status(500).json({ success: false, message: 'Failed to upload image' });
     }
   });
   

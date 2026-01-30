@@ -1,23 +1,64 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getCurrentUser, getVenue, toggleDatingMode } from "@/lib/api";
+import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, Heart, Briefcase, Building, User, Camera } from "lucide-react";
+import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { User as UserType } from "@shared/schema";
+
+function formatCountdown(expiryTime: Date): string {
+  const now = new Date();
+  const diff = expiryTime.getTime() - now.getTime();
+  
+  if (diff <= 0) return "Expired";
+  
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  
+  if (hours > 0) {
+    return `${hours}h ${minutes}m left`;
+  }
+  return `${minutes}m left`;
+}
+
+function formatTimeAgo(date: Date): string {
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const minutes = Math.floor(diff / (1000 * 60));
+  
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ago`;
+}
 
 export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
-  const { user } = useAuth();
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { user, logout } = useAuth();
   const { toast } = useToast();
   
   const { data: currentCheckIn, isLoading: checkInLoading } = useQuery({
@@ -93,6 +134,46 @@ export default function Profile() {
     queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
   };
 
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      toast({
+        title: "Error",
+        description: "Please enter your password",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const result = await deleteAccount(deletePassword);
+      if (result.success) {
+        toast({
+          title: "Account Deleted",
+          description: "Your account has been permanently deleted",
+        });
+        logout();
+        setLocation('/');
+      } else {
+        toast({
+          title: "Error",
+          description: result.message || "Failed to delete account",
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete account",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteDialog(false);
+      setDeletePassword("");
+    }
+  };
+
   if (userLoading) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
@@ -105,9 +186,61 @@ export default function Profile() {
     );
   }
 
+  const [countdown, setCountdown] = useState<string>("");
+  
+  useEffect(() => {
+    if (!currentCheckIn?.createdAt) return;
+    
+    const checkInTime = new Date(currentCheckIn.createdAt);
+    const expiryTime = new Date(checkInTime.getTime() + 2 * 60 * 60 * 1000);
+    
+    const updateCountdown = () => {
+      setCountdown(formatCountdown(expiryTime));
+    };
+    
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 60000);
+    
+    return () => clearInterval(interval);
+  }, [currentCheckIn?.createdAt]);
+
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
       <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Your Profile</h2>
+
+      {currentCheckIn && currentVenue && (
+        <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-lg">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                <MapPin className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-medium opacity-90">Currently at</p>
+                <h3 className="text-lg font-bold">{currentVenue.name}</h3>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/20"
+              onClick={() => setLocation(`/venue/${currentVenue.id}`)}
+            >
+              <ExternalLink className="h-4 w-4 mr-1" />
+              View
+            </Button>
+          </div>
+          <div className="mt-3 flex items-center gap-4 text-sm opacity-90">
+            <span className="flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" />
+              Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}
+            </span>
+            <span className="flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded-full">
+              ⏳ {countdown}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-6">
         {/* Profile Header */}
@@ -302,6 +435,25 @@ export default function Profile() {
             )}
           </div>
         </div>
+
+        {/* Danger Zone */}
+        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+          <h4 className="font-medium text-red-600 dark:text-red-400 mb-3 flex items-center">
+            <AlertTriangle className="h-4 w-4 mr-2" />
+            Danger Zone
+          </h4>
+          <Button 
+            onClick={() => setShowDeleteDialog(true)} 
+            variant="destructive"
+            className="w-full bg-red-600 hover:bg-red-700 text-white"
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            Delete Account
+          </Button>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+            This action cannot be undone. All your data will be permanently removed.
+          </p>
+        </div>
       </div>
 
       {/* Edit Profile Modal */}
@@ -312,6 +464,51 @@ export default function Profile() {
         currentCheckIn={currentCheckIn}
         onSuccess={handleEditSuccess}
       />
+
+      {/* Delete Account Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              Delete Account
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p>
+                Are you sure you want to delete your account? This action is permanent and cannot be undone.
+              </p>
+              <p>
+                All your check-ins, matches, messages, and profile data will be permanently deleted.
+              </p>
+              <div className="pt-2">
+                <Label htmlFor="delete-password" className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Enter your password to confirm
+                </Label>
+                <Input
+                  id="delete-password"
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Your password"
+                  className="mt-2"
+                />
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeletePassword("")}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteAccount}
+              disabled={isDeleting || !deletePassword}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isDeleting ? "Deleting..." : "Delete My Account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

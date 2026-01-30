@@ -10,6 +10,7 @@ import { checkIn, updateUserProfile } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import type { CheckIn, User } from "@shared/schema";
 import { X, Plus } from "lucide-react";
+import ImageUpload from "./image-upload";
 
 interface ProfileEditModalProps {
   show: boolean;
@@ -161,24 +162,12 @@ export default function ProfileEditModal({
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Profile Picture */}
           <div>
-            <Label htmlFor="profilePictureUrl">Profile Picture URL</Label>
-            <Input
-              id="profilePictureUrl"
-              value={profileData.profilePictureUrl}
-              onChange={(e) => setProfileData(prev => ({ ...prev, profilePictureUrl: e.target.value }))}
-              placeholder="https://example.com/your-photo.jpg"
-              className="w-full mt-1"
+            <Label>Profile Picture</Label>
+            <ImageUpload
+              currentImage={profileData.profilePictureUrl}
+              onImageUploaded={(url) => setProfileData(prev => ({ ...prev, profilePictureUrl: url }))}
+              className="mt-2"
             />
-            {profileData.profilePictureUrl && (
-              <div className="mt-2 flex justify-center">
-                <img
-                  src={profileData.profilePictureUrl}
-                  alt="Preview"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-gray-200"
-                  onError={(e) => (e.currentTarget.style.display = 'none')}
-                />
-              </div>
-            )}
           </div>
 
           {/* Basic Info */}

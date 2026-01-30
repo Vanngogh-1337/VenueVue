@@ -1,26 +1,35 @@
 import { useEffect, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs } from "@/lib/api";
+import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
 import UserProfileModal from "@/components/user-profile-modal";
 import ReservationModal from "@/components/reservation-modal";
+import QRCodeModal from "@/components/qr-code-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { boostProfile } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Event, Rsvp } from "@shared/schema";
 
 export default function CheckIn() {
   const { toast } = useToast();
+  const { user: authUser } = useAuth();
   const [match, params] = useRoute('/venue/:id');
   const [_, setLocation] = useLocation();
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [showReservationModal, setShowReservationModal] = useState(false);
+  const [showQRCodeModal, setShowQRCodeModal] = useState(false);
+  const [showCodeEntryModal, setShowCodeEntryModal] = useState(false);
+  const [checkInCodeInput, setCheckInCodeInput] = useState("");
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<string>("");
   const [isLeavingVenue, setIsLeavingVenue] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
@@ -71,6 +80,51 @@ export default function CheckIn() {
     queryKey: ['/api/user/rsvps'],
     queryFn: getUserRSVPs,
   });
+
+  const { data: qrCodeData, refetch: refetchQRCode } = useQuery({
+    queryKey: ['/api/venue', venueId, 'qr'],
+    queryFn: () => getVenueQRCode(venueId),
+    enabled: false,
+  });
+
+  const handleShowQRCode = async () => {
+    await refetchQRCode();
+    setShowQRCodeModal(true);
+  };
+
+  const handleCodeCheckIn = async () => {
+    if (!checkInCodeInput.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a check-in code",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmittingCode(true);
+    try {
+      const result = await checkInWithCode(checkInCodeInput.trim());
+      if (result.checkIn && result.venue) {
+        setShowCodeEntryModal(false);
+        setCheckInCodeInput("");
+        setLocation(`/venue/${result.venue.id}`);
+        queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
+        toast({
+          title: "Checked In!",
+          description: `You're now checked in to ${result.venue.name}`,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Invalid check-in code. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingCode(false);
+    }
+  };
 
   const rsvpMutation = useMutation({
     mutationFn: ({ eventId, status }: { eventId: number; status: 'going' | 'interested' | 'not_going' }) => 
@@ -307,15 +361,46 @@ export default function CheckIn() {
                 </div>
               </div>
             ) : (
-              <Button 
-                onClick={handleCheckInClick}
-                className="bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium py-3 px-6 rounded-full shadow-md transition-transform hover:scale-105"
-              >
-                <span className="mr-2">📍</span> Check In Here
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button 
+                  onClick={handleCheckInClick}
+                  className="bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium py-3 px-6 rounded-full shadow-md transition-transform hover:scale-105"
+                >
+                  <span className="mr-2">📍</span> Check In Here
+                </Button>
+                <Button
+                  onClick={() => setShowCodeEntryModal(true)}
+                  variant="outline"
+                  className="rounded-full py-3 px-4 border-primary/30 text-primary hover:bg-primary/5"
+                >
+                  <KeyRound className="h-4 w-4 mr-1" />
+                  Enter Code
+                </Button>
+              </div>
             )}
           </div>
         </div>
+        {authUser?.userType === 'venue' && (
+          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-5 w-5 text-primary" />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Venue QR Check-in</span>
+              </div>
+              <Button
+                onClick={handleShowQRCode}
+                variant="outline"
+                className="rounded-full border-primary text-primary hover:bg-primary/10"
+              >
+                <QrCode className="h-4 w-4 mr-2" />
+                Show QR Code
+              </Button>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              Share this QR code with guests for quick check-in
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
@@ -539,6 +624,48 @@ export default function CheckIn() {
         venueId={venueId}
         venueName={venue?.name || ""}
       />
+
+      {/* QR Code Modal */}
+      {qrCodeData && (
+        <QRCodeModal
+          isOpen={showQRCodeModal}
+          onClose={() => setShowQRCodeModal(false)}
+          qrCode={qrCodeData.qrCode}
+          checkInCode={qrCodeData.checkInCode}
+          venueName={venue?.name || ""}
+        />
+      )}
+
+      {/* Code Entry Modal */}
+      <Dialog open={showCodeEntryModal} onOpenChange={setShowCodeEntryModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Quick Check-in with Code
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Enter the 6-character venue code to check in instantly
+            </p>
+            <Input
+              value={checkInCodeInput}
+              onChange={(e) => setCheckInCodeInput(e.target.value.toUpperCase())}
+              placeholder="Enter code (e.g., ABC123)"
+              maxLength={6}
+              className="text-center text-2xl font-mono tracking-widest uppercase"
+            />
+            <Button
+              onClick={handleCodeCheckIn}
+              disabled={isSubmittingCode || checkInCodeInput.length < 6}
+              className="w-full bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90"
+            >
+              {isSubmittingCode ? 'Checking in...' : 'Check In'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

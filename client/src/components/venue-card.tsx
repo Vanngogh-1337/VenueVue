@@ -1,13 +1,16 @@
-import { Users } from "lucide-react";
+import { Users, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { Venue } from "@shared/schema";
 
+type VenueWithActiveCount = Venue & { activeUserCount?: number };
+
 interface VenueCardProps {
-  venue: Venue;
+  venue: VenueWithActiveCount;
+  showActiveCount?: boolean;
 }
 
-export default function VenueCard({ venue }: VenueCardProps) {
+export default function VenueCard({ venue, showActiveCount = false }: VenueCardProps) {
   const [_, setLocation] = useLocation();
 
   const viewVenueUsers = () => {
@@ -17,6 +20,10 @@ export default function VenueCard({ venue }: VenueCardProps) {
   const checkIntoVenue = () => {
     setLocation(`/venue/${venue.id}`);
   };
+
+  const displayUserCount = showActiveCount && venue.activeUserCount !== undefined 
+    ? venue.activeUserCount 
+    : venue.activeUsers;
 
   return (
     <div className="venue-card flex flex-col h-full">
@@ -30,11 +37,17 @@ export default function VenueCard({ venue }: VenueCardProps) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         
         {/* Active users badge - prominent */}
-        <div className="absolute top-4 right-4">
+        <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
           <div className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
             <Users className="h-4 w-4 mr-1" />
-            <span>{venue.activeUsers}</span>
+            <span>{displayUserCount}</span>
           </div>
+          {venue.checkInCode && (
+            <div className="bg-white/90 backdrop-blur-sm text-gray-700 text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md">
+              <QrCode className="h-3 w-3 mr-1 text-primary" />
+              QR Check-in
+            </div>
+          )}
         </div>
         
         {/* Venue name overlay */}

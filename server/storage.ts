@@ -2,14 +2,16 @@ import {
   venues as venuesTable, type Venue, type InsertVenue,
   checkIns as checkInsTable, type CheckIn, type InsertCheckIn,
   reactions as reactionsTable, type Reaction, type InsertReaction,
-  users, type User, type InsertUser, type UpdateUserProfile,
+  users, type User, type InsertUser, type UpdateUserProfile, type UpdateUserPrivacy,
   matches as matchesTable, type Match, type InsertMatch,
   type Message, type InsertMessage,
   type DirectMessage, type InsertDirectMessage,
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
   type Reservation, type InsertReservation,
-  type Rsvp, type InsertRsvp
+  type Rsvp, type InsertRsvp,
+  type BlockedUser, type InsertBlockedUser,
+  type Report, type InsertReport
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -18,16 +20,21 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  deleteUser(id: number): Promise<boolean>;
   updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined>;
   updateUserProfile(userId: number, profile: UpdateUserProfile): Promise<User | undefined>;
   
   // Venue operations
   getVenues(): Promise<Venue[]>;
   getVenue(id: number): Promise<Venue | undefined>;
+  getVenueByCheckInCode(code: string): Promise<Venue | undefined>;
   createVenue(venue: InsertVenue): Promise<Venue>;
   updateVenue(id: number, venue: Partial<InsertVenue>): Promise<Venue | undefined>;
+  updateVenueQRCode(id: number, qrCode: string): Promise<Venue | undefined>;
   deleteVenue(id: number): Promise<boolean>;
   updateVenueActiveUsers(id: number, delta: number): Promise<Venue | undefined>;
+  getVenueActiveUserCount(id: number): Promise<number>;
+  updateVenueTrendingStatus(id: number): Promise<Venue | undefined>;
   
   // Check-in operations
   getCheckIns(venueId?: number): Promise<CheckIn[]>;
@@ -57,6 +64,7 @@ export interface IStorage {
   getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]>;
   getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]>;
   markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void>;
+  getUnreadMessageCount(userId: number): Promise<number>;
   
   // Admin operations
   updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined>;
@@ -82,6 +90,20 @@ export interface IStorage {
   getEventRSVPs(eventId: number): Promise<Rsvp[]>;
   getUserRSVPs(userId: number): Promise<Rsvp[]>;
   getRSVPByUserAndEvent(userId: number, eventId: number): Promise<Rsvp | undefined>;
+  
+  // Block operations
+  blockUser(blockerId: number, blockedUserId: number): Promise<BlockedUser>;
+  unblockUser(blockerId: number, blockedUserId: number): Promise<boolean>;
+  getBlockedUsers(userId: number): Promise<BlockedUser[]>;
+  isBlocked(blockerId: number, blockedUserId: number): Promise<boolean>;
+  
+  // Report operations
+  createReport(report: InsertReport): Promise<Report>;
+  getReports(): Promise<Report[]>;
+  updateReportStatus(id: number, status: string): Promise<Report | undefined>;
+  
+  // Privacy operations
+  updateUserPrivacy(userId: number, privacy: UpdateUserPrivacy): Promise<User | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -96,6 +118,8 @@ export class MemStorage implements IStorage {
   private events: Map<number, Event>;
   private reservations: Map<number, Reservation>;
   private rsvps: Map<number, Rsvp>;
+  private blockedUsers: Map<number, BlockedUser>;
+  private reports: Map<number, Report>;
   
   private userId: number;
   private venueId: number;
@@ -108,6 +132,8 @@ export class MemStorage implements IStorage {
   private eventId: number;
   private reservationId: number;
   private rsvpId: number;
+  private blockedUserId: number;
+  private reportId: number;
   
   constructor() {
     this.users = new Map();
@@ -121,6 +147,8 @@ export class MemStorage implements IStorage {
     this.events = new Map();
     this.reservations = new Map();
     this.rsvps = new Map();
+    this.blockedUsers = new Map();
+    this.reports = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -133,6 +161,8 @@ export class MemStorage implements IStorage {
     this.eventId = 1;
     this.reservationId = 1;
     this.rsvpId = 1;
+    this.blockedUserId = 1;
+    this.reportId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -158,24 +188,32 @@ export class MemStorage implements IStorage {
         location: "Downtown, 123 Main St",
         description: "A trendy lounge with live music and craft cocktails.",
         imageUrl: "https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+        venueType: "lounge",
+        city: "New York",
       },
       {
         name: "Bytes Cafe",
         location: "Tech District, 45 Innovation Ave",
         description: "Coffee shop with high-speed Wi-Fi and plenty of outlets for the digital nomad.",
         imageUrl: "https://images.unsplash.com/photo-1521017432531-fbd92d768814?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+        venueType: "cafe",
+        city: "San Francisco",
       },
       {
         name: "Skyline Rooftop Bar",
         location: "Midtown, 78 Tower View",
         description: "Rooftop bar with panoramic city views and signature cocktails.",
         imageUrl: "https://images.unsplash.com/photo-1537047902294-62a40c20a6ae?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+        venueType: "bar",
+        city: "New York",
       },
       {
         name: "The Social Club",
         location: "Arts District, 92 Creative Blvd",
         description: "Networking hotspot with weekly events and mixers.",
         imageUrl: "https://images.unsplash.com/photo-1543007630-9710e4a00a20?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+        venueType: "club",
+        city: "Los Angeles",
       }
     ];
     
@@ -197,6 +235,33 @@ export class MemStorage implements IStorage {
     
     console.log('Found user:', foundUser);
     return foundUser;
+  }
+  
+  async deleteUser(id: number): Promise<boolean> {
+    const user = this.users.get(id);
+    if (!user) return false;
+    
+    this.users.delete(id);
+    
+    for (const [checkInId, checkIn] of this.checkIns.entries()) {
+      if (checkIn.userId === id) {
+        this.checkIns.delete(checkInId);
+      }
+    }
+    
+    for (const [matchId, match] of this.matches.entries()) {
+      if (match.userId1 === id || match.userId2 === id) {
+        this.matches.delete(matchId);
+      }
+    }
+    
+    for (const [dmId, dm] of this.directMessages.entries()) {
+      if (dm.fromUserId === id || dm.toUserId === id) {
+        this.directMessages.delete(dmId);
+      }
+    }
+    
+    return true;
   }
   
   async createUser(insertUser: InsertUser & { 
@@ -227,6 +292,8 @@ export class MemStorage implements IStorage {
       age: null,
       city: null,
       photoGallery: null,
+      profileVisibility: 'public',
+      ghostMode: false,
       venueName: insertUser.venueName || null,
       venueDescription: insertUser.venueDescription || null,
       venueType: insertUser.venueType || null,
@@ -289,16 +356,56 @@ export class MemStorage implements IStorage {
     return this.venues.get(id);
   }
   
+  async getVenueByCheckInCode(code: string): Promise<Venue | undefined> {
+    return Array.from(this.venues.values()).find(
+      (venue) => venue.checkInCode === code
+    );
+  }
+  
+  private generateCheckInCode(): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+  
+  private async generateUniqueCheckInCode(): Promise<string> {
+    let code = this.generateCheckInCode();
+    let attempts = 0;
+    while (await this.getVenueByCheckInCode(code) && attempts < 10) {
+      code = this.generateCheckInCode();
+      attempts++;
+    }
+    return code;
+  }
+  
   async createVenue(insertVenue: InsertVenue): Promise<Venue> {
     const id = this.venueId++;
+    const checkInCode = await this.generateUniqueCheckInCode();
     const venue: Venue = { 
       ...insertVenue, 
       id, 
-      activeUsers: 0 
+      activeUsers: 0,
+      isTrending: false,
+      venueType: insertVenue.venueType || null,
+      city: insertVenue.city || null,
+      qrCode: null,
+      checkInCode,
     };
     
     this.venues.set(id, venue);
     return venue;
+  }
+  
+  async updateVenueQRCode(id: number, qrCode: string): Promise<Venue | undefined> {
+    const venue = this.venues.get(id);
+    if (!venue) return undefined;
+    
+    const updatedVenue: Venue = { ...venue, qrCode };
+    this.venues.set(id, updatedVenue);
+    return updatedVenue;
   }
   
   async updateVenue(id: number, venueUpdate: Partial<InsertVenue>): Promise<Venue | undefined> {
@@ -333,6 +440,36 @@ export class MemStorage implements IStorage {
     const updatedVenue: Venue = {
       ...venue,
       activeUsers: Math.max(0, currentActiveUsers + delta)
+    };
+    
+    this.venues.set(id, updatedVenue);
+    
+    // Update trending status when active users change
+    await this.updateVenueTrendingStatus(id);
+    
+    return updatedVenue;
+  }
+  
+  async getVenueActiveUserCount(id: number): Promise<number> {
+    const checkIns = Array.from(this.checkIns.values()).filter(
+      (checkIn) => checkIn.venueId === id && !this.isCheckInExpired(checkIn)
+    );
+    return checkIns.length;
+  }
+  
+  async updateVenueTrendingStatus(id: number): Promise<Venue | undefined> {
+    const venue = this.venues.get(id);
+    
+    if (!venue) {
+      return undefined;
+    }
+    
+    const activeCount = await this.getVenueActiveUserCount(id);
+    const isTrending = activeCount >= 10;
+    
+    const updatedVenue: Venue = {
+      ...venue,
+      isTrending
     };
     
     this.venues.set(id, updatedVenue);
@@ -642,6 +779,12 @@ export class MemStorage implements IStorage {
     });
   }
   
+  async getUnreadMessageCount(userId: number): Promise<number> {
+    return Array.from(this.directMessages.values())
+      .filter(dm => dm.toUserId === userId && !dm.read)
+      .length;
+  }
+  
   // Admin methods
   async updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined> {
     const user = this.users.get(userId);
@@ -843,6 +986,110 @@ export class MemStorage implements IStorage {
   async getRSVPByUserAndEvent(userId: number, eventId: number): Promise<Rsvp | undefined> {
     return Array.from(this.rsvps.values())
       .find(r => r.userId === userId && r.eventId === eventId);
+  }
+  
+  // Block methods
+  async blockUser(blockerId: number, blockedUserId: number): Promise<BlockedUser> {
+    const id = this.blockedUserId++;
+    const now = new Date();
+    
+    const blockedUser: BlockedUser = {
+      id,
+      blockerId,
+      blockedUserId,
+      createdAt: now
+    };
+    
+    this.blockedUsers.set(id, blockedUser);
+    return blockedUser;
+  }
+  
+  async unblockUser(blockerId: number, blockedUserId: number): Promise<boolean> {
+    const entry = Array.from(this.blockedUsers.values()).find(
+      b => b.blockerId === blockerId && b.blockedUserId === blockedUserId
+    );
+    
+    if (entry) {
+      return this.blockedUsers.delete(entry.id);
+    }
+    return false;
+  }
+  
+  async getBlockedUsers(userId: number): Promise<BlockedUser[]> {
+    return Array.from(this.blockedUsers.values())
+      .filter(b => b.blockerId === userId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async isBlocked(blockerId: number, blockedUserId: number): Promise<boolean> {
+    return Array.from(this.blockedUsers.values()).some(
+      b => b.blockerId === blockerId && b.blockedUserId === blockedUserId
+    );
+  }
+  
+  // Report methods
+  async createReport(insertReport: InsertReport): Promise<Report> {
+    const id = this.reportId++;
+    const now = new Date();
+    
+    const report: Report = {
+      id,
+      reporterId: insertReport.reporterId,
+      reportedUserId: insertReport.reportedUserId,
+      reason: insertReport.reason,
+      status: 'pending',
+      createdAt: now
+    };
+    
+    this.reports.set(id, report);
+    return report;
+  }
+  
+  async getReports(): Promise<Report[]> {
+    return Array.from(this.reports.values())
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async updateReportStatus(id: number, status: string): Promise<Report | undefined> {
+    const report = this.reports.get(id);
+    
+    if (!report) {
+      return undefined;
+    }
+    
+    const updatedReport: Report = {
+      ...report,
+      status
+    };
+    
+    this.reports.set(id, updatedReport);
+    return updatedReport;
+  }
+  
+  // Privacy methods
+  async updateUserPrivacy(userId: number, privacy: UpdateUserPrivacy): Promise<User | undefined> {
+    const user = this.users.get(userId);
+    
+    if (!user) {
+      return undefined;
+    }
+    
+    const updatedUser: User = {
+      ...user,
+      profileVisibility: privacy.profileVisibility ?? user.profileVisibility,
+      ghostMode: privacy.ghostMode ?? user.ghostMode,
+    };
+    
+    this.users.set(userId, updatedUser);
+    return updatedUser;
   }
 }
 

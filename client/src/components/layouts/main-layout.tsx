@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentUser, checkOut } from "@/lib/api";
-import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon } from "lucide-react";
+import { getCurrentUser, checkOut, getUnreadMessageCount } from "@/lib/api";
+import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -22,6 +22,15 @@ export default function MainLayout({ children }: MainLayoutProps) {
     queryFn: () => getCurrentUser(),
     enabled: isAuthenticated
   });
+
+  const { data: unreadData } = useQuery({
+    queryKey: ['/api/dm/unread-count'],
+    queryFn: () => getUnreadMessageCount(),
+    enabled: isAuthenticated && user?.datingMode,
+    refetchInterval: 10000,
+  });
+
+  const unreadCount = unreadData?.count || 0;
 
   const handleLogout = async () => {
     try {
@@ -50,6 +59,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     { id: 'people', href: currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues', icon: Users, label: 'People', matchPrefix: '/venue/' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
+    ...(user?.datingMode ? [{ id: 'messages', href: '/matches', icon: MessageCircle, label: 'Messages', badge: unreadCount }] : []),
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
     ...(user?.isAdmin ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
@@ -57,6 +67,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const mobileNavItems = [
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
+    ...(user?.datingMode ? [{ id: 'messages', href: '/matches', icon: MessageCircle, label: 'Messages', badge: unreadCount }] : []),
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
   ];
 
@@ -138,18 +149,26 @@ export default function MainLayout({ children }: MainLayoutProps) {
               {desktopNavItems.map((item) => {
                 const isActive = isActiveRoute(item);
                 const Icon = item.icon;
+                const badge = 'badge' in item ? (item.badge as number) : 0;
                 return (
                   <Link 
                     key={item.id}
                     href={item.href} 
-                    className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-all duration-200 ${
+                    className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-all duration-200 relative ${
                       isActive 
                         ? 'border-primary text-primary bg-primary/5 dark:bg-primary/10' 
                         : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
                     }`}
                   >
-                    <Icon className="inline-block mr-2 h-4 w-4" />
-                    {item.label}
+                    <span className="relative inline-flex items-center">
+                      <Icon className="inline-block mr-2 h-4 w-4" />
+                      {item.label}
+                      {badge > 0 && (
+                        <span className="absolute -top-2 -right-4 bg-red-500 text-white text-xs rounded-full h-5 min-w-5 flex items-center justify-center px-1">
+                          {badge > 99 ? '99+' : badge}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                 );
               })}
@@ -170,13 +189,21 @@ export default function MainLayout({ children }: MainLayoutProps) {
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
+              const badge = 'badge' in item ? (item.badge as number) : 0;
               return (
                 <Link 
                   key={item.id}
                   href={item.href}
-                  className={`bottom-nav-item ${isActive ? 'active' : ''}`}
+                  className={`bottom-nav-item ${isActive ? 'active' : ''} relative`}
                 >
-                  <Icon className={`h-6 w-6 transition-transform ${isActive ? 'scale-110' : ''}`} />
+                  <div className="relative">
+                    <Icon className={`h-6 w-6 transition-transform ${isActive ? 'scale-110' : ''}`} />
+                    {badge > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 min-w-4 flex items-center justify-center px-0.5 text-[10px]">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs mt-1 font-medium">{item.label}</span>
                 </Link>
               );

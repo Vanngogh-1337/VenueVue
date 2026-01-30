@@ -20,6 +20,9 @@ export const users = pgTable("users", {
   age: integer("age"),
   city: text("city"),
   photoGallery: text("photo_gallery").array(),
+  // Privacy settings
+  profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
+  ghostMode: boolean("ghost_mode").default(false),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -71,11 +74,19 @@ export const venues = pgTable("venues", {
   description: text("description").notNull(),
   imageUrl: text("image_url").notNull(),
   activeUsers: integer("active_users").default(0),
+  isTrending: boolean("is_trending").default(false),
+  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'restaurant', 'lounge'
+  city: text("city"),
+  qrCode: text("qr_code"), // stores the QR code data URL
+  checkInCode: text("check_in_code"), // unique 6-character code for quick check-in
 });
 
 export const insertVenueSchema = createInsertSchema(venues).omit({
   id: true,
   activeUsers: true,
+  isTrending: true,
+  qrCode: true,
+  checkInCode: true,
 });
 
 export type InsertVenue = z.infer<typeof insertVenueSchema>;
@@ -250,3 +261,46 @@ export const insertRsvpSchema = createInsertSchema(rsvps).omit({
 
 export type InsertRsvp = z.infer<typeof insertRsvpSchema>;
 export type Rsvp = typeof rsvps.$inferSelect;
+
+// Blocked Users Table
+export const blockedUsers = pgTable("blocked_users", {
+  id: serial("id").primaryKey(),
+  blockerId: integer("blocker_id").notNull(),
+  blockedUserId: integer("blocked_user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBlockedUserSchema = createInsertSchema(blockedUsers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertBlockedUser = z.infer<typeof insertBlockedUserSchema>;
+export type BlockedUser = typeof blockedUsers.$inferSelect;
+
+// Reports Table
+export const reports = pgTable("reports", {
+  id: serial("id").primaryKey(),
+  reporterId: integer("reporter_id").notNull(),
+  reportedUserId: integer("reported_user_id").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").notNull().default("pending"), // 'pending', 'reviewed', 'resolved', 'dismissed'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertReportSchema = createInsertSchema(reports).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+});
+
+export type InsertReport = z.infer<typeof insertReportSchema>;
+export type Report = typeof reports.$inferSelect;
+
+// Privacy settings update schema
+export const updateUserPrivacySchema = z.object({
+  profileVisibility: z.enum(['public', 'private', 'hidden']).optional(),
+  ghostMode: z.boolean().optional(),
+});
+
+export type UpdateUserPrivacy = z.infer<typeof updateUserPrivacySchema>;

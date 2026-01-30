@@ -1,5 +1,5 @@
 import { apiRequest } from "./queryClient";
-import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction, UpdateUserProfile } from "@shared/schema";
+import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction, UpdateUserProfile, UpdateUserPrivacy, BlockedUser, Report } from "@shared/schema";
 
 // Venue API
 export async function getVenues() {
@@ -111,6 +111,17 @@ export async function getConversations() {
   return res.json();
 }
 
+export async function getUnreadMessageCount() {
+  const res = await fetch('/api/dm/unread-count', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch unread count');
+  return res.json() as Promise<{ count: number }>;
+}
+
+export async function markMessagesAsRead(userId: number) {
+  const res = await apiRequest('PUT', `/api/dm/${userId}/read`, {});
+  return res.json();
+}
+
 // Admin API
 export async function createAnnouncement(venueId: number | null, content: string) {
   const res = await apiRequest('POST', '/api/admin/announcement', { venueId, content });
@@ -149,6 +160,13 @@ export async function getUserById(userId: number) {
   const res = await fetch(`/api/user/${userId}`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch user');
   return res.json();
+}
+
+export async function getUserCheckIn(userId: number) {
+  const res = await fetch(`/api/user/${userId}/checkin`, { credentials: 'include' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Failed to fetch user check-in');
+  return res.json() as Promise<CheckIn>;
 }
 
 // Event API
@@ -202,5 +220,63 @@ export async function getUserReservations() {
 export async function getVenueReservations(venueId: number) {
   const res = await fetch(`/api/venue/${venueId}/reservations`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch reservations');
+  return res.json();
+}
+
+// Block API
+export async function blockUser(userId: number) {
+  const res = await apiRequest('POST', `/api/user/${userId}/block`, {});
+  return res.json();
+}
+
+export async function unblockUser(userId: number) {
+  const res = await apiRequest('DELETE', `/api/user/${userId}/block`);
+  return res.json();
+}
+
+export async function getBlockedUsers() {
+  const res = await fetch('/api/user/blocked', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch blocked users');
+  return res.json() as Promise<BlockedUser[]>;
+}
+
+// Report API
+export async function reportUser(userId: number, reason: string) {
+  const res = await apiRequest('POST', `/api/user/${userId}/report`, { reason });
+  return res.json();
+}
+
+export async function getReports() {
+  const res = await fetch('/api/admin/reports', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch reports');
+  return res.json() as Promise<Report[]>;
+}
+
+export async function updateReportStatus(reportId: number, status: string) {
+  const res = await apiRequest('PUT', `/api/admin/reports/${reportId}`, { status });
+  return res.json();
+}
+
+// Privacy API
+export async function updateUserPrivacy(privacy: UpdateUserPrivacy) {
+  const res = await apiRequest('PUT', '/api/user/privacy', privacy);
+  return res.json();
+}
+
+// Account API
+export async function deleteAccount(password: string) {
+  const res = await apiRequest('DELETE', '/api/user/account', { password });
+  return res.json();
+}
+
+// QR Code API
+export async function getVenueQRCode(venueId: number) {
+  const res = await fetch(`/api/venue/${venueId}/qr`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to get QR code');
+  return res.json() as Promise<{ qrCode: string; checkInCode: string }>;
+}
+
+export async function checkInWithCode(code: string, status?: string, tag?: string) {
+  const res = await apiRequest('POST', '/api/checkin/code', { code, status, tag });
   return res.json();
 }

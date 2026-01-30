@@ -1,0 +1,135 @@
+🚨 TASK: Finalize and optimize the current build of “VenueVue” into a clean, complete, professional prototype. Do not restart or scaffold from scratch. Continue working from the existing project files.
+
+You are building a real-time, social-location platform that combines:
+- Presence-based check-ins (beacon-style)
+- Profile discovery and matching
+- Venue reservation and event features
+- Messaging between people at the same venue
+- A modern Instagram/Tinder-style UI
+- 360° venue walkthroughs
+- Admin dashboards and user moderation
+
+The goal is a visually stunning, secure, scalable MVP that feels polished from day one.
+
+---
+
+### 🧱 BASE FEATURES TO FIX OR COMPLETE
+
+**PROFILE SYSTEM (Fixes + Expansions):**
+- Replace current profile image uploader with a real file upload + crop tool.
+- Make profile accessible at all times (not locked behind check-in).
+- Add “Customize Profile” button.
+- Add fields:
+  - Name, Age, Bio, Occupation, Education
+  - Location (city only)
+  - Interests (multi-select tags)
+  - Social Tags: (Dating, Networking, Partying, Exploring)
+  - Picture Gallery (upload multiple photos)
+  - 365 Outfit Viewer or avatar (carousel or 3D viewer)
+
+**MESSAGING:**
+- Venue-based chat (only visible while checked in).
+- One-on-one DMs with emoji support, timestamp, unread count.
+- Block/mute/report buttons in all chats.
+- Realtime updates via socket.io or Firebase.
+- Optional group chat for each venue.
+
+**VENUE PAGES:**
+- Must include:
+  - Full-width interior image
+  - Live guest count
+  - Array of checked-in user avatars (clickable)
+  - Description, tags, type
+  - “Reserve” or “RSVP” button
+  - Map and directions (Google Maps or Mapbox)
+  - Events list and promo system
+
+**CHECK-IN FUNCTIONALITY:**
+- Manual check-in button
+- Simulated beacon-style check-in (expires after 2 hours)
+- “Leave venue” button
+- Highlight current venue in profile (“Currently at…” badge)
+- Guest list only includes active users
+
+**VENUE BROWSING:**
+- List and map view
+- Filter by venue type, guest count, city
+- Pins on map show activity level (gray = empty, red = full)
+- “Trending” tag if more than X users
+
+**USER ROLES / REGISTRATION FLOW:**
+- Option on entry:
+  - Register as User
+  - Register as Venue
+- Each role has its own setup and dashboard
+- Admin tools are restricted — not accessible via public view
+
+**RESERVATIONS / EVENTS:**
+- Reservation form: date, time, guest count
+- RSVP button for listed events
+- QR check-in code for venue hosts
+- Confirmations saved to user profile
+
+---
+
+### 💡 CRITICAL SYSTEM ENHANCEMENTS
+
+**SAFETY & MODERATION:**
+- Add block/report buttons to every profile and chat
+- Admin dashboard must include:
+  - User suspensions
+  - Report queue (flagged content)
+  - Auto-bans for offensive tags or usernames
+- Community guidelines popup on first login
+
+**ENGAGEMENT SYSTEM:**
+- Push or in-app notifications:
+  - “New match nearby”
+  - “Venue near you is trending”
+  - “Someone viewed your profile”
+- Profile boost streaks or daily login rewards
+- Follow users and receive alerts when they’re checked in nearby
+
+**PRIVACY & COMPLIANCE:**
+- Toggle for profile visibility (public / private / hidden)
+- Download my data (JSON export)
+- Delete my account (with confirmation)
+- Turn off check-in visibility (ghost mode)
+
+**MONETIZATION (Structure Only):**
+- Free tier = standard features
+- Premium tier = unlimited DMs, priority boost, enhanced visibility
+- In-app purchases:
+  - Boost packs
+  - Profile themes
+  - Avatar customization
+- Venue premium accounts: analytics, pinned listing, event hosting
+
+**INTERNATIONALIZATION / SCALABILITY:**
+- Prepare file structure for multi-language support
+- Allow user to set language preference (EN only for now)
+- Responsive UI for mobile + tablet + PWA install support
+
+**ONBOARDING:**
+- New users receive walkthrough modals:
+  - How to check in
+  - How to view others
+  - How to chat safely
+- Suggest profiles or venues nearby after login
+
+---
+
+### ⚙️ TECH STACK TO USE
+
+- Frontend: React + Tailwind CSS
+- Backend: Node.js + Express
+- Database: Firebase Firestore or MongoDB
+- Auth: Firebase Auth or JWT
+- Media Storage: Firebase Storage or AWS S3
+- Realtime: Socket.io for chat + guest list presence
+- Maps: Google Maps or Mapbox
+
+---
+
+### 📁 FILE STRUCTURE EXPECTATION
+

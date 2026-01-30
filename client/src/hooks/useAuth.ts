@@ -8,6 +8,7 @@ interface AuthUser {
   username: string;
   isAdmin: boolean;
   datingMode: boolean;
+  userType: string;
 }
 
 interface AuthState {
@@ -19,6 +20,7 @@ interface AuthState {
 export function useAuth(): AuthState & {
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  refetchUser: () => void;
 } {
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
@@ -115,6 +117,7 @@ export function useAuth(): AuthState & {
     isLoading,
     isAuthenticated: !!(data?.success && data?.user),
     login,
-    logout
+    logout,
+    refetchUser: refetch
   };
 }
