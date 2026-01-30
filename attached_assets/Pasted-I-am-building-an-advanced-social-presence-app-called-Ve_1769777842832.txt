@@ -1,0 +1,76 @@
+I am building an advanced social-presence app called VenueVue. It must be a full-stack, proof-of-concept prototype that demonstrates modern social and location-based features combining elements of Tinder, Instagram, digital outfit viewers, and real-time venue interactions.
+
+Your job is to generate working code, project structure, and integration logic — while explaining what you are doing as you write (file names, folder locations, dependencies). Do not include code in this prompt — generate code separately in response blocks.
+
+🧠 Vision Summary:
+VenueVue connects people at physical venues using manual check-ins, status broadcasting, and digital social profiles. It supports venue browsing, real-time interaction, dating, RSVPs, and school/event attendance.
+
+🎯 Target Users:
+- Socializers & tourists
+- Venue owners & hosts
+- Students & clubs
+- Event organizers
+- Daters
+- Observers
+
+✅ Feature List:
+1. Manual check-in to venue (simulated beacon presence)
+2. Status update + profile setup (name, avatar, tag)
+3. In-venue guest list feed with reactions
+4. Outside users can browse venues but not interact
+5. Profile Boost (moves user to top of list for 5 min)
+6. Dating mode (mutual match unlocks chat)
+7. Marketing + limited-time deals for venues
+8. RSVP & Reservation system
+9. 360° venue walkthrough + map support
+10. School/club attendance tracking
+11. 365 digital outfit/avatar viewer per user
+12. Photo stories + feed (like Instagram)
+13. In-venue messaging (group + DMs)
+14. Admin tools (announcements, moderation, analytics)
+
+🛠 Tech Stack:
+- Frontend: React, Tailwind CSS
+- Backend: Node.js, Express
+- Real-time: Socket.io (for messaging/live updates)
+- Database: Firebase or MongoDB
+- Auth: Firebase Auth or JWT
+- Hosting: Vercel, Railway, or Replit-hosted backend
+- Media: Firebase Storage or S3
+- Map: Google Maps or Mapbox
+- 360 viewer: Third-party embeds
+
+📁 File Structure:
+- /frontend (React UI)
+  - /pages
+  - /components
+  - /services
+- /backend (Node.js)
+  - /routes
+  - /controllers
+  - /models
+- /db
+  - /schemas
+  - firebaseConfig.js
+
+📡 API Routes:
+- POST /api/checkin
+- GET /api/venues
+- POST /api/venue
+- GET /api/venue/:id/users
+- POST /api/profile
+- POST /api/boost
+- POST /api/match
+- POST /api/rsvp
+- POST /api/story
+- GET /api/story/:venue
+- POST /api/message (optional)
+
+🧠 Instructions:
+Start with the MVP: check-in, profile, venue browsing, and guest feed. Then build Boost, Messaging, and Dating Mode. Use dummy data or temporary in-memory store if needed. Document your process and explain files clearly.
+
+Please scaffold the project and respond with:
+1. Project folder structure
+2. Dependency list (package.json or setup)
+3. Initial mock data
+4. Suggested build steps
