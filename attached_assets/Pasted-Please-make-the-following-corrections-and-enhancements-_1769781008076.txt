@@ -1,0 +1,56 @@
+Please make the following corrections and enhancements to the current VenueVue build without restarting the project. Continue with the current codebase and update these areas as instructed:
+
+---
+
+🔧 1. UI & Appearance – Improve Visual Design:
+- Update the app styling to reflect a **modern, social UX similar to Instagram and Tinder**.
+- Use **clean, mobile-first layout** with rich visual cues (rounded cards, shadows, gradients).
+- On the **Venue Menu screen**, display the **interior image of the venue** at the top (use the same image used in the venue registration form or database).
+- Use Tailwind CSS or similar for styling consistency.
+
+---
+
+🔧 2. Profile Access Rules:
+- User **profiles and profile settings must be accessible before check-in**.
+- Move the profile icon/settings menu to a fixed top-right location in the app.
+- Let users **view and edit their name, avatar, outfit/avatar viewer, and dating tags** at any time.
+- Profile updates should still take effect when checking in, but **visibility shouldn't be restricted**.
+
+---
+
+🔧 3. Admin Access Restriction:
+- Ensure **admin tools and venue creation controls are not accessible on the public/user side**.
+- Only allow venue creation and admin dashboard access via a **secure route** with a specific admin role or login token.
+- Remove or hide any "Add Venue" or "Admin View" buttons from the default guest UI.
+
+---
+
+🔧 4. Check-In & Beacon Logic – Fix Presence Detection:
+- Refactor the **check-in logic** to simulate beacon-style presence:
+  - Use either a **geolocation radius** or allow **manual check-in** and simulate auto-expiry after 2 hours.
+  - A user should be considered “inside a venue” only while the beacon is active (manually or via simulated presence timeout).
+  - When the beacon session ends (auto-expire or manual check-out), remove them from the visible guest list.
+
+- Add logic to refresh or renew beacon presence by checking back in.
+- Add a **"Leave Venue" button** for manual check-out, visible only when checked in.
+
+---
+
+🔧 5. Venue Menu Display – Add Interior Image
+- When users view a venue from the main list or after checking in:
+  - Display the **interior photo** of the venue clearly at the top.
+  - Use full-width image above guest list.
+  - Pull this image from the venue object in the database or allow admins to upload a new image during venue creation.
+
+---
+
+🎨 Optional Enhancements:
+- Add animated transitions when entering or leaving a venue.
+- Use blurred backgrounds or overlays to give more visual contrast when showing pop-up profiles or modals.
+- Display the number of guests currently checked in at the venue as a live badge.
+
+---
+
+Do not remove existing features — just update and correct based on the instructions above. Keep all styling and changes mobile-first and user-friendly.
+
+Please confirm each change as it is completed and specify which file or component is being modified.

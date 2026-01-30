@@ -27,19 +27,18 @@ export default function UserCard({
   const [isReacting, setIsReacting] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
 
-  // Get tag style based on tag value
   const getTagStyle = (tag: string | null) => {
     if (!tag) return '';
     
     const styles: Record<string, string> = {
-      'Networking': 'bg-blue-100 text-blue-800',
-      'Single': 'bg-pink-100 text-pink-800',
-      'New in Town': 'bg-purple-100 text-purple-800',
-      'Local': 'bg-green-100 text-green-800',
-      'Tourist': 'bg-amber-100 text-amber-800'
+      'Networking': 'bg-blue-100 text-blue-700 border-blue-200',
+      'Single': 'bg-gradient-to-r from-pink-100 to-rose-100 text-pink-700 border-pink-200',
+      'New in Town': 'bg-purple-100 text-purple-700 border-purple-200',
+      'Local': 'bg-green-100 text-green-700 border-green-200',
+      'Tourist': 'bg-amber-100 text-amber-700 border-amber-200'
     };
     
-    return styles[tag] || 'bg-gray-100 text-gray-800';
+    return styles[tag] || 'bg-gray-100 text-gray-700 border-gray-200';
   };
 
   const handleReaction = async (type: string) => {
@@ -122,39 +121,39 @@ export default function UserCard({
   const isMatched = matchStatus?.status === 'matched';
 
   return (
-    <div className={`flex items-start space-x-4 p-4 rounded-lg ${user.boosted ? 'bg-amber-50' : 'hover:bg-gray-50'}`}>
+    <div className={`user-card flex items-start space-x-4 ${user.boosted ? 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200' : ''}`}>
       {/* User avatar */}
-      <div className="w-12 h-12 bg-gray-200 rounded-full flex-shrink-0 relative">
-        <div className="w-full h-full rounded-full flex items-center justify-center bg-primary-100 text-primary uppercase font-bold text-lg">
+      <div className="relative flex-shrink-0">
+        <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
           <span>{user.displayName.charAt(0)}</span>
         </div>
         {user.boosted && (
-          <div className="absolute -right-1 -top-1 text-amber-500">
+          <div className="absolute -right-1 -top-1 text-lg">
             🔥
           </div>
         )}
       </div>
 
       {/* User details */}
-      <div className="flex-grow">
-        <div className="flex items-center">
-          <h4 className="font-bold">{user.displayName}</h4>
+      <div className="flex-grow min-w-0">
+        <div className="flex items-center flex-wrap gap-2">
+          <h4 className="font-bold text-gray-900">{user.displayName}</h4>
           {user.tag && (
-            <span className={`ml-2 text-xs px-2 py-1 rounded-full ${getTagStyle(user.tag)}`}>
+            <span className={`text-xs px-2.5 py-1 rounded-full font-medium border ${getTagStyle(user.tag)}`}>
               {user.tag}
             </span>
           )}
         </div>
-        <p className="text-gray-600 text-sm mt-1">{user.status}</p>
+        <p className="text-gray-500 text-sm mt-1 truncate">{user.status}</p>
         
         {/* Interaction buttons */}
-        <div className="mt-3 flex space-x-2 flex-wrap gap-1">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleReaction('wave')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm py-1 px-2 rounded hover:bg-gray-100 ${
+            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -165,7 +164,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('like')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm py-1 px-2 rounded hover:bg-gray-100 ${
+            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -176,7 +175,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('message')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 hover:text-primary text-sm py-1 px-2 rounded hover:bg-gray-100 ${
+            className={`text-gray-500 hover:text-primary text-sm rounded-full bg-gray-100 hover:bg-primary/10 px-3 ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -185,7 +184,7 @@ export default function UserCard({
           
           {showDatingHeart && (
             isMatched ? (
-              <span className="inline-flex items-center px-2 py-1 rounded-full text-sm bg-pink-100 text-pink-700">
+              <span className="inline-flex items-center px-3 py-1.5 rounded-full text-sm bg-gradient-to-r from-pink-100 to-rose-100 text-pink-700 font-medium">
                 Matched! 💕
               </span>
             ) : (
@@ -194,7 +193,7 @@ export default function UserCard({
                 size="sm"
                 onClick={handleDatingLike}
                 disabled={!isCheckedIn || isLiking || user.id === currentUserId}
-                className="text-pink-500 hover:text-pink-600 hover:bg-pink-50"
+                className="text-pink-500 hover:text-pink-600 hover:bg-pink-50 rounded-full"
               >
                 <Heart className="h-4 w-4 mr-1" /> ❤️
               </Button>

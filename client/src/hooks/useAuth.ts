@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 interface AuthUser {
   id: number;
   username: string;
+  isAdmin: boolean;
 }
 
 interface AuthState {

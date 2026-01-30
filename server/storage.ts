@@ -257,21 +257,54 @@ export class MemStorage implements IStorage {
     return updatedVenue;
   }
   
+  // Helper to check if a check-in is expired (older than 2 hours)
+  private isCheckInExpired(checkIn: CheckIn): boolean {
+    if (!checkIn.createdAt) return false;
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    return checkIn.createdAt < twoHoursAgo;
+  }
+
+  // Clean up expired check-ins and update venue counts
+  private async cleanupExpiredCheckIns(): Promise<void> {
+    const expiredCheckIns = Array.from(this.checkIns.values()).filter(
+      checkIn => this.isCheckInExpired(checkIn)
+    );
+    
+    for (const checkIn of expiredCheckIns) {
+      await this.deleteCheckIn(checkIn.id);
+    }
+  }
+
   // Check-in methods
   async getCheckIns(venueId?: number): Promise<CheckIn[]> {
+    // Clean up expired check-ins first
+    await this.cleanupExpiredCheckIns();
+    
     const checkIns = Array.from(this.checkIns.values());
     
+    // Filter out any expired check-ins (extra safety)
+    const activeCheckIns = checkIns.filter(checkIn => !this.isCheckInExpired(checkIn));
+    
     if (venueId) {
-      return checkIns.filter(checkIn => checkIn.venueId === venueId);
+      return activeCheckIns.filter(checkIn => checkIn.venueId === venueId);
     }
     
-    return checkIns;
+    return activeCheckIns;
   }
   
   async getCheckInBySessionId(sessionId: string): Promise<CheckIn | undefined> {
-    return Array.from(this.checkIns.values()).find(
+    const checkIn = Array.from(this.checkIns.values()).find(
       (checkIn) => checkIn.sessionId === sessionId,
     );
+    
+    // Return undefined if check-in is expired
+    if (checkIn && this.isCheckInExpired(checkIn)) {
+      // Clean up the expired check-in
+      await this.deleteCheckIn(checkIn.id);
+      return undefined;
+    }
+    
+    return checkIn;
   }
   
   async createCheckIn(insertCheckIn: InsertCheckIn): Promise<CheckIn> {

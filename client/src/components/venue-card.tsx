@@ -19,42 +19,51 @@ export default function VenueCard({ venue }: VenueCardProps) {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-200 flex flex-col h-full">
+    <div className="venue-card flex flex-col h-full">
       {/* Venue image */}
-      <div className="h-48 bg-gray-200 relative">
-        <img src={venue.imageUrl} alt="Venue interior" className="w-full h-full object-cover" />
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
-          <div className="flex items-center text-white">
-            <div className="bg-primary text-white text-xs font-bold px-2 py-1 rounded-full flex items-center">
-              <Users className="h-3 w-3 mr-1" />
-              <span>{venue.activeUsers} here</span>
-            </div>
+      <div className="h-56 bg-gray-200 relative overflow-hidden">
+        <img 
+          src={venue.imageUrl} 
+          alt={venue.name} 
+          className="w-full h-full object-cover transition-transform duration-500 hover:scale-110" 
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        
+        {/* Active users badge - prominent */}
+        <div className="absolute top-4 right-4">
+          <div className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
+            <Users className="h-4 w-4 mr-1" />
+            <span>{venue.activeUsers}</span>
           </div>
+        </div>
+        
+        {/* Venue name overlay */}
+        <div className="absolute bottom-4 left-4 right-4">
+          <h3 className="font-bold text-xl text-white mb-1 drop-shadow-lg">{venue.name}</h3>
+          <p className="text-white/90 text-sm flex items-center">
+            <span className="mr-1">📍</span>
+            <span>{venue.location}</span>
+          </p>
         </div>
       </div>
 
       {/* Venue details */}
-      <div className="p-4 flex-grow">
-        <h3 className="font-bold text-lg mb-1">{venue.name}</h3>
-        <p className="text-gray-500 text-sm mb-3">
-          <span className="inline-block mr-1">📍</span>
-          <span>{venue.location}</span>
-        </p>
-        <p className="text-gray-600 text-sm mb-4">{venue.description}</p>
+      <div className="p-5 flex-grow">
+        <p className="text-gray-600 text-sm line-clamp-2">{venue.description}</p>
       </div>
 
       {/* Action buttons */}
-      <div className="p-4 border-t border-gray-100">
-        <div className="flex items-center justify-between">
+      <div className="p-5 pt-0">
+        <div className="flex items-center gap-3">
           <Button
-            variant="ghost"
-            className="text-gray-600 text-sm hover:text-primary"
+            variant="outline"
+            className="flex-1 text-gray-600 text-sm hover:text-primary hover:border-primary rounded-full transition-all"
             onClick={viewVenueUsers}
           >
-            <Users className="h-4 w-4 mr-1" /> See who's here
+            <Users className="h-4 w-4 mr-1" /> See People
           </Button>
           <Button
-            className="bg-primary hover:bg-primary/90 text-white text-sm font-medium"
+            className="flex-1 bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md transition-transform hover:scale-105"
             onClick={checkIntoVenue}
           >
             Check In

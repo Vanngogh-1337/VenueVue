@@ -90,40 +90,35 @@ export default function Profile() {
           </div>
           <Skeleton className="h-20 w-full" />
         </div>
-      ) : !currentUser ? (
-        <div className="text-center py-8">
-          <p className="text-gray-600 mb-4">You need to check in to a venue first</p>
-          <Button 
-            onClick={() => setLocation('/venues')} 
-            className="bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg"
-          >
-            Browse Venues
-          </Button>
-        </div>
       ) : (
         <div className="space-y-6">
           <div className="flex items-center space-x-4">
             <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center bg-primary-100 text-primary uppercase font-bold text-2xl">
-              <span>{currentUser.displayName.charAt(0)}</span>
+              <span>{(currentUser?.displayName || authData?.user?.username || 'U').charAt(0)}</span>
             </div>
             <div>
-              <h3 className="text-xl font-bold">{currentUser.displayName}</h3>
-              {currentUser.tag && (
+              <h3 className="text-xl font-bold">{currentUser?.displayName || authData?.user?.username || 'User'}</h3>
+              {currentUser?.tag && (
                 <div className="mt-1">
                   <span className={`text-xs px-2 py-1 rounded-full ${getTagStyle(currentUser.tag)}`}>
                     {currentUser.tag}
                   </span>
                 </div>
               )}
+              {!currentUser && (
+                <p className="text-sm text-gray-500 mt-1">Not checked in</p>
+              )}
             </div>
           </div>
 
-          <div>
-            <h4 className="font-medium text-gray-700 mb-2">Your Status</h4>
-            <p className="text-gray-600 italic">{currentUser.status}</p>
-          </div>
+          {currentUser && (
+            <div>
+              <h4 className="font-medium text-gray-700 mb-2">Your Status</h4>
+              <p className="text-gray-600 italic">{currentUser.status}</p>
+            </div>
+          )}
 
-          {venueLoading ? (
+          {currentUser && (venueLoading ? (
             <Skeleton className="h-6 w-full" />
           ) : currentVenue ? (
             <div>
@@ -133,7 +128,19 @@ export default function Profile() {
                 <span>{currentVenue.name}</span>
               </div>
             </div>
-          ) : null}
+          ) : null)}
+
+          {!currentUser && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <p className="text-gray-600 mb-3">Check in to a venue to set your status and connect with others!</p>
+              <Button 
+                onClick={() => setLocation('/venues')} 
+                className="bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg"
+              >
+                Browse Venues
+              </Button>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-gray-200">
             <div className="flex items-center justify-between mb-4">
@@ -156,13 +163,15 @@ export default function Profile() {
                 : "Enable to see and be seen by other users in dating mode"}
             </p>
             
-            <Button 
-              onClick={() => setShowEditModal(true)} 
-              variant="outline"
-              className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-2 px-4 rounded-lg"
-            >
-              <span className="mr-2">✏️</span> Edit Profile
-            </Button>
+            {currentUser && (
+              <Button 
+                onClick={() => setShowEditModal(true)} 
+                variant="outline"
+                className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-2 px-4 rounded-lg"
+              >
+                <span className="mr-2">✏️</span> Edit Profile
+              </Button>
+            )}
           </div>
         </div>
       )}

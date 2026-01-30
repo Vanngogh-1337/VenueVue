@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { getVenues, createVenue, deleteVenue, getVenueStats, createAnnouncement, banUser, getAllCheckIns } from "@/lib/api";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -8,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pencil, Trash, Ban, Megaphone, Users, BarChart3 } from "lucide-react";
+import { Pencil, Trash, Ban, Megaphone, Users, BarChart3, ShieldX } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { InsertVenue, Venue, CheckIn } from "@shared/schema";
 
 interface VenueStats {
@@ -25,6 +27,8 @@ interface VenueWithStats extends Venue {
 
 export default function Admin() {
   const { toast } = useToast();
+  const { user, isLoading: authLoading } = useAuth();
+  const [_, setLocation] = useLocation();
   const [newVenue, setNewVenue] = useState<InsertVenue>({
     name: '',
     location: '',
@@ -128,6 +132,41 @@ export default function Admin() {
       });
     }
   });
+
+  useEffect(() => {
+    if (!authLoading && user && !user.isAdmin) {
+      setLocation('/venues');
+    }
+  }, [user, authLoading, setLocation]);
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user?.isAdmin) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
+              <ShieldX className="h-8 w-8 text-red-600" />
+            </div>
+            <CardTitle className="text-2xl text-red-600">Access Denied</CardTitle>
+            <CardDescription>
+              You do not have permission to access this page. Admin privileges are required.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
