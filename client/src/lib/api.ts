@@ -80,3 +80,33 @@ export async function getMatches() {
   if (!res.ok) throw new Error('Failed to fetch matches');
   return res.json();
 }
+
+// Venue Messaging API
+export async function sendVenueMessage(venueId: number, content: string) {
+  const res = await apiRequest('POST', `/api/venue/${venueId}/messages`, { content });
+  return res.json();
+}
+
+export async function getVenueMessages(venueId: number) {
+  const res = await fetch(`/api/venue/${venueId}/messages`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch venue messages');
+  return res.json();
+}
+
+// Direct Messaging API
+export async function sendDirectMessage(toUserId: number, content: string) {
+  const res = await apiRequest('POST', '/api/dm', { toUserId, content });
+  return res.json();
+}
+
+export async function getDirectMessages(userId: number) {
+  const res = await fetch(`/api/dm/${userId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch direct messages');
+  return res.json();
+}
+
+export async function getConversations() {
+  const res = await fetch('/api/conversations', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch conversations');
+  return res.json();
+}

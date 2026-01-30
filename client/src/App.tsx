@@ -11,6 +11,7 @@ import CheckIn from "@/pages/check-in";
 import Profile from "@/pages/profile";
 import Admin from "@/pages/admin";
 import Matches from "@/pages/matches";
+import Chat from "@/pages/chat";
 import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
@@ -49,6 +50,14 @@ function Router() {
         <ProtectedRoute>
           <Matches />
         </ProtectedRoute>
+      </Route>
+      
+      <Route path="/chat/:userId">
+        {(params) => (
+          <ProtectedRoute>
+            <Chat />
+          </ProtectedRoute>
+        )}
       </Route>
       
       <Route component={NotFound} />

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MapPin } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
+import VenueChat from "@/components/venue-chat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { boostProfile } from "@/lib/api";
@@ -205,6 +206,9 @@ export default function CheckIn() {
           </div>
         )}
       </div>
+
+      {/* Venue Chat */}
+      <VenueChat venueId={venueId} isCheckedInHere={isCheckedInHere} />
 
       {/* Check-in Modal */}
       <CheckInModal 

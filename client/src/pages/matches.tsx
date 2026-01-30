@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { getMatches } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +13,7 @@ interface MatchWithUser extends Match {
 
 export default function Matches() {
   const { user } = useAuth();
+  const [_, setLocation] = useLocation();
   
   const { data: matches, isLoading } = useQuery<Match[]>({
     queryKey: ['/api/dating/matches'],
@@ -75,8 +77,7 @@ export default function Matches() {
                 <Button 
                   variant="outline" 
                   size="sm"
-                  disabled
-                  className="text-gray-400"
+                  onClick={() => setLocation(`/chat/${otherUserId}`)}
                 >
                   <MessageCircle className="h-4 w-4 mr-1" /> Chat
                 </Button>
