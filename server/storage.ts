@@ -2,7 +2,8 @@ import {
   venues as venuesTable, type Venue, type InsertVenue,
   checkIns as checkInsTable, type CheckIn, type InsertCheckIn,
   reactions as reactionsTable, type Reaction, type InsertReaction,
-  users, type User, type InsertUser 
+  users, type User, type InsertUser,
+  matches as matchesTable, type Match, type InsertMatch
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -11,6 +12,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined>;
   
   // Venue operations
   getVenues(): Promise<Venue[]>;
@@ -31,6 +33,13 @@ export interface IStorage {
   // Reaction operations
   createReaction(reaction: InsertReaction): Promise<Reaction>;
   getReactions(userId: number): Promise<Reaction[]>;
+  
+  // Match operations (dating mode)
+  createMatch(match: InsertMatch): Promise<Match>;
+  getMatch(id: number): Promise<Match | undefined>;
+  getMatchesByUser(userId: number): Promise<Match[]>;
+  updateMatchStatus(id: number, status: string): Promise<Match | undefined>;
+  getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -38,22 +47,26 @@ export class MemStorage implements IStorage {
   private venues: Map<number, Venue>;
   private checkIns: Map<number, CheckIn>;
   private reactions: Map<number, Reaction>;
+  private matches: Map<number, Match>;
   
   private userId: number;
   private venueId: number;
   private checkInId: number;
   private reactionId: number;
+  private matchId: number;
   
   constructor() {
     this.users = new Map();
     this.venues = new Map();
     this.checkIns = new Map();
     this.reactions = new Map();
+    this.matches = new Map();
     
     this.userId = 1;
     this.venueId = 1;
     this.checkInId = 1;
     this.reactionId = 1;
+    this.matchId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -125,12 +138,29 @@ export class MemStorage implements IStorage {
     const user: User = { 
       id,
       username: insertUser.username,
-      password: insertUser.password
+      password: insertUser.password,
+      datingMode: false
     };
     
     console.log('Creating new user:', { id, username: user.username });
     this.users.set(id, user);
     return user;
+  }
+  
+  async updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined> {
+    const user = this.users.get(userId);
+    
+    if (!user) {
+      return undefined;
+    }
+    
+    const updatedUser: User = {
+      ...user,
+      datingMode
+    };
+    
+    this.users.set(userId, updatedUser);
+    return updatedUser;
   }
   
   // Venue methods
@@ -301,6 +331,57 @@ export class MemStorage implements IStorage {
   async getReactions(userId: number): Promise<Reaction[]> {
     return Array.from(this.reactions.values()).filter(
       (reaction) => reaction.toUserId === userId
+    );
+  }
+  
+  // Match methods (dating mode)
+  async createMatch(insertMatch: InsertMatch): Promise<Match> {
+    const id = this.matchId++;
+    const now = new Date();
+    
+    const match: Match = {
+      id,
+      userId1: insertMatch.userId1,
+      userId2: insertMatch.userId2,
+      status: insertMatch.status,
+      createdAt: now
+    };
+    
+    this.matches.set(id, match);
+    return match;
+  }
+  
+  async getMatch(id: number): Promise<Match | undefined> {
+    return this.matches.get(id);
+  }
+  
+  async getMatchesByUser(userId: number): Promise<Match[]> {
+    return Array.from(this.matches.values()).filter(
+      (match) => match.userId1 === userId || match.userId2 === userId
+    );
+  }
+  
+  async updateMatchStatus(id: number, status: string): Promise<Match | undefined> {
+    const match = this.matches.get(id);
+    
+    if (!match) {
+      return undefined;
+    }
+    
+    const updatedMatch: Match = {
+      ...match,
+      status
+    };
+    
+    this.matches.set(id, updatedMatch);
+    return updatedMatch;
+  }
+  
+  async getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined> {
+    return Array.from(this.matches.values()).find(
+      (match) => 
+        (match.userId1 === userId1 && match.userId2 === userId2) ||
+        (match.userId1 === userId2 && match.userId2 === userId1)
     );
   }
 }

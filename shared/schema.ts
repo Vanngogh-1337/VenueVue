@@ -7,6 +7,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  datingMode: boolean("dating_mode").default(false),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -75,3 +76,20 @@ export const insertReactionSchema = createInsertSchema(reactions).omit({
 
 export type InsertReaction = z.infer<typeof insertReactionSchema>;
 export type Reaction = typeof reactions.$inferSelect;
+
+// Matches Table (for dating mode)
+export const matches = pgTable("matches", {
+  id: serial("id").primaryKey(),
+  userId1: integer("user_id_1").notNull(),
+  userId2: integer("user_id_2").notNull(),
+  status: text("status").notNull(), // 'pending', 'matched', 'rejected'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMatchSchema = createInsertSchema(matches).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMatch = z.infer<typeof insertMatchSchema>;
+export type Match = typeof matches.$inferSelect;

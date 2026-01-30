@@ -468,5 +468,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Dating mode routes
+  app.post('/api/dating/toggle', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const newDatingMode = !user.datingMode;
+      const updatedUser = await storage.updateUserDatingMode(userId, newDatingMode);
+      
+      if (!updatedUser) {
+        return res.status(500).json({ message: 'Failed to update dating mode' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error toggling dating mode:', error);
+      res.status(500).json({ message: 'Failed to toggle dating mode' });
+    }
+  });
+  
+  app.post('/api/dating/like', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { targetUserId } = req.body;
+      
+      if (!targetUserId || typeof targetUserId !== 'number') {
+        return res.status(400).json({ message: 'Target user ID is required' });
+      }
+      
+      const currentUserId = req.user.id;
+      
+      if (currentUserId === targetUserId) {
+        return res.status(400).json({ message: 'Cannot like yourself' });
+      }
+      
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: 'Target user not found' });
+      }
+      
+      const existingMatch = await storage.getMatchByUsers(currentUserId, targetUserId);
+      
+      if (existingMatch) {
+        if (existingMatch.userId1 === targetUserId && existingMatch.status === 'pending') {
+          const updatedMatch = await storage.updateMatchStatus(existingMatch.id, 'matched');
+          return res.json({ success: true, match: updatedMatch, isNewMatch: true });
+        }
+        return res.json({ success: true, match: existingMatch, isNewMatch: false, message: 'Match already exists' });
+      }
+      
+      const newMatch = await storage.createMatch({
+        userId1: currentUserId,
+        userId2: targetUserId,
+        status: 'pending'
+      });
+      
+      res.status(201).json({ success: true, match: newMatch, isNewMatch: false });
+    } catch (error) {
+      console.error('Error liking user:', error);
+      res.status(500).json({ message: 'Failed to like user' });
+    }
+  });
+  
+  app.get('/api/dating/matches', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const matches = await storage.getMatchesByUser(userId);
+      
+      res.json(matches);
+    } catch (error) {
+      console.error('Error fetching matches:', error);
+      res.status(500).json({ message: 'Failed to fetch matches' });
+    }
+  });
+  
   return httpServer;
 }
