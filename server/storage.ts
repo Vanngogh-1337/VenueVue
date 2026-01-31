@@ -61,6 +61,8 @@ export interface IStorage {
   // Message operations (venue chat)
   createMessage(message: InsertMessage): Promise<Message>;
   getMessagesByVenue(venueId: number, limit?: number): Promise<Message[]>;
+  getMessage(id: number): Promise<Message | undefined>;
+  toggleMessageReaction(messageId: number, userId: number, emoji: string): Promise<Message>;
   
   // Direct message operations
   createDirectMessage(dm: InsertDirectMessage): Promise<DirectMessage>;
@@ -745,6 +747,55 @@ export class MemStorage implements IStorage {
       .slice(0, limit);
     
     return venueMessages;
+  }
+  
+  async getMessage(id: number): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+  
+  async toggleMessageReaction(messageId: number, userId: number, emoji: string): Promise<Message> {
+    const message = this.messages.get(messageId);
+    if (!message) {
+      throw new Error('Message not found');
+    }
+    
+    // Parse existing reactions or initialize empty object
+    let reactions: Record<string, number[]> = {};
+    if (message.reactions) {
+      try {
+        reactions = JSON.parse(message.reactions);
+      } catch {
+        reactions = {};
+      }
+    }
+    
+    // Initialize emoji array if it doesn't exist
+    if (!reactions[emoji]) {
+      reactions[emoji] = [];
+    }
+    
+    // Toggle user's reaction
+    const userIndex = reactions[emoji].indexOf(userId);
+    if (userIndex > -1) {
+      // Remove reaction
+      reactions[emoji].splice(userIndex, 1);
+      // Remove empty arrays
+      if (reactions[emoji].length === 0) {
+        delete reactions[emoji];
+      }
+    } else {
+      // Add reaction
+      reactions[emoji].push(userId);
+    }
+    
+    // Update message with new reactions
+    const updatedMessage: Message = {
+      ...message,
+      reactions: Object.keys(reactions).length > 0 ? JSON.stringify(reactions) : null
+    };
+    
+    this.messages.set(messageId, updatedMessage);
+    return updatedMessage;
   }
   
   // Direct message methods

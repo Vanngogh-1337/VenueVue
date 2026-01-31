@@ -176,16 +176,19 @@ export const messages = pgTable("messages", {
   venueId: integer("venue_id").notNull(),
   senderId: integer("sender_id").notNull(),
   content: text("content").notNull(),
+  reactions: text("reactions"), // JSON string: { "❤️": [userId1, userId2], "🔥": [userId3] }
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertMessageSchema = createInsertSchema(messages).omit({
   id: true,
   createdAt: true,
+  reactions: true,
 });
 
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
+export type MessageReactions = Record<string, number[]>;
 
 // Direct Messages Table (for DMs between users)
 export const directMessages = pgTable("direct_messages", {

@@ -541,8 +541,16 @@ export default function CheckIn() {
                   className="relative flex-shrink-0 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-110"
                   title={user.displayName}
                 >
-                  <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
-                    <span>{user.displayName.charAt(0)}</span>
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md overflow-hidden ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+                    {user.profilePictureUrl ? (
+                      <img 
+                        src={user.profilePictureUrl} 
+                        alt={user.displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{user.displayName.charAt(0)}</span>
+                    )}
                   </div>
                   {user.boosted && (
                     <div className="absolute -right-1 -top-1 text-sm">🔥</div>

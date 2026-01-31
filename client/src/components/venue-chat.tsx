@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { getVenueMessages, sendVenueMessage } from "@/lib/api";
+import { getVenueMessages, sendVenueMessage, toggleMessageReaction } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Message } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
+import type { Message, MessageReactions } from "@shared/schema";
 
 interface EnrichedMessage extends Message {
   senderUsername?: string;
   senderProfilePictureUrl?: string | null;
 }
+
+const REACTION_EMOJIS = ['❤️', '🔥', '👋', '😂'] as const;
 
 interface VenueChatProps {
   venueId: number;
@@ -22,6 +25,7 @@ interface VenueChatProps {
 
 export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [message, setMessage] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -46,6 +50,34 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
       });
     },
   });
+
+  const reactionMutation = useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: number; emoji: string }) => 
+      toggleMessageReaction(messageId, emoji),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'messages'] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add reaction",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const parseReactions = (reactionsStr: string | null): MessageReactions => {
+    if (!reactionsStr) return {};
+    try {
+      return JSON.parse(reactionsStr);
+    } catch {
+      return {};
+    }
+  };
+
+  const handleReaction = (messageId: number, emoji: string) => {
+    reactionMutation.mutate({ messageId, emoji });
+  };
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -98,34 +130,78 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
             </div>
           ) : (
             <div className="space-y-3">
-              {messages.map((msg) => (
-                <div key={msg.id} className="flex items-start gap-2">
-                  {msg.senderProfilePictureUrl ? (
-                    <img 
-                      src={msg.senderProfilePictureUrl} 
-                      alt="" 
-                      className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-0.5"
-                    />
-                  ) : (
-                    <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <span className="text-xs font-bold text-primary">
-                        {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
-                      </span>
+              {messages.map((msg) => {
+                const reactions = parseReactions(msg.reactions || null);
+                const hasReactions = Object.keys(reactions).length > 0;
+                
+                return (
+                  <div key={msg.id} className="group flex items-start gap-2">
+                    {msg.senderProfilePictureUrl ? (
+                      <img 
+                        src={msg.senderProfilePictureUrl} 
+                        alt="" 
+                        className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-0.5"
+                      />
+                    ) : (
+                      <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <span className="text-xs font-bold text-primary">
+                          {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex flex-col flex-1 min-w-0">
+                      <div className="flex items-baseline space-x-2">
+                        <span className="font-semibold text-sm text-primary truncate">
+                          {msg.senderUsername || `User #${msg.senderId}`}
+                        </span>
+                        <span className="text-xs text-gray-400 flex-shrink-0">
+                          {formatTime(msg.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-0.5">{msg.content}</p>
+                      
+                      {/* Reactions display and buttons */}
+                      <div className="flex items-center gap-1 mt-1">
+                        {/* Existing reactions */}
+                        {hasReactions && (
+                          <div className="flex gap-1 mr-1">
+                            {Object.entries(reactions).map(([emoji, users]) => (
+                              <button
+                                key={emoji}
+                                onClick={() => handleReaction(msg.id, emoji)}
+                                className={`px-1.5 py-0.5 rounded-full text-xs flex items-center gap-1 transition-colors ${
+                                  user?.id && users.includes(user.id)
+                                    ? 'bg-primary/20 text-primary'
+                                    : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                }`}
+                                title={`${users.length} ${users.length === 1 ? 'reaction' : 'reactions'}`}
+                              >
+                                <span>{emoji}</span>
+                                <span className="font-medium">{users.length}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Add reaction buttons (show on hover) */}
+                        <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {REACTION_EMOJIS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              onClick={() => handleReaction(msg.id, emoji)}
+                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-sm transition-colors"
+                              disabled={reactionMutation.isPending}
+                              title={`React with ${emoji}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <div className="flex flex-col flex-1 min-w-0">
-                    <div className="flex items-baseline space-x-2">
-                      <span className="font-semibold text-sm text-primary truncate">
-                        {msg.senderUsername || `User #${msg.senderId}`}
-                      </span>
-                      <span className="text-xs text-gray-400 flex-shrink-0">
-                        {formatTime(msg.createdAt)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-700 dark:text-gray-300 mt-0.5">{msg.content}</p>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </ScrollArea>

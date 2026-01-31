@@ -1,6 +1,9 @@
 import { apiRequest } from "./queryClient";
 import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction, UpdateUserProfile, UpdateUserPrivacy, BlockedUser, Report } from "@shared/schema";
 
+// Extended type for venue users with profile picture
+export type CheckInWithProfile = CheckIn & { profilePictureUrl: string | null };
+
 // Venue API
 export async function getVenues() {
   const res = await fetch('/api/venues', { credentials: 'include' });
@@ -33,7 +36,7 @@ export async function deleteVenue(id: number) {
 export async function getVenueUsers(venueId: number) {
   const res = await fetch(`/api/venue/${venueId}/users`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch users at venue');
-  return res.json() as Promise<CheckIn[]>;
+  return res.json() as Promise<CheckInWithProfile[]>;
 }
 
 export async function checkIn(checkInData: Omit<InsertCheckIn, "sessionId" | "displayName"> & { mode?: string }) {
@@ -90,6 +93,11 @@ export async function sendVenueMessage(venueId: number, content: string) {
 export async function getVenueMessages(venueId: number) {
   const res = await fetch(`/api/venue/${venueId}/messages`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch venue messages');
+  return res.json();
+}
+
+export async function toggleMessageReaction(messageId: number, emoji: string) {
+  const res = await apiRequest('POST', `/api/messages/${messageId}/react`, { emoji });
   return res.json();
 }
 

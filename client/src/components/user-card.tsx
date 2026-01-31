@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { CheckIn, Match } from "@shared/schema";
+import { Match } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { createReaction, likeUser } from "@/lib/api";
+import { createReaction, likeUser, CheckInWithProfile } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Heart } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 
 interface UserCardProps {
-  user: CheckIn;
+  user: CheckInWithProfile;
   isCheckedIn: boolean;
   currentUserId?: number | null;
   currentUserDatingMode?: boolean;
@@ -37,6 +37,7 @@ export default function UserCard({
   const { toast } = useToast();
   const [isReacting, setIsReacting] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
+  const [isWaving, setIsWaving] = useState(false);
 
   const getTagStyle = (tag: string | null) => {
     if (!tag) return '';
@@ -56,6 +57,13 @@ export default function UserCard({
     if (!isCheckedIn || user.id === currentUserId) return;
     
     setIsReacting(true);
+    
+    // Trigger wave animation if waving
+    if (type === 'wave') {
+      setIsWaving(true);
+      setTimeout(() => setIsWaving(false), 1000);
+    }
+    
     try {
       await createReaction({
         toUserId: user.id,
@@ -145,8 +153,16 @@ export default function UserCard({
         onClick={handleAvatarClick}
         className="relative flex-shrink-0 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-105"
       >
-        <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md group-hover:shadow-lg transition-shadow ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
-          <span>{user.displayName.charAt(0)}</span>
+        <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md group-hover:shadow-lg transition-shadow overflow-hidden ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+          {user.profilePictureUrl ? (
+            <img 
+              src={user.profilePictureUrl} 
+              alt={user.displayName}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span>{user.displayName.charAt(0)}</span>
+          )}
         </div>
         {user.boosted && (
           <div className="absolute -right-1 -top-1 text-lg">
@@ -195,7 +211,7 @@ export default function UserCard({
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
-            👋 Wave
+            <span className={isWaving ? 'animate-wave' : ''}>👋</span> Wave
           </Button>
           <Button
             variant="ghost"

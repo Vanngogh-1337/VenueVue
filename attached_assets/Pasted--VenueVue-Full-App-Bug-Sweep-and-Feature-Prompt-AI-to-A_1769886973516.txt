@@ -1,0 +1,195 @@
+**VenueVue Full App Bug Sweep and Feature Prompt (AI-to-AI / Replit Engineering)**
+
+---
+
+### 🔧 FUNCTIONALITY VALIDATION + FIX PROMPT
+
+The following describes expected functionality, identifies current failures, and defines required logic and fixes. This prompt should be followed step-by-step to perform an exhaustive sweep of broken or missing app behaviors.
+
+---
+
+## 👋 WAVING / INTERACTIONS
+
+* **Issue**: Waving functions do not trigger any action or UI response.
+* **Expected Behavior**: Tapping the wave icon sends a one-time animated wave to another user in the same venue. Recipient should receive a visual + haptic feedback alert (e.g., "👋 Jimmy just waved to you!") in their live chat area or story tab.
+* **Fix Instruction**:
+
+  * Add real-time signal logic to enable `sendWave(userId)`
+  * Update Firebase/Socket state to reflect who waved whom.
+  * Add UI animation with auto-dismiss.
+  * Add 24-hour cooldown per user pair.
+
+## ⛔ BLOCK/UNBLOCK FUNCTION
+
+* **Issue**: Block button creates backend error and no unblock option is available.
+* **Expected Behavior**: User can block any other user (suppressing their stories, chat, profile view), and unblock anytime within a toggle system.
+* **Fix Instruction**:
+
+  * Create `blockUser(userId)` and `unblockUser(userId)` with Firestore array fields.
+  * Display block status clearly with a toggle UI.
+  * Restrict chat, story visibility, and profile preview from blocked users.
+  * Add warning toast: "User blocked. You can unblock in your settings."
+
+## 📍 WHO'S THERE? SECTION
+
+* **Issue**: Display bubbles are using placeholder avatars, not actual profile photos.
+* **Expected Behavior**: Show real-time attendees in a venue using mini circular profile images pulled from profile data.
+* **Fix Instruction**:
+
+  * Map checked-in users to their uploaded profile photo.
+  * Default to placeholder only if no image uploaded.
+
+## 💬 INTERPERSONAL MESSAGING + VENUE CHAT
+
+* **Issue**: 1-on-1 chat broken. Venue-wide chat lacks reaction buttons.
+* **Expected Behavior**:
+
+  * **DM Chat**: Messages should send, store, load on refresh, and update in real time.
+  * **Venue Chat**: Add emoji reaction buttons (heart, flame, wave, laugh).
+  * Support inline replies and message timestamps.
+* **Fix Instruction**:
+
+  * Debug chat routes (DM vs Public Room logic).
+  * Enable Socket.io or Firestore listeners for direct messaging.
+  * Add `messageReactions[]` field per message in venue chat.
+
+## 🧭 VENUE ACCOUNTS + UI LOGIC
+
+* **Issue**: Default venue accounts not created. Venue UI lacks critical buttons.
+* **Expected Behavior**:
+
+  * Every venue has its own managed account with:
+
+    * **Auto-linked to its venue page**
+    * **Calendar tab** showing reservations
+    * **Menu panel**, **Call Staff**, and **Order in App** buttons
+* **Fix Instruction**:
+
+  * Create venue accounts using default template and password: `13qeadzc@#WESDXC`
+  * Link each venue account to its venue page
+  * Add a floating button for "📅 View Calendar" (auto-populated by reservations)
+  * Build UI panel logic based on venue type (Bar, School, Gym, etc.) with tailored control options
+
+## 📸 STORY + TONIGHT’S LOOKS + GALLERY
+
+* **Issues**:
+
+  * Stories and Tonight’s Look uploading not working
+  * Photos still using URL instead of device browser/camera
+  * Gallery not visible on profile
+* **Expected Behavior**:
+
+  * Allow upload from phone (camera/gallery)
+  * Stories show under separate tab with visibility rules
+  * Tonight’s Look should auto-tag venue if checked in
+  * Gallery section on profile page should show latest uploads
+* **Fix Instruction**:
+
+  * Replace URL-based image upload input with file upload input
+  * Configure Firebase/Cloudinary for image handling
+  * Add storage rules per user and per venue
+  * Create Tonight’s Look tab with logic: expires after 24h
+  * Update gallery grid UI under user profile
+
+## 📍 ABOUT / MINI PROFILE / BEACONING
+
+* **Issues**:
+
+  * “About” section not displayed during venue profile previews
+  * Default interest bubbles (pre-selected) appear above profile pic with no customization
+* **Expected Behavior**:
+
+  * Each profile has customizable fields:
+
+    * Personality (Likes, Music, Travel, Languages)
+    * Professional (Title, Company, LinkedIn)
+    * Romantic (Zodiac, Preferences, Love Languages)
+  * Only relevant beacon fields appear depending on active mode
+
+    * Business beacon = show work fields
+    * Dating = show personality fields
+  * About section should have logic to display mini summary when user is viewed in venue context
+* **Fix Instruction**:
+
+  * Parse About section fields into categories with visibility logic
+  * Store all About data in user object schema with flags: `isPublic`, `isBeaconRelevant`
+  * Add filter function to select best data to preview in mini-profile during check-in views
+
+## 🛠 ADMIN PANEL
+
+* **Issue**: Admin controls are limited
+* **Expected Behavior**:
+
+  * Admin should be able to:
+
+    * Create / edit venues
+    * Edit user profiles
+    * Manually upload missing venue photos or menus
+    * Moderate chats, stories, reservations
+* **Fix Instruction**:
+
+  * Expand admin dashboard routes
+  * Add user/venue edit form components
+  * Build a chat moderation system with ban/mute options
+
+## 📈 HOTNESS ALGORITHM + DISCOVERY
+
+* **Issue**: No dynamic sorting of venues by activity or popularity
+* **Expected Behavior**:
+
+  * Home feed should show venues ranked by:
+
+    * Check-ins
+    * May attend
+    * Proximity
+    * Engagement (waves, chats, reactions, posts)
+  * Use weighted scoring system
+* **Fix Instruction**:
+
+  * Build scoring logic:
+
+    ```
+    score = (checkIns * 2) + (mayAttend * 1.5) + (reactions * 1) + (chats * 1.2) - (blocks * 0.5)
+    ```
+  * Update venue metadata in Firestore with rolling score updates
+  * Use `geoDistance` to filter and sort by location proximity + hotness
+
+---
+
+## 🧪 FINAL TESTING CHECKLIST
+
+### PROFILE
+
+* [ ] Can upload profile pic from phone
+* [ ] About section saves + displays correctly
+* [ ] Personality fields are visible depending on beacon mode
+
+### CHAT / INTERACTIONS
+
+* [ ] Waving works with animation
+* [ ] Block/unblock works and is toggleable
+* [ ] Reactions work in venue chat
+* [ ] DM chat sends and stores
+
+### STORIES / LOOKS / PHOTOS
+
+* [ ] Upload from camera/gallery functional
+* [ ] Stories show by venue or profile
+* [ ] Tonight’s Look appears and expires in 24h
+* [ ] Profile gallery exists
+
+### VENUE
+
+* [ ] Venue-specific UI appears
+* [ ] Calendar auto-populated with reservations
+* [ ] Hotness score logic works
+
+### ADMIN
+
+* [ ] Create/edit venues
+* [ ] Edit users/venue profiles
+* [ ] Moderate stories/chats
+
+---
+
+Once above checklist is satisfied and all logic fixed, proceed to create production testing build.

@@ -353,19 +353,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venues = await storage.getVenues();
       
-      // Calculate active user count from active check-ins for each venue
-      const venuesWithActiveCount = await Promise.all(
+      // Calculate hotness score and metrics for each venue
+      const venuesWithScores = await Promise.all(
         venues.map(async (venue) => {
           const activeUserCount = await storage.getVenueActiveUserCount(venue.id);
+          
+          // Get venue stats for hotness calculation
+          const stats = await storage.getVenueStats(venue.id);
+          
+          // Get RSVP count for upcoming events
+          const events = await storage.getEventsByVenue(venue.id);
+          let rsvpCount = 0;
+          for (const event of events) {
+            const rsvps = await storage.getEventRSVPs(event.id);
+            rsvpCount += rsvps.filter(r => r.status === 'going' || r.status === 'interested').length;
+          }
+          
+          // Calculate hotness score:
+          // Active users (weight 2) + total check-ins (weight 1) + reactions (weight 1.5) + RSVPs (weight 1)
+          const hotnessScore = (activeUserCount * 2) + 
+                               (stats.totalCheckIns * 1) + 
+                               (stats.totalReactions * 1.5) + 
+                               (rsvpCount * 1);
+          
           return {
             ...venue,
             activeUserCount,
-            isTrending: activeUserCount >= 10
+            hotnessScore,
+            isTrending: activeUserCount >= 10 || hotnessScore >= 20
           };
         })
       );
       
-      res.json(venuesWithActiveCount);
+      // Sort by hotness score (descending), then by active users
+      venuesWithScores.sort((a, b) => {
+        if (b.hotnessScore !== a.hotnessScore) {
+          return b.hotnessScore - a.hotnessScore;
+        }
+        return b.activeUserCount - a.activeUserCount;
+      });
+      
+      res.json(venuesWithScores);
     } catch (error) {
       console.error('Error fetching venues:', error);
       res.status(500).json({ message: 'Failed to fetch venues' });
@@ -479,7 +507,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const venueId = parseInt(req.params.id);
       const checkIns = await storage.getCheckIns(venueId);
       
-      // Filter out users with ghost mode enabled
+      // Filter out users with ghost mode enabled and include profile data
       const visibleCheckIns = await Promise.all(
         checkIns.map(async (checkIn) => {
           // Find user by sessionId (which is the userId)
@@ -489,7 +517,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (user?.ghostMode) {
             return null;
           }
-          return checkIn;
+          // Include profile picture URL from user data
+          return {
+            ...checkIn,
+            profilePictureUrl: user?.profilePictureUrl || null
+          };
         })
       );
       
@@ -771,6 +803,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post('/api/reaction', requireAuth, async (req: AuthRequest, res) => {
     try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
       const parseResult = insertReactionSchema.safeParse(req.body);
       
       if (!parseResult.success) {
@@ -781,6 +817,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const reaction = await storage.createReaction(parseResult.data);
+      
+      // Send notification to the recipient
+      const fromUser = await storage.getUser(req.user.id);
+      const fromUserName = fromUser?.username || 'Someone';
+      
+      let notificationTitle = '';
+      let notificationMessage = '';
+      
+      switch (parseResult.data.type) {
+        case 'wave':
+          notificationTitle = '👋 Someone waved at you!';
+          notificationMessage = `${fromUserName} just waved at you!`;
+          break;
+        case 'like':
+          notificationTitle = '❤️ Someone liked you!';
+          notificationMessage = `${fromUserName} liked you!`;
+          break;
+        case 'message':
+          notificationTitle = '💬 Someone said hi!';
+          notificationMessage = `${fromUserName} said hi to you!`;
+          break;
+        default:
+          notificationTitle = '🎉 New interaction!';
+          notificationMessage = `${fromUserName} interacted with you!`;
+      }
+      
+      await storage.createNotification({
+        userId: parseResult.data.toUserId,
+        type: 'reaction',
+        title: notificationTitle,
+        message: notificationMessage,
+        payload: JSON.stringify({ fromUserId: req.user.id, reactionType: parseResult.data.type })
+      });
+      
       res.status(201).json(reaction);
     } catch (error) {
       console.error('Error creating reaction:', error);
@@ -961,6 +1031,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching venue messages:', error);
       res.status(500).json({ message: 'Failed to fetch messages' });
+    }
+  });
+  
+  // Message reactions route
+  app.post('/api/messages/:messageId/react', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const messageId = parseInt(req.params.messageId);
+      const { emoji } = req.body;
+      
+      if (!emoji || typeof emoji !== 'string') {
+        return res.status(400).json({ message: 'Emoji is required' });
+      }
+      
+      const allowedEmojis = ['❤️', '🔥', '👋', '😂'];
+      if (!allowedEmojis.includes(emoji)) {
+        return res.status(400).json({ message: 'Invalid emoji' });
+      }
+      
+      const message = await storage.getMessage(messageId);
+      if (!message) {
+        return res.status(404).json({ message: 'Message not found' });
+      }
+      
+      const updatedMessage = await storage.toggleMessageReaction(messageId, req.user.id, emoji);
+      res.json(updatedMessage);
+    } catch (error) {
+      console.error('Error adding reaction:', error);
+      res.status(500).json({ message: 'Failed to add reaction' });
     }
   });
   

@@ -322,3 +322,31 @@
 .safe-area-top {
   padding-top: env(safe-area-inset-top, 0);
 }
+
+/* Wave animation */
+@keyframes wave-hand {
+  0%, 100% { transform: rotate(0deg); }
+  10% { transform: rotate(14deg); }
+  20% { transform: rotate(-8deg); }
+  30% { transform: rotate(14deg); }
+  40% { transform: rotate(-4deg); }
+  50% { transform: rotate(10deg); }
+  60% { transform: rotate(0deg); }
+}
+
+.animate-wave {
+  animation: wave-hand 1s ease-in-out;
+  transform-origin: 70% 70%;
+  display: inline-block;
+}
+
+/* Reaction pulse animation */
+@keyframes reaction-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+.animate-reaction-pulse {
+  animation: reaction-pulse 0.3s ease-in-out;
+}

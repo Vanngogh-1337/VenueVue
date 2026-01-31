@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { updateUserPrivacy } from "@/lib/api";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { updateUserPrivacy, getBlockedUsers, unblockUser } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -15,7 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Shield, Eye, Ghost, Loader2 } from "lucide-react";
+import { Shield, Eye, Ghost, Loader2, UserX, Ban } from "lucide-react";
+import type { BlockedUser } from "@shared/schema";
 
 const VISIBILITY_OPTIONS = [
   { value: "public", label: "Public", description: "Anyone can see your profile" },
@@ -29,6 +30,37 @@ export default function PrivacySettings() {
   const [profileVisibility, setProfileVisibility] = useState<string>("public");
   const [ghostMode, setGhostMode] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [unblockingUserId, setUnblockingUserId] = useState<number | null>(null);
+
+  const { data: blockedUsers, isLoading: loadingBlocked } = useQuery<BlockedUser[]>({
+    queryKey: ['/api/user/blocked'],
+    queryFn: getBlockedUsers,
+  });
+
+  const unblockMutation = useMutation({
+    mutationFn: (userId: number) => unblockUser(userId),
+    onSuccess: () => {
+      toast({
+        title: "User Unblocked",
+        description: "You can now see this user's content again.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/blocked'] });
+      setUnblockingUserId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to unblock user",
+        description: error.message,
+        variant: "destructive",
+      });
+      setUnblockingUserId(null);
+    },
+  });
+
+  const handleUnblock = (userId: number) => {
+    setUnblockingUserId(userId);
+    unblockMutation.mutate(userId);
+  };
 
   useEffect(() => {
     if (user) {
@@ -123,6 +155,57 @@ export default function PrivacySettings() {
             checked={ghostMode}
             onCheckedChange={setGhostMode}
           />
+        </div>
+
+        {/* Blocked Users Section */}
+        <div className="space-y-3 pt-4 border-t">
+          <Label className="flex items-center gap-2">
+            <Ban className="h-4 w-4 text-red-500" />
+            Blocked Users
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Users you've blocked won't be able to see your profile, stories, or send you messages.
+          </p>
+          
+          {loadingBlocked ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading blocked users...
+            </div>
+          ) : blockedUsers && blockedUsers.length > 0 ? (
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {blockedUsers.map((blocked) => (
+                <div 
+                  key={blocked.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                      <UserX className="h-4 w-4 text-red-500" />
+                    </div>
+                    <span className="text-sm font-medium">User #{blocked.blockedUserId}</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUnblock(blocked.blockedUserId)}
+                    disabled={unblockingUserId === blocked.blockedUserId}
+                    className="text-xs"
+                  >
+                    {unblockingUserId === blocked.blockedUserId ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      "Unblock"
+                    )}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-sm text-muted-foreground py-4 text-center">
+              You haven't blocked anyone yet.
+            </div>
+          )}
         </div>
 
         <Button
