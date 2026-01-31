@@ -96,8 +96,8 @@ export async function getVenueMessages(venueId: number) {
   return res.json();
 }
 
-export async function toggleMessageReaction(messageId: number, emoji: string) {
-  const res = await apiRequest('POST', `/api/messages/${messageId}/react`, { emoji });
+export async function toggleMessageReaction(venueId: number, messageId: number, emoji: string) {
+  const res = await apiRequest('POST', `/api/venue/${venueId}/messages/${messageId}/react`, { emoji });
   return res.json();
 }
 

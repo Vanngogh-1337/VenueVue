@@ -14,7 +14,7 @@ const ALLOWED_MIME_TYPES = [
   "image/webp",
 ];
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB (MEGA PROMPT v2 spec)
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {

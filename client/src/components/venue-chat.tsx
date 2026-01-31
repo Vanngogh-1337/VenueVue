@@ -16,7 +16,7 @@ interface EnrichedMessage extends Message {
   senderProfilePictureUrl?: string | null;
 }
 
-const REACTION_EMOJIS = ['❤️', '🔥', '👋', '😂'] as const;
+const REACTION_EMOJIS = ['❤️', '🔥', '😂', '👍', '😮'] as const;
 
 interface VenueChatProps {
   venueId: number;
@@ -53,7 +53,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
 
   const reactionMutation = useMutation({
     mutationFn: ({ messageId, emoji }: { messageId: number; emoji: string }) => 
-      toggleMessageReaction(messageId, emoji),
+      toggleMessageReaction(venueId, messageId, emoji),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'messages'] });
     },

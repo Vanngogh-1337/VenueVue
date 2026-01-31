@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount, updateUserProfile } from "@/lib/api";
+import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount, updateUserProfile, getStories } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users, Store, BarChart3, GraduationCap, PartyPopper, Globe, Music, ThumbsDown, Sparkles, X } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
@@ -25,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import type { User as UserType } from "@shared/schema";
+import type { User as UserType, Story } from "@shared/schema";
 
 function formatCountdown(expiryTime: Date): string {
   const now = new Date();
@@ -86,6 +86,14 @@ export default function Profile() {
     queryKey: ['/api/auth/user'],
   });
 
+  const userProfile = authData?.user;
+
+  const { data: userStories = [] } = useQuery<Story[]>({
+    queryKey: ['/api/stories', { userId: userProfile?.id }],
+    queryFn: () => getStories({ userId: userProfile?.id }),
+    enabled: !!userProfile?.id,
+  });
+
   const datingModeMutation = useMutation({
     mutationFn: toggleDatingMode,
     onSuccess: (data) => {
@@ -122,8 +130,13 @@ export default function Profile() {
   });
 
   const isDatingMode = authData?.user?.datingMode ?? false;
-  const userProfile = authData?.user;
   const profileModes = userProfile?.profileModes || [];
+
+  // Filter for active stories (not expired)
+  const activeUserStory = userStories.find(story => {
+    const now = new Date();
+    return new Date(story.expiresAt) > now;
+  });
 
   const toggleProfileMode = (modeId: string) => {
     const newModes = profileModes.includes(modeId)
@@ -339,6 +352,32 @@ export default function Profile() {
             <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase tracking-wide">Reactions</p>
           </div>
         </div>
+
+        {/* Tonight's Look Card */}
+        {activeUserStory && (
+          <div className="ps5-card-glass p-4 border border-cyan-500/30 relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 to-purple-500/10" />
+            <div className="relative">
+              <div className="flex items-center gap-3 mb-3">
+                <Sparkles className="h-5 w-5 text-cyan-400" />
+                <h4 className="text-sm font-semibold text-cyan-400">Tonight's Look</h4>
+                <span className="text-xs text-muted-foreground ml-auto">
+                  ⏳ {formatCountdown(new Date(activeUserStory.expiresAt))}
+                </span>
+              </div>
+              <div className="aspect-[4/3] rounded-lg overflow-hidden">
+                <img 
+                  src={activeUserStory.imageUrl} 
+                  alt="Tonight's Look" 
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {activeUserStory.caption && (
+                <p className="text-sm text-foreground/80 mt-2">{activeUserStory.caption}</p>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex gap-2">

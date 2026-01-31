@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import { stripeStorage } from "./stripeStorage";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+import { sanitizeInput, requiredField } from "./utils";
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -101,7 +102,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         venueImageUrl
       } = req.body;
       
-      if (!username || !password) {
+      // Sanitize input strings
+      const sanitizedUsername = sanitizeInput(username);
+      const sanitizedPassword = sanitizeInput(password);
+      const sanitizedVenueName = sanitizeInput(venueName);
+      const sanitizedVenueDescription = sanitizeInput(venueDescription);
+      const sanitizedVenueAddress = sanitizeInput(venueAddress);
+      const sanitizedVenueCity = sanitizeInput(venueCity);
+      
+      // Validate required fields after sanitization
+      if (!requiredField(sanitizedUsername) || !requiredField(sanitizedPassword)) {
         console.log('Missing username or password');
         return res.status(400).json({ 
           success: false, 
@@ -111,7 +121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Validate venue-specific fields if registering as venue
       if (userType === 'venue') {
-        if (!venueName || !venueDescription || !venueType || !venueAddress || !venueCity) {
+        if (!requiredField(sanitizedVenueName) || !requiredField(sanitizedVenueDescription) || !venueType || !requiredField(sanitizedVenueAddress) || !requiredField(sanitizedVenueCity)) {
           return res.status(400).json({ 
             success: false, 
             message: 'All venue fields are required for venue registration' 
@@ -120,10 +130,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if username already exists
-      const existingUser = await storage.getUserByUsername(username);
+      const existingUser = await storage.getUserByUsername(sanitizedUsername);
       
       if (existingUser) {
-        console.log('Username already exists:', username);
+        console.log('Username already exists:', sanitizedUsername);
         return res.status(409).json({ 
           success: false, 
           message: 'Username already exists' 
@@ -131,16 +141,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       try {
-        // Create the new user with optional venue fields
+        // Create the new user with optional venue fields (using sanitized values)
         const newUser = await storage.createUser({
-          username,
-          password,
+          username: sanitizedUsername,
+          password: sanitizedPassword,
           userType: userType || 'user',
-          venueName: userType === 'venue' ? venueName : undefined,
-          venueDescription: userType === 'venue' ? venueDescription : undefined,
+          venueName: userType === 'venue' ? sanitizedVenueName : undefined,
+          venueDescription: userType === 'venue' ? sanitizedVenueDescription : undefined,
           venueType: userType === 'venue' ? venueType : undefined,
-          venueAddress: userType === 'venue' ? venueAddress : undefined,
-          venueCity: userType === 'venue' ? venueCity : undefined,
+          venueAddress: userType === 'venue' ? sanitizedVenueAddress : undefined,
+          venueCity: userType === 'venue' ? sanitizedVenueCity : undefined,
           venueImageUrl: userType === 'venue' ? venueImageUrl : undefined,
         });
         
@@ -150,12 +160,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (userType === 'venue') {
           try {
             const newVenue = await storage.createVenue({
-              name: venueName,
-              location: venueAddress,
-              description: venueDescription,
+              name: sanitizedVenueName,
+              location: sanitizedVenueAddress,
+              description: sanitizedVenueDescription,
               imageUrl: venueImageUrl || '',
               venueType: venueType,
-              city: venueCity,
+              city: sanitizedVenueCity,
               ownerId: newUser.id,
             } as any);
             console.log('Venue created in directory:', newVenue);
@@ -195,19 +205,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, password } = req.body;
       
-      if (!username || !password) {
+      // Sanitize input strings
+      const sanitizedUsername = sanitizeInput(username);
+      const sanitizedPassword = sanitizeInput(password);
+      
+      if (!requiredField(sanitizedUsername) || !requiredField(sanitizedPassword)) {
         return res.status(400).json({ 
           success: false,
           message: 'Username and password are required' 
         });
       }
       
-      console.log('Login attempt:', username);
+      console.log('Login attempt:', sanitizedUsername);
       
-      const user = await storage.getUserByUsername(username);
+      const user = await storage.getUserByUsername(sanitizedUsername);
       console.log('Found user:', user);
       
-      if (!user || user.password !== password) {
+      if (!user || user.password !== sanitizedPassword) {
         console.log('Login failed: invalid credentials');
         return res.status(401).json({ 
           success: false,
@@ -348,6 +362,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Helper functions for hotness score calculation
+  const decay = (tHours: number): number => {
+    return Math.exp(-tHours / 3.0);
+  };
+  
+  const clamp = (value: number, min: number, max: number): number => {
+    return Math.max(min, Math.min(max, value));
+  };
+
   // Protected API routes - require authentication
   app.get('/api/venues', requireAuth, async (req, res) => {
     try {
@@ -356,41 +379,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Calculate hotness score and metrics for each venue
       const venuesWithScores = await Promise.all(
         venues.map(async (venue) => {
-          const activeUserCount = await storage.getVenueActiveUserCount(venue.id);
+          // 1. Calculate liveCheckIns (current active users)
+          const liveCheckIns = await storage.getVenueActiveUserCount(venue.id);
           
-          // Get venue stats for hotness calculation
-          const stats = await storage.getVenueStats(venue.id);
-          
-          // Get RSVP count for upcoming events
+          // 2. Calculate maybeComing (RSVPs with 'interested' status)
           const events = await storage.getEventsByVenue(venue.id);
-          let rsvpCount = 0;
+          let maybeComing = 0;
           for (const event of events) {
             const rsvps = await storage.getEventRSVPs(event.id);
-            rsvpCount += rsvps.filter(r => r.status === 'going' || r.status === 'interested').length;
+            maybeComing += rsvps.filter(r => r.status === 'interested').length;
           }
           
-          // Calculate hotness score:
-          // Active users (weight 2) + total check-ins (weight 1) + reactions (weight 1.5) + RSVPs (weight 1)
-          const hotnessScore = (activeUserCount * 2) + 
-                               (stats.totalCheckIns * 1) + 
-                               (stats.totalReactions * 1.5) + 
-                               (rsvpCount * 1);
+          // 3. Calculate reservationsLast6h
+          const allReservations = await storage.getVenueReservations(venue.id);
+          const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
+          const reservationsLast6h = allReservations.filter(
+            r => r.createdAt && r.createdAt > sixHoursAgo
+          ).length;
+          
+          // 4. Calculate engagement metrics from last 2 hours
+          const wavesLast2h = await storage.getReactionsByVenueAndType(venue.id, 'wave', 2);
+          const reactionsLast2h = await storage.getReactionsByVenueAndType(venue.id, 'like', 2);
+          
+          // DM starts in last 2 hours - count unique conversation pairs
+          const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+          const recentDMs = await storage.getDirectMessagesInTimeWindow(2);
+          
+          const dmStartsLast2h = new Set();
+          for (const dm of recentDMs) {
+            // Create a unique key for this conversation pair
+            const key = [Math.min(dm.fromUserId, dm.toUserId), Math.max(dm.fromUserId, dm.toUserId)].join('-');
+            dmStartsLast2h.add(key);
+          }
+          
+          // Story posts at this venue in last 2 hours
+          const storiesLast2h = await storage.getStoriesByVenue(venue.id);
+          const storyPostsLast2h = storiesLast2h.filter(
+            s => s.createdAt && s.createdAt > twoHoursAgo && s.storyType === 'venue'
+          ).length;
+          
+          // 5. Calculate lastActivityAt (most recent activity timestamp)
+          const activityTimes: number[] = [];
+          
+          // Add check-in timestamps
+          const checkIns = await storage.getCheckIns(venue.id);
+          checkIns.forEach(ci => {
+            if (ci.createdAt) activityTimes.push(ci.createdAt.getTime());
+          });
+          
+          // Add reaction timestamps (waves and likes in last 2 hours)
+          wavesLast2h.forEach(r => {
+            if (r.createdAt) activityTimes.push(r.createdAt.getTime());
+          });
+          reactionsLast2h.forEach(r => {
+            if (r.createdAt) activityTimes.push(r.createdAt.getTime());
+          });
+          
+          // Add reservation timestamps
+          allReservations.forEach(r => {
+            if (r.createdAt) activityTimes.push(r.createdAt.getTime());
+          });
+          
+          // Add story timestamps
+          storiesLast2h.forEach(s => {
+            if (s.createdAt) activityTimes.push(s.createdAt.getTime());
+          });
+          
+          const lastActivityTime = activityTimes.length > 0 ? Math.max(...activityTimes) : Date.now();
+          const lastActivityAt = new Date(lastActivityTime);
+          const hoursSinceActivity = (Date.now() - lastActivityTime) / (60 * 60 * 1000);
+          
+          // 6. Apply formula: (live + maybe + resv + engage) * proximityBoost * timeFactor
+          // Component scores with weights
+          const live = liveCheckIns * 2.2;
+          const maybe = maybeComing * 1.2;
+          const resv = reservationsLast6h * 1.5;
+          const engage = (wavesLast2h.length * 0.8) + 
+                        (reactionsLast2h.length * 0.6) + 
+                        (dmStartsLast2h.size * 0.9) + 
+                        (storyPostsLast2h * 1.1);
+          
+          // Default proximityBoost (no user geo required)
+          const proximityBoost = 1.0;
+          
+          // Time decay factor
+          const timeFactor = decay(hoursSinceActivity);
+          
+          // Final hotness score
+          const hotnessScore = (live + maybe + resv + engage) * proximityBoost * timeFactor;
           
           return {
             ...venue,
-            activeUserCount,
+            liveCheckIns,
+            maybeComing,
+            reservationsLast6h,
+            wavesLast2h: wavesLast2h.length,
+            reactionsLast2h: reactionsLast2h.length,
+            dmStartsLast2h: dmStartsLast2h.size,
+            storyPostsLast2h,
             hotnessScore,
-            isTrending: activeUserCount >= 10 || hotnessScore >= 20
+            lastActivityAt,
+            isTrending: false // Will be set after sorting
           };
         })
       );
       
-      // Sort by hotness score (descending), then by active users
-      venuesWithScores.sort((a, b) => {
-        if (b.hotnessScore !== a.hotnessScore) {
-          return b.hotnessScore - a.hotnessScore;
+      // Sort by hotness score (descending)
+      venuesWithScores.sort((a, b) => b.hotnessScore - a.hotnessScore);
+      
+      // Mark top 3 as trending
+      venuesWithScores.forEach((venue, index) => {
+        if (index < 3) {
+          venue.isTrending = true;
         }
-        return b.activeUserCount - a.activeUserCount;
       });
       
       res.json(venuesWithScores);
@@ -444,7 +545,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post('/api/venues', requireAuth, async (req, res) => {
     try {
-      const parseResult = insertVenueSchema.safeParse(req.body);
+      // Sanitize input fields
+      const sanitizedData = {
+        ...req.body,
+        name: sanitizeInput(req.body.name),
+        description: sanitizeInput(req.body.description),
+        location: sanitizeInput(req.body.location),
+        city: sanitizeInput(req.body.city)
+      };
+      
+      const parseResult = insertVenueSchema.safeParse(sanitizedData);
       
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -565,11 +675,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { code, status, tag } = req.body;
       
-      if (!code || typeof code !== 'string') {
+      // Sanitize input strings
+      const sanitizedCode = sanitizeInput(code);
+      const sanitizedStatus = sanitizeInput(status);
+      const sanitizedTag = sanitizeInput(tag);
+      
+      if (!requiredField(sanitizedCode)) {
         return res.status(400).json({ message: 'Check-in code is required' });
       }
       
-      const venue = await storage.getVenueByCheckInCode(code.toUpperCase());
+      const venue = await storage.getVenueByCheckInCode(sanitizedCode.toUpperCase());
       
       if (!venue) {
         return res.status(404).json({ message: 'Invalid check-in code' });
@@ -595,13 +710,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const fullCheckInData = {
         venueId: venue.id,
-        status: status || 'Available',
-        tag: tag || null,
+        status: requiredField(sanitizedStatus) ? sanitizedStatus : 'Available',
+        tag: requiredField(sanitizedTag) ? sanitizedTag : null,
         displayName: user.username,
         sessionId
       } as InsertCheckIn;
       
       const checkIn = await storage.createCheckIn(fullCheckInData);
+      
+      // Track recently met - get all other users currently checked in at this venue
+      const otherCheckIns = await storage.getCheckIns(venue.id);
+      
+      // Create bidirectional RecentlyMet entries for this user with all other users at the venue
+      for (const otherCheckIn of otherCheckIns) {
+        // Skip self
+        if (otherCheckIn.sessionId === sessionId) {
+          continue;
+        }
+        
+        // Extract the other user's ID from their sessionId (which is their userId as a string)
+        const otherUserId = parseInt(otherCheckIn.sessionId);
+        
+        // Create bidirectional entries: A→B and B→A
+        // User A (current user) met User B
+        await storage.addRecentlyMet({
+          userId: userId,
+          metUserId: otherUserId,
+          venueId: venue.id
+        });
+        
+        // User B met User A
+        await storage.addRecentlyMet({
+          userId: otherUserId,
+          metUserId: userId,
+          venueId: venue.id
+        });
+      }
       
       res.status(201).json({ checkIn, venue });
     } catch (error) {
@@ -612,10 +756,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post('/api/checkin', requireAuth, async (req: AuthRequest, res) => {
     try {
+      // Sanitize input fields
+      const sanitizedData = {
+        ...req.body,
+        status: sanitizeInput(req.body.status),
+        tag: sanitizeInput(req.body.tag)
+      };
+      
       // Modified schema to not require displayName (comes from authenticated user)
       // sessionId is already omitted from insertCheckInSchema
       const modifiedCheckInSchema = insertCheckInSchema.omit({ displayName: true });
-      const parseResult = modifiedCheckInSchema.safeParse(req.body);
+      const parseResult = modifiedCheckInSchema.safeParse(sanitizedData);
       
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -660,6 +811,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } as InsertCheckIn;
       
       const checkIn = await storage.createCheckIn(fullCheckInData);
+      
+      // Track recently met - get all other users currently checked in at this venue
+      const venueId = parseResult.data.venueId;
+      const otherCheckIns = await storage.getCheckIns(venueId);
+      
+      // Create bidirectional RecentlyMet entries for this user with all other users at the venue
+      for (const otherCheckIn of otherCheckIns) {
+        // Skip self
+        if (otherCheckIn.sessionId === sessionId) {
+          continue;
+        }
+        
+        // Extract the other user's ID from their sessionId (which is their userId as a string)
+        const otherUserId = parseInt(otherCheckIn.sessionId);
+        
+        // Create bidirectional entries: A→B and B→A
+        // User A (current user) met User B
+        await storage.addRecentlyMet({
+          userId: userId,
+          metUserId: otherUserId,
+          venueId: venueId
+        });
+        
+        // User B met User A
+        await storage.addRecentlyMet({
+          userId: otherUserId,
+          metUserId: userId,
+          venueId: venueId
+        });
+      }
       
       res.status(201).json(checkIn);
     } catch (error) {
@@ -816,16 +997,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      const senderId = req.user.id;
+      const receiverCheckInId = parseResult.data.toUserId; // This is actually CheckIn ID
+      const venueId = parseResult.data.venueId;
+      const reactionType = parseResult.data.type;
+      
+      // Get sender's check-in
+      const senderCheckIn = await storage.getCheckInBySessionId(senderId.toString());
+      if (!senderCheckIn) {
+        return res.status(400).json({ message: 'You are not checked in' });
+      }
+      
+      // Get receiver's check-in (by ID since that's what was passed)
+      const receiverCheckIn = await storage.getCheckIns(venueId).then(checkIns => 
+        checkIns.find(c => c.id === receiverCheckInId)
+      );
+      
+      if (!receiverCheckIn) {
+        return res.status(400).json({ message: 'Target user is not checked in' });
+      }
+      
+      // Extract receiver's user ID from their check-in's sessionId
+      const receiverUserId = parseInt(receiverCheckIn.sessionId, 10);
+      
+      // Verify sender and receiver are different
+      if (senderId === receiverUserId) {
+        return res.status(400).json({ message: 'Cannot react to yourself' });
+      }
+      
+      // Verify both are at the same venue
+      if (senderCheckIn.venueId !== venueId || receiverCheckIn.venueId !== venueId) {
+        return res.status(400).json({ message: 'Both users must be at the same venue' });
+      }
+      
+      // For waves, check cooldown (24 hours)
+      if (reactionType === 'wave') {
+        const recentWave = await storage.getRecentWave(senderId, receiverUserId, 24);
+        
+        if (recentWave && recentWave.createdAt) {
+          const waveTime = recentWave.createdAt.getTime();
+          const nowTime = Date.now();
+          const timeSinceWave = nowTime - waveTime;
+          const timeRemaining = 24 * 60 * 60 * 1000 - timeSinceWave; // in milliseconds
+          
+          if (timeRemaining > 0) {
+            const hoursRemaining = Math.ceil(timeRemaining / (60 * 60 * 1000));
+            return res.status(429).json({ 
+              message: 'You can wave again at this user in ' + hoursRemaining + ' hour(s)',
+              timeRemaining: Math.ceil(timeRemaining / 1000) // in seconds
+            });
+          }
+        }
+      }
+      
       const reaction = await storage.createReaction(parseResult.data);
       
       // Send notification to the recipient
-      const fromUser = await storage.getUser(req.user.id);
+      const fromUser = await storage.getUser(senderId);
       const fromUserName = fromUser?.username || 'Someone';
       
       let notificationTitle = '';
       let notificationMessage = '';
       
-      switch (parseResult.data.type) {
+      switch (reactionType) {
         case 'wave':
           notificationTitle = '👋 Someone waved at you!';
           notificationMessage = `${fromUserName} just waved at you!`;
@@ -844,11 +1078,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       await storage.createNotification({
-        userId: parseResult.data.toUserId,
+        userId: receiverUserId,
         type: 'reaction',
         title: notificationTitle,
         message: notificationMessage,
-        payload: JSON.stringify({ fromUserId: req.user.id, reactionType: parseResult.data.type })
+        payload: JSON.stringify({ fromUserId: senderId, reactionType, venueId })
       });
       
       res.status(201).json(reaction);
@@ -980,6 +1214,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const venueId = parseInt(req.params.venueId);
       const userId = req.user.id;
       
+      // Sanitize message content
+      const sanitizedContent = sanitizeInput(req.body.content);
+      
+      if (!requiredField(sanitizedContent)) {
+        return res.status(400).json({ message: 'Message content cannot be empty or whitespace-only' });
+      }
+      
       const sessionId = userId.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       
@@ -990,7 +1231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const parseResult = insertMessageSchema.safeParse({
         venueId,
         senderId: userId,
-        content: req.body.content
+        content: sanitizedContent
       });
       
       if (!parseResult.success) {
@@ -1035,12 +1276,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Message reactions route
-  app.post('/api/messages/:messageId/react', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/venue/:venueId/messages/:messageId/react', requireAuth, async (req: AuthRequest, res) => {
     try {
       if (!req.user || !req.user.id) {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
+      const venueId = parseInt(req.params.venueId);
       const messageId = parseInt(req.params.messageId);
       const { emoji } = req.body;
       
@@ -1048,7 +1290,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Emoji is required' });
       }
       
-      const allowedEmojis = ['❤️', '🔥', '👋', '😂'];
+      const allowedEmojis = ['❤️', '🔥', '😂', '👍', '😮'];
       if (!allowedEmojis.includes(emoji)) {
         return res.status(400).json({ message: 'Invalid emoji' });
       }
@@ -1056,6 +1298,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const message = await storage.getMessage(messageId);
       if (!message) {
         return res.status(404).json({ message: 'Message not found' });
+      }
+      
+      // Verify the message belongs to the specified venue
+      if (message.venueId !== venueId) {
+        return res.status(403).json({ message: 'Message does not belong to this venue' });
       }
       
       const updatedMessage = await storage.toggleMessageReaction(messageId, req.user.id, emoji);
@@ -1076,11 +1323,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { toUserId, content } = req.body;
       const fromUserId = req.user.id;
       
+      // Sanitize message content
+      const sanitizedContent = sanitizeInput(content);
+      
       if (!toUserId || typeof toUserId !== 'number') {
         return res.status(400).json({ message: 'Target user ID is required' });
       }
       
-      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+      if (!requiredField(sanitizedContent)) {
         return res.status(400).json({ message: 'Message content is required' });
       }
       
@@ -1098,10 +1348,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Unable to send message to this user' });
       }
       
+      // Check if both users are at the same venue
+      const senderCheckIn = await storage.getCheckInBySessionId(`user-${fromUserId}`);
+      const receiverCheckIn = await storage.getCheckInBySessionId(`user-${toUserId}`);
+      
+      // Both users must be checked in at a venue
+      if (!senderCheckIn || !receiverCheckIn) {
+        return res.status(403).json({ message: 'You must be at the same venue to send a direct message' });
+      }
+      
+      // Both users must be at the same venue
+      if (senderCheckIn.venueId !== receiverCheckIn.venueId) {
+        return res.status(403).json({ message: 'You must be at the same venue to send a direct message' });
+      }
+      
       const parseResult = insertDirectMessageSchema.safeParse({
         fromUserId,
         toUserId,
-        content: content.trim()
+        content: sanitizedContent
       });
       
       if (!parseResult.success) {
@@ -1210,14 +1474,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { venueId, content } = req.body;
       
-      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+      // Sanitize announcement content
+      const sanitizedContent = sanitizeInput(content);
+      
+      if (!requiredField(sanitizedContent)) {
         return res.status(400).json({ message: 'Announcement content is required' });
       }
       
       const parseResult = insertAnnouncementSchema.safeParse({
         venueId: venueId ?? null,
         userId: req.user.id,
-        content: content.trim()
+        content: sanitizedContent
       });
       
       if (!parseResult.success) {
@@ -1482,13 +1749,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Venue not found' });
       }
       
+      // Sanitize notes field
+      const sanitizedNotes = sanitizeInput(req.body.notes);
+      
       const parseResult = insertReservationSchema.safeParse({
         venueId,
         userId: req.user.id,
         date: new Date(req.body.date),
         time: req.body.time,
         partySize: req.body.partySize,
-        notes: req.body.notes
+        notes: requiredField(sanitizedNotes) ? sanitizedNotes : null
       });
       
       if (!parseResult.success) {
@@ -1499,6 +1769,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const reservation = await storage.createReservation(parseResult.data);
+      
+      // Create notifications for venue operator and admins
+      const user = await storage.getUser(req.user.id);
+      const userName = user?.username || 'A user';
+      const partySize = parseResult.data.partySize;
+      
+      // Notify venue operator if exists
+      if (venue.ownerId) {
+        await storage.createNotification({
+          userId: venue.ownerId,
+          type: 'RESERVATION_REQUEST',
+          title: '📅 New Reservation Request',
+          message: `${userName} has requested a reservation for ${partySize} people on ${new Date(reservation.date).toLocaleDateString()}`,
+          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
+        });
+      }
+      
+      // Notify all admin users
+      const allUsers = await storage.getAllUsers();
+      const adminUsers = allUsers.filter(u => u.isAdmin);
+      
+      for (const admin of adminUsers) {
+        await storage.createNotification({
+          userId: admin.id,
+          type: 'RESERVATION_REQUEST',
+          title: '📅 Reservation Request at ' + venue.name,
+          message: `${userName} requested a reservation at ${venue.name} for ${partySize} people`,
+          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
+        });
+      }
+      
       res.status(201).json(reservation);
     } catch (error) {
       console.error('Error creating reservation:', error);
@@ -1793,14 +2094,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { status } = req.body;
       
-      if (!status || !['pending', 'confirmed', 'cancelled'].includes(status)) {
-        return res.status(400).json({ message: 'Invalid status. Must be pending, confirmed, or cancelled' });
+      if (!status || !['requested', 'confirmed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid status. Must be requested, confirmed, or cancelled' });
       }
       
       const updatedReservation = await storage.updateReservationStatus(reservationId, status);
       
       if (!updatedReservation) {
         return res.status(404).json({ message: 'Reservation not found' });
+      }
+      
+      // Notify user when reservation is confirmed or cancelled
+      if (status === 'confirmed' || status === 'cancelled') {
+        const user = await storage.getUser(updatedReservation.userId);
+        const venue = await storage.getVenue(updatedReservation.venueId);
+        
+        if (user) {
+          const notificationTitle = status === 'confirmed' 
+            ? '✅ Reservation Confirmed'
+            : '❌ Reservation Cancelled';
+          
+          const notificationMessage = status === 'confirmed'
+            ? `Your reservation at ${venue?.name || 'the venue'} has been confirmed for ${new Date(updatedReservation.date).toLocaleDateString()}`
+            : `Your reservation at ${venue?.name || 'the venue'} has been cancelled`;
+          
+          await storage.createNotification({
+            userId: user.id,
+            type: status === 'confirmed' ? 'RESERVATION_CONFIRMED' : 'RESERVATION_CANCELLED',
+            title: notificationTitle,
+            message: notificationMessage,
+            payload: JSON.stringify({ reservationId: updatedReservation.id, venueId: updatedReservation.venueId })
+          });
+        }
       }
       
       res.json({ success: true, reservation: updatedReservation });
@@ -1908,6 +2233,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { imageUrl, caption, venueId } = req.body;
       
+      // Sanitize caption
+      const sanitizedCaption = sanitizeInput(caption);
+      
       if (!imageUrl) {
         return res.status(400).json({ message: 'Image URL is required' });
       }
@@ -1927,7 +2255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId: req.user.id,
         venueId: venueId || checkIn.venueId,
         imageUrl,
-        caption: caption || null,
+        caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
         storyType: 'user',
         expiresAt,
       });

@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
@@ -457,30 +457,41 @@ export default function CheckIn() {
         )}
       </div>
 
-      {/* Venue Service Actions */}
+      {/* Venue Service Actions - Action Bubbles */}
       <div className="ps5-card p-5">
         <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wide">Quick Actions</h3>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           <Button
+            variant="ghost"
+            onClick={() => alert('Menu coming soon!')}
+            className="venue-action-bubble press-scale"
+          >
+            <UtensilsCrossed className="h-4 w-4" />
+            <span className="text-sm font-medium">Menu</span>
+          </Button>
+          <Button
+            variant="ghost"
             onClick={handleCallStaff}
-            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
+            className="venue-action-bubble press-scale"
           >
-            <Phone className="h-4 w-4 mr-2" />
-            Call Staff
+            <Phone className="h-4 w-4" />
+            <span className="text-sm font-medium">Call Staff</span>
           </Button>
           <Button
+            variant="ghost"
             onClick={handleOrderInApp}
-            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
+            className="venue-action-bubble press-scale"
           >
-            <ShoppingCart className="h-4 w-4 mr-2" />
-            Order In-App
+            <ShoppingCart className="h-4 w-4" />
+            <span className="text-sm font-medium">Order</span>
           </Button>
           <Button
+            variant="ghost"
             onClick={() => setShowReservationModal(true)}
-            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
+            className="venue-action-bubble press-scale"
           >
-            <Calendar className="h-4 w-4 mr-2" />
-            Make Reservation
+            <Calendar className="h-4 w-4" />
+            <span className="text-sm font-medium">Reserve</span>
           </Button>
         </div>
       </div>

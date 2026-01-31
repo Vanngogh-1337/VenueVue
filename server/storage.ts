@@ -1,21 +1,23 @@
 import { 
-  venues as venuesTable, type Venue, type InsertVenue,
-  checkIns as checkInsTable, type CheckIn, type InsertCheckIn,
-  reactions as reactionsTable, type Reaction, type InsertReaction,
+  venues, type Venue, type InsertVenue,
+  checkIns, type CheckIn, type InsertCheckIn,
+  reactions, type Reaction, type InsertReaction,
   users, type User, type InsertUser, type UpdateUserProfile, type UpdateUserPrivacy,
-  matches as matchesTable, type Match, type InsertMatch,
-  type Message, type InsertMessage,
-  type DirectMessage, type InsertDirectMessage,
-  type Announcement, type InsertAnnouncement,
-  type Event, type InsertEvent,
-  type Reservation, type InsertReservation,
-  type Rsvp, type InsertRsvp,
-  type BlockedUser, type InsertBlockedUser,
-  type Report, type InsertReport,
-  type Story, type InsertStory,
-  type Notification, type InsertNotification,
-  type RecentlyMet, type InsertRecentlyMet
+  matches, type Match, type InsertMatch,
+  messages, type Message, type InsertMessage,
+  directMessages, type DirectMessage, type InsertDirectMessage,
+  announcements, type Announcement, type InsertAnnouncement,
+  events, type Event, type InsertEvent,
+  reservations, type Reservation, type InsertReservation,
+  rsvps, type Rsvp, type InsertRsvp,
+  blockedUsers, type BlockedUser, type InsertBlockedUser,
+  reports, type Report, type InsertReport,
+  stories, type Story, type InsertStory,
+  notifications, type Notification, type InsertNotification,
+  recentlyMet, type RecentlyMet, type InsertRecentlyMet
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
 
 // This is a memory storage implementation
 export interface IStorage {
@@ -50,6 +52,8 @@ export interface IStorage {
   // Reaction operations
   createReaction(reaction: InsertReaction): Promise<Reaction>;
   getReactions(userId: number): Promise<Reaction[]>;
+  getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined>;
+  getReactionsByVenueAndType(venueId: number, type: string, hoursAgo: number): Promise<Reaction[]>;
   
   // Match operations (dating mode)
   createMatch(match: InsertMatch): Promise<Match>;
@@ -70,6 +74,7 @@ export interface IStorage {
   getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]>;
   markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void>;
   getUnreadMessageCount(userId: number): Promise<number>;
+  getDirectMessagesInTimeWindow(hoursAgo: number): Promise<DirectMessage[]>;
   
   // Admin operations
   updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined>;
@@ -668,6 +673,31 @@ export class MemStorage implements IStorage {
     );
   }
   
+  async getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return Array.from(this.reactions.values()).find(
+      (reaction) =>
+        reaction.fromUserId === fromUserId.toString() &&
+        reaction.toUserId === toUserId &&
+        reaction.type === 'wave' &&
+        reaction.createdAt &&
+        reaction.createdAt > cutoffTime
+    );
+  }
+  
+  async getReactionsByVenueAndType(venueId: number, type: string, hoursAgo: number): Promise<Reaction[]> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return Array.from(this.reactions.values()).filter(
+      (reaction) =>
+        reaction.venueId === venueId &&
+        reaction.type === type &&
+        reaction.createdAt &&
+        reaction.createdAt > cutoffTime
+    );
+  }
+  
   // Match methods (dating mode)
   async createMatch(insertMatch: InsertMatch): Promise<Match> {
     const id = this.matchId++;
@@ -879,6 +909,14 @@ export class MemStorage implements IStorage {
     return Array.from(this.directMessages.values())
       .filter(dm => dm.toUserId === userId && !dm.read)
       .length;
+  }
+  
+  async getDirectMessagesInTimeWindow(hoursAgo: number): Promise<DirectMessage[]> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return Array.from(this.directMessages.values()).filter(
+      (dm) => dm.createdAt && dm.createdAt > cutoffTime
+    );
   }
   
   // Admin methods
@@ -1389,4 +1427,781 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export class DatabaseStorage implements IStorage {
+  private generateCheckInCode(): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  private async generateUniqueCheckInCode(): Promise<string> {
+    let code = this.generateCheckInCode();
+    let attempts = 0;
+    while (await this.getVenueByCheckInCode(code) && attempts < 10) {
+      code = this.generateCheckInCode();
+      attempts++;
+    }
+    return code;
+  }
+
+  private isCheckInExpired(checkIn: CheckIn): boolean {
+    if (!checkIn.createdAt) return false;
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    return checkIn.createdAt < twoHoursAgo;
+  }
+
+  async getUser(id: number): Promise<User | undefined> {
+    const result = await db.query.users.findFirst({
+      where: eq(users.id, id)
+    });
+    return result;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await db.query.users.findFirst({
+      where: ilike(users.username, username)
+    });
+    return result;
+  }
+
+  async createUser(insertUser: InsertUser & {
+    userType?: string;
+    venueName?: string;
+    venueDescription?: string;
+    venueType?: string;
+    venueAddress?: string;
+    venueCity?: string;
+    venueImageUrl?: string;
+  }): Promise<User> {
+    const [user] = await db.insert(users).values({
+      username: insertUser.username,
+      password: insertUser.password,
+      userType: insertUser.userType || 'user',
+      venueName: insertUser.venueName || null,
+      venueDescription: insertUser.venueDescription || null,
+      venueType: insertUser.venueType || null,
+      venueAddress: insertUser.venueAddress || null,
+      venueCity: insertUser.venueCity || null,
+      venueImageUrl: insertUser.venueImageUrl || null,
+    }).returning();
+    return user;
+  }
+
+  async deleteUser(id: number): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set({ datingMode })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async updateUserProfile(userId: number, profile: UpdateUserProfile): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set(profile)
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getVenues(): Promise<Venue[]> {
+    return db.query.venues.findMany();
+  }
+
+  async getVenue(id: number): Promise<Venue | undefined> {
+    return db.query.venues.findFirst({
+      where: eq(venues.id, id)
+    });
+  }
+
+  async getVenueByCheckInCode(code: string): Promise<Venue | undefined> {
+    return db.query.venues.findFirst({
+      where: ilike(venues.checkInCode, code)
+    });
+  }
+
+  async createVenue(insertVenue: InsertVenue): Promise<Venue> {
+    const checkInCode = await this.generateUniqueCheckInCode();
+    const [venue] = await db.insert(venues).values({
+      ...insertVenue,
+      activeUsers: 0,
+      isTrending: false,
+      checkInCode,
+    }).returning();
+    return venue;
+  }
+
+  async updateVenue(id: number, venueUpdate: Partial<InsertVenue>): Promise<Venue | undefined> {
+    const [venue] = await db.update(venues)
+      .set(venueUpdate)
+      .where(eq(venues.id, id))
+      .returning();
+    return venue;
+  }
+
+  async updateVenueQRCode(id: number, qrCode: string): Promise<Venue | undefined> {
+    const [venue] = await db.update(venues)
+      .set({ qrCode })
+      .where(eq(venues.id, id))
+      .returning();
+    return venue;
+  }
+
+  async deleteVenue(id: number): Promise<boolean> {
+    const result = await db.delete(venues).where(eq(venues.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async updateVenueActiveUsers(id: number, delta: number): Promise<Venue | undefined> {
+    const venue = await this.getVenue(id);
+    if (!venue) return undefined;
+    
+    const newCount = Math.max(0, (venue.activeUsers || 0) + delta);
+    const [updated] = await db.update(venues)
+      .set({ activeUsers: newCount })
+      .where(eq(venues.id, id))
+      .returning();
+    
+    await this.updateVenueTrendingStatus(id);
+    return updated;
+  }
+
+  async getVenueActiveUserCount(id: number): Promise<number> {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(checkIns)
+      .where(and(
+        eq(checkIns.venueId, id),
+        gt(checkIns.createdAt, twoHoursAgo)
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async updateVenueTrendingStatus(id: number): Promise<Venue | undefined> {
+    const activeCount = await this.getVenueActiveUserCount(id);
+    const isTrending = activeCount >= 10;
+    const [venue] = await db.update(venues)
+      .set({ isTrending })
+      .where(eq(venues.id, id))
+      .returning();
+    return venue;
+  }
+
+  async getCheckIns(venueId?: number): Promise<CheckIn[]> {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    
+    if (venueId) {
+      return db.query.checkIns.findMany({
+        where: and(
+          eq(checkIns.venueId, venueId),
+          gt(checkIns.createdAt, twoHoursAgo)
+        )
+      });
+    }
+    
+    return db.query.checkIns.findMany({
+      where: gt(checkIns.createdAt, twoHoursAgo)
+    });
+  }
+
+  async getCheckInBySessionId(sessionId: string): Promise<CheckIn | undefined> {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    return db.query.checkIns.findFirst({
+      where: and(
+        eq(checkIns.sessionId, sessionId),
+        gt(checkIns.createdAt, twoHoursAgo)
+      )
+    });
+  }
+
+  async createCheckIn(insertCheckIn: InsertCheckIn): Promise<CheckIn> {
+    const [checkIn] = await db.insert(checkIns).values({
+      displayName: insertCheckIn.displayName,
+      status: insertCheckIn.status,
+      venueId: insertCheckIn.venueId,
+      tag: insertCheckIn.tag || null,
+      mode: (insertCheckIn as any).mode || 'chill',
+      sessionId: insertCheckIn.sessionId,
+      boosted: false,
+      boostExpiry: null,
+    }).returning();
+    
+    await this.updateVenueActiveUsers(checkIn.venueId, 1);
+    return checkIn;
+  }
+
+  async updateCheckIn(id: number, checkInUpdate: Partial<CheckIn>): Promise<CheckIn | undefined> {
+    const [checkIn] = await db.update(checkIns)
+      .set(checkInUpdate)
+      .where(eq(checkIns.id, id))
+      .returning();
+    return checkIn;
+  }
+
+  async deleteCheckIn(id: number): Promise<boolean> {
+    const checkIn = await db.query.checkIns.findFirst({
+      where: eq(checkIns.id, id)
+    });
+    
+    if (checkIn) {
+      await this.updateVenueActiveUsers(checkIn.venueId, -1);
+      const result = await db.delete(checkIns).where(eq(checkIns.id, id));
+      return (result.rowCount ?? 0) > 0;
+    }
+    return false;
+  }
+
+  async boostCheckIn(id: number): Promise<CheckIn | undefined> {
+    const boostExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    const [checkIn] = await db.update(checkIns)
+      .set({ boosted: true, boostExpiry })
+      .where(eq(checkIns.id, id))
+      .returning();
+    return checkIn;
+  }
+
+  async createReaction(insertReaction: InsertReaction): Promise<Reaction> {
+    const [reaction] = await db.insert(reactions).values(insertReaction).returning();
+    return reaction;
+  }
+
+  async getReactions(userId: number): Promise<Reaction[]> {
+    return db.query.reactions.findMany({
+      where: eq(reactions.toUserId, userId)
+    });
+  }
+
+  async getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return db.query.reactions.findFirst({
+      where: and(
+        eq(reactions.fromUserId, fromUserId.toString()),
+        eq(reactions.toUserId, toUserId),
+        eq(reactions.type, 'wave'),
+        gt(reactions.createdAt, cutoffTime)
+      )
+    });
+  }
+
+  async getReactionsByVenueAndType(venueId: number, type: string, hoursAgo: number): Promise<Reaction[]> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return db.query.reactions.findMany({
+      where: and(
+        eq(reactions.venueId, venueId),
+        eq(reactions.type, type),
+        gt(reactions.createdAt, cutoffTime)
+      )
+    });
+  }
+
+  async createMatch(insertMatch: InsertMatch): Promise<Match> {
+    const [match] = await db.insert(matches).values(insertMatch).returning();
+    return match;
+  }
+
+  async getMatch(id: number): Promise<Match | undefined> {
+    return db.query.matches.findFirst({
+      where: eq(matches.id, id)
+    });
+  }
+
+  async getMatchesByUser(userId: number): Promise<Match[]> {
+    return db.query.matches.findMany({
+      where: or(
+        eq(matches.userId1, userId),
+        eq(matches.userId2, userId)
+      )
+    });
+  }
+
+  async updateMatchStatus(id: number, status: string): Promise<Match | undefined> {
+    const [match] = await db.update(matches)
+      .set({ status })
+      .where(eq(matches.id, id))
+      .returning();
+    return match;
+  }
+
+  async getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined> {
+    return db.query.matches.findFirst({
+      where: or(
+        and(eq(matches.userId1, userId1), eq(matches.userId2, userId2)),
+        and(eq(matches.userId1, userId2), eq(matches.userId2, userId1))
+      )
+    });
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const [message] = await db.insert(messages).values(insertMessage).returning();
+    return message;
+  }
+
+  async getMessagesByVenue(venueId: number, limit: number = 50): Promise<Message[]> {
+    return db.query.messages.findMany({
+      where: eq(messages.venueId, venueId),
+      orderBy: desc(messages.createdAt),
+      limit
+    });
+  }
+
+  async getMessage(id: number): Promise<Message | undefined> {
+    return db.query.messages.findFirst({
+      where: eq(messages.id, id)
+    });
+  }
+
+  async toggleMessageReaction(messageId: number, userId: number, emoji: string): Promise<Message> {
+    const message = await this.getMessage(messageId);
+    if (!message) {
+      throw new Error('Message not found');
+    }
+    
+    let reactionData: Record<string, number[]> = {};
+    if (message.reactions) {
+      try {
+        reactionData = JSON.parse(message.reactions);
+      } catch {
+        reactionData = {};
+      }
+    }
+    
+    if (!reactionData[emoji]) {
+      reactionData[emoji] = [];
+    }
+    
+    const userIndex = reactionData[emoji].indexOf(userId);
+    if (userIndex > -1) {
+      reactionData[emoji].splice(userIndex, 1);
+      if (reactionData[emoji].length === 0) {
+        delete reactionData[emoji];
+      }
+    } else {
+      reactionData[emoji].push(userId);
+    }
+    
+    const reactionsStr = Object.keys(reactionData).length > 0 ? JSON.stringify(reactionData) : null;
+    const [updated] = await db.update(messages)
+      .set({ reactions: reactionsStr })
+      .where(eq(messages.id, messageId))
+      .returning();
+    
+    return updated;
+  }
+
+  async createDirectMessage(insertDM: InsertDirectMessage): Promise<DirectMessage> {
+    const [dm] = await db.insert(directMessages).values(insertDM).returning();
+    return dm;
+  }
+
+  async getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]> {
+    return db.query.directMessages.findMany({
+      where: or(
+        and(eq(directMessages.fromUserId, userId1), eq(directMessages.toUserId, userId2)),
+        and(eq(directMessages.fromUserId, userId2), eq(directMessages.toUserId, userId1))
+      ),
+      orderBy: asc(directMessages.createdAt)
+    });
+  }
+
+  async getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]> {
+    const allDMs = await db.query.directMessages.findMany({
+      where: or(
+        eq(directMessages.fromUserId, userId),
+        eq(directMessages.toUserId, userId)
+      ),
+      orderBy: desc(directMessages.createdAt)
+    });
+    
+    const conversationMap = new Map<number, { lastMessage: DirectMessage; unreadCount: number }>();
+    
+    for (const dm of allDMs) {
+      const otherUserId = dm.fromUserId === userId ? dm.toUserId : dm.fromUserId;
+      
+      if (!conversationMap.has(otherUserId)) {
+        const unreadCount = allDMs.filter(
+          m => m.fromUserId === otherUserId && m.toUserId === userId && !m.read
+        ).length;
+        
+        conversationMap.set(otherUserId, {
+          lastMessage: dm,
+          unreadCount
+        });
+      }
+    }
+    
+    return Array.from(conversationMap.entries())
+      .map(([otherUserId, data]) => ({
+        userId: otherUserId,
+        lastMessage: data.lastMessage,
+        unreadCount: data.unreadCount
+      }));
+  }
+
+  async markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void> {
+    await db.update(directMessages)
+      .set({ read: true })
+      .where(and(
+        eq(directMessages.fromUserId, fromUserId),
+        eq(directMessages.toUserId, toUserId),
+        eq(directMessages.read, false)
+      ));
+  }
+
+  async getUnreadMessageCount(userId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(directMessages)
+      .where(and(
+        eq(directMessages.toUserId, userId),
+        eq(directMessages.read, false)
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getDirectMessagesInTimeWindow(hoursAgo: number): Promise<DirectMessage[]> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    return db.query.directMessages.findMany({
+      where: gt(directMessages.createdAt, cutoffTime)
+    });
+  }
+
+  async updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set({ isAdmin })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async createAnnouncement(insertAnnouncement: InsertAnnouncement): Promise<Announcement> {
+    const [announcement] = await db.insert(announcements).values(insertAnnouncement).returning();
+    return announcement;
+  }
+
+  async getAnnouncementsByVenue(venueId: number): Promise<Announcement[]> {
+    return db.query.announcements.findMany({
+      where: eq(announcements.venueId, venueId),
+      orderBy: desc(announcements.createdAt)
+    });
+  }
+
+  async getGlobalAnnouncements(): Promise<Announcement[]> {
+    return db.query.announcements.findMany({
+      where: isNull(announcements.venueId),
+      orderBy: desc(announcements.createdAt)
+    });
+  }
+
+  async getVenueStats(venueId: number): Promise<{ totalCheckIns: number; currentUsers: number; totalReactions: number }> {
+    const venue = await this.getVenue(venueId);
+    
+    const checkInsResult = await db.select({ count: sql<number>`count(*)` })
+      .from(checkIns)
+      .where(eq(checkIns.venueId, venueId));
+    
+    const reactionsResult = await db.select({ count: sql<number>`count(*)` })
+      .from(reactions)
+      .where(eq(reactions.venueId, venueId));
+    
+    return {
+      totalCheckIns: Number(checkInsResult[0]?.count || 0),
+      currentUsers: venue?.activeUsers ?? 0,
+      totalReactions: Number(reactionsResult[0]?.count || 0)
+    };
+  }
+
+  async createEvent(insertEvent: InsertEvent): Promise<Event> {
+    const [event] = await db.insert(events).values(insertEvent).returning();
+    return event;
+  }
+
+  async getEventsByVenue(venueId: number): Promise<Event[]> {
+    return db.query.events.findMany({
+      where: eq(events.venueId, venueId),
+      orderBy: asc(events.eventDate)
+    });
+  }
+
+  async getEvent(id: number): Promise<Event | undefined> {
+    return db.query.events.findFirst({
+      where: eq(events.id, id)
+    });
+  }
+
+  async createReservation(insertReservation: InsertReservation): Promise<Reservation> {
+    const [reservation] = await db.insert(reservations).values({
+      ...insertReservation,
+      status: 'pending'
+    }).returning();
+    return reservation;
+  }
+
+  async getUserReservations(userId: number): Promise<Reservation[]> {
+    return db.query.reservations.findMany({
+      where: eq(reservations.userId, userId),
+      orderBy: desc(reservations.date)
+    });
+  }
+
+  async getVenueReservations(venueId: number): Promise<Reservation[]> {
+    return db.query.reservations.findMany({
+      where: eq(reservations.venueId, venueId),
+      orderBy: asc(reservations.date)
+    });
+  }
+
+  async updateReservationStatus(id: number, status: string): Promise<Reservation | undefined> {
+    const [reservation] = await db.update(reservations)
+      .set({ status })
+      .where(eq(reservations.id, id))
+      .returning();
+    return reservation;
+  }
+
+  async createRSVP(insertRsvp: InsertRsvp): Promise<Rsvp> {
+    const [rsvp] = await db.insert(rsvps).values(insertRsvp).returning();
+    return rsvp;
+  }
+
+  async updateRSVP(id: number, status: string): Promise<Rsvp | undefined> {
+    const [rsvp] = await db.update(rsvps)
+      .set({ status })
+      .where(eq(rsvps.id, id))
+      .returning();
+    return rsvp;
+  }
+
+  async getEventRSVPs(eventId: number): Promise<Rsvp[]> {
+    return db.query.rsvps.findMany({
+      where: eq(rsvps.eventId, eventId)
+    });
+  }
+
+  async getUserRSVPs(userId: number): Promise<Rsvp[]> {
+    return db.query.rsvps.findMany({
+      where: eq(rsvps.userId, userId)
+    });
+  }
+
+  async getRSVPByUserAndEvent(userId: number, eventId: number): Promise<Rsvp | undefined> {
+    return db.query.rsvps.findFirst({
+      where: and(
+        eq(rsvps.userId, userId),
+        eq(rsvps.eventId, eventId)
+      )
+    });
+  }
+
+  async blockUser(blockerId: number, blockedUserId: number): Promise<BlockedUser> {
+    const [blocked] = await db.insert(blockedUsers).values({
+      blockerId,
+      blockedUserId
+    }).returning();
+    return blocked;
+  }
+
+  async unblockUser(blockerId: number, blockedUserId: number): Promise<boolean> {
+    const result = await db.delete(blockedUsers).where(and(
+      eq(blockedUsers.blockerId, blockerId),
+      eq(blockedUsers.blockedUserId, blockedUserId)
+    ));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getBlockedUsers(userId: number): Promise<BlockedUser[]> {
+    return db.query.blockedUsers.findMany({
+      where: eq(blockedUsers.blockerId, userId),
+      orderBy: desc(blockedUsers.createdAt)
+    });
+  }
+
+  async isBlocked(blockerId: number, blockedUserId: number): Promise<boolean> {
+    const result = await db.query.blockedUsers.findFirst({
+      where: and(
+        eq(blockedUsers.blockerId, blockerId),
+        eq(blockedUsers.blockedUserId, blockedUserId)
+      )
+    });
+    return !!result;
+  }
+
+  async createReport(insertReport: InsertReport): Promise<Report> {
+    const [report] = await db.insert(reports).values({
+      ...insertReport,
+      status: 'pending'
+    }).returning();
+    return report;
+  }
+
+  async getReports(): Promise<Report[]> {
+    return db.query.reports.findMany({
+      orderBy: desc(reports.createdAt)
+    });
+  }
+
+  async updateReportStatus(id: number, status: string): Promise<Report | undefined> {
+    const [report] = await db.update(reports)
+      .set({ status })
+      .where(eq(reports.id, id))
+      .returning();
+    return report;
+  }
+
+  async updateUserPrivacy(userId: number, privacy: UpdateUserPrivacy): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set(privacy)
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async createStory(insertStory: InsertStory): Promise<Story> {
+    const [story] = await db.insert(stories).values(insertStory).returning();
+    return story;
+  }
+
+  async getStoriesByVenue(venueId: number): Promise<Story[]> {
+    const now = new Date();
+    return db.query.stories.findMany({
+      where: and(
+        eq(stories.venueId, venueId),
+        gt(stories.expiresAt, now)
+      ),
+      orderBy: desc(stories.createdAt)
+    });
+  }
+
+  async getStoriesByUser(userId: number): Promise<Story[]> {
+    const now = new Date();
+    return db.query.stories.findMany({
+      where: and(
+        eq(stories.userId, userId),
+        gt(stories.expiresAt, now)
+      ),
+      orderBy: desc(stories.createdAt)
+    });
+  }
+
+  async getActiveStories(): Promise<Story[]> {
+    const now = new Date();
+    return db.query.stories.findMany({
+      where: gt(stories.expiresAt, now),
+      orderBy: desc(stories.createdAt)
+    });
+  }
+
+  async deleteStory(id: number): Promise<boolean> {
+    const result = await db.delete(stories).where(eq(stories.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async createNotification(insertNotification: InsertNotification): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(insertNotification).returning();
+    return notification;
+  }
+
+  async getNotifications(userId: number): Promise<Notification[]> {
+    return db.query.notifications.findMany({
+      where: eq(notifications.userId, userId),
+      orderBy: desc(notifications.createdAt)
+    });
+  }
+
+  async markNotificationRead(id: number): Promise<Notification | undefined> {
+    const [notification] = await db.update(notifications)
+      .set({ read: true })
+      .where(eq(notifications.id, id))
+      .returning();
+    return notification;
+  }
+
+  async getUnreadNotificationCount(userId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.read, false)
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async addRecentlyMet(entry: InsertRecentlyMet): Promise<RecentlyMet> {
+    const existing = await db.query.recentlyMet.findFirst({
+      where: and(
+        eq(recentlyMet.userId, entry.userId),
+        eq(recentlyMet.metUserId, entry.metUserId)
+      )
+    });
+    
+    if (existing) {
+      const [updated] = await db.update(recentlyMet)
+        .set({ createdAt: new Date() })
+        .where(eq(recentlyMet.id, existing.id))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(recentlyMet).values(entry).returning();
+    return created;
+  }
+
+  async getRecentlyMet(userId: number): Promise<RecentlyMet[]> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    return db.query.recentlyMet.findMany({
+      where: and(
+        eq(recentlyMet.userId, userId),
+        gt(recentlyMet.createdAt, twentyFourHoursAgo)
+      ),
+      orderBy: desc(recentlyMet.createdAt)
+    });
+  }
+
+  async cleanupExpiredRecentlyMet(): Promise<void> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await db.delete(recentlyMet).where(lt(recentlyMet.createdAt, twentyFourHoursAgo));
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.query.users.findMany({
+      orderBy: asc(users.id)
+    });
+  }
+
+  async updateUserById(userId: number, updates: Partial<User>): Promise<User | undefined> {
+    const { id, username, password, ...safeUpdates } = updates as any;
+    const [user] = await db.update(users)
+      .set(safeUpdates)
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getAllReservations(): Promise<Reservation[]> {
+    return db.query.reservations.findMany({
+      orderBy: desc(reservations.createdAt)
+    });
+  }
+
+  async getAllMessages(limit: number = 100): Promise<Message[]> {
+    return db.query.messages.findMany({
+      orderBy: desc(messages.createdAt),
+      limit
+    });
+  }
+
+  async deleteMessage(id: number): Promise<boolean> {
+    const result = await db.delete(messages).where(eq(messages.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+}
+
+export const storage = new DatabaseStorage();

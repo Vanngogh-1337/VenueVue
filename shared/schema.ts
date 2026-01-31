@@ -254,7 +254,7 @@ export const reservations = pgTable("reservations", {
   time: text("time").notNull(),
   partySize: integer("party_size").notNull(),
   notes: text("notes"),
-  status: text("status").notNull().default("pending"),
+  status: text("status").notNull().default("requested"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

@@ -71,9 +71,21 @@
   --surface-elevated: 225 14% 11%;
   --surface-overlay: 225 12% 15%;
 
-  /* Glow effects */
+  /* Glow effects - Neon trim */
   --glow-primary: 217 91% 60%;
   --glow-cyan: 187 92% 49%;
+  
+  /* MEGA PROMPT v2 Neon Accents */
+  --accent-a: 187 100% 50%; /* cyan #00e5ff */
+  --accent-b: 270 91% 65%; /* violet #a855f7 */
+  --glow-a: 0 0 16px rgba(0, 229, 255, 0.30);
+  --glow-b: 0 0 16px rgba(168, 85, 247, 0.30);
+  --text-0: 0 0% 92%; /* rgba(255,255,255,0.92) */
+  --text-1: 0 0% 72%; /* rgba(255,255,255,0.72) */
+  --surface-1: 0 0% 100% / 0.04;
+  --surface-2: 0 0% 100% / 0.06;
+  --surface-3: 0 0% 100% / 0.09;
+  --radius-lg: 20px;
 
   /* Mode colors - Pixel-style chips */
   --mode-party: 330 81% 60%;
@@ -141,11 +153,11 @@
   bottom: 0;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(
-    ellipse 80% 50% at 50% 0%,
-    hsla(217, 91%, 60%, 0.04) 0%,
-    transparent 60%
-  );
+  /* MEGA PROMPT v2 - Cyan/Violet neon gradient overlay */
+  background: 
+    radial-gradient(1200px 800px at 20% 0%, rgba(0, 229, 255, 0.08), transparent 50%),
+    radial-gradient(1200px 800px at 80% 20%, rgba(168, 85, 247, 0.06), transparent 55%);
+  opacity: 0.18;
 }
 
 /* ============================================
@@ -231,6 +243,7 @@
   background: hsl(var(--primary) / 0.15);
   border-color: hsl(var(--primary) / 0.5);
   color: hsl(var(--primary));
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.20); /* neon trim glow */
 }
 
 /* Mode-specific chip colors */
@@ -238,30 +251,35 @@
   background: hsla(330, 81%, 60%, 0.15);
   border-color: hsla(330, 81%, 60%, 0.5);
   color: hsl(330, 81%, 65%);
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.25);
 }
 
 .pixel-chip[data-mode="chill"].active {
   background: hsla(217, 91%, 60%, 0.15);
   border-color: hsla(217, 91%, 60%, 0.5);
   color: hsl(217, 91%, 65%);
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.25);
 }
 
 .pixel-chip[data-mode="network"].active {
   background: hsla(263, 70%, 58%, 0.15);
   border-color: hsla(263, 70%, 58%, 0.5);
   color: hsl(263, 70%, 68%);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
 }
 
 .pixel-chip[data-mode="study"].active {
   background: hsla(142, 71%, 45%, 0.15);
   border-color: hsla(142, 71%, 45%, 0.5);
   color: hsl(142, 71%, 55%);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
 }
 
 .pixel-chip[data-mode="explore"].active {
   background: hsla(25, 95%, 53%, 0.15);
   border-color: hsla(25, 95%, 53%, 0.5);
   color: hsl(25, 95%, 60%);
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.25);
 }
 
 .pixel-chip[data-mode="dating"].active {
@@ -286,6 +304,7 @@
   background: hsla(187, 92%, 49%, 0.15);
   border-color: hsla(187, 92%, 49%, 0.5);
   color: hsl(187, 92%, 55%);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
 }
 
 /* ============================================
@@ -410,6 +429,29 @@
   border-radius: 3px 3px 0 0;
   background: hsl(217, 91%, 60%);
   box-shadow: 0 0 12px hsla(217, 91%, 60%, 0.5);
+}
+
+/* ============================================
+   VENUE ACTION BUBBLES - Glass Pills with PS5 Styling
+   ============================================ */
+
+.venue-action-bubble {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-200;
+  background: hsla(var(--surface-overlay), 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid hsla(var(--border), 0.5);
+  color: hsl(var(--foreground));
+}
+
+.venue-action-bubble:hover {
+  background: hsla(var(--surface-overlay), 0.95);
+  border-color: hsl(var(--primary) / 0.5);
+  box-shadow: 0 0 12px hsla(var(--primary), 0.2);
+}
+
+.venue-action-bubble:active {
+  transform: scale(0.98);
 }
 
 /* ============================================
