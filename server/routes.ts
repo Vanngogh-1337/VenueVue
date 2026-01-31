@@ -350,6 +350,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Map venues endpoint (with coordinates) - must be before :id route
+  app.get('/api/venues/map', async (req, res) => {
+    try {
+      const venues = await storage.getVenues();
+      
+      // Return venues with coordinates for map display
+      const mapVenues = venues.map(venue => ({
+        id: venue.id,
+        name: venue.name,
+        location: venue.location,
+        latitude: venue.latitude || null,
+        longitude: venue.longitude || null,
+        activeUsers: venue.activeUsers,
+        isTrending: venue.isTrending,
+        venueType: venue.venueType,
+        city: venue.city,
+        imageUrl: venue.imageUrl,
+      }));
+      
+      res.json(mapVenues);
+    } catch (error) {
+      console.error('Error fetching map venues:', error);
+      res.status(500).json({ message: 'Failed to fetch map venues' });
+    }
+  });
+  
   app.get('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
@@ -1740,32 +1766,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get available check-in modes
   app.get('/api/checkin-modes', (req, res) => {
     res.json(checkInModes);
-  });
-  
-  // Map venues endpoint (with coordinates)
-  app.get('/api/venues/map', async (req, res) => {
-    try {
-      const venues = await storage.getVenues();
-      
-      // Return venues with coordinates for map display
-      const mapVenues = venues.map(venue => ({
-        id: venue.id,
-        name: venue.name,
-        location: venue.location,
-        latitude: venue.latitude || null,
-        longitude: venue.longitude || null,
-        activeUsers: venue.activeUsers,
-        isTrending: venue.isTrending,
-        venueType: venue.venueType,
-        city: venue.city,
-        imageUrl: venue.imageUrl,
-      }));
-      
-      res.json(mapVenues);
-    } catch (error) {
-      console.error('Error fetching map venues:', error);
-      res.status(500).json({ message: 'Failed to fetch map venues' });
-    }
   });
   
   return httpServer;
