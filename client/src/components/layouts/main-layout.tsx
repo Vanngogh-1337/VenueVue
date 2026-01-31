@@ -1,7 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera, LayoutDashboard } from "lucide-react";
+import { LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera, LayoutDashboard, MapPin } from "lucide-react";
+import logoImage from "@assets/image_1769876349514.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -98,10 +99,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       <header className="sticky-header">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <Link href="/venues" className="flex items-center space-x-2">
-            <div className="bg-white/20 backdrop-blur-sm rounded-lg p-1.5">
-              <MapPin className="text-white h-5 w-5" />
-            </div>
-            <h1 className="font-bold text-2xl text-white">VenueView</h1>
+            <img 
+              src={logoImage} 
+              alt="VenueVue" 
+              className="h-10 w-auto object-contain"
+            />
           </Link>
           
           {isAuthenticated && (

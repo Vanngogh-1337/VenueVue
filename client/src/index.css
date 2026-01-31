@@ -37,6 +37,11 @@
   /* Social mode colors */
   --social-primary: 174 72% 46%;
   --social-secondary: 207 90% 54%;
+  
+  /* Gold theme colors */
+  --gold-primary: 43 74% 49%;
+  --gold-light: 45 93% 58%;
+  --gold-dark: 38 68% 38%;
 }
 
 .dark {
