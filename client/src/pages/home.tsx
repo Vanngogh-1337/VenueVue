@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { MapPin, Users, Zap, LogIn, UserPlus, Building, ArrowLeft } from "lucide-react";
+import logoImage from "@assets/image_1769876349514.png";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -267,10 +268,21 @@ export default function Home() {
 
   return (
     <div className="max-w-md mx-auto py-8">
-      <Card className="w-full">
-        <CardHeader className="text-center">
-          <MapPin className="text-primary h-12 w-12 mx-auto mb-4" />
-          <CardTitle className="text-3xl">Welcome to VenueView</CardTitle>
+      <Card className="w-full relative overflow-hidden">
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <img 
+            src={logoImage} 
+            alt="" 
+            className="w-64 h-64 object-contain opacity-[0.08]"
+          />
+        </div>
+        <CardHeader className="text-center relative z-10">
+          <img 
+            src={logoImage} 
+            alt="VenueVue" 
+            className="h-20 w-auto mx-auto mb-4 object-contain"
+          />
+          <CardTitle className="text-3xl">Welcome to VenueVue</CardTitle>
           <CardDescription>Connect with people at real places</CardDescription>
         </CardHeader>
         <CardContent>
