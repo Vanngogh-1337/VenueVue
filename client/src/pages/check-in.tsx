@@ -3,13 +3,15 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
 import UserProfileModal from "@/components/user-profile-modal";
 import ReservationModal from "@/components/reservation-modal";
 import QRCodeModal from "@/components/qr-code-modal";
+import StoriesCarousel from "@/components/stories-carousel";
+import StoryModal from "@/components/story-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { boostProfile } from "@/lib/api";
@@ -28,6 +30,7 @@ export default function CheckIn() {
   const [showReservationModal, setShowReservationModal] = useState(false);
   const [showQRCodeModal, setShowQRCodeModal] = useState(false);
   const [showCodeEntryModal, setShowCodeEntryModal] = useState(false);
+  const [showStoryModal, setShowStoryModal] = useState(false);
   const [checkInCodeInput, setCheckInCodeInput] = useState("");
   const [isSubmittingCode, setIsSubmittingCode] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<string>("");
@@ -403,6 +406,22 @@ export default function CheckIn() {
         )}
       </div>
 
+      {/* Tonight's Look Stories Section */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
+            <Sparkles className="h-5 w-5 mr-2 text-primary" />
+            Tonight's Look
+          </h3>
+          <span className="text-xs text-gray-500 dark:text-gray-400">24h stories</span>
+        </div>
+        <StoriesCarousel 
+          venueId={venueId} 
+          isCheckedIn={isCheckedInHere}
+          onAddStory={() => setShowStoryModal(true)}
+        />
+      </div>
+
       {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
         <div className="flex justify-between items-center mb-4">
@@ -635,6 +654,13 @@ export default function CheckIn() {
           venueName={venue?.name || ""}
         />
       )}
+
+      {/* Story Modal */}
+      <StoryModal
+        isOpen={showStoryModal}
+        onClose={() => setShowStoryModal(false)}
+        venueId={venueId}
+      />
 
       {/* Code Entry Modal */}
       <Dialog open={showCodeEntryModal} onOpenChange={setShowCodeEntryModal}>

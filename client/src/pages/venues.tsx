@@ -19,8 +19,6 @@ import type { Venue } from "@shared/schema";
 import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-modal";
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
 
-type VenueWithActiveCount = Venue & { activeUserCount: number; isTrending: boolean };
-
 const VENUE_TYPES = [
   { value: "all", label: "All Types" },
   { value: "bar", label: "Bar" },
@@ -57,15 +55,15 @@ export default function Venues() {
     setShowOnboardingModal(false);
   };
   
-  const { data: venues, isLoading, error } = useQuery<VenueWithActiveCount[]>({
+  const { data: venues, isLoading, error } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
   });
 
   const cities = useMemo(() => {
     if (!venues) return [];
-    const uniqueCities = [...new Set(venues.map(v => v.city).filter(Boolean))];
-    return uniqueCities as string[];
+    const citySet = new Set(venues.map(v => v.city).filter(Boolean));
+    return Array.from(citySet) as string[];
   }, [venues]);
 
   const filteredVenues = useMemo(() => {
@@ -79,7 +77,7 @@ export default function Venues() {
         (venue.city && venue.city.toLowerCase().includes(searchQuery.toLowerCase()));
       
       const matchesType = venueTypeFilter === "all" || venue.venueType === venueTypeFilter;
-      const matchesGuestCount = (venue.activeUserCount || 0) >= minGuestCount;
+      const matchesGuestCount = (venue.activeUsers || 0) >= minGuestCount;
       
       return matchesSearch && matchesType && matchesGuestCount;
     });

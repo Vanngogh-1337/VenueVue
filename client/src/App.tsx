@@ -8,12 +8,15 @@ import NotFound from "@/pages/not-found";
 import MainLayout from "@/components/layouts/main-layout";
 import Home from "@/pages/home";
 import Venues from "@/pages/venues";
+import MapPage from "@/pages/map";
 import CheckIn from "@/pages/check-in";
 import Profile from "@/pages/profile";
 import Admin from "@/pages/admin";
 import Matches from "@/pages/matches";
 import Chat from "@/pages/chat";
 import Inbox from "@/pages/inbox";
+import RecentlyMet from "@/pages/recently-met";
+import UserProfile from "@/pages/user-profile";
 import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
@@ -25,6 +28,12 @@ function Router() {
       <Route path="/venues">
         <ProtectedRoute>
           <Venues />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/map">
+        <ProtectedRoute>
+          <MapPage />
         </ProtectedRoute>
       </Route>
       
@@ -40,6 +49,20 @@ function Router() {
         <ProtectedRoute>
           <Profile />
         </ProtectedRoute>
+      </Route>
+
+      <Route path="/recently-met">
+        <ProtectedRoute>
+          <RecentlyMet />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/user/:id">
+        {(params) => (
+          <ProtectedRoute>
+            <UserProfile />
+          </ProtectedRoute>
+        )}
       </Route>
       
       <Route path="/admin">

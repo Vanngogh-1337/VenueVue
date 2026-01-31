@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle } from "lucide-react";
+import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -434,6 +434,20 @@ export default function Profile() {
               </Button>
             )}
           </div>
+        </div>
+
+        {/* Recently Met Section */}
+        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+          <Button 
+            onClick={() => setLocation('/recently-met')}
+            variant="outline"
+            className="w-full text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900 hover:bg-purple-50 dark:hover:bg-purple-900/20"
+          >
+            <Users className="h-4 w-4 mr-2" /> See Recently Met
+          </Button>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+            View people you've encountered at venues in the past 24 hours
+          </p>
         </div>
 
         {/* Danger Zone */}

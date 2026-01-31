@@ -1,0 +1,354 @@
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useParams } from "wouter";
+import { getUserById, blockUser, unblockUser, reportUser } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
+import { ArrowLeft, MapPin, MessageCircle, Ban, Flag } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
+import type { User } from "@shared/schema";
+
+export default function UserProfile() {
+  const params = useParams<{ id: string }>();
+  const userId = parseInt(params?.id || "0", 10);
+  const [_, setLocation] = useLocation();
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
+  const [isBlockingUser, setIsBlockingUser] = useState(false);
+  const [isReporting, setIsReporting] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [showBlockDialog, setShowBlockDialog] = useState(false);
+  const [showReportDialog, setShowReportDialog] = useState(false);
+
+  const { data: user, isLoading } = useQuery<User>({
+    queryKey: ['/api/user', userId],
+    queryFn: () => getUserById(userId),
+    enabled: userId > 0,
+  });
+
+  const { data: blockedUsers } = useQuery({
+    queryKey: ['/api/user/blocked'],
+    queryFn: () => fetch('/api/user/blocked', { credentials: 'include' }).then(r => r.json()),
+  });
+
+  const isUserBlocked = blockedUsers?.some((u: any) => u.blockedUserId === userId);
+
+  const handleBlock = async () => {
+    try {
+      setIsBlockingUser(true);
+      if (isUserBlocked) {
+        await unblockUser(userId);
+        toast({
+          title: "User Unblocked",
+          description: `${user?.username} has been unblocked`,
+        });
+      } else {
+        await blockUser(userId);
+        toast({
+          title: "User Blocked",
+          description: `${user?.username} has been blocked`,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/user/blocked'] });
+      setShowBlockDialog(false);
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update block status",
+        variant: "destructive",
+      });
+    } finally {
+      setIsBlockingUser(false);
+    }
+  };
+
+  const handleReport = async () => {
+    if (!reportReason.trim()) {
+      toast({
+        title: "Error",
+        description: "Please provide a reason for reporting",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsReporting(true);
+      await reportUser(userId, reportReason);
+      toast({
+        title: "Report Submitted",
+        description: "Thank you for helping us keep our community safe",
+      });
+      setShowReportDialog(false);
+      setReportReason("");
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit report",
+        variant: "destructive",
+      });
+    } finally {
+      setIsReporting(false);
+    }
+  };
+
+  const getTagStyle = (tag: string) => {
+    const styles: Record<string, string> = {
+      'Networking': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+      'Single': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
+      'New in Town': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+      'Local': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+      'Tourist': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+      'Dating': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
+      'Partying': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+      'Exploring': 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
+      'Studying': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
+    };
+    return styles[tag] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+  };
+
+  const getInterestStyle = (interest: string) => {
+    const styles: Record<string, string> = {
+      'music': 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200',
+      'fitness': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
+      'tech': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
+      'art': 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200',
+      'travel': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
+      'nightlife': 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900 dark:text-fuchsia-200',
+      'food': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+    };
+    return styles[interest.toLowerCase()] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+  };
+
+  if (isLoading) {
+    return (
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+        <div className="space-y-6">
+          <Skeleton className="w-24 h-24 rounded-full mx-auto" />
+          <Skeleton className="h-6 w-32 mx-auto" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+        <Button 
+          variant="ghost" 
+          onClick={() => window.history.back()}
+          className="mb-4"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
+        </Button>
+        <div className="text-center py-12">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">User not found</h3>
+          <p className="text-gray-500 dark:text-gray-400">
+            This user may have deleted their account.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+      <Button 
+        variant="ghost" 
+        onClick={() => window.history.back()}
+        className="mb-4 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+      >
+        <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
+      </Button>
+
+      <div className="space-y-6">
+        {/* Profile Header */}
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4">
+            {user.profilePictureUrl ? (
+              <img
+                src={user.profilePictureUrl}
+                alt={user.username}
+                className="w-24 h-24 rounded-full object-cover border-4 border-primary/20"
+              />
+            ) : (
+              <div className="w-24 h-24 bg-primary-100 dark:bg-gray-700 rounded-full flex items-center justify-center border-4 border-primary/20">
+                <span className="text-primary uppercase font-bold text-3xl">
+                  {user.username.charAt(0)}
+                </span>
+              </div>
+            )}
+          </div>
+          
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+            {user.username}
+            {user.age && <span className="font-normal text-gray-600 dark:text-gray-400">, {user.age}</span>}
+          </h3>
+          
+          {user.city && (
+            <div className="flex items-center text-gray-500 dark:text-gray-400 mt-1">
+              <MapPin className="h-4 w-4 mr-1" />
+              <span>{user.city}</span>
+            </div>
+          )}
+        </div>
+
+        {/* About Section */}
+        {user.bio && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">About</h4>
+            <p className="text-gray-600 dark:text-gray-400">{user.bio}</p>
+          </div>
+        )}
+
+        {/* What They're Looking For */}
+        {user.lookingFor && user.lookingFor.length > 0 && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Looking for</h4>
+            <div className="flex flex-wrap gap-2">
+              {user.lookingFor.map((item) => (
+                <Badge key={item} className={getTagStyle(item)}>
+                  {item}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Interests */}
+        {user.interests && user.interests.length > 0 && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Interests</h4>
+            <div className="flex flex-wrap gap-2">
+              {user.interests.map((interest) => (
+                <Badge key={interest} className={getInterestStyle(interest)}>
+                  {interest.charAt(0).toUpperCase() + interest.slice(1)}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Photo Gallery */}
+        {user.photoGallery && user.photoGallery.length > 0 && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Photos</h4>
+            <div className="grid grid-cols-3 gap-2">
+              {user.photoGallery.map((photo, index) => (
+                <div key={index} className="aspect-square rounded-lg overflow-hidden">
+                  <img
+                    src={photo}
+                    alt={`Photo ${index + 1}`}
+                    className="w-full h-full object-cover hover:scale-105 transition-transform cursor-pointer"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        {currentUser?.id !== userId && (
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex flex-col gap-3">
+            <Button 
+              className="w-full bg-primary hover:bg-primary/90 text-white"
+            >
+              <MessageCircle className="h-4 w-4 mr-2" /> Send Message
+            </Button>
+            
+            <div className="flex gap-3">
+              <Button 
+                variant="outline"
+                onClick={() => setShowBlockDialog(true)}
+                className="flex-1"
+              >
+                <Ban className="h-4 w-4 mr-2" /> 
+                {isUserBlocked ? 'Unblock' : 'Block'}
+              </Button>
+              
+              <Button 
+                variant="outline"
+                onClick={() => setShowReportDialog(true)}
+                className="flex-1 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-900/20"
+              >
+                <Flag className="h-4 w-4 mr-2" /> Report
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Block Dialog */}
+      <AlertDialog open={showBlockDialog} onOpenChange={setShowBlockDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {isUserBlocked ? 'Unblock User' : 'Block User'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {isUserBlocked 
+                ? `Are you sure you want to unblock ${user.username}? You'll be able to see their profile again.`
+                : `Are you sure you want to block ${user.username}? You won't see their profile or interactions.`
+              }
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBlock}
+              disabled={isBlockingUser}
+              className={isUserBlocked ? '' : 'bg-red-600 hover:bg-red-700 text-white'}
+            >
+              {isBlockingUser ? 'Loading...' : (isUserBlocked ? 'Unblock' : 'Block')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Report Dialog */}
+      <AlertDialog open={showReportDialog} onOpenChange={setShowReportDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Report User</AlertDialogTitle>
+            <AlertDialogDescription>
+              Please tell us why you're reporting {user.username}. We take safety seriously.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-4">
+            <Textarea
+              placeholder="Please describe the issue..."
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="w-full"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setReportReason("")}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleReport}
+              disabled={isReporting || !reportReason.trim()}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isReporting ? 'Submitting...' : 'Report'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
