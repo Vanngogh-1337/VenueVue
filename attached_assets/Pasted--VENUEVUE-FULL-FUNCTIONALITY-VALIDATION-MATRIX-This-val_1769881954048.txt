@@ -1,0 +1,191 @@
+**VENUEVUE FULL FUNCTIONALITY VALIDATION MATRIX**
+
+---
+
+This validation prompt is designed to be interpreted and executed by advanced AI agents, engineers, or full-stack LLM systems operating in Replit or similar development environments. Each item includes:
+
+* ✅ **Expected behavior**
+* ❌ **Known issue** (if applicable)
+* 🔧 **Resolution directive** (with technical specificity)
+
+---
+
+### 1. 🔐 Account Registration (Users & Venues)
+
+**Expected Behavior:**
+
+* Users must be able to register as either a standard user or a venue.
+* Venue registrations must include:
+
+  * Venue Name (required, alphanumeric, 3–64 chars)
+  * Address: autofill or autocomplete using Google Places API or OpenStreetMap Nominatim.
+  * City/Region auto-filled using GPS geolocation (fallback to manual text entry with validation).
+  * All venue accounts must be automatically added to the global venue directory and be queryable via venue map/search interface.
+
+**Known Issues:**
+
+* Venue not appearing in global list.
+* Manual address fields with no location linkage.
+
+**Fix Instructions:**
+
+* 🔧 Implement backend logic to add newly registered venue objects to `venueList[]` or `venueCollection` in DB.
+* 🔧 Implement client-side map picker or address autocomplete using `navigator.geolocation`, `Mapbox`, or `Google Maps Places Autocomplete`.
+
+---
+
+### 2. 🗺️ Venue Map & Geo Discovery
+
+**Expected Behavior:**
+
+* The venue map must render nearby venues based on user’s IP/GPS geolocation.
+* Map should be zoomable, pannable, and show clusters or heatmaps of guest volume.
+* Selecting a venue from the map should open the venue profile with user check-ins visible.
+
+**Fix Instructions:**
+
+* 🔧 Add `Mapbox GL JS` or `Leaflet.js` integration to support dynamic maps.
+* 🔧 Use geo-indexing in database (e.g. Firebase GeoFire, MongoDB 2dsphere index) to query venues by location.
+
+---
+
+### 3. 📸 Story Upload System
+
+**Expected Behavior:**
+
+* Users and Venues must be able to upload Stories.
+* Stories should support JPEG, PNG, and MP4 under 20MB.
+* “Tonight’s Look” stories are user-specific, ephemeral (24h), tagged to current venue.
+* Venue stories may include general media or re-shared user content.
+
+**Known Issues:**
+
+* Upload fails from mobile/web interface.
+
+**Fix Instructions:**
+
+* 🔧 Use `input type="file"` with `accept="image/*,video/*"`, `capture="environment"` for mobile camera support.
+* 🔧 Store files via server-side API to S3 bucket, Firebase Storage, or Cloudinary.
+* 🔧 Ensure story metadata includes timestamps and `venue_id` for tag-based retrieval.
+
+---
+
+### 4. 👤 User Profile
+
+**Expected Behavior:**
+
+* Profile must reflect modern social platform layout.
+* Profile Sections:
+
+  * Profile Picture (camera or local file upload)
+  * Gallery Grid (persistent media feed)
+  * “Tonight’s Look” Highlight
+  * Name, Age, Pronouns
+  * Occupation, Interests (tags)
+  * “Here For” (Dating, Networking, Events, Friends, etc.)
+  * Languages, Countries Visited, Favorite Music, etc.
+
+**Known Issues:**
+
+* No gallery visible.
+* Interests and 'Here For' do not render post-registration.
+* Looks like a settings screen, not a social feed.
+
+**Fix Instructions:**
+
+* 🔧 Structure layout using vertical scroll feed + header + nav bar (see Instagram/TikTok hybrid UI templates).
+* 🔧 Implement persistent data binding to profile object and re-query on profile load.
+* 🔧 Store and render dynamic user tags using chips/badges UI component.
+
+---
+
+### 5. 💬 Chat System
+
+**Expected Behavior:**
+
+* Chat messages must display correct usernames and avatars.
+* Real-time chat only between users in same venue unless upgraded.
+* Messages timestamped and sortable.
+
+**Known Issues:**
+
+* Chat shows “user3” instead of username.
+
+**Fix Instructions:**
+
+* 🔧 On user auth/login, ensure `userID`, `displayName`, and `avatarURL` are stored in session context.
+* 🔧 Fix message rendering to use `message.sender.displayName || user.username`
+
+---
+
+### 6. 📁 Media Uploads (Profile Gallery)
+
+**Expected Behavior:**
+
+* Users can upload images to their profile gallery.
+* Media visible to others if privacy setting allows.
+
+**Fix Instructions:**
+
+* 🔧 Allow drag-and-drop, camera, or file input.
+* 🔧 Show thumbnail previews post-upload and persist to storage layer.
+
+---
+
+### 7. 🎛️ Mode Toggles (Social Filters)
+
+**Expected Behavior:**
+
+* Users must toggle between dating, academic, business, and social discovery.
+* Cute toggle bubbles must appear in profile.
+* These toggles affect visibility in algorithmic feed.
+
+**Fix Instructions:**
+
+* 🔧 Bind `userMode` enum to user object in DB (e.g., `mode: [“dating”, “networking”]`).
+* 🔧 Render bubbles using `CSS flex-wrap` and a chip/badge-style UI system.
+
+---
+
+### 8. 🧭 Navigation + UI Overhaul
+
+**Expected Behavior:**
+
+* Navigation bar should be icon-based, not text-based.
+* Logo and brand name (“VenueVue”) appear in splash and home screens.
+* White space must not cause runtime errors.
+
+**Fix Instructions:**
+
+* 🔧 Switch to `SVG` icon-based navbar using `react-icons` or `Heroicons`.
+* 🔧 Test all views for mobile-safe responsive layout.
+* 🔧 Log all buffer overflows or render exceptions and sanitize white space on user input using `trim()` or `sanitizeHTML()`.
+
+---
+
+### 9. 🧩 Miscellaneous
+
+* Auto-locate city on profile setup (GPS or dropdown)
+* Ensure venue stories and user Tonight’s Look are **not the same** object class
+* Implement persistent storage layer (e.g., Firebase, PostgreSQL) to preserve user/venue data after refresh or logout.
+* Set up real-time updates via WebSocket or Firebase listeners for venue check-ins and chat.
+* Refactor frontend architecture for modularity: profileCard, storyTile, venueTile, navBar, modeToggles, etc.
+
+---
+
+### ✅ Final QA Testing Instructions (for Replit Dev Agent or Human Tester)
+
+1. ✅ Log in as both user and venue accounts.
+2. ✅ Attempt story uploads and verify rendering on feed.
+3. ✅ View and edit profile; validate gallery, toggles, and about section.
+4. ✅ Test geolocation, venue registration, and map rendering.
+5. ✅ Confirm check-in functionality and real-time chat accuracy.
+6. ✅ Trigger UI breakpoints and test safe rendering of long inputs or whitespace.
+7. ✅ Validate proper mode toggling and feed filtering based on it.
+
+If any module fails validation, log console errors, and trigger debug mode with rollback-to-last-stable deployment.
+
+---
+
+> **Use this matrix before all feature releases or PR merges.**
+> Designed for parallel execution across environments (Web, Mobile, Admin, Venue Ops).

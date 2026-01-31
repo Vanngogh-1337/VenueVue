@@ -146,6 +146,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log('User created successfully:', newUser);
         
+        // If registering as a venue, also create a venue entry in the venues table
+        if (userType === 'venue') {
+          try {
+            const newVenue = await storage.createVenue({
+              name: venueName,
+              location: venueAddress,
+              description: venueDescription,
+              imageUrl: venueImageUrl || '',
+              venueType: venueType,
+              city: venueCity,
+              ownerId: newUser.id,
+            } as any);
+            console.log('Venue created in directory:', newVenue);
+          } catch (venueError) {
+            console.error('Error creating venue entry:', venueError);
+            // Don't fail registration if venue creation fails
+          }
+        }
+        
         // Automatically log the user in by setting session
         req.session.userId = newUser.id;
         
@@ -925,7 +944,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const limit = parseInt(req.query.limit as string) || 50;
       
       const messages = await storage.getMessagesByVenue(venueId, limit);
-      res.json(messages);
+      
+      // Enrich messages with sender usernames
+      const enrichedMessages = await Promise.all(
+        messages.map(async (msg) => {
+          const sender = await storage.getUser(msg.senderId);
+          return {
+            ...msg,
+            senderUsername: sender?.username || `User #${msg.senderId}`,
+            senderProfilePictureUrl: sender?.profilePictureUrl || null,
+          };
+        })
+      );
+      
+      res.json(enrichedMessages);
     } catch (error) {
       console.error('Error fetching venue messages:', error);
       res.status(500).json({ message: 'Failed to fetch messages' });

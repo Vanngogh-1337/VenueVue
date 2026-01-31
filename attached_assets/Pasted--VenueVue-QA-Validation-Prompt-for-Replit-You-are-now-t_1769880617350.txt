@@ -1,0 +1,96 @@
+**VenueVue QA Validation Prompt for Replit**
+
+You are now tasked with performing a full-feature validation test of all critical systems, features, and behaviors implemented thus far in the VenueVue platform. This includes web and mobile compatibility, correct visual design, expected user flows, and secure data persistence.
+
+Use the checklist below as your **validation test matrix**. Report all bugs, misbehaviors, or incomplete functionality.
+Each item must be confirmed as:
+✅ Working correctly
+❌ Not working / Bug
+🔁 Incomplete / Needs enhancement
+
+---
+
+### 🔧 **CRITICAL FUNCTIONALITY VALIDATION**
+
+* [ ] Story filter options work and display correctly by venue, "Tonight’s Look," and time.
+* [ ] Whitespace entries DO NOT cause page crashes or input errors.
+* [ ] Image uploads to story and profile work from both camera and file browser.
+* [ ] QR Code check-in redirects to login or download prompt if not authenticated.
+* [ ] All user/venue data persists correctly between sessions.
+
+---
+
+### 🎨 **UI & VISUAL DESIGN CHECKS**
+
+* [ ] Splash screen shows "VenueVue" + semi-transparent logo behind.
+* [ ] Profile layout feels like Instagram/TikTok (media grid, not settings page).
+* [ ] Toggle bubbles for profile modes (Dating, Academic, Business) display and function.
+* [ ] Navigation bar uses clean icons instead of text (mobile-first design).
+* [ ] Profile photos display in a gallery view (not hidden or broken).
+
+---
+
+### 👤 **PROFILE SYSTEM VERIFICATION**
+
+* [ ] Add profile picture works and stores image to app database/server.
+* [ ] Gallery/media section visible and fully functional.
+* [ ] About Me supports: Interests, Languages, Travel History, Fun Facts, Dislikes, etc.
+* [ ] City location field works with geolocation or drop-down selector.
+* [ ] "Tonight’s Look" feature allows 24hr upload, auto-tags venue, appears on user feed.
+
+---
+
+### 🧭 **VENUE & MAP CHECKS**
+
+* [ ] Venue registration flow is distinct from user registration.
+* [ ] Map auto-locates user and displays zoomable area of venues.
+* [ ] Each venue icon shows population/heat indicator.
+* [ ] Tapping venue opens preview with user bubbles of who’s inside.
+* [ ] Venue stories display correctly and Tonight’s Looks are nested inside.
+
+---
+
+### 🏢 **VENUE DASHBOARD CONFIGURATION**
+
+* [ ] Venues have category-based panels (e.g., bar, school, restaurant, gym).
+* [ ] Venue control panel allows updates to menu, guest list, event visibility.
+* [ ] Venue pages contain proper info fields by category.
+* [ ] Venue accounts cannot access admin privileges.
+
+---
+
+### 📨 **MESSAGING / INBOX SYSTEM**
+
+* [ ] Inbox for users works (1-on-1 messages).
+* [ ] Venue-to-user message system sends event info or updates.
+* [ ] Group chats exist for shared events or check-ins.
+
+---
+
+### 💳 **PAYMENT SYSTEM VALIDATION**
+
+* [ ] Secure payment processing is implemented (e.g., Stripe or test gateway).
+* [ ] Venue accounts have access to subscription management.
+* [ ] Users can upgrade via premium tiers (e.g., profile boost).
+
+---
+
+### 🧠 **OTHER VALIDATION TASKS**
+
+* [ ] Recently Met list populates based on check-in overlaps.
+* [ ] Venue story sections include: Event Recap, Ads, Tonight’s Looks.
+* [ ] Toggle options during check-in (e.g., Dating, Networking) display based on profile mode.
+* [ ] UI uses mobile-responsive breakpoints for both user and venue views.
+* [ ] Admin dashboard is accessible ONLY to backend and correctly restricts access.
+
+---
+
+**INSTRUCTIONS TO REPLIT TEAM:**
+
+1. Validate all points manually and/or through automated tests.
+2. Document any failing component with screenshots or logs.
+3. Prioritize bug fixes in order of severity (from crash bugs to cosmetic).
+4. Confirm cross-platform stability (Web + Mobile).
+5. Use updated VenueVue branding/logo and reflect design alignment in all outputs.
+
+Once complete, report findings and suggested bug-fix branches. This is a required gate before expanding to additional modules or features.

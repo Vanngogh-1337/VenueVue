@@ -10,6 +10,11 @@ import { Send, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Message } from "@shared/schema";
 
+interface EnrichedMessage extends Message {
+  senderUsername?: string;
+  senderProfilePictureUrl?: string | null;
+}
+
 interface VenueChatProps {
   venueId: number;
   isCheckedInHere: boolean;
@@ -20,7 +25,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
   const [message, setMessage] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  const { data: messages, isLoading } = useQuery<Message[]>({
+  const { data: messages, isLoading } = useQuery<EnrichedMessage[]>({
     queryKey: ['/api/venue', venueId, 'messages'],
     queryFn: () => getVenueMessages(venueId),
     enabled: isCheckedInHere,
@@ -94,16 +99,31 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
           ) : (
             <div className="space-y-3">
               {messages.map((msg) => (
-                <div key={msg.id} className="flex flex-col">
-                  <div className="flex items-baseline space-x-2">
-                    <span className="font-semibold text-sm text-primary">
-                      User #{msg.senderId}
-                    </span>
-                    <span className="text-xs text-gray-400">
-                      {formatTime(msg.createdAt)}
-                    </span>
+                <div key={msg.id} className="flex items-start gap-2">
+                  {msg.senderProfilePictureUrl ? (
+                    <img 
+                      src={msg.senderProfilePictureUrl} 
+                      alt="" 
+                      className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-0.5"
+                    />
+                  ) : (
+                    <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <span className="text-xs font-bold text-primary">
+                        {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex flex-col flex-1 min-w-0">
+                    <div className="flex items-baseline space-x-2">
+                      <span className="font-semibold text-sm text-primary truncate">
+                        {msg.senderUsername || `User #${msg.senderId}`}
+                      </span>
+                      <span className="text-xs text-gray-400 flex-shrink-0">
+                        {formatTime(msg.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mt-0.5">{msg.content}</p>
                   </div>
-                  <p className="text-sm text-gray-700 mt-0.5">{msg.content}</p>
                 </div>
               ))}
             </div>
