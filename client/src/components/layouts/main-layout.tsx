@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera } from "lucide-react";
+import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -72,6 +72,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
     { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
+    ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Dashboard' }] : []),
     ...(user?.isAdmin ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
 

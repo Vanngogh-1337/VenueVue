@@ -8,13 +8,14 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **User Registration**: Create personal account with profile customization
 - **Venue Registration**: Create venue account with name, description, type, address, interior photo
 - **Venue Browsing**: Search and explore venues with filters (type, city, guest count) and trending badges
-- **Manual Check-in**: Check into venues with status message and social tags (2-hour auto-expiry)
+- **Manual Check-in**: Check into venues with status message, social tags, and mode selection (2-hour auto-expiry)
+- **Mode Selection**: Choose your vibe at check-in (Party 🎉, Chill 😎, Network 💼, Study 📚, Explore 🧭) with colored bubble badges
 - **QR Check-in**: Venues have unique QR codes and 6-character codes for quick check-in
 - **Guest Feed**: See who's at a venue with real-time user list (respects ghost mode)
 - **User Profiles**: Profile picture upload with crop tool, bio, interests, occupation, photo gallery
 - **Profile Viewing**: Click any user avatar to see their full profile (respects visibility settings)
 - **Reactions**: Wave, Like, or Say Hi to other users at your venue
-- **Profile Boost**: Move to the top of the user list for 5 minutes
+- **Profile Boost**: Move to the top of the user list for 5 minutes (Stripe purchase available)
 - **Dating Mode**: Mutual matching system with heart buttons and matches page
 - **In-venue Messaging**: Real-time venue chat and DMs with emoji picker, timestamps, unread badges
 - **Block/Report**: Block and report users from profiles and chat
@@ -25,6 +26,15 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **Admin Tools**: Announcements, user moderation (ban), report queue, venue analytics
 - **Leave Venue**: Manual checkout with expiry timer display
 
+## New Features (Latest Update)
+- **Tonight's Look Stories**: 24-hour expiring photo stories with image upload, captions, and Instagram-style story carousel
+- **Interactive Map**: Leaflet-based venue map with pins, popups, and user location
+- **Inbox**: Unified messages and notifications with unread badges and tabbed interface
+- **Recently Met**: Track users you've encountered at venues in the past 24 hours
+- **Stories Browse**: Dedicated page to browse all active stories with venue/user filters
+- **Venue Dashboard**: Role-based analytics dashboard for venue owners (Bar, Restaurant, Cafe, Gym, Gallery types)
+- **Stripe Integration**: Payment processing for boosts, story packs, and venue subscriptions
+
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
 - Modern social UX inspired by Instagram/Tinder
@@ -34,40 +44,84 @@ VenueVue is a social presence and real-time connection platform that enables use
 - Smooth animations and transitions
 - Venue interior hero images on venue pages
 - Avatar bubbles for guest list display
+- Mode bubbles with colored badges (pink/party, blue/chill, purple/network, green/study, orange/explore)
 
 ## Tech Stack
-- **Frontend**: React, Tailwind CSS, shadcn/ui components
+- **Frontend**: React, Tailwind CSS, shadcn/ui components, react-leaflet
 - **Backend**: Node.js, Express
 - **State**: TanStack Query for data fetching
 - **Routing**: Wouter
-- **Database**: In-memory storage (MemStorage)
+- **Database**: PostgreSQL with Drizzle ORM
+- **Payments**: Stripe integration via stripe-replit-sync
+- **Maps**: Leaflet with OpenStreetMap tiles
 
 ## Project Structure
 ```
 /client
   /src
-    /pages         - Home, Venues, Check-in, Profile, Admin
-    /components    - UI components (VenueCard, UserCard, CheckInModal)
+    /pages         - Home, Venues, Check-in, Profile, Admin, Map, Stories, Inbox, RecentlyMet, VenueDashboard
+    /components    - UI components (VenueCard, UserCard, CheckInModal, StoriesCarousel, StoryModal)
     /hooks         - Custom hooks (useAuth)
     /lib           - API functions, query client
 /server
+  index.ts         - Express server setup with Stripe initialization
   routes.ts        - API endpoints
   storage.ts       - Data storage layer
+  stripeClient.ts  - Stripe credential fetching
+  stripeService.ts - Stripe operations
+  stripeStorage.ts - Stripe data queries
+  webhookHandlers.ts - Stripe webhook processing
 /shared
-  schema.ts        - Data models (Users, Venues, CheckIns, Reactions)
+  schema.ts        - Data models (Users, Venues, CheckIns, Stories, Notifications, etc.)
+/scripts
+  seed-stripe-products.ts - Seed Stripe with products
 ```
 
 ## API Routes
+### Auth & Users
 - `POST /api/auth/login` - User login
 - `POST /api/users` - User registration
 - `GET /api/auth/user` - Get current authenticated user
+
+### Venues
 - `GET /api/venues` - List all venues
+- `GET /api/venues/map` - Get venues with coordinates for map
 - `GET /api/venues/:id` - Get venue details
 - `GET /api/venue/:id/users` - Get users at a venue
-- `POST /api/checkin` - Check into a venue
+
+### Check-ins
+- `POST /api/checkin` - Check into a venue (with mode: party/chill/network/study/explore)
 - `POST /api/boost` - Boost your profile
 - `POST /api/checkout` - Check out from venue
+
+### Stories
+- `GET /api/stories` - Get stories (with optional venueId/userId filters)
+- `POST /api/stories` - Create a new story
+- `DELETE /api/stories/:id` - Delete a story
+
+### Notifications
+- `GET /api/notifications` - Get notifications
+- `GET /api/notifications/count` - Get unread notification count
+- `PUT /api/notifications/:id/read` - Mark notification as read
+
+### Social
 - `POST /api/reaction` - Send reaction to another user
+- `GET /api/recently-met` - Get users recently met at venues
+
+### Stripe
+- `GET /api/stripe/publishable-key` - Get Stripe publishable key
+- `GET /api/stripe/products` - List Stripe products
+- `POST /api/stripe/checkout` - Create checkout session
+- `POST /api/stripe/portal` - Create customer portal session
+- `POST /api/stripe/webhook` - Stripe webhook endpoint
+
+## Stripe Products
+- **Profile Boost (5 minutes)** - $0.99 one-time
+- **Story Slot Pack (5 stories)** - $2.99 one-time
+- **Venue Basic Subscription** - $29/month
+- **Venue Pro Subscription** - $99/month
+
+Run `npx tsx scripts/seed-stripe-products.ts` to create products in Stripe.
 
 ## Test Accounts
 - Username: `timmy`, Password: `13qeadzc@#WESDXC`

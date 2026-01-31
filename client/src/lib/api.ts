@@ -333,3 +333,26 @@ export async function getMapVenues() {
   if (!res.ok) throw new Error('Failed to fetch map venues');
   return res.json();
 }
+
+// Stripe API
+export async function getStripePublishableKey() {
+  const res = await fetch('/api/stripe/publishable-key', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to get Stripe publishable key');
+  return res.json() as Promise<{ publishableKey: string }>;
+}
+
+export async function getStripeProducts() {
+  const res = await fetch('/api/stripe/products', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch products');
+  return res.json();
+}
+
+export async function createStripeCheckout(priceId: string, productType: string) {
+  const res = await apiRequest('POST', '/api/stripe/checkout', { priceId, productType });
+  return res.json() as Promise<{ url: string }>;
+}
+
+export async function createStripePortalSession() {
+  const res = await apiRequest('POST', '/api/stripe/portal', {});
+  return res.json() as Promise<{ url: string }>;
+}
