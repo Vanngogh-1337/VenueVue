@@ -17,6 +17,7 @@ export const users = pgTable("users", {
   lookingFor: text("looking_for").array(),
   occupation: text("occupation"),
   company: text("company"),
+  education: text("education"),
   age: integer("age"),
   city: text("city"),
   photoGallery: text("photo_gallery").array(),
@@ -26,7 +27,7 @@ export const users = pgTable("users", {
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
-  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'conference', 'school'
+  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'restaurant', 'gym', 'school', 'gallery'
   venueAddress: text("venue_address"),
   venueCity: text("venue_city"),
   venueImageUrl: text("venue_image_url"),
@@ -56,6 +57,7 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   lookingFor: true,
   occupation: true,
   company: true,
+  education: true,
   age: true,
   city: true,
   photoGallery: true,
@@ -75,10 +77,13 @@ export const venues = pgTable("venues", {
   imageUrl: text("image_url").notNull(),
   activeUsers: integer("active_users").default(0),
   isTrending: boolean("is_trending").default(false),
-  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'restaurant', 'lounge'
+  venueType: text("venue_type"), // 'bar', 'club', 'cafe', 'restaurant', 'gym', 'school', 'gallery'
   city: text("city"),
-  qrCode: text("qr_code"), // stores the QR code data URL
-  checkInCode: text("check_in_code"), // unique 6-character code for quick check-in
+  qrCode: text("qr_code"),
+  checkInCode: text("check_in_code"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  ownerId: integer("owner_id"),
 });
 
 export const insertVenueSchema = createInsertSchema(venues).omit({
@@ -98,6 +103,7 @@ export const checkIns = pgTable("check_ins", {
   displayName: text("display_name").notNull(),
   status: text("status").notNull(),
   tag: text("tag"),
+  mode: text("mode").default("chill"), // 'party', 'chill', 'network', 'study', 'explore'
   venueId: integer("venue_id").notNull(),
   boosted: boolean("boosted").default(false),
   boostExpiry: timestamp("boost_expiry"),
@@ -304,3 +310,65 @@ export const updateUserPrivacySchema = z.object({
 });
 
 export type UpdateUserPrivacy = z.infer<typeof updateUserPrivacySchema>;
+
+// Stories Table (Tonight's Look + Venue Stories)
+export const stories = pgTable("stories", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  venueId: integer("venue_id"),
+  imageUrl: text("image_url").notNull(),
+  caption: text("caption"),
+  storyType: text("story_type").notNull().default("user"), // 'user' (Tonight's Look) or 'venue'
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const insertStorySchema = createInsertSchema(stories).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertStory = z.infer<typeof insertStorySchema>;
+export type Story = typeof stories.$inferSelect;
+
+// Notifications Table
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  type: text("type").notNull(), // 'message', 'rsvp', 'profile_view', 'boost_expiry', 'match', 'reaction'
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  payload: text("payload"), // JSON string for extra data
+  read: boolean("read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  read: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
+// Recently Met Table (tracks users seen at same venue within 24h)
+export const recentlyMet = pgTable("recently_met", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  metUserId: integer("met_user_id").notNull(),
+  venueId: integer("venue_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertRecentlyMetSchema = createInsertSchema(recentlyMet).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertRecentlyMet = z.infer<typeof insertRecentlyMetSchema>;
+export type RecentlyMet = typeof recentlyMet.$inferSelect;
+
+// Mode types for check-in intent
+export const checkInModes = ['party', 'chill', 'network', 'study', 'explore'] as const;
+export type CheckInMode = typeof checkInModes[number];

@@ -11,7 +11,10 @@ import {
   type Reservation, type InsertReservation,
   type Rsvp, type InsertRsvp,
   type BlockedUser, type InsertBlockedUser,
-  type Report, type InsertReport
+  type Report, type InsertReport,
+  type Story, type InsertStory,
+  type Notification, type InsertNotification,
+  type RecentlyMet, type InsertRecentlyMet
 } from "@shared/schema";
 
 // This is a memory storage implementation
@@ -104,6 +107,24 @@ export interface IStorage {
   
   // Privacy operations
   updateUserPrivacy(userId: number, privacy: UpdateUserPrivacy): Promise<User | undefined>;
+  
+  // Story operations
+  createStory(story: InsertStory): Promise<Story>;
+  getStoriesByVenue(venueId: number): Promise<Story[]>;
+  getStoriesByUser(userId: number): Promise<Story[]>;
+  getActiveStories(): Promise<Story[]>;
+  deleteStory(id: number): Promise<boolean>;
+  
+  // Notification operations
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  getNotifications(userId: number): Promise<Notification[]>;
+  markNotificationRead(id: number): Promise<Notification | undefined>;
+  getUnreadNotificationCount(userId: number): Promise<number>;
+  
+  // Recently Met operations
+  addRecentlyMet(entry: InsertRecentlyMet): Promise<RecentlyMet>;
+  getRecentlyMet(userId: number): Promise<RecentlyMet[]>;
+  cleanupExpiredRecentlyMet(): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -120,6 +141,9 @@ export class MemStorage implements IStorage {
   private rsvps: Map<number, Rsvp>;
   private blockedUsers: Map<number, BlockedUser>;
   private reports: Map<number, Report>;
+  private storiesMap: Map<number, Story>;
+  private notificationsMap: Map<number, Notification>;
+  private recentlyMetMap: Map<number, RecentlyMet>;
   
   private userId: number;
   private venueId: number;
@@ -134,6 +158,9 @@ export class MemStorage implements IStorage {
   private rsvpId: number;
   private blockedUserId: number;
   private reportId: number;
+  private storyId: number;
+  private notificationId: number;
+  private recentlyMetId: number;
   
   constructor() {
     this.users = new Map();
@@ -149,6 +176,9 @@ export class MemStorage implements IStorage {
     this.rsvps = new Map();
     this.blockedUsers = new Map();
     this.reports = new Map();
+    this.storiesMap = new Map();
+    this.notificationsMap = new Map();
+    this.recentlyMetMap = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -163,6 +193,9 @@ export class MemStorage implements IStorage {
     this.rsvpId = 1;
     this.blockedUserId = 1;
     this.reportId = 1;
+    this.storyId = 1;
+    this.notificationId = 1;
+    this.recentlyMetId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -289,6 +322,7 @@ export class MemStorage implements IStorage {
       lookingFor: null,
       occupation: null,
       company: null,
+      education: null,
       age: null,
       city: null,
       photoGallery: null,
@@ -393,6 +427,9 @@ export class MemStorage implements IStorage {
       city: insertVenue.city || null,
       qrCode: null,
       checkInCode,
+      latitude: (insertVenue as any).latitude || null,
+      longitude: (insertVenue as any).longitude || null,
+      ownerId: (insertVenue as any).ownerId || null,
     };
     
     this.venues.set(id, venue);
@@ -537,6 +574,7 @@ export class MemStorage implements IStorage {
       status: insertCheckIn.status,
       venueId: insertCheckIn.venueId,
       tag: insertCheckIn.tag || null,
+      mode: (insertCheckIn as any).mode || 'chill',
       sessionId: insertCheckIn.sessionId,
       boosted: false,
       boostExpiry: null,
@@ -1090,6 +1128,159 @@ export class MemStorage implements IStorage {
     
     this.users.set(userId, updatedUser);
     return updatedUser;
+  }
+  
+  // Story methods
+  async createStory(insertStory: InsertStory): Promise<Story> {
+    const id = this.storyId++;
+    const now = new Date();
+    
+    const story: Story = {
+      id,
+      userId: insertStory.userId,
+      venueId: insertStory.venueId || null,
+      imageUrl: insertStory.imageUrl,
+      caption: insertStory.caption || null,
+      storyType: insertStory.storyType || 'user',
+      createdAt: now,
+      expiresAt: insertStory.expiresAt,
+    };
+    
+    this.storiesMap.set(id, story);
+    return story;
+  }
+  
+  async getStoriesByVenue(venueId: number): Promise<Story[]> {
+    const now = new Date();
+    return Array.from(this.storiesMap.values())
+      .filter(story => story.venueId === venueId && story.expiresAt > now)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getStoriesByUser(userId: number): Promise<Story[]> {
+    const now = new Date();
+    return Array.from(this.storiesMap.values())
+      .filter(story => story.userId === userId && story.expiresAt > now)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getActiveStories(): Promise<Story[]> {
+    const now = new Date();
+    return Array.from(this.storiesMap.values())
+      .filter(story => story.expiresAt > now)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async deleteStory(id: number): Promise<boolean> {
+    return this.storiesMap.delete(id);
+  }
+  
+  // Notification methods
+  async createNotification(insertNotification: InsertNotification): Promise<Notification> {
+    const id = this.notificationId++;
+    const now = new Date();
+    
+    const notification: Notification = {
+      id,
+      userId: insertNotification.userId,
+      type: insertNotification.type,
+      title: insertNotification.title,
+      message: insertNotification.message,
+      payload: insertNotification.payload || null,
+      read: false,
+      createdAt: now,
+    };
+    
+    this.notificationsMap.set(id, notification);
+    return notification;
+  }
+  
+  async getNotifications(userId: number): Promise<Notification[]> {
+    return Array.from(this.notificationsMap.values())
+      .filter(n => n.userId === userId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async markNotificationRead(id: number): Promise<Notification | undefined> {
+    const notification = this.notificationsMap.get(id);
+    if (!notification) return undefined;
+    
+    const updated: Notification = { ...notification, read: true };
+    this.notificationsMap.set(id, updated);
+    return updated;
+  }
+  
+  async getUnreadNotificationCount(userId: number): Promise<number> {
+    return Array.from(this.notificationsMap.values())
+      .filter(n => n.userId === userId && !n.read)
+      .length;
+  }
+  
+  // Recently Met methods
+  async addRecentlyMet(entry: InsertRecentlyMet): Promise<RecentlyMet> {
+    // Check if already exists
+    const existing = Array.from(this.recentlyMetMap.values()).find(
+      r => r.userId === entry.userId && r.metUserId === entry.metUserId
+    );
+    
+    if (existing) {
+      // Update timestamp
+      const updated: RecentlyMet = { ...existing, createdAt: new Date() };
+      this.recentlyMetMap.set(existing.id, updated);
+      return updated;
+    }
+    
+    const id = this.recentlyMetId++;
+    const now = new Date();
+    
+    const recentlyMet: RecentlyMet = {
+      id,
+      userId: entry.userId,
+      metUserId: entry.metUserId,
+      venueId: entry.venueId,
+      createdAt: now,
+    };
+    
+    this.recentlyMetMap.set(id, recentlyMet);
+    return recentlyMet;
+  }
+  
+  async getRecentlyMet(userId: number): Promise<RecentlyMet[]> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    return Array.from(this.recentlyMetMap.values())
+      .filter(r => r.userId === userId && r.createdAt && r.createdAt > twentyFourHoursAgo)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async cleanupExpiredRecentlyMet(): Promise<void> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    for (const [id, entry] of Array.from(this.recentlyMetMap.entries())) {
+      if (entry.createdAt && entry.createdAt < twentyFourHoursAgo) {
+        this.recentlyMetMap.delete(id);
+      }
+    }
   }
 }
 

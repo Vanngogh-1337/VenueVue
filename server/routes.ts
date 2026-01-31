@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
@@ -1570,6 +1570,201 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error uploading image:', error);
       res.status(500).json({ success: false, message: 'Failed to upload image' });
+    }
+  });
+  
+  // Story routes (Tonight's Look)
+  app.post('/api/stories', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { imageUrl, caption, venueId } = req.body;
+      
+      if (!imageUrl) {
+        return res.status(400).json({ message: 'Image URL is required' });
+      }
+      
+      // Check if user is checked in (required for Tonight's Look)
+      const userIdStr = `user-${req.user.id}`;
+      const checkIn = await storage.getCheckInBySessionId(userIdStr);
+      
+      if (!checkIn) {
+        return res.status(400).json({ message: 'You must be checked in to post a story' });
+      }
+      
+      // Story expires in 24 hours
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      
+      const story = await storage.createStory({
+        userId: req.user.id,
+        venueId: venueId || checkIn.venueId,
+        imageUrl,
+        caption: caption || null,
+        storyType: 'user',
+        expiresAt,
+      });
+      
+      res.json({ success: true, story });
+    } catch (error) {
+      console.error('Error creating story:', error);
+      res.status(500).json({ message: 'Failed to create story' });
+    }
+  });
+  
+  app.get('/api/stories', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { venueId, userId } = req.query;
+      
+      let stories;
+      if (venueId) {
+        stories = await storage.getStoriesByVenue(parseInt(venueId as string));
+      } else if (userId) {
+        stories = await storage.getStoriesByUser(parseInt(userId as string));
+      } else {
+        stories = await storage.getActiveStories();
+      }
+      
+      // Enrich stories with user info
+      const enrichedStories = await Promise.all(stories.map(async (story) => {
+        const user = await storage.getUser(story.userId);
+        const venue = story.venueId ? await storage.getVenue(story.venueId) : null;
+        return {
+          ...story,
+          user: user ? { id: user.id, username: user.username, profilePictureUrl: user.profilePictureUrl } : null,
+          venue: venue ? { id: venue.id, name: venue.name } : null,
+        };
+      }));
+      
+      res.json(enrichedStories);
+    } catch (error) {
+      console.error('Error fetching stories:', error);
+      res.status(500).json({ message: 'Failed to fetch stories' });
+    }
+  });
+  
+  app.delete('/api/stories/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const storyId = parseInt(req.params.id);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ message: 'Invalid story ID' });
+      }
+      
+      const deleted = await storage.deleteStory(storyId);
+      res.json({ success: deleted });
+    } catch (error) {
+      console.error('Error deleting story:', error);
+      res.status(500).json({ message: 'Failed to delete story' });
+    }
+  });
+  
+  // Notification routes
+  app.get('/api/notifications', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const notifications = await storage.getNotifications(req.user.id);
+      res.json(notifications);
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+      res.status(500).json({ message: 'Failed to fetch notifications' });
+    }
+  });
+  
+  app.get('/api/notifications/count', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const count = await storage.getUnreadNotificationCount(req.user.id);
+      res.json({ count });
+    } catch (error) {
+      console.error('Error fetching notification count:', error);
+      res.status(500).json({ message: 'Failed to fetch notification count' });
+    }
+  });
+  
+  app.put('/api/notifications/:id/read', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      if (isNaN(notificationId)) {
+        return res.status(400).json({ message: 'Invalid notification ID' });
+      }
+      
+      const notification = await storage.markNotificationRead(notificationId);
+      res.json({ success: !!notification, notification });
+    } catch (error) {
+      console.error('Error marking notification read:', error);
+      res.status(500).json({ message: 'Failed to mark notification read' });
+    }
+  });
+  
+  // Recently Met routes
+  app.get('/api/recently-met', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      // Cleanup expired entries first
+      await storage.cleanupExpiredRecentlyMet();
+      
+      const recentlyMet = await storage.getRecentlyMet(req.user.id);
+      
+      // Enrich with user info
+      const enrichedList = await Promise.all(recentlyMet.map(async (entry) => {
+        const user = await storage.getUser(entry.metUserId);
+        const venue = await storage.getVenue(entry.venueId);
+        return {
+          ...entry,
+          user: user ? { id: user.id, username: user.username, profilePictureUrl: user.profilePictureUrl } : null,
+          venue: venue ? { id: venue.id, name: venue.name } : null,
+        };
+      }));
+      
+      res.json(enrichedList);
+    } catch (error) {
+      console.error('Error fetching recently met:', error);
+      res.status(500).json({ message: 'Failed to fetch recently met' });
+    }
+  });
+  
+  // Get available check-in modes
+  app.get('/api/checkin-modes', (req, res) => {
+    res.json(checkInModes);
+  });
+  
+  // Map venues endpoint (with coordinates)
+  app.get('/api/venues/map', async (req, res) => {
+    try {
+      const venues = await storage.getVenues();
+      
+      // Return venues with coordinates for map display
+      const mapVenues = venues.map(venue => ({
+        id: venue.id,
+        name: venue.name,
+        location: venue.location,
+        latitude: venue.latitude || null,
+        longitude: venue.longitude || null,
+        activeUsers: venue.activeUsers,
+        isTrending: venue.isTrending,
+        venueType: venue.venueType,
+        city: venue.city,
+        imageUrl: venue.imageUrl,
+      }));
+      
+      res.json(mapVenues);
+    } catch (error) {
+      console.error('Error fetching map venues:', error);
+      res.status(500).json({ message: 'Failed to fetch map venues' });
     }
   });
   

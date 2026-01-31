@@ -1,0 +1,164 @@
+INSTRUCTION: Continue building the app “VenueVue” from the current codebase. Do not restart. Update or extend modules and logic based on the following scope.
+
+---
+
+🧠 GOAL:
+VenueVue is a check-in-driven social platform that blends real-world presence with digital identity. The app supports:
+- Guest and venue accounts
+- Real-time interaction at physical spaces
+- A discovery map, visual stories, and event scheduling
+- Venue-specific customization panels
+- Smart modes for networking, dating, or studying
+- Monetization and in-app engagement incentives
+
+---
+
+✅ FEATURES TO BUILD OR FIX
+
+---
+
+👤 USER PROFILES (Continue + Refactor)
+- Allow profile customization at all times
+- Add profile picture upload (from device)
+- Add “Customize Profile” button
+- Add full editable fields:
+  - Name, Age, Bio, Occupation, Education
+  - Social intent (Dating, Networking, Studying, Exploring)
+  - Interests (multi-tag)
+  - Gallery upload (6 images)
+  - “Tonight’s Look” (24-hour story photo, auto-expires)
+    - Must only be available while user is checked in
+    - Automatically tags the venue they’re in
+    - Shows time uploaded (“3h ago”)
+
+---
+
+📍 CHECK-IN & PRESENCE SYSTEM
+- Manual check-in with beacon simulation (expires in 2h)
+- Toggle user intent at check-in (displayed as bubble on profile)
+- Toggle options: Party, Chill, Network, Study, Explore
+- QR check-in scan must:
+  - Redirect to login/download if unauthenticated
+  - Check the user in if logged in
+
+---
+
+📬 MESSAGING SYSTEM
+- Venue-based chat room (socket.io)
+- One-on-one messages between checked-in users
+- Block/report/mute features
+- Typing indicators and unread counts
+- “Recently Met” list logs users seen at same venue (expires in 24h)
+
+---
+
+📥 INBOX SYSTEM
+- Users have private inbox (DMs + notifications)
+- Venues have message center (for RSVPs, inquiries, and staff comms)
+- Notifications for:
+  - New messages
+  - RSVP confirmation
+  - Profile viewed
+  - Boost expiring
+
+---
+
+🧭 MAP + LOCATION SYSTEM
+- Display all venues on interactive map (Mapbox or Google Maps)
+- Zoom, cluster, and sort venues by:
+  - Guest count (density)
+  - Type (bar, school, gym, etc.)
+  - Distance
+- Venue pins color-coded by activity level
+- “Hot right now” tag if venue passes X check-ins
+
+---
+
+🏢 VENUE ACCOUNTS & CUSTOM PANELS (New Required Logic)
+
+📌 Fix venue registration flow:
+- Must separate from guest flow
+- Venue roles: `["bar", "school", "gym", "restaurant", "gallery", "cafe"]`
+
+📐 Venue pages must adapt dynamically based on role:
+- Bars → Show drink menu, hours, guest count, events, promo push
+- Schools → Show schedule, class attendance log, staff contact
+- Gyms → Show trainers, membership plans, schedule
+- Restaurants → Show menus, reservation slots, chef spotlight
+
+🛠 Each venue account must unlock a tailored control panel:
+- “Bar Dashboard” or “Gym Admin Panel”
+- Admins can:
+  - Upload venue story
+  - View live guest list
+  - Broadcast message
+  - Manage menu/events/specials
+  - Respond to DMs/RSVPs
+
+---
+
+📸 STORY FEATURE (NEW – EXPAND NOW)
+- “Tonight’s Look” on profile = single 24-hour story
+- Stories auto-tag venue location
+- Venues can also post their own story:
+  - Event flyer
+  - Drink special
+  - Promo image
+- Add “Story” tab to explore venue and guest stories by location
+
+---
+
+💳 PAYMENTS & PREMIUMS
+- Integrate Stripe or PayPal
+- User purchases:
+  - Boosts
+  - Extra story slots
+  - Avatar customization
+- Venue subscriptions:
+  - Analytics
+  - Promo slots
+  - Booking tools
+
+---
+
+⚙️ GENERAL BUG FIXES
+- Modal close “X” buttons not functioning → fix across all pop-ups
+- Profile “People” tab not responsive on mobile
+- QR code check-in routing broken
+- Profile pictures still require URLs → switch to device upload + compress
+- Beacon activation logic missing → add beacon UI + server ping
+
+---
+
+🎛️ MODES & TOGGLES (ALL REQUIRED)
+- Networking Mode
+- Academic Mode
+- Party Mode
+- Chill Mode
+- Appear as:
+  - Colored bubbles on check-in
+  - Profile intent tag
+  - Venue-based filtering
+
+---
+
+🧾 ADMIN PANEL (FOR SUPERADMINS)
+- View all venues + users
+- Ban/suspend/report dashboard
+- Export event attendance logs
+- View growth metrics
+
+---
+
+🧪 DEPLOYMENT TESTING
+- Create `project-tasks.md` for all features
+- Build staging version on Vercel or Replit deployment
+- Flag incomplete features
+- Confirm working: check-in, story, messages, map
+
+---
+
+CONFIRM:
+As you begin each section, state:
+1. Which file/component is being modified
+2. What feature or bug is being addressed
