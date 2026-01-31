@@ -68,9 +68,18 @@ export default function Home() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const sanitizedUsername = loginForm.username.trim();
+    if (!sanitizedUsername) {
+      toast({
+        title: "Invalid Username",
+        description: "Please enter a valid username",
+        variant: "destructive",
+      });
+      return;
+    }
     setIsLoading(true);
     try {
-      await login(loginForm.username, loginForm.password);
+      await login(sanitizedUsername, loginForm.password);
     } finally {
       setIsLoading(false);
     }
@@ -78,6 +87,16 @@ export default function Home() {
   
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    const sanitizedUsername = registerForm.username.trim();
+    if (!sanitizedUsername) {
+      toast({
+        title: "Invalid Username",
+        description: "Please enter a valid username",
+        variant: "destructive",
+      });
+      return;
+    }
     
     // Validate password match
     if (registerForm.password !== registerForm.confirmPassword) {
@@ -108,7 +127,7 @@ export default function Home() {
       ];
       
       // Check if trying to register a demo user
-      const isDemoUser = demoUsers.find(user => user.username === registerForm.username);
+      const isDemoUser = demoUsers.find(user => user.username === sanitizedUsername);
       
       if (isDemoUser) {
         toast({
@@ -127,7 +146,7 @@ export default function Home() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          username: registerForm.username,
+          username: sanitizedUsername,
           password: registerForm.password,
         })
       });
@@ -146,7 +165,7 @@ export default function Home() {
       });
       
       // Auto login the user
-      await login(registerForm.username, registerForm.password);
+      await login(sanitizedUsername, registerForm.password);
       // Reset the register form
       setRegisterForm({ username: '', password: '', confirmPassword: '' });
       

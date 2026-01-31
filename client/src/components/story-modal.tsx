@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Camera, Upload, X, Sparkles } from "lucide-react";
+import { Camera, Upload, X, Sparkles, ImagePlus } from "lucide-react";
 import { createStory } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
@@ -19,6 +19,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const [caption, setCaption] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -134,6 +135,14 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
             accept="image/jpeg,image/png,image/gif,image/webp"
             className="hidden"
           />
+          <input
+            type="file"
+            ref={cameraInputRef}
+            onChange={handleFileSelect}
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+          />
 
           {imagePreview ? (
             <div className="relative">
@@ -152,18 +161,35 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
               </Button>
             </div>
           ) : (
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full h-64 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center justify-center gap-3 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer"
-            >
+            <div className="w-full h-64 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center justify-center gap-4">
               <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-teal-500/20 flex items-center justify-center">
                 <Camera className="h-8 w-8 text-primary" />
               </div>
               <div className="text-center">
                 <p className="font-medium text-gray-700 dark:text-gray-300">Upload Your Look</p>
-                <p className="text-sm text-gray-500">Share what you're wearing tonight</p>
+                <p className="text-sm text-gray-500 mb-3">Share what you're wearing tonight</p>
               </div>
-            </button>
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="gap-2"
+                >
+                  <Camera className="h-4 w-4" />
+                  Take Photo
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="gap-2"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  Choose Photo
+                </Button>
+              </div>
+            </div>
           )}
 
           <div className="space-y-2">

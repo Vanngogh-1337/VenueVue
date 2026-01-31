@@ -52,10 +52,12 @@ export default function CheckInModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    const sanitizedStatus = formData.status.trim();
+    
     setIsSubmitting(true);
     try {
       await checkIn({
-        status: formData.status || "Just hanging out",
+        status: sanitizedStatus || "Just hanging out",
         tag: formData.tag || null,
         mode: formData.mode,
         venueId,
