@@ -36,7 +36,7 @@ export async function getVenueUsers(venueId: number) {
   return res.json() as Promise<CheckIn[]>;
 }
 
-export async function checkIn(checkInData: Omit<InsertCheckIn, "sessionId" | "displayName">) {
+export async function checkIn(checkInData: Omit<InsertCheckIn, "sessionId" | "displayName"> & { mode?: string }) {
   const res = await apiRequest('POST', '/api/checkin', checkInData);
   return res.json() as Promise<CheckIn>;
 }
@@ -276,7 +276,60 @@ export async function getVenueQRCode(venueId: number) {
   return res.json() as Promise<{ qrCode: string; checkInCode: string }>;
 }
 
-export async function checkInWithCode(code: string, status?: string, tag?: string) {
-  const res = await apiRequest('POST', '/api/checkin/code', { code, status, tag });
+export async function checkInWithCode(code: string, status?: string, tag?: string, mode?: string) {
+  const res = await apiRequest('POST', '/api/checkin/code', { code, status, tag, mode });
+  return res.json();
+}
+
+// Story API (Tonight's Look)
+export async function createStory(imageUrl: string, caption?: string, venueId?: number) {
+  const res = await apiRequest('POST', '/api/stories', { imageUrl, caption, venueId });
+  return res.json();
+}
+
+export async function getStories(params?: { venueId?: number; userId?: number }) {
+  const queryParams = new URLSearchParams();
+  if (params?.venueId) queryParams.set('venueId', params.venueId.toString());
+  if (params?.userId) queryParams.set('userId', params.userId.toString());
+  const url = `/api/stories${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch stories');
+  return res.json();
+}
+
+export async function deleteStory(storyId: number) {
+  const res = await apiRequest('DELETE', `/api/stories/${storyId}`);
+  return res.json();
+}
+
+// Notification API
+export async function getNotifications() {
+  const res = await fetch('/api/notifications', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch notifications');
+  return res.json();
+}
+
+export async function getUnreadNotificationCount() {
+  const res = await fetch('/api/notifications/count', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch notification count');
+  return res.json() as Promise<{ count: number }>;
+}
+
+export async function markNotificationRead(notificationId: number) {
+  const res = await apiRequest('PUT', `/api/notifications/${notificationId}/read`, {});
+  return res.json();
+}
+
+// Recently Met API
+export async function getRecentlyMet() {
+  const res = await fetch('/api/recently-met', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch recently met');
+  return res.json();
+}
+
+// Map API
+export async function getMapVenues() {
+  const res = await fetch('/api/venues/map', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch map venues');
   return res.json();
 }

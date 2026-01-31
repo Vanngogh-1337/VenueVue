@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckIn, Match } from "@shared/schema";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createReaction, likeUser } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Heart } from "lucide-react";
@@ -15,6 +16,14 @@ interface UserCardProps {
   matchStatus?: Match | null;
   onOpenProfile?: (userId: number) => void;
 }
+
+const modeConfig = {
+  party: { emoji: '🎉', label: 'Party', bgColor: 'bg-pink-500 dark:bg-pink-600', lightBg: 'bg-pink-100 dark:bg-pink-900/40' },
+  chill: { emoji: '😎', label: 'Chill', bgColor: 'bg-blue-500 dark:bg-blue-600', lightBg: 'bg-blue-100 dark:bg-blue-900/40' },
+  network: { emoji: '💼', label: 'Network', bgColor: 'bg-purple-500 dark:bg-purple-600', lightBg: 'bg-purple-100 dark:bg-purple-900/40' },
+  study: { emoji: '📚', label: 'Study', bgColor: 'bg-green-500 dark:bg-green-600', lightBg: 'bg-green-100 dark:bg-green-900/40' },
+  explore: { emoji: '🧭', label: 'Explore', bgColor: 'bg-orange-500 dark:bg-orange-600', lightBg: 'bg-orange-100 dark:bg-orange-900/40' },
+} as const;
 
 export default function UserCard({ 
   user, 
@@ -150,6 +159,23 @@ export default function UserCard({
       <div className="flex-grow min-w-0">
         <div className="flex items-center flex-wrap gap-2">
           <h4 className="font-bold text-gray-900 dark:text-white">{user.displayName}</h4>
+          
+          {/* Mode badge with tooltip */}
+          {user.mode && modeConfig[user.mode as keyof typeof modeConfig] && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium ${modeConfig[user.mode as keyof typeof modeConfig].lightBg} cursor-help transition-all hover:scale-110`}>
+                    <span>{modeConfig[user.mode as keyof typeof modeConfig].emoji}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-xs font-medium">{modeConfig[user.mode as keyof typeof modeConfig].label}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          
           {user.tag && (
             <span className={`text-xs px-2.5 py-1 rounded-full font-medium border ${getTagStyle(user.tag)}`}>
               {user.tag}

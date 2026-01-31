@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentUser, checkOut, getUnreadMessageCount } from "@/lib/api";
-import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle } from "lucide-react";
+import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
+import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,7 +30,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 10000,
   });
 
+  const { data: notificationCountData } = useQuery({
+    queryKey: ['/api/notifications/count'],
+    queryFn: () => getUnreadNotificationCount(),
+    enabled: isAuthenticated,
+    refetchInterval: 10000,
+  });
+
   const unreadCount = unreadData?.count || 0;
+  const unreadNotificationCount = notificationCountData?.count || 0;
+  const totalInboxBadge = unreadCount + unreadNotificationCount;
 
   const handleLogout = async () => {
     try {
@@ -59,7 +68,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     { id: 'people', href: currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues', icon: Users, label: 'People', matchPrefix: '/venue/' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    ...(user?.datingMode ? [{ id: 'messages', href: '/matches', icon: MessageCircle, label: 'Messages', badge: unreadCount }] : []),
+    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
     ...(user?.isAdmin ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
@@ -67,7 +76,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const mobileNavItems = [
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    ...(user?.datingMode ? [{ id: 'messages', href: '/matches', icon: MessageCircle, label: 'Messages', badge: unreadCount }] : []),
+    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
   ];
 

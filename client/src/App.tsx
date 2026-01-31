@@ -13,6 +13,7 @@ import Profile from "@/pages/profile";
 import Admin from "@/pages/admin";
 import Matches from "@/pages/matches";
 import Chat from "@/pages/chat";
+import Inbox from "@/pages/inbox";
 import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
@@ -59,6 +60,12 @@ function Router() {
             <Chat />
           </ProtectedRoute>
         )}
+      </Route>
+      
+      <Route path="/inbox">
+        <ProtectedRoute>
+          <Inbox />
+        </ProtectedRoute>
       </Route>
       
       <Route component={NotFound} />
