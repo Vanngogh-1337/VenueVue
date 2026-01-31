@@ -191,12 +191,12 @@ export default function Stories() {
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     Filter by Venue
                   </label>
-                  <Select value={venueFilter || ""} onValueChange={(value) => setVenueFilter(value || null)}>
+                  <Select value={venueFilter || "all"} onValueChange={(value) => setVenueFilter(value === "all" ? null : value)}>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="All venues" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All venues</SelectItem>
+                      <SelectItem value="all">All venues</SelectItem>
                       {venues.map((venue) => (
                         <SelectItem key={venue.id} value={venue.id.toString()}>
                           {venue.name}
@@ -210,12 +210,12 @@ export default function Stories() {
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     Filter by User
                   </label>
-                  <Select value={userFilter || ""} onValueChange={(value) => setUserFilter(value || null)}>
+                  <Select value={userFilter || "all"} onValueChange={(value) => setUserFilter(value === "all" ? null : value)}>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="All users" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All users</SelectItem>
+                      <SelectItem value="all">All users</SelectItem>
                       {users.map((user) => (
                         <SelectItem key={user.id} value={user.id.toString()}>
                           {user.username}

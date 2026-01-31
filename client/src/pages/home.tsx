@@ -271,13 +271,29 @@ export default function Home() {
       return;
     }
 
+    // Sanitize all form fields
+    const sanitizedVenueName = venueRegisterForm.venueName.trim();
+    const sanitizedVenueDescription = venueRegisterForm.venueDescription.trim();
+    const sanitizedVenueAddress = venueRegisterForm.venueAddress.trim();
+    const sanitizedVenueCity = venueRegisterForm.venueCity.trim();
+    const sanitizedUsername = venueRegisterForm.username.trim();
+
     // Validate venue fields
-    if (!venueRegisterForm.venueName || !venueRegisterForm.venueDescription || 
-        !venueRegisterForm.venueType || !venueRegisterForm.venueAddress || 
-        !venueRegisterForm.venueCity) {
+    if (!sanitizedVenueName || !sanitizedVenueDescription || 
+        !venueRegisterForm.venueType || !sanitizedVenueAddress || 
+        !sanitizedVenueCity) {
       toast({
         title: "Missing Fields",
         description: "Please fill in all venue information",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!sanitizedUsername) {
+      toast({
+        title: "Invalid Username",
+        description: "Please enter a valid username",
         variant: "destructive",
       });
       return;
@@ -292,15 +308,15 @@ export default function Home() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          username: venueRegisterForm.username,
+          username: sanitizedUsername,
           password: venueRegisterForm.password,
           userType: 'venue',
-          venueName: venueRegisterForm.venueName,
-          venueDescription: venueRegisterForm.venueDescription,
+          venueName: sanitizedVenueName,
+          venueDescription: sanitizedVenueDescription,
           venueType: venueRegisterForm.venueType,
-          venueAddress: venueRegisterForm.venueAddress,
-          venueCity: venueRegisterForm.venueCity,
-          venueImageUrl: venueRegisterForm.venueImageUrl || null,
+          venueAddress: sanitizedVenueAddress,
+          venueCity: sanitizedVenueCity,
+          venueImageUrl: venueRegisterForm.venueImageUrl?.trim() || null,
         })
       });
       
@@ -318,7 +334,7 @@ export default function Home() {
       });
       
       // Auto login the user
-      await login(venueRegisterForm.username, venueRegisterForm.password);
+      await login(sanitizedUsername, venueRegisterForm.password);
       
       // Reset form
       setVenueRegisterForm({

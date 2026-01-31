@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
@@ -37,6 +37,9 @@ export default function CheckIn() {
   const [isLeavingVenue, setIsLeavingVenue] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showCallStaffModal, setShowCallStaffModal] = useState(false);
+  const [staffCallMessage, setStaffCallMessage] = useState("");
+  const [isCallingStaff, setIsCallingStaff] = useState(false);
 
   const handleOpenProfile = (userId: number) => {
     setSelectedUserId(userId);
@@ -255,6 +258,57 @@ export default function CheckIn() {
     return 0;
   });
 
+  const handleCallStaff = async () => {
+    if (!isCheckedInHere) {
+      toast({
+        title: "Check in first",
+        description: "You need to be checked in to call staff",
+        variant: "destructive",
+      });
+      return;
+    }
+    setShowCallStaffModal(true);
+  };
+
+  const submitCallStaff = async () => {
+    setIsCallingStaff(true);
+    try {
+      // Send a message to the venue chat to call staff
+      const message = staffCallMessage.trim() || "I need assistance";
+      await fetch('/api/venue-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          venueId,
+          content: `🔔 STAFF CALL: ${message}`,
+        }),
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/venue/${venueId}/messages`] });
+      setShowCallStaffModal(false);
+      setStaffCallMessage("");
+      toast({
+        title: "Staff Notified",
+        description: "A staff member will assist you shortly",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to call staff. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCallingStaff(false);
+    }
+  };
+
+  const handleOrderInApp = () => {
+    toast({
+      title: "Order In-App",
+      description: "This feature is coming soon! Ask your server in the meantime.",
+    });
+  };
+
   if (venueLoading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -404,6 +458,37 @@ export default function CheckIn() {
             </p>
           </div>
         )}
+      </div>
+
+      {/* Venue Service Actions */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+        <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wide">Quick Actions</h3>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            onClick={handleCallStaff}
+            variant="outline"
+            className="flex-1 min-w-[140px] rounded-full border-amber-300 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 dark:border-amber-600 dark:text-amber-400"
+          >
+            <Phone className="h-4 w-4 mr-2" />
+            Call Staff
+          </Button>
+          <Button
+            onClick={handleOrderInApp}
+            variant="outline"
+            className="flex-1 min-w-[140px] rounded-full border-green-300 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 dark:border-green-600 dark:text-green-400"
+          >
+            <ShoppingCart className="h-4 w-4 mr-2" />
+            Order In-App
+          </Button>
+          <Button
+            onClick={() => setShowReservationModal(true)}
+            variant="outline"
+            className="flex-1 min-w-[140px] rounded-full border-primary/30 text-primary hover:bg-primary/5"
+          >
+            <Calendar className="h-4 w-4 mr-2" />
+            Make Reservation
+          </Button>
+        </div>
       </div>
 
       {/* Tonight's Look Stories Section */}
@@ -689,6 +774,45 @@ export default function CheckIn() {
             >
               {isSubmittingCode ? 'Checking in...' : 'Check In'}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Call Staff Modal */}
+      <Dialog open={showCallStaffModal} onOpenChange={setShowCallStaffModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Phone className="h-5 w-5 text-amber-500" />
+              Call Staff
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              A staff member will be notified and come to assist you.
+            </p>
+            <Input
+              placeholder="What do you need help with? (optional)"
+              value={staffCallMessage}
+              onChange={(e) => setStaffCallMessage(e.target.value)}
+              className="text-center"
+            />
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setShowCallStaffModal(false)}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={submitCallStaff}
+                disabled={isCallingStaff}
+                className="flex-1 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600"
+              >
+                {isCallingStaff ? 'Calling...' : 'Call Staff'}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

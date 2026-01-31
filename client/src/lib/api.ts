@@ -151,6 +151,45 @@ export async function getAllCheckIns() {
   return res.json();
 }
 
+export async function getAllUsers() {
+  const res = await fetch('/api/admin/users', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch users');
+  return res.json();
+}
+
+export async function adminUpdateUser(userId: number, updates: { profilePictureUrl?: string; bio?: string }) {
+  const res = await apiRequest('PUT', `/api/admin/users/${userId}`, updates);
+  return res.json();
+}
+
+export async function toggleAdminStatus(userId: number, isAdmin: boolean) {
+  const res = await apiRequest('PUT', `/api/admin/users/${userId}/admin`, { isAdmin });
+  return res.json();
+}
+
+export async function getAllReservations() {
+  const res = await fetch('/api/admin/reservations', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch reservations');
+  return res.json();
+}
+
+export async function updateReservationStatus(reservationId: number, status: 'pending' | 'confirmed' | 'cancelled') {
+  const res = await apiRequest('PUT', `/api/admin/reservations/${reservationId}`, { status });
+  return res.json();
+}
+
+export async function getAllMessages(limit?: number) {
+  const url = limit ? `/api/admin/messages?limit=${limit}` : '/api/admin/messages';
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch messages');
+  return res.json();
+}
+
+export async function deleteMessage(messageId: number) {
+  const res = await apiRequest('DELETE', `/api/admin/messages/${messageId}`);
+  return res.json();
+}
+
 export async function updateUserProfile(profile: UpdateUserProfile) {
   const res = await apiRequest('PUT', '/api/user/profile', profile);
   return res.json();

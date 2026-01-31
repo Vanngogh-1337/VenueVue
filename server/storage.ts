@@ -125,6 +125,13 @@ export interface IStorage {
   addRecentlyMet(entry: InsertRecentlyMet): Promise<RecentlyMet>;
   getRecentlyMet(userId: number): Promise<RecentlyMet[]>;
   cleanupExpiredRecentlyMet(): Promise<void>;
+  
+  // Admin extended operations
+  getAllUsers(): Promise<User[]>;
+  updateUserById(userId: number, updates: Partial<User>): Promise<User | undefined>;
+  getAllReservations(): Promise<Reservation[]>;
+  getAllMessages(limit?: number): Promise<Message[]>;
+  deleteMessage(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -1281,6 +1288,53 @@ export class MemStorage implements IStorage {
         this.recentlyMetMap.delete(id);
       }
     }
+  }
+  
+  // Admin extended methods
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values()).sort((a, b) => a.id - b.id);
+  }
+  
+  async updateUserById(userId: number, updates: Partial<User>): Promise<User | undefined> {
+    const user = this.users.get(userId);
+    
+    if (!user) {
+      return undefined;
+    }
+    
+    const updatedUser: User = {
+      ...user,
+      ...updates,
+      id: user.id,
+      username: user.username,
+      password: user.password,
+    };
+    
+    this.users.set(userId, updatedUser);
+    return updatedUser;
+  }
+  
+  async getAllReservations(): Promise<Reservation[]> {
+    return Array.from(this.reservations.values())
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+  
+  async getAllMessages(limit: number = 100): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      })
+      .slice(0, limit);
+  }
+  
+  async deleteMessage(id: number): Promise<boolean> {
+    return this.messages.delete(id);
   }
 }
 

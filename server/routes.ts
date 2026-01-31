@@ -1589,6 +1589,169 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Admin users management routes
+  app.get('/api/admin/users', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const safeUsers = users.map(user => {
+        const { password, ...safeUser } = user;
+        return safeUser;
+      });
+      res.json(safeUsers);
+    } catch (error) {
+      console.error('Error fetching all users:', error);
+      res.status(500).json({ message: 'Failed to fetch users' });
+    }
+  });
+  
+  app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const { profilePictureUrl, bio, username } = req.body;
+      
+      const updatedUser = await storage.updateUserById(userId, {
+        profilePictureUrl,
+        bio,
+      });
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error updating user:', error);
+      res.status(500).json({ message: 'Failed to update user' });
+    }
+  });
+  
+  app.put('/api/admin/users/:id/admin', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const { isAdmin } = req.body;
+      
+      if (typeof isAdmin !== 'boolean') {
+        return res.status(400).json({ message: 'isAdmin must be a boolean' });
+      }
+      
+      const updatedUser = await storage.updateUserAdmin(userId, isAdmin);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error toggling admin status:', error);
+      res.status(500).json({ message: 'Failed to toggle admin status' });
+    }
+  });
+  
+  // Admin reservations management routes
+  app.get('/api/admin/reservations', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reservations = await storage.getAllReservations();
+      
+      const enrichedReservations = await Promise.all(reservations.map(async (reservation) => {
+        const user = await storage.getUser(reservation.userId);
+        const venue = await storage.getVenue(reservation.venueId);
+        return {
+          ...reservation,
+          user: user ? { id: user.id, username: user.username } : null,
+          venue: venue ? { id: venue.id, name: venue.name } : null,
+        };
+      }));
+      
+      res.json(enrichedReservations);
+    } catch (error) {
+      console.error('Error fetching all reservations:', error);
+      res.status(500).json({ message: 'Failed to fetch reservations' });
+    }
+  });
+  
+  app.put('/api/admin/reservations/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reservationId = parseInt(req.params.id);
+      
+      if (isNaN(reservationId)) {
+        return res.status(400).json({ message: 'Invalid reservation ID' });
+      }
+      
+      const { status } = req.body;
+      
+      if (!status || !['pending', 'confirmed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid status. Must be pending, confirmed, or cancelled' });
+      }
+      
+      const updatedReservation = await storage.updateReservationStatus(reservationId, status);
+      
+      if (!updatedReservation) {
+        return res.status(404).json({ message: 'Reservation not found' });
+      }
+      
+      res.json({ success: true, reservation: updatedReservation });
+    } catch (error) {
+      console.error('Error updating reservation status:', error);
+      res.status(500).json({ message: 'Failed to update reservation status' });
+    }
+  });
+  
+  // Admin messages moderation routes
+  app.get('/api/admin/messages', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const messages = await storage.getAllMessages(limit);
+      
+      const enrichedMessages = await Promise.all(messages.map(async (message) => {
+        const sender = await storage.getUser(message.senderId);
+        const venue = await storage.getVenue(message.venueId);
+        return {
+          ...message,
+          sender: sender ? { id: sender.id, username: sender.username } : null,
+          venue: venue ? { id: venue.id, name: venue.name } : null,
+        };
+      }));
+      
+      res.json(enrichedMessages);
+    } catch (error) {
+      console.error('Error fetching all messages:', error);
+      res.status(500).json({ message: 'Failed to fetch messages' });
+    }
+  });
+  
+  app.delete('/api/admin/messages/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      
+      if (isNaN(messageId)) {
+        return res.status(400).json({ message: 'Invalid message ID' });
+      }
+      
+      const deleted = await storage.deleteMessage(messageId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: 'Message not found' });
+      }
+      
+      res.json({ success: true, message: 'Message deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting message:', error);
+      res.status(500).json({ message: 'Failed to delete message' });
+    }
+  });
+  
   // Privacy settings route
   app.put('/api/user/privacy', requireAuth, async (req: AuthRequest, res) => {
     try {

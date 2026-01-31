@@ -1,0 +1,176 @@
+**VENUEVUE SYSTEM REBUILD & VERIFICATION TASKS — UPDATED PROMPT FOR REPLIT IMPLEMENTATION**
+
+---
+
+**🔧 CORE FUNCTIONALITY & SYSTEM ARCHITECTURE FIXES**
+
+1. **Venue Account Creation**
+
+   * Ensure that when a user registers as a *Venue*, the system:
+
+     * Automatically classifies the user type as `venue`.
+     * Adds venue to a public-facing *Venue List* page.
+     * Triggers geolocation to autofill address/city or allows typing with Google Maps-style query.
+     * Stores venue profile data in persistent storage (not session-based).
+
+2. **Admin Role Capabilities**
+
+   * Expand Admin UI to:
+
+     * View and manage **all users** and **venues**.
+     * Edit venue or user profiles (photo, menu, profile issues).
+     * View/manage reservations (including notifications for new ones).
+     * Access a message center to view all in-app communication for moderation.
+
+---
+
+**📱 PROFILE PAGE (USER & VENUE)**
+
+3. **Guest User Profile Page**
+
+   * Must support image uploads via browser or camera.
+   * Show uploaded images in a *Gallery Section*.
+   * About section must show:
+
+     * Personality fields: interests, occupation, city, “what I’m here for”, languages spoken, music taste, countries visited, etc.
+   * Add *customizable toggle bubbles* (Dating, Business, Academic mode, etc.).
+   * Fix: Remove placeholder/pre-selected bubbles above profile photo.
+
+4. **Tonight’s Look Feature**
+
+   * User can upload one image to their *Tonight’s Look*.
+   * Automatically tags the venue they’re checked into.
+   * Appears in profile as ephemeral (24h) story AND in venue’s stories (if user allows).
+
+5. **Venue Profiles**
+
+   * Should display venue-specific information based on category (e.g., Gym, School, Bar, Restaurant):
+
+     * Venue Menu (drinks/food, classes, events).
+     * Call Staff bubble.
+     * Order-in-app bubble (must link to ordering system via REST API or iframe if available).
+     * Reservation system with date & time picker.
+     * Show active guests checked-in (bubbles with profile thumbnails).
+
+---
+
+**📍 MAPS, CHECK-INS, & PRESENCE**
+
+6. **Venue Map & Region Logic**
+
+   * Automatically show local venues near user.
+   * Each venue displays:
+
+     * Volume of users checked in.
+     * Filters by type, popularity, or status (e.g. hosting an event).
+
+7. **Check-In System**
+
+   * QR Code routing: Must redirect to login or app download if unregistered.
+   * Toggles (Dating, Networking, Academic, etc.) should appear once user checks in.
+   * Check-in must:
+
+     * Update local map statistics.
+     * Show checked-in user to others.
+     * Add to “Recently Met” if interaction occurred.
+
+8. **Recently Met Feature**
+
+   * Should show all users from recent check-ins IF:
+
+     * You both were checked into the same venue.
+     * Interaction occurred (chat, wave, hi, match).
+
+---
+
+**💬 CHAT & COMMUNICATION SYSTEM**
+
+9. **Chat System**
+
+   * Fix bug: Chat should display correct user names (not user3, etc.).
+   * Add Venue → Guest chat (managed by venue admin account).
+   * Add Guest → Guest chat within venue (for currently live users).
+   * Add Wave / Say Hi actions visible in venue people list.
+   * Notifications must be real-time using WebSocket or polling.
+
+10. **Stories Feature**
+
+* Users and Venues can post stories (images, captions).
+* Filters in story viewer must be working.
+* Sub-category logic:
+
+  * *Tonight’s Look* = user-specific ephemeral story.
+  * *Venue Stories* = official venue content or reposts from users.
+
+---
+
+**💳 PAYMENT & RESERVATIONS**
+
+11. **Reservations**
+
+* Guest can:
+
+  * Select date/time.
+  * Choose party size.
+  * Submit reservation.
+* Venue receives notification.
+* Admin/venue must see reservation in dashboard.
+* Add confirmation, cancellation, and history.
+
+12. **Payments**
+
+* Integrate payment SDK (Stripe preferred).
+* Enable tipping, order in app, and booking event slots.
+
+---
+
+**🧠 USABILITY & UI**
+
+13. **UI Overhaul**
+
+* Post-login landing screen:
+
+  * App name: "VenueVue" centered with faint opake logo backdrop.
+* Navigation:
+
+  * Use icons (not text buttons).
+  * Make profile behave more like Instagram (media grid) + TikTok (story based).
+* Make all modal popups closable.
+* Optimize mobile responsiveness.
+
+14. **White Space Bug**
+
+* Fix crashes related to empty or whitespace data in buffers.
+* Add global whitespace sanitization function on data entry.
+
+---
+
+**✅ VALIDATION CHECKLIST AFTER FIXES:**
+
+* [ ] Venue registration adds venue to map and venue list
+* [ ] Admin can message users, receive reservation alerts, and edit any profile
+* [ ] Stories can be uploaded and filtered
+* [ ] Guest and venue profile photos show in dashboard
+* [ ] Map auto-locates and populates venues
+* [ ] QR check-in triggers correctly
+* [ ] Chat shows actual usernames and is venue-specific
+* [ ] ‘Tonight’s Look’ tags venue, appears in profile and venue
+* [ ] Interest bubbles appear properly
+* [ ] Admin can help users fix profiles, upload content, etc.
+* [ ] Order-in-app and call staff buttons visible on venue pages
+* [ ] ‘Recently Met’ activates after shared venue presence
+* [ ] Modal X buttons working
+
+---
+
+**INSTRUCTION TO DEV**
+
+For each broken or unverified feature above, validate functionality through test cases. If expected behavior fails:
+
+* Check database schema for missing fields or incorrect role assignment.
+* Confirm API endpoints for chat, check-in, story upload, etc. exist and are returning correct data.
+* Log errors and send to console.
+* Validate persistent storage and local state are configured correctly.
+* All upload components should use device storage API, not URL embeds.
+
+Let me know when you're ready to break this into sprints or export a PDF/web QA sheet.
