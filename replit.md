@@ -38,6 +38,10 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **Instagram-style Profile**: Redesigned profile with photo grid, stats row, and lightbox gallery
 - **Profile Mode Bubbles**: Toggle Dating 💕, Academic 📚, Business 💼, Social 🎉 modes on your profile
 - **Extended About Me**: Cities traveled, languages spoken, favorite music, dislikes, and fun fact sections
+- **Venue Quick Actions**: Call Staff and Order-in-App buttons on venue pages for guest convenience
+- **Geolocation for Venue Registration**: Detect Location button auto-fills city and address using GPS
+- **Expanded Admin Tools**: View/edit all user profiles, manage reservations, moderate venue chat messages
+- **Whitespace Sanitization**: Input fields are sanitized to prevent whitespace-only entries
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
