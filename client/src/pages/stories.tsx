@@ -1,0 +1,494 @@
+import { useState, useMemo, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getStories } from "@/lib/api";
+import { Input } from "@/components/ui/input";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Story, User, Venue } from "@shared/schema";
+
+interface EnrichedStory extends Story {
+  user?: User;
+  venue?: Venue;
+}
+
+export default function Stories() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [venueFilter, setVenueFilter] = useState<string | null>(null);
+  const [userFilter, setUserFilter] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedStoryIndex, setSelectedStoryIndex] = useState<number | null>(null);
+  const [showViewer, setShowViewer] = useState(false);
+
+  const { data: allStories = [], isLoading, error } = useQuery<EnrichedStory[]>({
+    queryKey: ['/api/stories'],
+    queryFn: () => getStories(),
+    refetchInterval: 60000,
+  });
+
+  // Filter out expired stories
+  const activeStories = useMemo(() => {
+    return allStories.filter(story => {
+      const expiresAt = new Date(story.expiresAt);
+      return expiresAt > new Date();
+    });
+  }, [allStories]);
+
+  // Get unique venues and users
+  const venues = useMemo(() => {
+    const venueSet = new Map<number, Venue>();
+    activeStories.forEach(story => {
+      if (story.venue && story.venueId) {
+        venueSet.set(story.venueId, story.venue);
+      }
+    });
+    return Array.from(venueSet.values());
+  }, [activeStories]);
+
+  const users = useMemo(() => {
+    const userSet = new Map<number, User>();
+    activeStories.forEach(story => {
+      if (story.user && story.userId) {
+        userSet.set(story.userId, story.user);
+      }
+    });
+    return Array.from(userSet.values());
+  }, [activeStories]);
+
+  // Apply filters
+  const filteredStories = useMemo(() => {
+    return activeStories.filter(story => {
+      const matchesSearch = 
+        (story.user?.username && story.user.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (story.caption && story.caption.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (story.venue?.name && story.venue.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      const matchesVenue = !venueFilter || story.venueId === parseInt(venueFilter);
+      const matchesUser = !userFilter || story.userId === parseInt(userFilter);
+      
+      return matchesSearch && matchesVenue && matchesUser;
+    });
+  }, [activeStories, searchQuery, venueFilter, userFilter]);
+
+  const hasActiveFilters = venueFilter || userFilter || searchQuery;
+
+  const clearFilters = () => {
+    setVenueFilter(null);
+    setUserFilter(null);
+    setSearchQuery("");
+  };
+
+  const formatTimeAgo = (date: Date) => {
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor(diff / (1000 * 60));
+    
+    if (hours > 0) {
+      return `${hours}h ago`;
+    }
+    return `${minutes}m ago`;
+  };
+
+  const formatTimeRemaining = (expiresAt: Date) => {
+    const now = new Date();
+    const diff = expiresAt.getTime() - now.getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
+
+  const handleStoryClick = (index: number) => {
+    setSelectedStoryIndex(index);
+    setShowViewer(true);
+  };
+
+  const handlePrevStory = () => {
+    if (selectedStoryIndex !== null && selectedStoryIndex > 0) {
+      setSelectedStoryIndex(selectedStoryIndex - 1);
+    }
+  };
+
+  const handleNextStory = () => {
+    if (selectedStoryIndex !== null && selectedStoryIndex < filteredStories.length - 1) {
+      setSelectedStoryIndex(selectedStoryIndex + 1);
+    } else {
+      setShowViewer(false);
+      setSelectedStoryIndex(null);
+    }
+  };
+
+  const handleCloseViewer = () => {
+    setShowViewer(false);
+    setSelectedStoryIndex(null);
+  };
+
+  const selectedStory = selectedStoryIndex !== null ? filteredStories[selectedStoryIndex] : null;
+
+  return (
+    <div className="animate-fade-in">
+      <div className="mb-8">
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Stories</h2>
+        <p className="text-gray-500 dark:text-gray-400 mb-6">Discover what everyone's wearing tonight</p>
+        
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                placeholder="Search stories, users, venues..."
+                className="w-full rounded-2xl pl-12 py-6 text-base bg-white dark:bg-gray-800 dark:text-white shadow-sm border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
+                <Search className="text-gray-400 dark:text-gray-500 h-5 w-5" />
+              </div>
+            </div>
+            <Button
+              variant={showFilters ? "default" : "outline"}
+              size="lg"
+              className="rounded-2xl px-4"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <SlidersHorizontal className="h-5 w-5" />
+            </Button>
+          </div>
+          
+          {showFilters && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-gray-900 dark:text-white">Filters</h3>
+                {hasActiveFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearFilters}
+                    className="text-gray-500 hover:text-gray-700"
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Clear all
+                  </Button>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Filter by Venue
+                  </label>
+                  <Select value={venueFilter || ""} onValueChange={(value) => setVenueFilter(value || null)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="All venues" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">All venues</SelectItem>
+                      {venues.map((venue) => (
+                        <SelectItem key={venue.id} value={venue.id.toString()}>
+                          {venue.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Filter by User
+                  </label>
+                  <Select value={userFilter || ""} onValueChange={(value) => setUserFilter(value || null)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="All users" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">All users</SelectItem>
+                      {users.map((user) => (
+                        <SelectItem key={user.id} value={user.id.toString()}>
+                          {user.username}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {hasActiveFilters && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm text-gray-500">Active filters:</span>
+              {venueFilter && (
+                <Badge variant="secondary" className="gap-1">
+                  Venue: {venues.find(v => v.id === parseInt(venueFilter))?.name}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => setVenueFilter(null)}
+                  />
+                </Badge>
+              )}
+              {userFilter && (
+                <Badge variant="secondary" className="gap-1">
+                  User: {users.find(u => u.id === parseInt(userFilter))?.username}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => setUserFilter(null)}
+                  />
+                </Badge>
+              )}
+              {searchQuery && (
+                <Badge variant="secondary" className="gap-1">
+                  Search: "{searchQuery}"
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => setSearchQuery("")}
+                  />
+                </Badge>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden h-full animate-pulse">
+              <Skeleton className="h-56 w-full" />
+              <div className="p-4 space-y-3">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+          <span className="text-6xl mb-4 block">😕</span>
+          <p className="text-red-500 text-lg font-medium">Error loading stories</p>
+          <p className="text-gray-400 mt-2">Please try again later</p>
+        </div>
+      ) : filteredStories.length === 0 ? (
+        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+          <span className="text-6xl mb-4 block">✨</span>
+          <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No stories found</p>
+          <p className="text-gray-400 mt-2">
+            {hasActiveFilters 
+              ? "Try adjusting your filters" 
+              : "Check back later to see what everyone's wearing tonight"}
+          </p>
+          {hasActiveFilters && (
+            <Button variant="outline" className="mt-4" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm text-gray-500">
+              Showing {filteredStories.length} story{filteredStories.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-stagger">
+            {filteredStories.map((story, index) => (
+              <div
+                key={story.id}
+                className="animate-slide-up cursor-pointer group"
+                style={{ animationDelay: `${index * 50}ms` }}
+                onClick={() => handleStoryClick(index)}
+              >
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden h-full hover:shadow-lg transition-all hover:scale-105 transform duration-200">
+                  {/* Story Image */}
+                  <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    <img
+                      src={story.imageUrl}
+                      alt={`${story.user?.username}'s story`}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                    />
+                    {/* Time remaining badge */}
+                    <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {formatTimeRemaining(new Date(story.expiresAt))}
+                    </div>
+                  </div>
+
+                  {/* Story Info */}
+                  <div className="p-4 space-y-3">
+                    {/* User info */}
+                    <div className="flex items-center gap-3">
+                      {story.user?.profilePictureUrl ? (
+                        <img
+                          src={story.user.profilePictureUrl}
+                          alt={story.user.username}
+                          className="w-10 h-10 rounded-full object-cover border-2 border-primary/30"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold text-sm border-2 border-primary/30">
+                          {story.user?.username?.charAt(0) || '?'}
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-900 dark:text-white text-sm truncate">
+                          {story.user?.username || 'Unknown'}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {formatTimeAgo(new Date(story.createdAt!))}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Venue info */}
+                    {story.venue && (
+                      <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                        <MapPin className="h-4 w-4 flex-shrink-0" />
+                        <span className="truncate">{story.venue.name}</span>
+                      </div>
+                    )}
+
+                    {/* Caption preview */}
+                    {story.caption && (
+                      <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
+                        {story.caption}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Story Viewer Modal */}
+      <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
+        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden">
+          {selectedStory && (
+            <div className="relative h-[80vh] flex flex-col">
+              {/* Header with user info and close */}
+              <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/60 to-transparent">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {selectedStory.user?.profilePictureUrl ? (
+                      <img
+                        src={selectedStory.user.profilePictureUrl}
+                        alt={selectedStory.user.username}
+                        className="w-10 h-10 rounded-full object-cover border-2 border-white"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold uppercase border-2 border-white">
+                        {selectedStory.user?.username?.charAt(0) || '?'}
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-white font-semibold text-sm">
+                        {selectedStory.user?.username || 'User'}
+                      </p>
+                      <div className="flex items-center gap-2 text-white/70 text-xs">
+                        <Clock className="h-3 w-3" />
+                        <span>{formatTimeAgo(new Date(selectedStory.createdAt!))}</span>
+                        {selectedStory.venue && (
+                          <>
+                            <span>•</span>
+                            <MapPin className="h-3 w-3" />
+                            <span>{selectedStory.venue.name}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCloseViewer}
+                    className="text-white hover:bg-white/20 rounded-full h-8 w-8 p-0"
+                  >
+                    <X className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                {/* Progress bar */}
+                <div className="mt-3 flex gap-1">
+                  {filteredStories.map((_, idx) => (
+                    <div
+                      key={idx}
+                      className={`h-0.5 flex-1 rounded-full ${
+                        idx === selectedStoryIndex
+                          ? 'bg-white'
+                          : idx < (selectedStoryIndex || 0)
+                          ? 'bg-white/70'
+                          : 'bg-white/30'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Story Image */}
+              <div className="flex-1 flex items-center justify-center bg-black">
+                <img
+                  src={selectedStory.imageUrl}
+                  alt="Story"
+                  className="max-w-full max-h-full object-contain"
+                />
+              </div>
+
+              {/* Caption */}
+              {selectedStory.caption && (
+                <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent">
+                  <p className="text-white text-sm">{selectedStory.caption}</p>
+                </div>
+              )}
+
+              {/* Navigation arrows */}
+              {selectedStoryIndex !== null && selectedStoryIndex > 0 && (
+                <button
+                  onClick={handlePrevStory}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+              )}
+
+              {selectedStoryIndex !== null && selectedStoryIndex < filteredStories.length - 1 && (
+                <button
+                  onClick={handleNextStory}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+              )}
+
+              {/* Click zones for navigation */}
+              <div
+                className="absolute inset-0 z-0"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = e.clientX - rect.left;
+                  const width = rect.width;
+                  
+                  if (x < width / 3) {
+                    handlePrevStory();
+                  } else if (x > (width * 2) / 3) {
+                    handleNextStory();
+                  }
+                }}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

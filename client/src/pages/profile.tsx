@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users } from "lucide-react";
+import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users, Store, BarChart3 } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -449,6 +449,26 @@ export default function Profile() {
             View people you've encountered at venues in the past 24 hours
           </p>
         </div>
+
+        {/* Venue Dashboard Link (for venue owners) */}
+        {user?.userType === 'venue' && (
+          <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center">
+              <Store className="h-4 w-4 mr-2" />
+              Venue Owner
+            </h4>
+            <Button 
+              onClick={() => setLocation('/venue/dashboard')}
+              className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+            >
+              <BarChart3 className="h-4 w-4 mr-2" />
+              Open Venue Dashboard
+            </Button>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+              Manage your venue, view analytics, and post announcements
+            </p>
+          </div>
+        )}
 
         {/* Danger Zone */}
         <div className="pt-4 border-t border-gray-200 dark:border-gray-700">

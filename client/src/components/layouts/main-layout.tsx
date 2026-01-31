@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map } from "lucide-react";
+import { MapPin, LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -67,6 +67,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const desktopNavItems = [
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
+    { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
     { id: 'people', href: currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues', icon: Users, label: 'People', matchPrefix: '/venue/' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
     { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
@@ -77,6 +78,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const mobileNavItems = [
     { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
+    { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
     { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
