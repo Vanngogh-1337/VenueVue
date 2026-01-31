@@ -21,6 +21,13 @@ export const users = pgTable("users", {
   age: integer("age"),
   city: text("city"),
   photoGallery: text("photo_gallery").array(),
+  // Extended profile fields
+  profileModes: text("profile_modes").array(), // Dating, Academic, Business, Social
+  citiesTraveled: text("cities_traveled").array(),
+  languages: text("languages").array(),
+  favoriteMusic: text("favorite_music"),
+  dislikes: text("dislikes"),
+  funFact: text("fun_fact"),
   // Privacy settings
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
@@ -61,6 +68,12 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   age: true,
   city: true,
   photoGallery: true,
+  profileModes: true,
+  citiesTraveled: true,
+  languages: true,
+  favoriteMusic: true,
+  dislikes: true,
+  funFact: true,
 }).partial();
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

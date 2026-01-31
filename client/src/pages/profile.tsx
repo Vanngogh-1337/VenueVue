@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount } from "@/lib/api";
+import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount, updateUserProfile } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users, Store, BarChart3 } from "lucide-react";
+import { MapPin, Heart, Briefcase, Building, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users, Store, BarChart3, GraduationCap, PartyPopper, Globe, Music, ThumbsDown, Sparkles, X } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,12 +54,20 @@ function formatTimeAgo(date: Date): string {
   return `${hours}h ago`;
 }
 
+const PROFILE_MODES = [
+  { id: 'Dating', label: 'Dating', emoji: '💕', color: 'from-pink-500 to-rose-500', bgColor: 'bg-pink-100 dark:bg-pink-900/30', textColor: 'text-pink-700 dark:text-pink-300' },
+  { id: 'Academic', label: 'Academic', emoji: '📚', color: 'from-blue-500 to-indigo-500', bgColor: 'bg-blue-100 dark:bg-blue-900/30', textColor: 'text-blue-700 dark:text-blue-300' },
+  { id: 'Business', label: 'Business', emoji: '💼', color: 'from-amber-500 to-orange-500', bgColor: 'bg-amber-100 dark:bg-amber-900/30', textColor: 'text-amber-700 dark:text-amber-300' },
+  { id: 'Social', label: 'Social', emoji: '🎉', color: 'from-purple-500 to-fuchsia-500', bgColor: 'bg-purple-100 dark:bg-purple-900/30', textColor: 'text-purple-700 dark:text-purple-300' },
+];
+
 export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const { user, logout } = useAuth();
   const { toast } = useToast();
   
@@ -97,35 +107,29 @@ export default function Profile() {
     },
   });
 
+  const profileModeMutation = useMutation({
+    mutationFn: (profileModes: string[]) => updateUserProfile({ profileModes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update profile modes",
+        variant: "destructive",
+      });
+    },
+  });
+
   const isDatingMode = authData?.user?.datingMode ?? false;
   const userProfile = authData?.user;
+  const profileModes = userProfile?.profileModes || [];
 
-  const getTagStyle = (tag: string) => {
-    const styles: Record<string, string> = {
-      'Networking': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-      'Single': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
-      'New in Town': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-      'Local': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-      'Tourist': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-      'Dating': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
-      'Partying': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-      'Exploring': 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
-      'Studying': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
-    };
-    return styles[tag] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
-  };
-
-  const getInterestStyle = (interest: string) => {
-    const styles: Record<string, string> = {
-      'music': 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200',
-      'fitness': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
-      'tech': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-      'art': 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200',
-      'travel': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
-      'nightlife': 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900 dark:text-fuchsia-200',
-      'food': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-    };
-    return styles[interest.toLowerCase()] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+  const toggleProfileMode = (modeId: string) => {
+    const newModes = profileModes.includes(modeId)
+      ? profileModes.filter(m => m !== modeId)
+      : [...profileModes, modeId];
+    profileModeMutation.mutate(newModes);
   };
 
   const handleEditSuccess = () => {
@@ -174,18 +178,6 @@ export default function Profile() {
     }
   };
 
-  if (userLoading) {
-    return (
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
-        <div className="space-y-6">
-          <Skeleton className="w-24 h-24 rounded-full mx-auto" />
-          <Skeleton className="h-6 w-32 mx-auto" />
-          <Skeleton className="h-20 w-full" />
-        </div>
-      </div>
-    );
-  }
-
   const [countdown, setCountdown] = useState<string>("");
   
   useEffect(() => {
@@ -204,12 +196,32 @@ export default function Profile() {
     return () => clearInterval(interval);
   }, [currentCheckIn?.createdAt]);
 
-  return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
-      <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Your Profile</h2>
+  if (userLoading) {
+    return (
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+        <div className="space-y-6">
+          <Skeleton className="w-28 h-28 rounded-full mx-auto" />
+          <Skeleton className="h-6 w-32 mx-auto" />
+          <div className="flex justify-center gap-8">
+            <Skeleton className="h-12 w-16" />
+            <Skeleton className="h-12 w-16" />
+            <Skeleton className="h-12 w-16" />
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            <Skeleton className="aspect-square" />
+            <Skeleton className="aspect-square" />
+            <Skeleton className="aspect-square" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
+  return (
+    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
+      {/* Current Check-in Banner */}
       {currentCheckIn && currentVenue && (
-        <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-lg">
+        <div className="p-4 bg-gradient-to-r from-pink-500 to-orange-400 text-white">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
@@ -242,31 +254,64 @@ export default function Profile() {
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Profile Header */}
+      <div className="p-6 space-y-6">
+        {/* Profile Mode Bubbles */}
+        <div className="pb-2">
+          <ScrollArea className="w-full whitespace-nowrap">
+            <div className="flex gap-3 pb-2">
+              {PROFILE_MODES.map((mode) => {
+                const isActive = profileModes.includes(mode.id);
+                return (
+                  <button
+                    key={mode.id}
+                    onClick={() => toggleProfileMode(mode.id)}
+                    disabled={profileModeMutation.isPending}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-200 font-medium text-sm whitespace-nowrap ${
+                      isActive
+                        ? `bg-gradient-to-r ${mode.color} text-white shadow-lg scale-105`
+                        : `${mode.bgColor} ${mode.textColor} hover:scale-105`
+                    }`}
+                  >
+                    <span>{mode.emoji}</span>
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </div>
+
+        {/* Instagram-style Profile Header */}
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-4">
             {userProfile?.profilePictureUrl ? (
-              <img
-                src={userProfile.profilePictureUrl}
-                alt={userProfile.username}
-                className="w-24 h-24 rounded-full object-cover border-4 border-primary/20"
-              />
+              <div className="w-28 h-28 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-purple-500 to-orange-500">
+                <img
+                  src={userProfile.profilePictureUrl}
+                  alt={userProfile.username}
+                  className="w-full h-full rounded-full object-cover border-4 border-white dark:border-gray-800"
+                />
+              </div>
             ) : (
-              <div className="w-24 h-24 bg-primary-100 dark:bg-gray-700 rounded-full flex items-center justify-center border-4 border-primary/20">
-                <span className="text-primary uppercase font-bold text-3xl">
-                  {(userProfile?.username || 'U').charAt(0)}
-                </span>
+              <div className="w-28 h-28 bg-gradient-to-tr from-pink-500 via-purple-500 to-orange-500 rounded-full p-1">
+                <div className="w-full h-full bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center border-4 border-white dark:border-gray-800">
+                  <span className="text-gray-600 dark:text-gray-300 uppercase font-bold text-4xl">
+                    {(userProfile?.username || 'U').charAt(0)}
+                  </span>
+                </div>
               </div>
             )}
             {currentCheckIn && (
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full border-2 border-white dark:border-gray-800" title="Checked in" />
+              <div className="absolute bottom-0 right-0 w-7 h-7 bg-green-500 rounded-full border-3 border-white dark:border-gray-800 flex items-center justify-center">
+                <span className="text-xs">📍</span>
+              </div>
             )}
           </div>
           
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
             {userProfile?.username || 'User'}
-            {userProfile?.age && <span className="font-normal text-gray-600 dark:text-gray-400">, {userProfile.age}</span>}
+            {userProfile?.age && <span className="font-normal text-gray-500 dark:text-gray-400">, {userProfile.age}</span>}
           </h3>
           
           {userProfile?.city && (
@@ -275,36 +320,160 @@ export default function Profile() {
               <span>{userProfile.city}</span>
             </div>
           )}
-          
-          {currentCheckIn ? (
-            <Badge variant="secondary" className="mt-2 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-              Checked in{currentVenue ? ` at ${currentVenue.name}` : ''}
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="mt-2">
-              Not checked in
-            </Badge>
+
+          {userProfile?.bio && (
+            <p className="mt-3 text-gray-600 dark:text-gray-400 text-sm max-w-sm">{userProfile.bio}</p>
           )}
         </div>
 
-        {/* About Section */}
-        {userProfile?.bio && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center">
-              <User className="h-4 w-4 mr-2" />
-              About Me
+        {/* Stats Row */}
+        <div className="flex justify-around py-4 border-y border-gray-200 dark:border-gray-700">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">12</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Check-ins</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">5</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Matches</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">28</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Reactions</p>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex gap-2">
+          <Button 
+            onClick={() => setShowEditModal(true)} 
+            variant="outline"
+            className="flex-1"
+          >
+            <span className="mr-2">✏️</span> Edit Profile
+          </Button>
+          
+          {!currentCheckIn && (
+            <Button 
+              onClick={() => setLocation('/venues')} 
+              className="flex-1 bg-gradient-to-r from-pink-500 to-orange-500 hover:from-pink-600 hover:to-orange-600 text-white border-0"
+            >
+              Check In
+            </Button>
+          )}
+        </div>
+
+        {/* Instagram-style Photo Grid */}
+        {userProfile?.photoGallery && userProfile.photoGallery.length > 0 && (
+          <div>
+            <h4 className="font-semibold text-gray-700 dark:text-gray-300 mb-3 flex items-center">
+              <Camera className="h-4 w-4 mr-2" />
+              Photos
             </h4>
-            <p className="text-gray-600 dark:text-gray-400">{userProfile.bio}</p>
+            <div className="grid grid-cols-3 gap-1">
+              {userProfile.photoGallery.map((photo, index) => (
+                <div 
+                  key={index} 
+                  className="aspect-square cursor-pointer overflow-hidden group"
+                  onClick={() => setSelectedPhoto(photo)}
+                >
+                  <img
+                    src={photo}
+                    alt={`Photo ${index + 1}`}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                    onError={(e) => (e.currentTarget.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="%23374151" width="100" height="100"/><text fill="%239CA3AF" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="12">No Image</text></svg>')}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
+        {/* Expanded About Me Section */}
+        <div className="space-y-4">
+          {/* Cities Traveled */}
+          {userProfile?.citiesTraveled && userProfile.citiesTraveled.length > 0 && (
+            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
+              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center text-sm">
+                <Globe className="h-4 w-4 mr-2 text-emerald-500" />
+                Cities Traveled
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {userProfile.citiesTraveled.map((city, index) => (
+                  <Badge 
+                    key={index} 
+                    variant="secondary"
+                    className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 px-3 py-1"
+                  >
+                    <MapPin className="h-3 w-3 mr-1" />
+                    {city}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Languages */}
+          {userProfile?.languages && userProfile.languages.length > 0 && (
+            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
+              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center text-sm">
+                <span className="mr-2">🗣️</span>
+                Languages
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {userProfile.languages.map((language, index) => (
+                  <Badge 
+                    key={index} 
+                    variant="secondary"
+                    className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 px-3 py-1"
+                  >
+                    {language}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Favorite Music */}
+          {userProfile?.favoriteMusic && (
+            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
+              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+                <Music className="h-4 w-4 mr-2 text-violet-500" />
+                Favorite Music
+              </h4>
+              <p className="text-gray-600 dark:text-gray-400">{userProfile.favoriteMusic}</p>
+            </div>
+          )}
+
+          {/* What I Dislike */}
+          {userProfile?.dislikes && (
+            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
+              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+                <ThumbsDown className="h-4 w-4 mr-2 text-red-500" />
+                What I Dislike
+              </h4>
+              <p className="text-gray-600 dark:text-gray-400">{userProfile.dislikes}</p>
+            </div>
+          )}
+
+          {/* Fun Fact */}
+          {userProfile?.funFact && (
+            <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl p-4 border border-purple-100 dark:border-purple-800/30">
+              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+                <Sparkles className="h-4 w-4 mr-2 text-purple-500" />
+                Fun Fact
+              </h4>
+              <p className="text-gray-600 dark:text-gray-400">{userProfile.funFact}</p>
+            </div>
+          )}
+        </div>
+
         {/* What I'm Here For */}
         {userProfile?.lookingFor && userProfile.lookingFor.length > 0 && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">What I'm here for</h4>
+          <div>
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 text-sm">What I'm here for</h4>
             <div className="flex flex-wrap gap-2">
               {userProfile.lookingFor.map((item) => (
-                <Badge key={item} className={getTagStyle(item)}>
+                <Badge key={item} className="bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300">
                   {item}
                 </Badge>
               ))}
@@ -314,12 +483,12 @@ export default function Profile() {
 
         {/* Interests */}
         {userProfile?.interests && userProfile.interests.length > 0 && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Interests</h4>
+          <div>
+            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 text-sm">Interests</h4>
             <div className="flex flex-wrap gap-2">
               {userProfile.interests.map((interest) => (
-                <Badge key={interest} className={getInterestStyle(interest)}>
-                  {interest.charAt(0).toUpperCase() + interest.slice(1)}
+                <Badge key={interest} variant="outline" className="capitalize">
+                  {interest}
                 </Badge>
               ))}
             </div>
@@ -328,75 +497,21 @@ export default function Profile() {
 
         {/* Occupation */}
         {(userProfile?.occupation || userProfile?.company) && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center">
-              <Briefcase className="h-4 w-4 mr-2" />
-              Work
-            </h4>
-            <div className="flex items-center text-gray-600 dark:text-gray-400">
-              {userProfile.occupation && <span>{userProfile.occupation}</span>}
-              {userProfile.occupation && userProfile.company && <span className="mx-2">at</span>}
-              {userProfile.company && (
-                <span className="flex items-center">
-                  <Building className="h-4 w-4 mr-1" />
-                  {userProfile.company}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Photo Gallery */}
-        {userProfile?.photoGallery && userProfile.photoGallery.length > 0 && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center">
-              <Camera className="h-4 w-4 mr-2" />
-              Photos
-            </h4>
-            <div className="grid grid-cols-3 gap-2 overflow-x-auto">
-              {userProfile.photoGallery.map((photo, index) => (
-                <div key={index} className="aspect-square rounded-lg overflow-hidden">
-                  <img
-                    src={photo}
-                    alt={`Photo ${index + 1}`}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform cursor-pointer"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Check-in Status */}
-        {currentCheckIn && (
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Your Status</h4>
-            <p className="text-gray-600 dark:text-gray-400 italic">{currentCheckIn.status}</p>
-            {currentCheckIn.tag && (
-              <Badge className={`mt-2 ${getTagStyle(currentCheckIn.tag)}`}>
-                {currentCheckIn.tag}
-              </Badge>
+          <div className="flex items-center text-gray-600 dark:text-gray-400 text-sm">
+            <Briefcase className="h-4 w-4 mr-2" />
+            {userProfile.occupation && <span>{userProfile.occupation}</span>}
+            {userProfile.occupation && userProfile.company && <span className="mx-1">at</span>}
+            {userProfile.company && (
+              <span className="flex items-center font-medium">
+                {userProfile.company}
+              </span>
             )}
-          </div>
-        )}
-
-        {!currentCheckIn && !userProfile?.bio && !userProfile?.lookingFor?.length && (
-          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-            <p className="text-gray-600 dark:text-gray-300 mb-3">
-              Complete your profile to connect with others!
-            </p>
-            <Button 
-              onClick={() => setShowEditModal(true)} 
-              className="bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg"
-            >
-              Customize Profile
-            </Button>
           </div>
         )}
 
         {/* Dating Mode Toggle */}
         <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-2">
             <div className="flex items-center space-x-2">
               <Heart className={`h-5 w-5 ${isDatingMode ? 'text-pink-500' : 'text-gray-400'}`} />
               <Label htmlFor="dating-mode" className="font-medium text-gray-900 dark:text-white">
@@ -410,30 +525,11 @@ export default function Profile() {
               disabled={datingModeMutation.isPending}
             />
           </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
             {isDatingMode 
               ? "You're visible to other singles. Look for the ❤️ button on profiles!" 
               : "Enable to see and be seen by other users in dating mode"}
           </p>
-          
-          <div className="flex gap-2">
-            <Button 
-              onClick={() => setShowEditModal(true)} 
-              variant="outline"
-              className="flex-1"
-            >
-              <span className="mr-2">✏️</span> Customize Profile
-            </Button>
-            
-            {!currentCheckIn && (
-              <Button 
-                onClick={() => setLocation('/venues')} 
-                className="flex-1 bg-primary hover:bg-primary/90 text-white"
-              >
-                Browse Venues
-              </Button>
-            )}
-          </div>
         </div>
 
         {/* Recently Met Section */}
@@ -445,7 +541,7 @@ export default function Profile() {
           >
             <Users className="h-4 w-4 mr-2" /> See Recently Met
           </Button>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
             View people you've encountered at venues in the past 24 hours
           </p>
         </div>
@@ -472,23 +568,42 @@ export default function Profile() {
 
         {/* Danger Zone */}
         <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-          <h4 className="font-medium text-red-600 dark:text-red-400 mb-3 flex items-center">
+          <h4 className="font-medium text-red-600 dark:text-red-400 mb-3 flex items-center text-sm">
             <AlertTriangle className="h-4 w-4 mr-2" />
             Danger Zone
           </h4>
           <Button 
             onClick={() => setShowDeleteDialog(true)} 
             variant="destructive"
-            className="w-full bg-red-600 hover:bg-red-700 text-white"
+            className="w-full"
           >
             <Trash2 className="h-4 w-4 mr-2" />
             Delete Account
           </Button>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
             This action cannot be undone. All your data will be permanently removed.
           </p>
         </div>
       </div>
+
+      {/* Photo Lightbox */}
+      <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
+        <DialogContent className="max-w-3xl p-0 bg-black/95 border-0">
+          <button 
+            onClick={() => setSelectedPhoto(null)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          {selectedPhoto && (
+            <img
+              src={selectedPhoto}
+              alt="Photo"
+              className="w-full h-auto max-h-[85vh] object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Profile Modal */}
       <ProfileEditModal
