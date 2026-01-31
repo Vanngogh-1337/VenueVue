@@ -6,6 +6,9 @@ import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
 import QRCode from "qrcode";
+import { stripeStorage } from "./stripeStorage";
+import { stripeService } from "./stripeService";
+import { getStripePublishableKey } from "./stripeClient";
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -1766,6 +1769,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get available check-in modes
   app.get('/api/checkin-modes', (req, res) => {
     res.json(checkInModes);
+  });
+  
+  // Stripe routes
+  app.get('/api/stripe/publishable-key', async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error('Error getting publishable key:', error);
+      res.status(500).json({ message: 'Failed to get publishable key' });
+    }
+  });
+  
+  app.get('/api/stripe/products', async (req, res) => {
+    try {
+      const rows = await stripeStorage.listProductsWithPrices();
+      
+      const productsMap = new Map();
+      for (const row of rows as any[]) {
+        if (!productsMap.has(row.product_id)) {
+          productsMap.set(row.product_id, {
+            id: row.product_id,
+            name: row.product_name,
+            description: row.product_description,
+            active: row.product_active,
+            metadata: row.product_metadata,
+            prices: []
+          });
+        }
+        if (row.price_id) {
+          productsMap.get(row.product_id).prices.push({
+            id: row.price_id,
+            unit_amount: row.unit_amount,
+            currency: row.currency,
+            recurring: row.recurring,
+            active: row.price_active,
+            metadata: row.price_metadata,
+          });
+        }
+      }
+
+      res.json({ data: Array.from(productsMap.values()) });
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      res.status(500).json({ message: 'Failed to fetch products' });
+    }
+  });
+  
+  app.get('/api/stripe/prices', async (req, res) => {
+    try {
+      const prices = await stripeStorage.listPrices();
+      res.json({ data: prices });
+    } catch (error) {
+      console.error('Error fetching prices:', error);
+      res.status(500).json({ message: 'Failed to fetch prices' });
+    }
+  });
+  
+  app.post('/api/stripe/checkout', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { priceId, productType } = req.body;
+      
+      if (!priceId) {
+        return res.status(400).json({ message: 'Price ID is required' });
+      }
+      
+      const user = await storage.getUser(req.user!.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const price = await stripeStorage.getPrice(priceId);
+      if (!price) {
+        return res.status(404).json({ message: 'Price not found' });
+      }
+      
+      const isSubscription = !!(price as any).recurring;
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      
+      const session = await stripeService.createCheckoutSession({
+        customerEmail: user.username,
+        priceId,
+        mode: isSubscription ? 'subscription' : 'payment',
+        successUrl: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${baseUrl}/checkout/cancel`,
+        metadata: {
+          userId: user.id.toString(),
+          productType: productType || 'general',
+        },
+      });
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error('Error creating checkout session:', error);
+      res.status(500).json({ message: 'Failed to create checkout session' });
+    }
+  });
+  
+  app.post('/api/stripe/portal', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { customerId } = req.body;
+      
+      if (!customerId) {
+        return res.status(400).json({ message: 'Customer ID is required' });
+      }
+      
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      
+      const session = await stripeService.createCustomerPortalSession(
+        customerId,
+        `${baseUrl}/profile`
+      );
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error('Error creating portal session:', error);
+      res.status(500).json({ message: 'Failed to create portal session' });
+    }
   });
   
   return httpServer;
