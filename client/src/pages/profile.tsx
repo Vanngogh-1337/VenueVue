@@ -198,7 +198,7 @@ export default function Profile() {
 
   if (userLoading) {
     return (
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+      <div className="ps5-card p-6 animate-fade-in">
         <div className="space-y-6">
           <Skeleton className="w-28 h-28 rounded-full mx-auto" />
           <Skeleton className="h-6 w-32 mx-auto" />
@@ -218,7 +218,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
+    <div className="ps5-card-elevated overflow-hidden animate-fade-in">
       {/* Current Check-in Banner */}
       {currentCheckIn && currentVenue && (
         <div className="p-4 bg-gradient-to-r from-pink-500 to-orange-400 text-white">
@@ -261,16 +261,14 @@ export default function Profile() {
             <div className="flex gap-3 pb-2">
               {PROFILE_MODES.map((mode) => {
                 const isActive = profileModes.includes(mode.id);
+                const modeDataAttr = mode.id.toLowerCase();
                 return (
                   <button
                     key={mode.id}
                     onClick={() => toggleProfileMode(mode.id)}
                     disabled={profileModeMutation.isPending}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-200 font-medium text-sm whitespace-nowrap ${
-                      isActive
-                        ? `bg-gradient-to-r ${mode.color} text-white shadow-lg scale-105`
-                        : `${mode.bgColor} ${mode.textColor} hover:scale-105`
-                    }`}
+                    className={`pixel-chip press-scale whitespace-nowrap ${isActive ? 'active' : ''}`}
+                    data-mode={modeDataAttr}
                   >
                     <span>{mode.emoji}</span>
                     <span>{mode.label}</span>
@@ -309,63 +307,62 @@ export default function Profile() {
             )}
           </div>
           
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h3 className="text-headline text-[hsl(220,14%,92%)]">
             {userProfile?.username || 'User'}
-            {userProfile?.age && <span className="font-normal text-gray-500 dark:text-gray-400">, {userProfile.age}</span>}
+            {userProfile?.age && <span className="font-normal text-[hsl(220,14%,92%)] opacity-70">, {userProfile.age}</span>}
           </h3>
           
           {userProfile?.city && (
-            <div className="flex items-center text-gray-500 dark:text-gray-400 mt-1">
+            <div className="flex items-center text-[hsl(220,14%,92%)] opacity-60 mt-1">
               <MapPin className="h-4 w-4 mr-1" />
               <span>{userProfile.city}</span>
             </div>
           )}
 
           {userProfile?.bio && (
-            <p className="mt-3 text-gray-600 dark:text-gray-400 text-sm max-w-sm">{userProfile.bio}</p>
+            <p className="text-caption mt-3 text-[hsl(220,14%,92%)] opacity-70 max-w-sm">{userProfile.bio}</p>
           )}
         </div>
 
         {/* Stats Row */}
-        <div className="flex justify-around py-4 border-y border-gray-200 dark:border-gray-700">
+        <div className="flex justify-around py-4 border-y border-[hsl(225,10%,18%)]">
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">12</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Check-ins</p>
+            <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">12</p>
+            <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase tracking-wide">Check-ins</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">5</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Matches</p>
+            <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">5</p>
+            <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase tracking-wide">Matches</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">28</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Reactions</p>
+            <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">28</p>
+            <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase tracking-wide">Reactions</p>
           </div>
         </div>
 
         {/* Action Buttons */}
         <div className="flex gap-2">
-          <Button 
+          <button 
             onClick={() => setShowEditModal(true)} 
-            variant="outline"
-            className="flex-1"
+            className="ps5-btn-secondary press-scale flex-1"
           >
             <span className="mr-2">✏️</span> Edit Profile
-          </Button>
+          </button>
           
           {!currentCheckIn && (
-            <Button 
+            <button 
               onClick={() => setLocation('/venues')} 
-              className="flex-1 bg-gradient-to-r from-pink-500 to-orange-500 hover:from-pink-600 hover:to-orange-600 text-white border-0"
+              className="ps5-btn-primary press-scale flex-1"
             >
               Check In
-            </Button>
+            </button>
           )}
         </div>
 
         {/* Instagram-style Photo Grid */}
         {userProfile?.photoGallery && userProfile.photoGallery.length > 0 && (
           <div>
-            <h4 className="font-semibold text-gray-700 dark:text-gray-300 mb-3 flex items-center">
+            <h4 className="text-title text-[hsl(220,14%,92%)] mb-3 flex items-center">
               <Camera className="h-4 w-4 mr-2" />
               Photos
             </h4>
@@ -392,8 +389,8 @@ export default function Profile() {
         <div className="space-y-4">
           {/* Cities Traveled */}
           {userProfile?.citiesTraveled && userProfile.citiesTraveled.length > 0 && (
-            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
-              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center text-sm">
+            <div className="ps5-card p-4">
+              <h4 className="text-title text-[hsl(220,14%,92%)] mb-3 flex items-center text-sm">
                 <Globe className="h-4 w-4 mr-2 text-emerald-500" />
                 Cities Traveled
               </h4>
@@ -414,8 +411,8 @@ export default function Profile() {
 
           {/* Languages */}
           {userProfile?.languages && userProfile.languages.length > 0 && (
-            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
-              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center text-sm">
+            <div className="ps5-card p-4">
+              <h4 className="text-title text-[hsl(220,14%,92%)] mb-3 flex items-center text-sm">
                 <span className="mr-2">🗣️</span>
                 Languages
               </h4>
@@ -435,34 +432,34 @@ export default function Profile() {
 
           {/* Favorite Music */}
           {userProfile?.favoriteMusic && (
-            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
-              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+            <div className="ps5-card p-4">
+              <h4 className="text-title text-[hsl(220,14%,92%)] mb-2 flex items-center text-sm">
                 <Music className="h-4 w-4 mr-2 text-violet-500" />
                 Favorite Music
               </h4>
-              <p className="text-gray-600 dark:text-gray-400">{userProfile.favoriteMusic}</p>
+              <p className="text-[hsl(220,14%,92%)] opacity-70">{userProfile.favoriteMusic}</p>
             </div>
           )}
 
           {/* What I Dislike */}
           {userProfile?.dislikes && (
-            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-xl p-4">
-              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+            <div className="ps5-card p-4">
+              <h4 className="text-title text-[hsl(220,14%,92%)] mb-2 flex items-center text-sm">
                 <ThumbsDown className="h-4 w-4 mr-2 text-red-500" />
                 What I Dislike
               </h4>
-              <p className="text-gray-600 dark:text-gray-400">{userProfile.dislikes}</p>
+              <p className="text-[hsl(220,14%,92%)] opacity-70">{userProfile.dislikes}</p>
             </div>
           )}
 
           {/* Fun Fact */}
           {userProfile?.funFact && (
-            <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl p-4 border border-purple-100 dark:border-purple-800/30">
-              <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center text-sm">
+            <div className="ps5-card-elevated p-4">
+              <h4 className="text-title text-[hsl(220,14%,92%)] mb-2 flex items-center text-sm">
                 <Sparkles className="h-4 w-4 mr-2 text-purple-500" />
                 Fun Fact
               </h4>
-              <p className="text-gray-600 dark:text-gray-400">{userProfile.funFact}</p>
+              <p className="text-[hsl(220,14%,92%)] opacity-70">{userProfile.funFact}</p>
             </div>
           )}
         </div>
@@ -470,7 +467,7 @@ export default function Profile() {
         {/* What I'm Here For */}
         {userProfile?.lookingFor && userProfile.lookingFor.length > 0 && (
           <div>
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 text-sm">What I'm here for</h4>
+            <h4 className="text-title text-[hsl(220,14%,92%)] mb-2 text-sm">What I'm here for</h4>
             <div className="flex flex-wrap gap-2">
               {userProfile.lookingFor.map((item) => (
                 <Badge key={item} className="bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300">
@@ -484,7 +481,7 @@ export default function Profile() {
         {/* Interests */}
         {userProfile?.interests && userProfile.interests.length > 0 && (
           <div>
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2 text-sm">Interests</h4>
+            <h4 className="text-title text-[hsl(220,14%,92%)] mb-2 text-sm">Interests</h4>
             <div className="flex flex-wrap gap-2">
               {userProfile.interests.map((interest) => (
                 <Badge key={interest} variant="outline" className="capitalize">
@@ -497,7 +494,7 @@ export default function Profile() {
 
         {/* Occupation */}
         {(userProfile?.occupation || userProfile?.company) && (
-          <div className="flex items-center text-gray-600 dark:text-gray-400 text-sm">
+          <div className="flex items-center text-[hsl(220,14%,92%)] opacity-70 text-sm">
             <Briefcase className="h-4 w-4 mr-2" />
             {userProfile.occupation && <span>{userProfile.occupation}</span>}
             {userProfile.occupation && userProfile.company && <span className="mx-1">at</span>}
@@ -510,11 +507,11 @@ export default function Profile() {
         )}
 
         {/* Dating Mode Toggle */}
-        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div className="pt-4 border-t border-[hsl(225,10%,18%)]">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center space-x-2">
-              <Heart className={`h-5 w-5 ${isDatingMode ? 'text-pink-500' : 'text-gray-400'}`} />
-              <Label htmlFor="dating-mode" className="font-medium text-gray-900 dark:text-white">
+              <Heart className={`h-5 w-5 ${isDatingMode ? 'text-pink-500' : 'opacity-30'}`} />
+              <Label htmlFor="dating-mode" className="font-medium text-[hsl(220,14%,92%)]">
                 Dating Mode
               </Label>
             </div>
@@ -525,7 +522,7 @@ export default function Profile() {
               disabled={datingModeMutation.isPending}
             />
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50">
             {isDatingMode 
               ? "You're visible to other singles. Look for the ❤️ button on profiles!" 
               : "Enable to see and be seen by other users in dating mode"}
@@ -533,54 +530,52 @@ export default function Profile() {
         </div>
 
         {/* Recently Met Section */}
-        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-          <Button 
+        <div className="pt-4 border-t border-[hsl(225,10%,18%)]">
+          <button 
             onClick={() => setLocation('/recently-met')}
-            variant="outline"
-            className="w-full text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900 hover:bg-purple-50 dark:hover:bg-purple-900/20"
+            className="ps5-btn-secondary press-scale w-full text-purple-400"
           >
             <Users className="h-4 w-4 mr-2" /> See Recently Met
-          </Button>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
+          </button>
+          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 mt-2 text-center">
             View people you've encountered at venues in the past 24 hours
           </p>
         </div>
 
         {/* Venue Dashboard Link (for venue owners) */}
         {user?.userType === 'venue' && (
-          <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-            <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center">
+          <div className="pt-4 border-t border-[hsl(225,10%,18%)]">
+            <h4 className="text-title text-[hsl(220,14%,92%)] mb-3 flex items-center">
               <Store className="h-4 w-4 mr-2" />
               Venue Owner
             </h4>
-            <Button 
+            <button 
               onClick={() => setLocation('/venue/dashboard')}
-              className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+              className="ps5-btn-primary press-scale w-full"
             >
               <BarChart3 className="h-4 w-4 mr-2" />
               Open Venue Dashboard
-            </Button>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+            </button>
+            <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 mt-2">
               Manage your venue, view analytics, and post announcements
             </p>
           </div>
         )}
 
         {/* Danger Zone */}
-        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-          <h4 className="font-medium text-red-600 dark:text-red-400 mb-3 flex items-center text-sm">
+        <div className="pt-4 border-t border-[hsl(225,10%,18%)]">
+          <h4 className="text-title text-red-500 mb-3 flex items-center text-sm">
             <AlertTriangle className="h-4 w-4 mr-2" />
             Danger Zone
           </h4>
-          <Button 
+          <button 
             onClick={() => setShowDeleteDialog(true)} 
-            variant="destructive"
-            className="w-full"
+            className="ps5-btn-primary press-scale w-full bg-red-600 hover:bg-red-700"
           >
             <Trash2 className="h-4 w-4 mr-2" />
             Delete Account
-          </Button>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
+          </button>
+          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 mt-2 text-center">
             This action cannot be undone. All your data will be permanently removed.
           </p>
         </div>

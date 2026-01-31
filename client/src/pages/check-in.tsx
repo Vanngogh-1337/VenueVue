@@ -311,9 +311,9 @@ export default function CheckIn() {
 
   if (venueLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
+      <div className="space-y-6 animate-fade-in">
         <Skeleton className="h-64 w-full rounded-2xl" />
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+        <div className="ps5-card p-6">
           <Skeleton className="h-8 w-1/3 mb-2" />
           <Skeleton className="h-4 w-1/4" />
         </div>
@@ -323,11 +323,11 @@ export default function CheckIn() {
 
   if (!venue) {
     return (
-      <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+      <div className="text-center py-16 ps5-card">
         <span className="text-6xl mb-4 block">🏢</span>
         <p className="text-red-500 text-lg font-medium">Venue not found</p>
         <p className="text-gray-400 mt-2">Please select another venue</p>
-        <Button onClick={() => setLocation('/venues')} className="mt-6">
+        <Button onClick={() => setLocation('/venues')} className="mt-6 ps5-btn-primary press-scale">
           Browse Venues
         </Button>
       </div>
@@ -359,7 +359,7 @@ export default function CheckIn() {
         
         {/* Venue info overlay */}
         <div className="absolute bottom-0 left-0 right-0 p-6">
-          <h2 className="text-3xl font-bold text-white mb-2">{venue.name}</h2>
+          <h2 className="text-headline text-white mb-2">{venue.name}</h2>
           <p className="text-white/90 flex items-center">
             <MapPin className="h-4 w-4 mr-1" />
             <span>{venue.location}</span>
@@ -376,7 +376,7 @@ export default function CheckIn() {
       </div>
 
       {/* Check-in action bar */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+      <div className="ps5-card p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-gray-600 dark:text-gray-300">{venue.description}</p>
           <div className="flex-shrink-0">
@@ -396,10 +396,10 @@ export default function CheckIn() {
                 <div className="flex items-center space-x-2">
                   <Button 
                     onClick={handleBoostProfile}
-                    className={`rounded-full text-sm font-medium px-4 ${
+                    className={`ps5-btn-secondary press-scale rounded-full text-sm font-medium px-4 ${
                       currentUser?.boosted 
-                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600' 
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' 
+                        : ''
                     }`}
                     disabled={currentUserLoading}
                   >
@@ -408,8 +408,7 @@ export default function CheckIn() {
                   </Button>
                   <Button 
                     onClick={handleLeaveVenue}
-                    variant="outline"
-                    className="rounded-full text-sm font-medium px-4 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                    className="ps5-btn-secondary press-scale rounded-full text-sm font-medium px-4"
                     disabled={isLeavingVenue}
                   >
                     <LogOut className="h-4 w-4 mr-1" />
@@ -421,14 +420,13 @@ export default function CheckIn() {
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={handleCheckInClick}
-                  className="bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium py-3 px-6 rounded-full shadow-md transition-transform hover:scale-105"
+                  className="ps5-btn-primary press-scale"
                 >
                   <span className="mr-2">📍</span> Check In Here
                 </Button>
                 <Button
                   onClick={() => setShowCodeEntryModal(true)}
-                  variant="outline"
-                  className="rounded-full py-3 px-4 border-primary/30 text-primary hover:bg-primary/5"
+                  className="ps5-btn-secondary press-scale rounded-full"
                 >
                   <KeyRound className="h-4 w-4 mr-1" />
                   Enter Code
@@ -446,8 +444,7 @@ export default function CheckIn() {
               </div>
               <Button
                 onClick={handleShowQRCode}
-                variant="outline"
-                className="rounded-full border-primary text-primary hover:bg-primary/10"
+                className="ps5-btn-secondary press-scale rounded-full"
               >
                 <QrCode className="h-4 w-4 mr-2" />
                 Show QR Code
@@ -461,29 +458,26 @@ export default function CheckIn() {
       </div>
 
       {/* Venue Service Actions */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+      <div className="ps5-card p-5">
         <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wide">Quick Actions</h3>
         <div className="flex flex-wrap gap-3">
           <Button
             onClick={handleCallStaff}
-            variant="outline"
-            className="flex-1 min-w-[140px] rounded-full border-amber-300 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 dark:border-amber-600 dark:text-amber-400"
+            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
           >
             <Phone className="h-4 w-4 mr-2" />
             Call Staff
           </Button>
           <Button
             onClick={handleOrderInApp}
-            variant="outline"
-            className="flex-1 min-w-[140px] rounded-full border-green-300 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 dark:border-green-600 dark:text-green-400"
+            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
           >
             <ShoppingCart className="h-4 w-4 mr-2" />
             Order In-App
           </Button>
           <Button
             onClick={() => setShowReservationModal(true)}
-            variant="outline"
-            className="flex-1 min-w-[140px] rounded-full border-primary/30 text-primary hover:bg-primary/5"
+            className="flex-1 min-w-[140px] ps5-btn-secondary press-scale rounded-full"
           >
             <Calendar className="h-4 w-4 mr-2" />
             Make Reservation
@@ -492,7 +486,7 @@ export default function CheckIn() {
       </div>
 
       {/* Tonight's Look Stories Section */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+      <div className="ps5-card p-5">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
             <Sparkles className="h-5 w-5 mr-2 text-primary" />
@@ -508,7 +502,7 @@ export default function CheckIn() {
       </div>
 
       {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5">
+      <div className="ps5-card p-5">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
             <Users className="h-5 w-5 mr-2 text-primary" />
@@ -570,7 +564,7 @@ export default function CheckIn() {
       </div>
 
       {/* User list - Detailed Cards */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+      <div className="ps5-card p-6">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-xl font-bold text-gray-900 dark:text-white">People Here</h3>
           <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-1.5 rounded-full">
@@ -629,7 +623,7 @@ export default function CheckIn() {
       </div>
 
       {/* Events Section */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6">
+      <div className="ps5-card p-6">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center">
             <Calendar className="h-5 w-5 mr-2 text-primary" />
@@ -637,7 +631,7 @@ export default function CheckIn() {
           </h3>
           <Button 
             onClick={() => setShowReservationModal(true)}
-            className="bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium rounded-full"
+            className="ps5-btn-primary press-scale rounded-full"
           >
             <CalendarCheck className="h-4 w-4 mr-2" />
             Make Reservation
@@ -685,20 +679,18 @@ export default function CheckIn() {
                   <div className="flex gap-2 mt-4">
                     <Button
                       size="sm"
-                      variant={userRsvp?.status === 'going' ? 'default' : 'outline'}
                       onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'going' })}
                       disabled={rsvpMutation.isPending}
-                      className={userRsvp?.status === 'going' ? 'bg-green-500 hover:bg-green-600' : ''}
+                      className={`ps5-btn-secondary press-scale ${userRsvp?.status === 'going' ? 'bg-green-500 text-white' : ''}`}
                     >
                       <Star className="h-4 w-4 mr-1" />
                       Going
                     </Button>
                     <Button
                       size="sm"
-                      variant={userRsvp?.status === 'interested' ? 'default' : 'outline'}
                       onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'interested' })}
                       disabled={rsvpMutation.isPending}
-                      className={userRsvp?.status === 'interested' ? 'bg-blue-500 hover:bg-blue-600' : ''}
+                      className={`ps5-btn-secondary press-scale ${userRsvp?.status === 'interested' ? 'bg-blue-500 text-white' : ''}`}
                     >
                       Interested
                     </Button>
@@ -778,7 +770,7 @@ export default function CheckIn() {
             <Button
               onClick={handleCodeCheckIn}
               disabled={isSubmittingCode || checkInCodeInput.length < 6}
-              className="w-full bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90"
+              className="w-full ps5-btn-primary press-scale"
             >
               {isSubmittingCode ? 'Checking in...' : 'Check In'}
             </Button>
@@ -807,16 +799,15 @@ export default function CheckIn() {
             />
             <div className="flex gap-3">
               <Button
-                variant="outline"
                 onClick={() => setShowCallStaffModal(false)}
-                className="flex-1"
+                className="flex-1 ps5-btn-secondary press-scale"
               >
                 Cancel
               </Button>
               <Button
                 onClick={submitCallStaff}
                 disabled={isCallingStaff}
-                className="flex-1 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600"
+                className="flex-1 ps5-btn-primary press-scale"
               >
                 {isCallingStaff ? 'Calling...' : 'Call Staff'}
               </Button>

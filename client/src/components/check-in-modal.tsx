@@ -100,11 +100,8 @@ export default function CheckInModal({
                   key={mode.value}
                   type="button"
                   onClick={() => setFormData(prev => ({ ...prev, mode: mode.value }))}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 ${
-                    formData.mode === mode.value
-                      ? `${mode.color} text-white shadow-lg scale-105`
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                  }`}
+                  className={`pixel-chip press-scale ${formData.mode === mode.value ? 'active' : ''}`}
+                  data-mode={mode.value}
                 >
                   <span>{mode.emoji}</span>
                   <span>{mode.label}</span>

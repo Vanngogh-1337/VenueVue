@@ -143,15 +143,15 @@ export default function Stories() {
   return (
     <div className="animate-fade-in">
       <div className="mb-8">
-        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Stories</h2>
-        <p className="text-gray-500 dark:text-gray-400 mb-6">Discover what everyone's wearing tonight</p>
+        <h2 className="text-headline mb-2">Stories</h2>
+        <p className="text-caption mb-6">Discover what everyone's wearing tonight</p>
         
         <div className="space-y-4">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input
                 placeholder="Search stories, users, venues..."
-                className="w-full rounded-2xl pl-12 py-6 text-base bg-white dark:bg-gray-800 dark:text-white shadow-sm border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="ps5-input pl-12"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -162,7 +162,7 @@ export default function Stories() {
             <Button
               variant={showFilters ? "default" : "outline"}
               size="lg"
-              className="rounded-2xl px-4"
+              className="rounded-2xl px-4 press-scale"
               onClick={() => setShowFilters(!showFilters)}
             >
               <SlidersHorizontal className="h-5 w-5" />
@@ -170,9 +170,9 @@ export default function Stories() {
           </div>
           
           {showFilters && (
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+            <div className="ps5-card p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-gray-900 dark:text-white">Filters</h3>
+                <h3 className="text-title">Filters</h3>
                 {hasActiveFilters && (
                   <Button
                     variant="ghost"
@@ -230,7 +230,7 @@ export default function Stories() {
           
           {hasActiveFilters && (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-gray-500">Active filters:</span>
+              <span className="text-caption">Active filters:</span>
               {venueFilter && (
                 <Badge variant="secondary" className="gap-1">
                   Venue: {venues.find(v => v.id === parseInt(venueFilter))?.name}
@@ -266,7 +266,7 @@ export default function Stories() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden h-full animate-pulse">
+            <div key={i} className="ps5-card overflow-hidden h-full animate-pulse">
               <Skeleton className="h-56 w-full" />
               <div className="p-4 space-y-3">
                 <Skeleton className="h-4 w-2/3" />
@@ -276,13 +276,13 @@ export default function Stories() {
           ))}
         </div>
       ) : error ? (
-        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+        <div className="text-center py-16 ps5-card">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
           <p className="text-gray-400 mt-2">Please try again later</p>
         </div>
       ) : filteredStories.length === 0 ? (
-        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+        <div className="text-center py-16 ps5-card">
           <span className="text-6xl mb-4 block">✨</span>
           <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No stories found</p>
           <p className="text-gray-400 mt-2">
@@ -299,7 +299,7 @@ export default function Stories() {
       ) : (
         <>
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">
+            <p className="text-caption">
               Showing {filteredStories.length} story{filteredStories.length !== 1 ? 's' : ''}
             </p>
           </div>
@@ -307,11 +307,11 @@ export default function Stories() {
             {filteredStories.map((story, index) => (
               <div
                 key={story.id}
-                className="animate-slide-up cursor-pointer group"
+                className="animate-slide-up cursor-pointer group hover-glow"
                 style={{ animationDelay: `${index * 50}ms` }}
                 onClick={() => handleStoryClick(index)}
               >
-                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden h-full hover:shadow-lg transition-all hover:scale-105 transform duration-200">
+                <div className="ps5-card overflow-hidden h-full">
                   {/* Story Image */}
                   <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                     <img

@@ -95,15 +95,15 @@ export default function Venues() {
   return (
     <div className="animate-fade-in">
       <div className="mb-8">
-        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Explore Venues</h2>
-        <p className="text-gray-500 dark:text-gray-400 mb-6">Discover what's happening around you</p>
+        <h2 className="text-display mb-2">Explore Venues</h2>
+        <p className="text-caption mb-6">Discover what's happening around you</p>
         
         <div className="space-y-4">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input
                 placeholder="Search venues, locations, cities..."
-                className="w-full rounded-2xl pl-12 py-6 text-base bg-white dark:bg-gray-800 dark:text-white shadow-sm border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="ps5-input pl-12"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -112,9 +112,7 @@ export default function Venues() {
               </div>
             </div>
             <Button
-              variant={showFilters ? "default" : "outline"}
-              size="lg"
-              className="rounded-2xl px-4"
+              className="ps5-btn-secondary press-scale"
               onClick={() => setShowFilters(!showFilters)}
             >
               <SlidersHorizontal className="h-5 w-5" />
@@ -232,10 +230,10 @@ export default function Venues() {
             {trendingVenues.slice(0, 3).map((venue) => (
               <div key={venue.id} className="relative">
                 <div className="absolute -top-2 -right-2 z-10">
-                  <Badge className="bg-gradient-to-r from-orange-500 to-red-500 text-white gap-1 shadow-lg">
+                  <div className="trending-badge">
                     <Flame className="h-3 w-3" />
                     Trending
-                  </Badge>
+                  </div>
                 </div>
                 <VenueCard venue={venue} showActiveCount />
               </div>
@@ -297,10 +295,10 @@ export default function Venues() {
               >
                 {venue.isTrending && !trendingVenues.slice(0, 3).find(v => v.id === venue.id) && (
                   <div className="absolute -top-2 -right-2 z-10">
-                    <Badge className="bg-gradient-to-r from-orange-500 to-red-500 text-white gap-1 shadow-lg text-xs">
+                    <div className="trending-badge">
                       <Flame className="h-3 w-3" />
                       Hot
-                    </Badge>
+                    </div>
                   </div>
                 )}
                 <VenueCard venue={venue} showActiveCount />

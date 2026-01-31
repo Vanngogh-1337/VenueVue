@@ -2,69 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================
+   PS5 × PIXEL OS DESIGN SYSTEM
+   Dark mode first, layered charcoal surfaces
+   ============================================ */
+
 :root {
-  --background: 0 0% 100%;
-  --foreground: 20 14.3% 4.1%;
-  --muted: 60 4.8% 95.9%;
-  --muted-foreground: 25 5.3% 44.7%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 20 14.3% 4.1%;
-  --card: 0 0% 100%;
-  --card-foreground: 20 14.3% 4.1%;
-  --border: 20 5.9% 90%;
-  --input: 20 5.9% 90%;
-  --primary: 207 90% 54%;
-  --primary-foreground: 211 100% 99%;
-  --secondary: 60 4.8% 95.9%;
-  --secondary-foreground: 24 9.8% 10%;
-  --accent: 60 4.8% 95.9%;
-  --accent-foreground: 24 9.8% 10%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 60 9.1% 97.8%;
-  --ring: 20 14.3% 4.1%;
-  --radius: 0.75rem;
-  
-  /* Modern accent colors */
-  --gradient-pink: 340 82% 59%;
-  --gradient-coral: 16 100% 66%;
-  --gradient-teal: 174 72% 46%;
-  --gradient-purple: 262 83% 58%;
-  
-  /* Dating mode colors */
-  --dating-primary: 340 82% 59%;
-  --dating-secondary: 16 100% 66%;
-  
-  /* Social mode colors */
-  --social-primary: 174 72% 46%;
-  --social-secondary: 207 90% 54%;
-  
-  /* Gold theme colors */
-  --gold-primary: 43 74% 49%;
-  --gold-light: 45 93% 58%;
-  --gold-dark: 38 68% 38%;
+  /* Light mode fallback - softened contrast */
+  --background: 220 14% 96%;
+  --foreground: 220 9% 20%;
+  --muted: 220 12% 91%;
+  --muted-foreground: 220 8% 46%;
+  --popover: 220 14% 98%;
+  --popover-foreground: 220 9% 20%;
+  --card: 220 14% 98%;
+  --card-foreground: 220 9% 20%;
+  --border: 220 12% 88%;
+  --input: 220 12% 88%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 12% 91%;
+  --secondary-foreground: 220 9% 20%;
+  --accent: 220 12% 91%;
+  --accent-foreground: 220 9% 20%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --ring: 217 91% 60%;
+  --radius: 1rem;
+
+  /* PS5 Surface Elevations - Light */
+  --surface-base: 220 14% 96%;
+  --surface-elevated: 220 14% 98%;
+  --surface-overlay: 220 14% 100%;
+
+  /* Accent colors */
+  --accent-blue: 217 91% 60%;
+  --accent-cyan: 187 92% 49%;
+  --accent-purple: 263 70% 58%;
+  --accent-pink: 330 81% 60%;
+  --accent-green: 142 71% 45%;
+  --accent-orange: 25 95% 53%;
 }
 
 .dark {
-  --background: 240 10% 3.9%;
-  --foreground: 0 0% 98%;
-  --muted: 240 3.7% 15.9%;
-  --muted-foreground: 240 5% 64.9%;
-  --popover: 240 10% 3.9%;
-  --popover-foreground: 0 0% 98%;
-  --card: 240 10% 3.9%;
-  --card-foreground: 0 0% 98%;
-  --border: 240 3.7% 15.9%;
-  --input: 240 3.7% 15.9%;
-  --primary: 207 90% 54%;
-  --primary-foreground: 211 100% 99%;
-  --secondary: 240 3.7% 15.9%;
-  --secondary-foreground: 0 0% 98%;
-  --accent: 240 3.7% 15.9%;
-  --accent-foreground: 0 0% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
-  --ring: 240 4.9% 83.9%;
-  --radius: 0.75rem;
+  /* PS5-inspired dark surfaces - NO pure black */
+  --background: 225 15% 8%;
+  --foreground: 220 14% 92%;
+  --muted: 225 12% 14%;
+  --muted-foreground: 220 10% 58%;
+  --popover: 225 14% 11%;
+  --popover-foreground: 220 14% 92%;
+  --card: 225 14% 11%;
+  --card-foreground: 220 14% 92%;
+  --border: 225 10% 18%;
+  --input: 225 10% 18%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 225 12% 16%;
+  --secondary-foreground: 220 14% 92%;
+  --accent: 225 12% 16%;
+  --accent-foreground: 220 14% 92%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --ring: 217 91% 60%;
+
+  /* PS5 Surface Elevations - Dark (3 tiers) */
+  --surface-base: 225 15% 8%;
+  --surface-elevated: 225 14% 11%;
+  --surface-overlay: 225 12% 15%;
+
+  /* Glow effects */
+  --glow-primary: 217 91% 60%;
+  --glow-cyan: 187 92% 49%;
+
+  /* Mode colors - Pixel-style chips */
+  --mode-party: 330 81% 60%;
+  --mode-chill: 217 91% 60%;
+  --mode-network: 263 70% 58%;
+  --mode-study: 142 71% 45%;
+  --mode-explore: 25 95% 53%;
+  --mode-dating: 330 81% 60%;
+  --mode-academic: 142 71% 45%;
+  --mode-business: 263 70% 58%;
+  --mode-social: 187 92% 49%;
 }
 
 @layer base {
@@ -72,177 +92,450 @@
     @apply border-border;
   }
 
+  html {
+    @apply dark;
+  }
+
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans antialiased;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 }
 
-@layer utilities {
-  /* Gradient backgrounds */
-  .gradient-dating {
-    background: linear-gradient(135deg, hsl(var(--dating-primary)) 0%, hsl(var(--dating-secondary)) 100%);
-  }
-  
-  .gradient-social {
-    background: linear-gradient(135deg, hsl(var(--social-primary)) 0%, hsl(var(--social-secondary)) 100%);
-  }
-  
-  .gradient-header {
-    background: linear-gradient(135deg, hsl(207 90% 54%) 0%, hsl(174 72% 46%) 100%);
-  }
-  
-  /* Sticky header with glassmorphism */
-  .sticky-header {
-    @apply fixed top-0 left-0 right-0 shadow-lg;
-    z-index: 100;
-    padding-top: env(safe-area-inset-top, 0);
-    background: linear-gradient(135deg, hsl(207 90% 54%) 0%, hsl(174 72% 46%) 100%);
-  }
-  
-  .dark .sticky-header {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.9) 0%, rgba(20, 184, 166, 0.9) 100%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-  
-  /* Desktop navigation - sticky below header */
-  .desktop-nav {
-    @apply fixed left-0 right-0 shadow-sm;
-    top: 72px;
-    z-index: 95;
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-  
-  .dark .desktop-nav {
-    background: rgba(31, 41, 55, 0.98);
-  }
-  
-  .gradient-pink-coral {
-    background: linear-gradient(135deg, #ec4899 0%, #f97316 100%);
-  }
-  
-  .gradient-teal-blue {
-    background: linear-gradient(135deg, #14b8a6 0%, #3b82f6 100%);
-  }
-  
-  /* Blur overlay for modals */
-  .backdrop-blur-modal {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    background-color: rgba(0, 0, 0, 0.5);
-  }
-  
-  /* Smooth transitions */
-  .transition-smooth {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .transition-bounce {
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  
-  /* Card hover effects */
-  .card-hover {
-    @apply transition-all duration-300 ease-out;
-  }
-  
-  .card-hover:hover {
-    @apply shadow-xl -translate-y-1;
-  }
-  
-  /* Fade in animation */
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-out forwards;
-  }
-  
-  .animate-slide-up {
-    animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
-  
-  .animate-scale-in {
-    animation: scaleIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-  }
-  
-  /* Stagger animation for lists */
-  .animate-stagger > *:nth-child(1) { animation-delay: 0ms; }
-  .animate-stagger > *:nth-child(2) { animation-delay: 50ms; }
-  .animate-stagger > *:nth-child(3) { animation-delay: 100ms; }
-  .animate-stagger > *:nth-child(4) { animation-delay: 150ms; }
-  .animate-stagger > *:nth-child(5) { animation-delay: 200ms; }
-  .animate-stagger > *:nth-child(6) { animation-delay: 250ms; }
-  
-  /* Active user badge */
-  .badge-glow {
-    box-shadow: 0 0 12px rgba(236, 72, 153, 0.5);
-  }
-  
-  .badge-pulse {
-    animation: pulse 2s infinite;
-  }
-  
-  /* Bottom navigation styling */
-  .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 border-t border-gray-200 dark:border-gray-700;
-    z-index: 90;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    padding-bottom: env(safe-area-inset-bottom, 0);
-    padding-left: env(safe-area-inset-left, 0);
-    padding-right: env(safe-area-inset-right, 0);
-  }
-  
-  .dark .bottom-nav {
-    background: rgba(31, 41, 55, 0.95);
-  }
-  
-  .bottom-nav-item {
-    @apply flex flex-col items-center justify-center py-2 px-4 text-gray-500 dark:text-gray-400 transition-all duration-200;
-  }
-  
-  .bottom-nav-item.active {
-    @apply text-primary;
-  }
-  
-  .bottom-nav-item:hover {
-    @apply text-primary/80;
-  }
-  
-  /* Header spacer to push content below fixed header */
-  .header-spacer {
-    height: 72px;
-    padding-top: env(safe-area-inset-top, 0);
-  }
-  
-  @media (min-width: 768px) {
-    .header-spacer {
-      height: 72px;
-    }
-    .header-spacer.with-nav {
-      height: 124px;
-    }
-  }
-  
-  /* Hide scrollbar but keep scrolling functionality */
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
+/* ============================================
+   SUBTLE BACKGROUND TEXTURE
+   Noise grain + gradient wash (PS5 vibe)
+   ============================================ */
+
+.ps5-background {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    hsl(225 15% 8%) 0%,
+    hsl(225 15% 10%) 50%,
+    hsl(225 15% 8%) 100%
+  );
+}
+
+.ps5-background::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.015;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+.ps5-background::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse 80% 50% at 50% 0%,
+    hsla(217, 91%, 60%, 0.04) 0%,
+    transparent 60%
+  );
+}
+
+/* ============================================
+   TYPOGRAPHY - Clean hierarchy
+   ============================================ */
+
+.text-display {
+  @apply text-4xl md:text-5xl font-bold tracking-tight;
+}
+
+.text-headline {
+  @apply text-2xl md:text-3xl font-semibold tracking-tight;
+}
+
+.text-title {
+  @apply text-lg md:text-xl font-semibold;
+}
+
+.text-body {
+  @apply text-base leading-relaxed;
+}
+
+.text-caption {
+  @apply text-sm text-muted-foreground;
+}
+
+.text-overline {
+  @apply text-xs font-medium uppercase tracking-wider text-muted-foreground;
+}
+
+/* ============================================
+   PS5 CARDS - Rounded, soft shadows, glass blur
+   ============================================ */
+
+.ps5-card {
+  @apply relative overflow-hidden transition-all duration-300 ease-out;
+  background: hsl(var(--surface-elevated));
+  border-radius: 1.25rem;
+  border: 1px solid hsl(var(--border) / 0.5);
+}
+
+.ps5-card-elevated {
+  @apply ps5-card;
+  background: hsl(var(--surface-overlay));
+  box-shadow: 
+    0 4px 24px -4px hsla(225, 15%, 0%, 0.25),
+    0 0 0 1px hsla(225, 10%, 100%, 0.03);
+}
+
+.ps5-card-glass {
+  @apply ps5-card;
+  background: hsla(var(--surface-overlay), 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid hsla(var(--border), 0.3);
+}
+
+.ps5-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 
+    0 8px 32px -4px hsla(225, 15%, 0%, 0.35),
+    0 0 0 1px hsla(217, 91%, 60%, 0.1);
+}
+
+/* ============================================
+   PIXEL-STYLE CHIPS / TOGGLE BUBBLES
+   ============================================ */
+
+.pixel-chip {
+  @apply inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-full transition-all duration-200;
+  background: hsl(var(--surface-overlay));
+  color: hsl(var(--muted-foreground));
+  border: 1px solid hsl(var(--border) / 0.5);
+}
+
+.pixel-chip:hover {
+  background: hsl(var(--surface-overlay));
+  border-color: hsl(var(--primary) / 0.3);
+  color: hsl(var(--foreground));
+}
+
+.pixel-chip.active {
+  background: hsl(var(--primary) / 0.15);
+  border-color: hsl(var(--primary) / 0.5);
+  color: hsl(var(--primary));
+}
+
+/* Mode-specific chip colors */
+.pixel-chip[data-mode="party"].active {
+  background: hsla(330, 81%, 60%, 0.15);
+  border-color: hsla(330, 81%, 60%, 0.5);
+  color: hsl(330, 81%, 65%);
+}
+
+.pixel-chip[data-mode="chill"].active {
+  background: hsla(217, 91%, 60%, 0.15);
+  border-color: hsla(217, 91%, 60%, 0.5);
+  color: hsl(217, 91%, 65%);
+}
+
+.pixel-chip[data-mode="network"].active {
+  background: hsla(263, 70%, 58%, 0.15);
+  border-color: hsla(263, 70%, 58%, 0.5);
+  color: hsl(263, 70%, 68%);
+}
+
+.pixel-chip[data-mode="study"].active {
+  background: hsla(142, 71%, 45%, 0.15);
+  border-color: hsla(142, 71%, 45%, 0.5);
+  color: hsl(142, 71%, 55%);
+}
+
+.pixel-chip[data-mode="explore"].active {
+  background: hsla(25, 95%, 53%, 0.15);
+  border-color: hsla(25, 95%, 53%, 0.5);
+  color: hsl(25, 95%, 60%);
+}
+
+.pixel-chip[data-mode="dating"].active {
+  background: hsla(330, 81%, 60%, 0.15);
+  border-color: hsla(330, 81%, 60%, 0.5);
+  color: hsl(330, 81%, 65%);
+}
+
+.pixel-chip[data-mode="academic"].active {
+  background: hsla(142, 71%, 45%, 0.15);
+  border-color: hsla(142, 71%, 45%, 0.5);
+  color: hsl(142, 71%, 55%);
+}
+
+.pixel-chip[data-mode="business"].active {
+  background: hsla(263, 70%, 58%, 0.15);
+  border-color: hsla(263, 70%, 58%, 0.5);
+  color: hsl(263, 70%, 68%);
+}
+
+.pixel-chip[data-mode="social"].active {
+  background: hsla(187, 92%, 49%, 0.15);
+  border-color: hsla(187, 92%, 49%, 0.5);
+  color: hsl(187, 92%, 55%);
+}
+
+/* ============================================
+   BOTTOM NAVIGATION - PS5 Style
+   Icon-only with glowing pill indicator
+   ============================================ */
+
+.ps5-bottom-nav {
+  @apply fixed bottom-0 left-0 right-0;
+  z-index: 100;
+  background: hsla(225, 14%, 11%, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid hsla(225, 10%, 100%, 0.05);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.ps5-nav-container {
+  @apply flex justify-around items-center py-3 px-4 max-w-md mx-auto;
+}
+
+.ps5-nav-item {
+  @apply relative flex items-center justify-center w-12 h-12 rounded-2xl transition-all duration-300;
+  color: hsla(220, 14%, 92%, 0.5);
+}
+
+.ps5-nav-item:hover {
+  color: hsla(220, 14%, 92%, 0.8);
+}
+
+.ps5-nav-item.active {
+  color: hsl(217, 91%, 60%);
+}
+
+.ps5-nav-item.active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  background: hsla(217, 91%, 60%, 0.12);
+  box-shadow: 
+    0 0 20px hsla(217, 91%, 60%, 0.2),
+    inset 0 0 12px hsla(217, 91%, 60%, 0.1);
+  animation: pillGlow 2s ease-in-out infinite;
+}
+
+@keyframes pillGlow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.ps5-nav-icon {
+  @apply w-6 h-6 relative z-10 transition-transform duration-200;
+}
+
+.ps5-nav-item.active .ps5-nav-icon {
+  transform: scale(1.1);
+}
+
+.ps5-nav-badge {
+  @apply absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1.5 flex items-center justify-center text-xs font-bold rounded-full z-20;
+  background: hsl(0, 72%, 51%);
+  color: white;
+  box-shadow: 0 2px 8px hsla(0, 72%, 51%, 0.4);
+}
+
+/* ============================================
+   STICKY HEADER - PS5 Style
+   ============================================ */
+
+.ps5-header {
+  @apply fixed top-0 left-0 right-0;
+  z-index: 100;
+  background: hsla(225, 14%, 11%, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid hsla(225, 10%, 100%, 0.05);
+  padding-top: env(safe-area-inset-top, 0);
+}
+
+.ps5-header-content {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between;
+}
+
+/* ============================================
+   DESKTOP NAVIGATION - PS5 Style
+   ============================================ */
+
+.ps5-desktop-nav {
+  @apply fixed left-0 right-0 hidden md:block;
+  top: 72px;
+  z-index: 95;
+  background: hsla(225, 15%, 10%, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid hsla(225, 10%, 100%, 0.05);
+}
+
+.ps5-desktop-nav-item {
+  @apply relative flex-1 py-4 px-4 text-center font-medium text-sm transition-all duration-200;
+  color: hsla(220, 14%, 92%, 0.5);
+}
+
+.ps5-desktop-nav-item:hover {
+  color: hsla(220, 14%, 92%, 0.8);
+  background: hsla(217, 91%, 60%, 0.05);
+}
+
+.ps5-desktop-nav-item.active {
+  color: hsl(217, 91%, 60%);
+  background: hsla(217, 91%, 60%, 0.08);
+}
+
+.ps5-desktop-nav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: hsl(217, 91%, 60%);
+  box-shadow: 0 0 12px hsla(217, 91%, 60%, 0.5);
+}
+
+/* ============================================
+   BUTTONS - PS5 Style
+   ============================================ */
+
+.ps5-btn {
+  @apply inline-flex items-center justify-center font-medium transition-all duration-200;
+  border-radius: 0.875rem;
+}
+
+.ps5-btn-primary {
+  @apply ps5-btn px-6 py-3 text-white;
+  background: hsl(217, 91%, 55%);
+  box-shadow: 0 4px 16px hsla(217, 91%, 55%, 0.3);
+}
+
+.ps5-btn-primary:hover {
+  background: hsl(217, 91%, 60%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px hsla(217, 91%, 55%, 0.4);
+}
+
+.ps5-btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.ps5-btn-secondary {
+  @apply ps5-btn px-5 py-2.5;
+  background: hsl(var(--surface-overlay));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border) / 0.5);
+}
+
+.ps5-btn-secondary:hover {
+  background: hsl(var(--surface-overlay));
+  border-color: hsl(var(--primary) / 0.3);
+}
+
+.ps5-btn-ghost {
+  @apply ps5-btn px-4 py-2;
+  color: hsl(var(--muted-foreground));
+}
+
+.ps5-btn-ghost:hover {
+  background: hsla(217, 91%, 60%, 0.08);
+  color: hsl(var(--foreground));
+}
+
+/* ============================================
+   INPUT FIELDS - PS5 Style
+   ============================================ */
+
+.ps5-input {
+  @apply w-full px-4 py-3 text-base transition-all duration-200;
+  background: hsl(var(--surface-base));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border) / 0.5);
+  border-radius: 0.875rem;
+}
+
+.ps5-input:focus {
+  outline: none;
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsla(217, 91%, 60%, 0.15);
+}
+
+.ps5-input::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+/* ============================================
+   MICRO-INTERACTIONS
+   Press feedback, hover states, modal transitions
+   ============================================ */
+
+/* Press feedback */
+.press-scale {
+  @apply transition-transform duration-150 active:scale-[0.97];
+}
+
+.press-scale-sm {
+  @apply transition-transform duration-100 active:scale-[0.95];
+}
+
+/* Hover glow effect */
+.hover-glow {
+  @apply transition-all duration-300;
+}
+
+.hover-glow:hover {
+  box-shadow: 0 0 20px hsla(217, 91%, 60%, 0.15);
+}
+
+/* Modal animations */
+.modal-backdrop {
+  @apply fixed inset-0 z-50;
+  background: hsla(225, 15%, 5%, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-content {
+  animation: modalScaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalScaleIn {
   from {
     opacity: 0;
+    transform: scale(0.95) translateY(10px);
   }
   to {
     opacity: 1;
+    transform: scale(1) translateY(0);
   }
+}
+
+/* Slide animations */
+.animate-slide-up {
+  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes slideUp {
@@ -256,6 +549,14 @@
   }
 }
 
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @keyframes scaleIn {
   from {
     opacity: 0;
@@ -267,63 +568,148 @@
   }
 }
 
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
+/* Stagger animation */
+.animate-stagger > * {
+  opacity: 0;
+  animation: fadeIn 0.4s ease-out forwards;
 }
+.animate-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.animate-stagger > *:nth-child(2) { animation-delay: 50ms; }
+.animate-stagger > *:nth-child(3) { animation-delay: 100ms; }
+.animate-stagger > *:nth-child(4) { animation-delay: 150ms; }
+.animate-stagger > *:nth-child(5) { animation-delay: 200ms; }
+.animate-stagger > *:nth-child(6) { animation-delay: 250ms; }
 
-/* Modern card styles */
-.venue-card {
-  @apply bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden transition-all duration-300 ease-out;
-}
+/* ============================================
+   SPACING & LAYOUT
+   ============================================ */
 
-.venue-card:hover {
-  @apply shadow-2xl -translate-y-2;
-  transform: translateY(-8px);
-}
-
-.user-card {
-  @apply bg-white dark:bg-gray-800 rounded-xl p-4 transition-all duration-300 ease-out border border-gray-100 dark:border-gray-700;
-}
-
-.user-card:hover {
-  @apply shadow-lg bg-gray-50/50 dark:bg-gray-700/50;
-}
-
-/* Avatar styles */
-.avatar-ring {
-  @apply ring-2 ring-offset-2 ring-primary/50;
-}
-
-.avatar-dating {
-  @apply ring-2 ring-offset-2 ring-pink-400;
-}
-
-/* Mobile-first responsive patterns */
-@media (max-width: 768px) {
-  .mobile-full-width {
-    @apply -mx-4 rounded-none;
-  }
-  
-  .mobile-padding {
-    @apply px-4;
-  }
-}
-
-/* Safe area padding for notched devices */
-.safe-area-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 16px);
-}
-
-.safe-area-top {
+.header-spacer {
+  height: 72px;
   padding-top: env(safe-area-inset-top, 0);
 }
 
-/* Wave animation */
+@media (min-width: 768px) {
+  .header-spacer {
+    height: 72px;
+  }
+  .header-spacer.with-nav {
+    height: 124px;
+  }
+}
+
+/* Content padding for bottom nav on mobile */
+.content-with-nav {
+  @apply pb-24 md:pb-8;
+}
+
+/* Centered app container for desktop */
+@media (min-width: 1024px) {
+  .app-container {
+    @apply max-w-5xl mx-auto;
+  }
+}
+
+/* ============================================
+   SCROLLBAR - Minimal PS5 style
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsla(225, 10%, 40%, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsla(225, 10%, 40%, 0.5);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================
+   VENUE & USER CARDS - PS5 Style
+   ============================================ */
+
+.venue-card {
+  @apply ps5-card p-0 cursor-pointer;
+}
+
+.venue-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 
+    0 12px 40px -8px hsla(225, 15%, 0%, 0.4),
+    0 0 0 1px hsla(217, 91%, 60%, 0.15);
+}
+
+.user-card {
+  @apply ps5-card p-4;
+}
+
+.user-card:hover {
+  background: hsl(var(--surface-overlay));
+}
+
+/* ============================================
+   AVATAR STYLES
+   ============================================ */
+
+.avatar-ring {
+  @apply ring-2 ring-offset-2;
+  ring-color: hsla(217, 91%, 60%, 0.5);
+  ring-offset-color: hsl(var(--background));
+}
+
+.avatar-dating {
+  ring-color: hsla(330, 81%, 60%, 0.6);
+}
+
+.avatar-glow {
+  box-shadow: 0 0 16px hsla(217, 91%, 60%, 0.3);
+}
+
+/* ============================================
+   BADGES & INDICATORS
+   ============================================ */
+
+.badge-glow {
+  box-shadow: 0 0 12px hsla(330, 81%, 60%, 0.5);
+}
+
+.badge-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.trending-badge {
+  @apply inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full;
+  background: linear-gradient(135deg, hsla(330, 81%, 60%, 0.2), hsla(25, 95%, 53%, 0.2));
+  color: hsl(330, 81%, 65%);
+  border: 1px solid hsla(330, 81%, 60%, 0.3);
+}
+
+/* ============================================
+   WAVE & REACTION ANIMATIONS
+   ============================================ */
+
 @keyframes wave-hand {
   0%, 100% { transform: rotate(0deg); }
   10% { transform: rotate(14deg); }
@@ -340,7 +726,6 @@
   display: inline-block;
 }
 
-/* Reaction pulse animation */
 @keyframes reaction-pulse {
   0% { transform: scale(1); }
   50% { transform: scale(1.3); }
@@ -349,4 +734,93 @@
 
 .animate-reaction-pulse {
   animation: reaction-pulse 0.3s ease-in-out;
+}
+
+/* ============================================
+   MOBILE RESPONSIVE PATTERNS
+   ============================================ */
+
+@media (max-width: 768px) {
+  .mobile-full-width {
+    @apply -mx-4 rounded-none;
+  }
+  
+  .mobile-padding {
+    @apply px-4;
+  }
+}
+
+/* Safe area for notched devices */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+}
+
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0);
+}
+
+/* ============================================
+   LEGACY COMPATIBILITY
+   (Keep some old classes for components that haven't been updated)
+   ============================================ */
+
+.sticky-header {
+  @apply ps5-header;
+}
+
+.desktop-nav {
+  @apply ps5-desktop-nav;
+}
+
+.bottom-nav {
+  @apply ps5-bottom-nav;
+}
+
+.bottom-nav-item {
+  @apply relative flex items-center justify-center w-12 h-12 rounded-2xl transition-all duration-300;
+  color: hsla(220, 14%, 92%, 0.5);
+}
+
+.bottom-nav-item.active {
+  color: hsl(217, 91%, 60%);
+}
+
+.gradient-header {
+  background: linear-gradient(135deg, hsl(217 91% 55%) 0%, hsl(187 92% 49%) 100%);
+}
+
+.gradient-dating {
+  background: linear-gradient(135deg, hsl(330, 81%, 60%) 0%, hsl(25, 95%, 53%) 100%);
+}
+
+.gradient-social {
+  background: linear-gradient(135deg, hsl(187, 92%, 49%) 0%, hsl(217, 91%, 60%) 100%);
+}
+
+.gradient-pink-coral {
+  background: linear-gradient(135deg, #ec4899 0%, #f97316 100%);
+}
+
+.gradient-teal-blue {
+  background: linear-gradient(135deg, #14b8a6 0%, #3b82f6 100%);
+}
+
+.backdrop-blur-modal {
+  @apply modal-backdrop;
+}
+
+.transition-smooth {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.transition-bounce {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.card-hover {
+  @apply transition-all duration-300 ease-out;
+}
+
+.card-hover:hover {
+  @apply shadow-xl -translate-y-1;
 }

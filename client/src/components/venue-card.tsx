@@ -26,9 +26,9 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
     : venue.activeUsers;
 
   return (
-    <div className="venue-card flex flex-col h-full">
+    <div className="venue-card flex flex-col h-full hover-glow press-scale rounded-[1.25rem]">
       {/* Venue image */}
-      <div className="h-56 bg-gray-200 relative overflow-hidden">
+      <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
         <img 
           src={venue.imageUrl} 
           alt={venue.name} 
@@ -38,12 +38,12 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
         
         {/* Active users badge - prominent */}
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-          <div className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
+          <div className="trending-badge bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
             <Users className="h-4 w-4 mr-1" />
             <span>{displayUserCount}</span>
           </div>
           {venue.checkInCode && (
-            <div className="bg-white/90 backdrop-blur-sm text-gray-700 text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md">
+            <div className="bg-[hsl(225,14%,11%)] backdrop-blur-sm text-[hsl(220,14%,92%)] text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md border border-[hsl(225,10%,18%)]">
               <QrCode className="h-3 w-3 mr-1 text-primary" />
               QR Check-in
             </div>
@@ -61,22 +61,22 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
       </div>
 
       {/* Venue details */}
-      <div className="p-5 flex-grow">
-        <p className="text-gray-600 dark:text-gray-300 text-sm line-clamp-2">{venue.description}</p>
+      <div className="p-5 flex-grow bg-[hsl(225,14%,11%)]">
+        <p className="text-[hsl(220,10%,58%)] text-sm line-clamp-2">{venue.description}</p>
       </div>
 
       {/* Action buttons */}
-      <div className="p-5 pt-0">
+      <div className="p-5 pt-0 bg-[hsl(225,14%,11%)] rounded-b-[1.25rem]">
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
-            className="flex-1 text-gray-600 dark:text-gray-300 text-sm hover:text-primary hover:border-primary dark:border-gray-600 dark:hover:border-primary rounded-full transition-all"
+            className="flex-1 text-[hsl(220,10%,58%)] text-sm hover:text-primary hover:border-primary border-[hsl(225,10%,18%)] dark:hover:border-primary rounded-full transition-all"
             onClick={viewVenueUsers}
           >
             <Users className="h-4 w-4 mr-1" /> See People
           </Button>
           <Button
-            className="flex-1 bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md transition-transform hover:scale-105"
+            className="flex-1 bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md transition-transform hover:scale-105 press-scale"
             onClick={checkIntoVenue}
           >
             Check In

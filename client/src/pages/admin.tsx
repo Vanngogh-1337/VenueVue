@@ -255,10 +255,10 @@ export default function Admin() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
+      <div className="flex items-center justify-center min-h-[400px] bg-[hsl(225,15%,8%)]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[hsl(217,91%,60%)] mx-auto mb-4"></div>
+          <p className="text-[hsl(220,10%,58%)]">Loading...</p>
         </div>
       </div>
     );
@@ -266,14 +266,14 @@ export default function Admin() {
 
   if (!user?.isAdmin) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
-              <ShieldX className="h-8 w-8 text-red-600" />
+      <div className="flex items-center justify-center min-h-[400px] bg-[hsl(225,15%,8%)]">
+        <Card className="w-full max-w-md ps5-card-elevated">
+          <CardHeader className="text-center bg-[hsl(225,14%,11%)]">
+            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center">
+              <ShieldX className="h-8 w-8 text-red-400" />
             </div>
-            <CardTitle className="text-2xl text-red-600">Access Denied</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-2xl text-red-400">Access Denied</CardTitle>
+            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">
               You do not have permission to access this page. Admin privileges are required.
             </CardDescription>
           </CardHeader>
@@ -368,43 +368,48 @@ export default function Admin() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'confirmed':
-        return <Badge className="bg-green-100 text-green-800">Confirmed</Badge>;
+        return <Badge className="bg-green-900/40 text-green-400 border-green-500/30">Confirmed</Badge>;
       case 'cancelled':
-        return <Badge className="bg-red-100 text-red-800">Cancelled</Badge>;
+        return <Badge className="bg-red-900/40 text-red-400 border-red-500/30">Cancelled</Badge>;
       case 'pending':
       default:
-        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+        return <Badge className="bg-yellow-900/40 text-yellow-400 border-yellow-500/30">Pending</Badge>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
+      <div className="mb-6">
+        <h1 className="text-headline text-[hsl(220,14%,92%)]">Admin Dashboard</h1>
+        <p className="text-caption text-[hsl(220,10%,58%)] mt-1">Manage venues, users, and platform settings</p>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Venues</CardTitle>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
+        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Venues</CardTitle>
+            <BarChart3 className="h-4 w-4 text-[hsl(217,91%,60%)]" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{venues?.length ?? 0}</div>
+          <CardContent className="bg-[hsl(225,14%,11%)]">
+            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{venues?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Check-ins</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Active Check-ins</CardTitle>
+            <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{checkIns?.length ?? 0}</div>
+          <CardContent className="bg-[hsl(225,14%,11%)]">
+            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{checkIns?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Active Users</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Active Users</CardTitle>
+            <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
+          <CardContent className="bg-[hsl(225,14%,11%)]">
+            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">
               {venues?.reduce((sum, v) => sum + (v.activeUsers ?? 0), 0) ?? 0}
             </div>
           </CardContent>
@@ -412,28 +417,28 @@ export default function Admin() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Megaphone className="h-5 w-5" />
+        <Card className="ps5-card border-[hsl(225,10%,18%)]">
+          <CardHeader className="bg-[hsl(225,14%,11%)]">
+            <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+              <Megaphone className="h-5 w-5 text-[hsl(217,91%,60%)]" />
               Create Announcement
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">
               Send announcements to all users or a specific venue
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="bg-[hsl(225,14%,11%)]">
             <form onSubmit={handleCreateAnnouncement} className="space-y-4">
               <div>
-                <Label htmlFor="venue-select">Target</Label>
+                <Label htmlFor="venue-select" className="text-[hsl(220,14%,92%)]">Target</Label>
                 <Select value={selectedVenueForAnnouncement} onValueChange={setSelectedVenueForAnnouncement}>
-                  <SelectTrigger className="w-full mt-1">
+                  <SelectTrigger className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)]">
                     <SelectValue placeholder="Select target" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="global">Global (All Venues)</SelectItem>
+                  <SelectContent className="bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
+                    <SelectItem value="global" className="text-[hsl(220,14%,92%)]">Global (All Venues)</SelectItem>
                     {venues?.map(venue => (
-                      <SelectItem key={venue.id} value={venue.id.toString()}>
+                      <SelectItem key={venue.id} value={venue.id.toString()} className="text-[hsl(220,14%,92%)]">
                         {venue.name}
                       </SelectItem>
                     ))}
@@ -441,19 +446,20 @@ export default function Admin() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="announcement-content">Message</Label>
+                <Label htmlFor="announcement-content" className="text-[hsl(220,14%,92%)]">Message</Label>
                 <Textarea
                   id="announcement-content"
                   value={announcementContent}
                   onChange={(e) => setAnnouncementContent(e.target.value)}
                   placeholder="Enter your announcement..."
                   rows={3}
-                  className="mt-1"
+                  className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <Button 
                 type="submit" 
                 disabled={announcementMutation.isPending || !announcementContent.trim()}
+                className="ps5-btn-primary press-scale"
               >
                 {announcementMutation.isPending ? "Sending..." : "Send Announcement"}
               </Button>
@@ -461,37 +467,37 @@ export default function Admin() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Add New Venue</CardTitle>
-            <CardDescription>Create a new venue for users to check in</CardDescription>
+        <Card className="ps5-card border-[hsl(225,10%,18%)]">
+          <CardHeader className="bg-[hsl(225,14%,11%)]">
+            <CardTitle className="text-[hsl(220,14%,92%)]">Add New Venue</CardTitle>
+            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Create a new venue for users to check in</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="bg-[hsl(225,14%,11%)]">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="name">Venue Name</Label>
+                <Label htmlFor="name" className="text-[hsl(220,14%,92%)]">Venue Name</Label>
                 <Input
                   id="name"
                   name="name"
                   value={newVenue.name}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1"
+                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
-                <Label htmlFor="location">Location</Label>
+                <Label htmlFor="location" className="text-[hsl(220,14%,92%)]">Location</Label>
                 <Input
                   id="location"
                   name="location"
                   value={newVenue.location}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1"
+                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description" className="text-[hsl(220,14%,92%)]">Description</Label>
                 <Textarea
                   id="description"
                   name="description"
@@ -499,23 +505,24 @@ export default function Admin() {
                   onChange={handleChange}
                   required
                   rows={2}
-                  className="w-full mt-1"
+                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
-                <Label htmlFor="imageUrl">Image URL</Label>
+                <Label htmlFor="imageUrl" className="text-[hsl(220,14%,92%)]">Image URL</Label>
                 <Input
                   id="imageUrl"
                   name="imageUrl"
                   value={newVenue.imageUrl}
                   onChange={handleChange}
                   placeholder="Leave empty for default image"
-                  className="w-full mt-1"
+                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <Button 
                 type="submit" 
                 disabled={createMutation.isPending}
+                className="ps5-btn-primary press-scale"
               >
                 {createMutation.isPending ? "Adding..." : "Add Venue"}
               </Button>
@@ -524,32 +531,32 @@ export default function Admin() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Venues & Statistics</CardTitle>
-          <CardDescription>Manage venues and view check-in statistics</CardDescription>
+      <Card className="ps5-card border-[hsl(225,10%,18%)]">
+        <CardHeader className="bg-[hsl(225,14%,11%)]">
+          <CardTitle className="text-[hsl(220,14%,92%)]">Venues & Statistics</CardTitle>
+          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage venues and view check-in statistics</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-[hsl(225,14%,11%)]">
           {venuesLoading ? (
-            <div className="text-center py-4">Loading venues...</div>
+            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading venues...</div>
           ) : venues && venues.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[200px]">Name</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead className="text-center">Active Users</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableHead className="w-[200px] text-[hsl(220,10%,58%)]">Name</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Location</TableHead>
+                    <TableHead className="text-center text-[hsl(220,10%,58%)]">Active Users</TableHead>
+                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {venues.map((venue) => (
-                    <TableRow key={venue.id}>
-                      <TableCell className="font-medium">{venue.name}</TableCell>
-                      <TableCell>{venue.location}</TableCell>
+                    <TableRow key={venue.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{venue.name}</TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">{venue.location}</TableCell>
                       <TableCell className="text-center">
-                        <span className="bg-primary/10 text-primary text-xs font-medium px-2 py-1 rounded-full">
+                        <span className="bg-[hsl(217,91%,60%)]/10 text-[hsl(217,91%,60%)] text-xs font-medium px-2 py-1 rounded-full">
                           {venue.activeUsers ?? 0}
                         </span>
                       </TableCell>
@@ -558,7 +565,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(venue.id)}
-                          className="text-primary hover:text-primary/90"
+                          className="text-[hsl(217,91%,60%)] hover:text-[hsl(217,91%,70%)] hover:bg-[hsl(217,91%,60%)]/10 press-scale"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -566,7 +573,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(venue.id, venue.name)}
-                          className="text-red-600 hover:text-red-900 ml-2"
+                          className="text-red-400 hover:text-red-300 hover:bg-red-500/10 ml-2 press-scale"
                           disabled={deleteMutation.isPending}
                         >
                           <Trash className="h-4 w-4" />
@@ -578,51 +585,51 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
               No venues have been added yet.
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
+      <Card className="ps5-card border-[hsl(225,10%,18%)]">
+        <CardHeader className="bg-[hsl(225,14%,11%)]">
+          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+            <Users className="h-5 w-5 text-[hsl(217,91%,60%)]" />
             Currently Checked-in Users
           </CardTitle>
-          <CardDescription>Manage users who are currently checked in at venues</CardDescription>
+          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage users who are currently checked in at venues</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-[hsl(225,14%,11%)]">
           {checkInsLoading ? (
-            <div className="text-center py-4">Loading check-ins...</div>
+            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading check-ins...</div>
           ) : checkIns && checkIns.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Display Name</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Tag</TableHead>
-                    <TableHead>Venue ID</TableHead>
-                    <TableHead>Boosted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableHead className="text-[hsl(220,10%,58%)]">Display Name</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Status</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Tag</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Venue ID</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Boosted</TableHead>
+                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {checkIns.map((checkIn) => (
-                    <TableRow key={checkIn.id}>
-                      <TableCell className="font-medium">{checkIn.displayName}</TableCell>
-                      <TableCell>{checkIn.status}</TableCell>
-                      <TableCell>{checkIn.tag || '-'}</TableCell>
-                      <TableCell>
+                    <TableRow key={checkIn.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{checkIn.displayName}</TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">{checkIn.status}</TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">{checkIn.tag || '-'}</TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">
                         {venues?.find(v => v.id === checkIn.venueId)?.name ?? checkIn.venueId}
                       </TableCell>
                       <TableCell>
                         {checkIn.boosted ? (
-                          <span className="text-green-600 font-medium">Yes</span>
+                          <span className="text-green-400 font-medium">Yes</span>
                         ) : (
-                          <span className="text-gray-500">No</span>
+                          <span className="text-[hsl(220,10%,58%)]">No</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -630,7 +637,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleBanUser(checkIn)}
-                          className="text-red-600 hover:text-red-900"
+                          className="text-red-400 hover:text-red-300 hover:bg-red-500/10 press-scale"
                           disabled={banMutation.isPending}
                         >
                           <Ban className="h-4 w-4 mr-1" />
@@ -643,61 +650,61 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
               No users are currently checked in.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
+      <Card className="ps5-card border-[hsl(225,10%,18%)]">
+        <CardHeader className="bg-[hsl(225,14%,11%)]">
+          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+            <Shield className="h-5 w-5 text-[hsl(217,91%,60%)]" />
             All Registered Users
           </CardTitle>
-          <CardDescription>Manage all registered users, edit profiles, and control admin status</CardDescription>
+          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage all registered users, edit profiles, and control admin status</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-[hsl(225,14%,11%)]">
           {usersLoading ? (
-            <div className="text-center py-4">Loading users...</div>
+            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading users...</div>
           ) : allUsers && allUsers.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>User</TableHead>
-                    <TableHead>Username</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Admin</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableHead className="text-[hsl(220,10%,58%)]">User</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Username</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Type</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Admin</TableHead>
+                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {allUsers.map((u) => (
-                    <TableRow key={u.id}>
+                    <TableRow key={u.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
+                          <Avatar className="h-8 w-8 ring-1 ring-[hsl(225,10%,18%)]">
                             <AvatarImage src={u.profilePictureUrl || undefined} alt={u.username} />
-                            <AvatarFallback>{u.username.charAt(0).toUpperCase()}</AvatarFallback>
+                            <AvatarFallback className="bg-[hsl(225,12%,15%)] text-[hsl(220,14%,92%)]">{u.username.charAt(0).toUpperCase()}</AvatarFallback>
                           </Avatar>
                         </div>
                       </TableCell>
-                      <TableCell className="font-medium">{u.username}</TableCell>
+                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{u.username}</TableCell>
                       <TableCell>
-                        <Badge variant={u.userType === 'venue' ? 'secondary' : 'outline'}>
+                        <Badge variant={u.userType === 'venue' ? 'secondary' : 'outline'} className="bg-[hsl(225,12%,15%)] text-[hsl(220,10%,58%)] border-[hsl(225,10%,18%)]">
                           {u.userType || 'user'}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         {u.isAdmin ? (
-                          <Badge className="bg-green-100 text-green-800">
+                          <Badge className="bg-green-900/40 text-green-400 border-green-500/30">
                             <ShieldCheck className="h-3 w-3 mr-1" />
                             Admin
                           </Badge>
                         ) : (
-                          <Badge variant="outline">User</Badge>
+                          <Badge variant="outline" className="border-[hsl(225,10%,18%)] text-[hsl(220,10%,58%)]">User</Badge>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -705,7 +712,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEditUser(u)}
-                          className="text-primary hover:text-primary/90"
+                          className="text-[hsl(217,91%,60%)] hover:text-[hsl(217,91%,70%)] hover:bg-[hsl(217,91%,60%)]/10 press-scale"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -713,7 +720,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleToggleAdmin(u)}
-                          className={u.isAdmin ? "text-orange-600 hover:text-orange-700 ml-2" : "text-green-600 hover:text-green-700 ml-2"}
+                          className={u.isAdmin ? "text-orange-400 hover:text-orange-300 hover:bg-orange-500/10 ml-2 press-scale" : "text-green-400 hover:text-green-300 hover:bg-green-500/10 ml-2 press-scale"}
                           disabled={toggleAdminMutation.isPending || u.id === user?.id}
                         >
                           {u.isAdmin ? (
@@ -735,50 +742,50 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
               No users registered yet.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5" />
+      <Card className="ps5-card border-[hsl(225,10%,18%)]">
+        <CardHeader className="bg-[hsl(225,14%,11%)]">
+          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+            <Calendar className="h-5 w-5 text-[hsl(217,91%,60%)]" />
             All Reservations
           </CardTitle>
-          <CardDescription>View and manage all venue reservations</CardDescription>
+          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">View and manage all venue reservations</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-[hsl(225,14%,11%)]">
           {reservationsLoading ? (
-            <div className="text-center py-4">Loading reservations...</div>
+            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading reservations...</div>
           ) : reservations && reservations.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Party Size</TableHead>
-                    <TableHead>Venue</TableHead>
-                    <TableHead>Booked By</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableHead className="text-[hsl(220,10%,58%)]">Date</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Time</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Party Size</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Venue</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Booked By</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Status</TableHead>
+                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {reservations.map((reservation) => (
-                    <TableRow key={reservation.id}>
-                      <TableCell>
+                    <TableRow key={reservation.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                      <TableCell className="text-[hsl(220,14%,92%)]">
                         {reservation.date ? new Date(reservation.date).toLocaleDateString() : '-'}
                       </TableCell>
-                      <TableCell>{reservation.time}</TableCell>
-                      <TableCell>{reservation.partySize}</TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="text-[hsl(220,14%,92%)]">{reservation.time}</TableCell>
+                      <TableCell className="text-[hsl(220,14%,92%)]">{reservation.partySize}</TableCell>
+                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">
                         {reservation.venue?.name ?? `Venue #${reservation.venueId}`}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">
                         {reservation.user?.username ?? `User #${reservation.userId}`}
                       </TableCell>
                       <TableCell>{getStatusBadge(reservation.status)}</TableCell>
@@ -789,7 +796,7 @@ export default function Admin() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleConfirmReservation(reservation.id)}
-                              className="text-green-600 hover:text-green-700"
+                              className="text-green-400 hover:text-green-300 hover:bg-green-500/10 press-scale"
                               disabled={updateReservationMutation.isPending}
                             >
                               <Check className="h-4 w-4 mr-1" />
@@ -799,7 +806,7 @@ export default function Admin() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleCancelReservation(reservation.id)}
-                              className="text-red-600 hover:text-red-700 ml-2"
+                              className="text-red-400 hover:text-red-300 hover:bg-red-500/10 ml-2 press-scale"
                               disabled={updateReservationMutation.isPending}
                             >
                               <X className="h-4 w-4 mr-1" />
@@ -812,7 +819,7 @@ export default function Admin() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleCancelReservation(reservation.id)}
-                            className="text-red-600 hover:text-red-700"
+                            className="text-red-400 hover:text-red-300 hover:bg-red-500/10 press-scale"
                             disabled={updateReservationMutation.isPending}
                           >
                             <X className="h-4 w-4 mr-1" />
@@ -826,49 +833,49 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
               No reservations yet.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5" />
+      <Card className="ps5-card border-[hsl(225,10%,18%)]">
+        <CardHeader className="bg-[hsl(225,14%,11%)]">
+          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+            <MessageSquare className="h-5 w-5 text-[hsl(217,91%,60%)]" />
             Message Moderation
           </CardTitle>
-          <CardDescription>Review and moderate recent venue chat messages</CardDescription>
+          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Review and moderate recent venue chat messages</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-[hsl(225,14%,11%)]">
           {messagesLoading ? (
-            <div className="text-center py-4">Loading messages...</div>
+            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading messages...</div>
           ) : messages && messages.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Sender</TableHead>
-                    <TableHead>Venue</TableHead>
-                    <TableHead className="w-[400px]">Message</TableHead>
-                    <TableHead>Time</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableHead className="text-[hsl(220,10%,58%)]">Sender</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Venue</TableHead>
+                    <TableHead className="w-[400px] text-[hsl(220,10%,58%)]">Message</TableHead>
+                    <TableHead className="text-[hsl(220,10%,58%)]">Time</TableHead>
+                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {messages.map((message) => (
-                    <TableRow key={message.id}>
-                      <TableCell className="font-medium">
+                    <TableRow key={message.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">
                         {message.sender?.username ?? `User #${message.senderId}`}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-[hsl(220,10%,58%)]">
                         {message.venue?.name ?? `Venue #${message.venueId}`}
                       </TableCell>
-                      <TableCell className="max-w-[400px] truncate">
+                      <TableCell className="max-w-[400px] truncate text-[hsl(220,14%,92%)]">
                         {message.content}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm text-[hsl(220,10%,58%)]">
                         {message.createdAt ? new Date(message.createdAt).toLocaleString() : '-'}
                       </TableCell>
                       <TableCell className="text-right">
@@ -876,7 +883,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteMessage(message.id)}
-                          className="text-red-600 hover:text-red-700"
+                          className="text-red-400 hover:text-red-300 hover:bg-red-500/10 press-scale"
                           disabled={deleteMessageMutation.isPending}
                         >
                           <Trash className="h-4 w-4 mr-1" />
@@ -889,7 +896,7 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
               No messages to moderate.
             </div>
           )}
@@ -897,41 +904,41 @@ export default function Admin() {
       </Card>
       
       <Dialog open={editUserModalOpen} onOpenChange={setEditUserModalOpen}>
-        <DialogContent>
+        <DialogContent className="bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
           <DialogHeader>
-            <DialogTitle>Edit User Profile</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-[hsl(220,14%,92%)]">Edit User Profile</DialogTitle>
+            <DialogDescription className="text-caption text-[hsl(220,10%,58%)]">
               Update the profile information for {editingUser?.username}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div>
-              <Label htmlFor="edit-profile-picture">Profile Picture URL</Label>
+              <Label htmlFor="edit-profile-picture" className="text-[hsl(220,14%,92%)]">Profile Picture URL</Label>
               <Input
                 id="edit-profile-picture"
                 value={editUserForm.profilePictureUrl}
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, profilePictureUrl: e.target.value }))}
                 placeholder="https://example.com/avatar.jpg"
-                className="mt-1"
+                className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
               />
             </div>
             <div>
-              <Label htmlFor="edit-bio">Bio</Label>
+              <Label htmlFor="edit-bio" className="text-[hsl(220,14%,92%)]">Bio</Label>
               <Textarea
                 id="edit-bio"
                 value={editUserForm.bio}
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, bio: e.target.value }))}
                 placeholder="User bio..."
                 rows={3}
-                className="mt-1"
+                className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditUserModalOpen(false)}>
+            <Button variant="outline" onClick={() => setEditUserModalOpen(false)} className="ps5-btn-secondary press-scale">
               Cancel
             </Button>
-            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending}>
+            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending} className="ps5-btn-primary press-scale">
               {updateUserMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>

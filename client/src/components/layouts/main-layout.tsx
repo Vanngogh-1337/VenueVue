@@ -93,10 +93,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
-      {/* Sticky Gradient Header */}
-      <header className="sticky-header">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+    <div className="ps5-background min-h-screen flex flex-col">
+      {/* PS5 Header */}
+      <header className="ps5-header">
+        <div className="ps5-header-content">
           <Link href="/venues" className="flex items-center space-x-2">
             <img 
               src={logoImage} 
@@ -112,7 +112,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 variant="ghost"
                 size="icon"
                 onClick={toggleTheme}
-                className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 transition-transform hover:scale-105 hover:bg-white/30"
+                className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 transition-transform hover:scale-105 hover:bg-white/30 press-scale"
               >
                 {theme === "dark" ? (
                   <Sun className="h-5 w-5" />
@@ -128,7 +128,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
               
               {/* Profile avatar */}
               <Link href="/profile">
-                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105">
+                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale">
                   {currentUser?.displayName ? (
                     <span className="font-bold text-sm uppercase">
                       {currentUser.displayName.charAt(0)}
@@ -144,7 +144,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 variant="ghost" 
                 size="sm" 
                 onClick={handleLogout}
-                className="hidden md:flex text-white/90 hover:text-white hover:bg-white/20"
+                className="hidden md:flex text-white/90 hover:text-white hover:bg-white/20 press-scale"
               >
                 <LogOut className="h-4 w-4 mr-1" /> Log out
               </Button>
@@ -156,9 +156,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Header spacer to push content below fixed header */}
       <div className={`header-spacer ${showNavigation ? 'md:with-nav' : ''}`} />
 
-      {/* Desktop Navigation tabs - sticky below header */}
+      {/* Desktop Navigation tabs - PS5 style */}
       {showNavigation && (
-        <nav className="desktop-nav hidden md:block">
+        <nav className="ps5-desktop-nav">
           <div className="max-w-7xl mx-auto">
             <div className="flex">
               {desktopNavItems.map((item) => {
@@ -169,17 +169,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <Link 
                     key={item.id}
                     href={item.href} 
-                    className={`flex-1 py-4 px-4 text-center font-medium text-sm border-b-2 transition-all duration-200 relative ${
-                      isActive 
-                        ? 'border-primary text-primary bg-primary/5 dark:bg-primary/10' 
-                        : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
-                    }`}
+                    className={`ps5-desktop-nav-item ${isActive ? 'active' : ''}`}
                   >
                     <span className="relative inline-flex items-center">
                       <Icon className="inline-block mr-2 h-4 w-4" />
                       {item.label}
                       {badge > 0 && (
-                        <span className="absolute -top-2 -right-4 bg-red-500 text-white text-xs rounded-full h-5 min-w-5 flex items-center justify-center px-1">
+                        <span className="ps5-nav-badge">
                           {badge > 99 ? '99+' : badge}
                         </span>
                       )}
@@ -197,10 +193,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation - excludes admin */}
+      {/* Mobile Bottom Navigation - PS5 style, icon-only */}
       {showNavigation && (
-        <nav className="md:hidden bottom-nav">
-          <div className="flex justify-around items-center py-1">
+        <nav className="md:hidden ps5-bottom-nav">
+          <div className="ps5-nav-container">
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
@@ -209,17 +205,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <Link 
                   key={item.id}
                   href={item.href}
-                  className={`bottom-nav-item ${isActive ? 'active' : ''} relative`}
+                  className={`ps5-nav-item ${isActive ? 'active' : ''}`}
                 >
-                  <div className="relative">
-                    <Icon className={`h-6 w-6 transition-transform ${isActive ? 'scale-110' : ''}`} />
-                    {badge > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 min-w-4 flex items-center justify-center px-0.5 text-[10px]">
-                        {badge > 99 ? '99+' : badge}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] mt-0.5 font-medium opacity-80">{item.label}</span>
+                  <Icon className="ps5-nav-icon" />
+                  {badge > 0 && (
+                    <span className="ps5-nav-badge">
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
                 </Link>
               );
             })}

@@ -363,8 +363,8 @@ export default function Home() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-8">
-      <Card className="w-full relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
+      <div className="ps5-card-glass w-full max-w-md relative overflow-hidden">
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <img 
             src={logoImage} 
@@ -378,8 +378,8 @@ export default function Home() {
             alt="VenueVue" 
             className="h-20 w-auto mx-auto mb-4 object-contain"
           />
-          <CardTitle className="text-3xl">Welcome to VenueVue</CardTitle>
-          <CardDescription>Connect with people at real places</CardDescription>
+          <CardTitle className="text-display">Welcome to VenueVue</CardTitle>
+          <CardDescription className="text-caption mt-2">Connect with people at real places</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login" className="w-full">
@@ -391,7 +391,7 @@ export default function Home() {
               <form onSubmit={handleLogin} className="space-y-4 mt-4">
                 <div className="space-y-2">
                   <Label htmlFor="username">Username</Label>
-                  <Input
+                  <input
                     id="username"
                     name="username"
                     type="text"
@@ -399,11 +399,12 @@ export default function Home() {
                     placeholder="Enter your username (e.g., timmy)"
                     value={loginForm.username}
                     onChange={handleChange}
+                    className="ps5-input"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
-                  <Input
+                  <input
                     id="password"
                     name="password"
                     type="password"
@@ -411,11 +412,12 @@ export default function Home() {
                     placeholder="Enter your password"
                     value={loginForm.password}
                     onChange={handleChange}
+                    className="ps5-input"
                   />
                 </div>
-                <Button 
+                <button 
                   type="submit"
-                  className="w-full"
+                  className="ps5-btn-primary press-scale w-full"
                   disabled={isLoading}
                 >
                   {isLoading ? "Logging in..." : (
@@ -423,7 +425,7 @@ export default function Home() {
                       <LogIn className="h-4 w-4 mr-2" /> Log In
                     </>
                   )}
-                </Button>
+                </button>
               </form>
               <div className="mt-4">
                 <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
@@ -435,39 +437,35 @@ export default function Home() {
               {registrationType === 'selection' && (
                 <div className="space-y-4 mt-4">
                   <p className="text-center text-muted-foreground">Choose your account type</p>
-                  <Button 
-                    className="w-full h-16"
-                    variant="outline"
+                  <button 
+                    className="ps5-btn-secondary press-scale w-full h-16"
                     onClick={() => setRegistrationType('user')}
                   >
                     <UserPlus className="h-5 w-5 mr-3" />
                     Register as User
-                  </Button>
-                  <Button 
-                    className="w-full h-16"
-                    variant="outline"
+                  </button>
+                  <button 
+                    className="ps5-btn-secondary press-scale w-full h-16"
                     onClick={() => setRegistrationType('venue')}
                   >
                     <Building className="h-5 w-5 mr-3" />
                     Register as Venue
-                  </Button>
+                  </button>
                 </div>
               )}
 
               {registrationType === 'user' && (
                 <form onSubmit={handleRegister} className="space-y-4 mt-4">
-                  <Button 
+                  <button 
                     type="button" 
-                    variant="ghost" 
-                    size="sm" 
                     onClick={() => setRegistrationType('selection')}
-                    className="mb-2"
+                    className="ps5-btn-secondary press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
-                  </Button>
+                  </button>
                   <div className="space-y-2">
                     <Label htmlFor="register-username">Username</Label>
-                    <Input
+                    <input
                       id="register-username"
                       name="username"
                       type="text"
@@ -475,11 +473,12 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={registerForm.username}
                       onChange={handleRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="register-password">Password</Label>
-                    <Input
+                    <input
                       id="register-password"
                       name="password"
                       type="password"
@@ -487,11 +486,12 @@ export default function Home() {
                       placeholder="Choose a password"
                       value={registerForm.password}
                       onChange={handleRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="confirm-password">Confirm Password</Label>
-                    <Input
+                    <input
                       id="confirm-password"
                       name="confirmPassword"
                       type="password"
@@ -499,29 +499,28 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={registerForm.confirmPassword}
                       onChange={handleRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
-                  <Button 
+                  <button 
                     type="submit"
-                    className="w-full"
+                    className="ps5-btn-primary press-scale w-full"
                     disabled={isRegisterLoading}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create User Account"}
-                  </Button>
+                  </button>
                 </form>
               )}
 
               {registrationType === 'venue' && (
                 <form onSubmit={handleVenueRegister} className="space-y-4 mt-4">
-                  <Button 
+                  <button 
                     type="button" 
-                    variant="ghost" 
-                    size="sm" 
                     onClick={() => setRegistrationType('selection')}
-                    className="mb-2"
+                    className="ps5-btn-secondary press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
-                  </Button>
+                  </button>
                   
                   <div className="border-b pb-3 mb-3">
                     <h3 className="font-semibold text-sm">Venue Information</h3>
@@ -529,7 +528,7 @@ export default function Home() {
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-name">Venue Name</Label>
-                    <Input
+                    <input
                       id="venue-name"
                       name="venueName"
                       type="text"
@@ -537,12 +536,13 @@ export default function Home() {
                       placeholder="Enter your venue name"
                       value={venueRegisterForm.venueName}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-description">Description</Label>
-                    <Textarea
+                    <textarea
                       id="venue-description"
                       name="venueDescription"
                       required
@@ -550,6 +550,7 @@ export default function Home() {
                       value={venueRegisterForm.venueDescription}
                       onChange={handleVenueRegisterChange}
                       rows={3}
+                      className="ps5-input"
                     />
                   </div>
                   
@@ -571,7 +572,7 @@ export default function Home() {
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-address">Address</Label>
-                    <Input
+                    <input
                       id="venue-address"
                       name="venueAddress"
                       type="text"
@@ -579,19 +580,18 @@ export default function Home() {
                       placeholder="Street address"
                       value={venueRegisterForm.venueAddress}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="venue-city">City</Label>
-                      <Button
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="sm"
                         onClick={detectLocation}
                         disabled={isDetectingLocation}
-                        className="h-7 text-xs gap-1"
+                        className="ps5-btn-secondary press-scale text-xs h-7 px-2"
                       >
                         {isDetectingLocation ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -599,9 +599,9 @@ export default function Home() {
                           <Navigation className="h-3 w-3" />
                         )}
                         Detect Location
-                      </Button>
+                      </button>
                     </div>
-                    <Input
+                    <input
                       id="venue-city"
                       name="venueCity"
                       type="text"
@@ -609,18 +609,20 @@ export default function Home() {
                       placeholder="City"
                       value={venueRegisterForm.venueCity}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-image">Interior Photo URL (optional)</Label>
-                    <Input
+                    <input
                       id="venue-image"
                       name="venueImageUrl"
                       type="url"
                       placeholder="https://example.com/image.jpg"
                       value={venueRegisterForm.venueImageUrl}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
@@ -630,7 +632,7 @@ export default function Home() {
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-username">Username</Label>
-                    <Input
+                    <input
                       id="venue-username"
                       name="username"
                       type="text"
@@ -638,12 +640,13 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={venueRegisterForm.username}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-password">Password</Label>
-                    <Input
+                    <input
                       id="venue-password"
                       name="password"
                       type="password"
@@ -651,12 +654,13 @@ export default function Home() {
                       placeholder="Choose a password"
                       value={venueRegisterForm.password}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="venue-confirm-password">Confirm Password</Label>
-                    <Input
+                    <input
                       id="venue-confirm-password"
                       name="confirmPassword"
                       type="password"
@@ -664,16 +668,17 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={venueRegisterForm.confirmPassword}
                       onChange={handleVenueRegisterChange}
+                      className="ps5-input"
                     />
                   </div>
                   
-                  <Button 
+                  <button 
                     type="submit"
-                    className="w-full"
+                    className="ps5-btn-primary press-scale w-full"
                     disabled={isRegisterLoading}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create Venue Account"}
-                  </Button>
+                  </button>
                 </form>
               )}
             </TabsContent>
@@ -698,7 +703,7 @@ export default function Home() {
             </div>
           </div>
         </CardFooter>
-      </Card>
+      </div>
     </div>
   );
 }

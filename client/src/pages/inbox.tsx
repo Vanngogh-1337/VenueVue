@@ -80,15 +80,18 @@ export default function InboxPage() {
   const unreadMessageCount = unreadData?.count || 0;
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6">
+    <div className="animate-fade-in bg-[hsl(225,14%,11%)] rounded-2xl p-6">
       <div className="flex items-center space-x-2 mb-6">
         <InboxIcon className="text-primary h-6 w-6" />
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Inbox</h2>
+        <h2 className="text-headline text-[hsl(220,14%,92%)]">Inbox</h2>
       </div>
 
       <Tabs defaultValue="messages" className="w-full">
-        <TabsList className="w-full mb-4">
-          <TabsTrigger value="messages" className="flex-1 relative">
+        <TabsList className="w-full mb-4 bg-transparent space-x-2 h-auto p-0">
+          <TabsTrigger 
+            value="messages" 
+            className="flex-1 pixel-chip press-scale px-4 py-2 data-[state=active]:bg-[hsl(217,91%,55%)]/15 data-[state=active]:border-[hsl(217,91%,55%)]/50 data-[state=active]:text-[hsl(217,91%,60%)]"
+          >
             <MessageCircle className="h-4 w-4 mr-2" />
             Messages
             {unreadMessageCount > 0 && (
@@ -97,7 +100,10 @@ export default function InboxPage() {
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="flex-1 relative">
+          <TabsTrigger 
+            value="notifications" 
+            className="flex-1 pixel-chip press-scale px-4 py-2 data-[state=active]:bg-[hsl(217,91%,55%)]/15 data-[state=active]:border-[hsl(217,91%,55%)]/50 data-[state=active]:text-[hsl(217,91%,60%)]"
+          >
             <Bell className="h-4 w-4 mr-2" />
             Notifications
             {notifications && notifications.filter(n => !n.read).length > 0 && (
@@ -113,7 +119,7 @@ export default function InboxPage() {
             {loadingConversations ? (
               <div className="space-y-4">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center space-x-4 p-4 rounded-lg border dark:border-gray-700">
+                  <div key={i} className="flex items-center space-x-4 p-4 ps5-card">
                     <Skeleton className="w-12 h-12 rounded-full" />
                     <div className="flex-grow">
                       <Skeleton className="h-5 w-32 mb-2" />
@@ -125,9 +131,9 @@ export default function InboxPage() {
               </div>
             ) : !conversations || conversations.length === 0 ? (
               <div className="text-center py-12">
-                <MessageCircle className="h-16 w-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No conversations yet</h3>
-                <p className="text-gray-500 dark:text-gray-400">
+                <MessageCircle className="h-16 w-16 text-[hsl(225,14%,18%)] mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-[hsl(220,14%,92%)] mb-2">No conversations yet</h3>
+                <p className="text-[hsl(220,10%,58%)]">
                   Start chatting with your matches!
                 </p>
               </div>
@@ -137,8 +143,8 @@ export default function InboxPage() {
                   <div
                     key={conversation.id}
                     onClick={() => setLocation(`/chat/${conversation.otherUserId}`)}
-                    className={`flex items-center space-x-4 p-4 rounded-lg border dark:border-gray-700 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                      conversation.unreadCount > 0 ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' : ''
+                    className={`user-card hover-glow press-scale flex items-center space-x-4 p-4 cursor-pointer ${
+                      conversation.unreadCount > 0 ? 'bg-[hsl(217,91%,55%)]/10 border-[hsl(217,91%,55%)]/30' : ''
                     }`}
                   >
                     <div className="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-full flex items-center justify-center">
@@ -146,19 +152,19 @@ export default function InboxPage() {
                     </div>
                     <div className="flex-grow min-w-0">
                       <div className="flex items-center justify-between">
-                        <h4 className={`font-semibold text-gray-900 dark:text-white truncate ${
+                        <h4 className={`font-semibold text-[hsl(220,14%,92%)] truncate ${
                           conversation.unreadCount > 0 ? 'font-bold' : ''
                         }`}>
                           {conversation.otherUsername || `User #${conversation.otherUserId}`}
                         </h4>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 flex-shrink-0 ml-2">
+                        <span className="text-xs text-[hsl(220,10%,58%)] flex-shrink-0 ml-2">
                           {formatTime(conversation.lastMessageAt)}
                         </span>
                       </div>
                       <p className={`text-sm truncate ${
                         conversation.unreadCount > 0 
-                          ? 'text-gray-800 dark:text-gray-200 font-medium' 
-                          : 'text-gray-500 dark:text-gray-400'
+                          ? 'text-[hsl(220,14%,92%)] font-medium' 
+                          : 'text-[hsl(220,10%,58%)]'
                       }`}>
                         {conversation.lastMessage}
                       </p>
@@ -180,7 +186,7 @@ export default function InboxPage() {
             {loadingNotifications ? (
               <div className="space-y-4">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-start space-x-4 p-4 rounded-lg border dark:border-gray-700">
+                  <div key={i} className="flex items-start space-x-4 p-4 ps5-card">
                     <Skeleton className="w-10 h-10 rounded-full" />
                     <div className="flex-grow">
                       <Skeleton className="h-5 w-40 mb-2" />
@@ -192,9 +198,9 @@ export default function InboxPage() {
               </div>
             ) : !notifications || notifications.length === 0 ? (
               <div className="text-center py-12">
-                <Bell className="h-16 w-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No notifications</h3>
-                <p className="text-gray-500 dark:text-gray-400">
+                <Bell className="h-16 w-16 text-[hsl(225,14%,18%)] mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-[hsl(220,14%,92%)] mb-2">No notifications</h3>
+                <p className="text-[hsl(220,10%,58%)]">
                   You're all caught up!
                 </p>
               </div>
@@ -204,20 +210,20 @@ export default function InboxPage() {
                   <div
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`flex items-start space-x-4 p-4 rounded-lg border dark:border-gray-700 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 ${
+                    className={`ps5-card hover-glow press-scale flex items-start space-x-4 p-4 cursor-pointer ${
                       !notification.read 
-                        ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
+                        ? 'bg-[hsl(217,91%,55%)]/10 border-[hsl(217,91%,55%)]/30' 
                         : ''
                     }`}
                   >
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      !notification.read ? 'bg-white dark:bg-gray-800' : 'bg-gray-100 dark:bg-gray-700'
+                      !notification.read ? 'bg-[hsl(225,14%,15%)]' : 'bg-[hsl(225,14%,14%)]'
                     }`}>
-                      {notificationIcons[notification.type] || <Bell className="h-5 w-5 text-gray-500" />}
+                      {notificationIcons[notification.type] || <Bell className="h-5 w-5 text-[hsl(220,10%,58%)]" />}
                     </div>
                     <div className="flex-grow min-w-0">
                       <div className="flex items-center gap-2">
-                        <h4 className={`text-gray-900 dark:text-white truncate ${
+                        <h4 className={`text-[hsl(220,14%,92%)] truncate ${
                           !notification.read ? 'font-bold' : 'font-medium'
                         }`}>
                           {notification.title}
@@ -226,10 +232,10 @@ export default function InboxPage() {
                           <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
                         )}
                       </div>
-                      <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-2">
+                      <p className="text-sm text-[hsl(220,10%,68%)] line-clamp-2">
                         {notification.message}
                       </p>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 mt-1 block">
+                      <span className="text-xs text-[hsl(220,10%,58%)] mt-1 block">
                         {formatTime(notification.createdAt)}
                       </span>
                     </div>

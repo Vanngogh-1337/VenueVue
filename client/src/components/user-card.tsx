@@ -147,7 +147,7 @@ export default function UserCard({
   };
 
   return (
-    <div className={`user-card flex items-start space-x-4 ${user.boosted ? 'bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/30 border-amber-200 dark:border-amber-700' : ''}`}>
+    <div className={`user-card hover-glow flex items-start space-x-4 ${user.boosted ? 'bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/30 border-amber-200 dark:border-amber-700' : ''}`}>
       {/* User avatar - clickable to view profile */}
       <button 
         onClick={handleAvatarClick}
@@ -176,12 +176,12 @@ export default function UserCard({
         <div className="flex items-center flex-wrap gap-2">
           <h4 className="font-bold text-gray-900 dark:text-white">{user.displayName}</h4>
           
-          {/* Mode badge with tooltip */}
+          {/* Mode badge - PS5 pixel chip styling */}
           {user.mode && modeConfig[user.mode as keyof typeof modeConfig] && (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <div className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium ${modeConfig[user.mode as keyof typeof modeConfig].lightBg} cursor-help transition-all hover:scale-110`}>
+                  <div className={`pixel-chip active cursor-help`} data-mode={user.mode}>
                     <span>{modeConfig[user.mode as keyof typeof modeConfig].emoji}</span>
                   </div>
                 </TooltipTrigger>
@@ -200,14 +200,14 @@ export default function UserCard({
         </div>
         <p className="text-gray-500 dark:text-gray-400 text-sm mt-1 truncate">{user.status}</p>
         
-        {/* Interaction buttons */}
+        {/* Interaction buttons - PS5 design system */}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleReaction('wave')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
+            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -218,7 +218,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('like')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
+            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -229,7 +229,7 @@ export default function UserCard({
             size="sm"
             onClick={() => handleReaction('message')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`text-gray-500 dark:text-gray-400 hover:text-primary text-sm rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-primary/10 dark:hover:bg-primary/20 px-3 ${
+            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
               (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
@@ -238,7 +238,7 @@ export default function UserCard({
           
           {showDatingHeart && (
             isMatched ? (
-              <span className="inline-flex items-center px-3 py-1.5 rounded-full text-sm bg-gradient-to-r from-pink-100 to-rose-100 text-pink-700 font-medium">
+              <span className="inline-flex items-center px-3 py-1.5 rounded-full text-sm bg-[hsl(330,81%,60%,0.15)] dark:bg-[hsl(330,81%,60%,0.15)] text-[hsl(330,81%,65%)] dark:text-[hsl(330,81%,65%)] font-medium border border-[hsl(330,81%,60%,0.5)] dark:border-[hsl(330,81%,60%,0.5)]">
                 Matched! 💕
               </span>
             ) : (
@@ -247,7 +247,7 @@ export default function UserCard({
                 size="sm"
                 onClick={handleDatingLike}
                 disabled={!isCheckedIn || isLiking || user.id === currentUserId}
-                className="text-pink-500 hover:text-pink-600 hover:bg-pink-50 rounded-full"
+                className={`press-scale text-[hsl(330,81%,60%)] hover:text-[hsl(330,81%,65%)] dark:text-[hsl(330,81%,60%)] dark:hover:text-[hsl(330,81%,65%)] bg-[hsl(330,81%,60%,0.08)] dark:bg-[hsl(330,81%,60%,0.08)] hover:bg-[hsl(330,81%,60%,0.12)] dark:hover:bg-[hsl(330,81%,60%,0.12)] rounded-full border border-[hsl(330,81%,60%,0.3)] dark:border-[hsl(330,81%,60%,0.3)] transition-colors`}
               >
                 <Heart className="h-4 w-4 mr-1" /> ❤️
               </Button>
