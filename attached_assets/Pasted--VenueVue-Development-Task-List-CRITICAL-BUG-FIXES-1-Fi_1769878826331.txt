@@ -1,0 +1,110 @@
+**VenueVue Development Task List**
+
+---
+
+### 🔧 CRITICAL BUG FIXES
+
+1. Fix story view filters (venue-specific, "Tonight's Look", time-sorted).
+2. Sanitize all whitespace inputs across buffers to prevent crashes.
+3. Fix image upload failures in story posting (enable device camera & file browser).
+4. Fix broken QR code check-in (must route to login or app download).
+
+---
+
+### 🎨 UI/UX REDESIGN
+
+**Profile Page Overhaul:**
+
+* Rebuild to combine Instagram/TikTok-style layout
+* Add grid photo gallery, story bubbles, centered profile banner
+* Add "Customize Profile" button
+
+**User Profile Enhancements:**
+
+* Add toggle bubbles: Dating, Academic, Business, Social
+* Expand "About Me" with:
+
+  * Cities Visited
+  * Languages
+  * Music Tastes
+  * Dislikes
+  * Fun Fact
+
+**Photos & Galleries:**
+
+* Allow image uploads via file browser or camera (not links)
+* Show profile photos visibly on dashboard
+* Enable user-uploaded story highlights and "Tonight's Look"
+
+**Navigation Updates:**
+
+* Replace nav text with icons (Explore, Stories, Messages, Profile, Map)
+
+---
+
+### 🏢 VENUE ACCOUNTS & CONTROLS
+
+* Fix Venue registration flow (separate from normal user)
+* Add venue-specific dashboard & control panel based on category:
+
+  * Bars: Menu, RSVP, Guest List
+  * Restaurants: Reservation, Menus, Events
+  * Schools: Attendance, Event Wall
+* Include visual venue info panel on each venue page
+* Auto-display checked-in users (bubble grid with basic info)
+
+---
+
+### 🏘️ MAP & LOCATION
+
+* Fix map to auto-load user's region
+* Add city dropdown selector on profile
+* Show nearby venues with activity heat map
+
+---
+
+### 📲 CROSS-PLATFORM COMPATIBILITY
+
+* Confirm mobile and web compatibility
+* Responsive layout tests
+* Role-specific interfaces:
+
+  * Standard User
+  * Venue Manager
+  * App Administrator
+
+---
+
+### 📅 STORIES & "TONIGHT'S LOOK"
+
+* Create ephemeral story feature for users
+* Auto-tag venue when posting "Tonight's Look"
+* Allow optional share to venue story
+* Organize venue stories > sub-tab: Tonight's Look, Event Recap, Ads
+
+---
+
+### 💳 PAYMENT & ACCOUNT INFRASTRUCTURE
+
+* Build secure payment handling system (Stripe or similar)
+* Add user/venue billing profiles
+* Include membership tier toggle options for users (e.g. featured check-in visibility)
+
+---
+
+### 💌 MESSAGING SYSTEM
+
+* Create Inbox for:
+
+  * User-to-User chat
+  * Venue-to-User notifications
+  * Group messages for venue events
+
+---
+
+### 📆 OTHER FEATURE REQUESTS
+
+* Add "Recently Met" list to user profile
+* Add persistent user/venue storage with backend DB
+* Improve story posting UI + backend structure
+* Brand login splash: "VenueVue" + opake logo overlay

@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
 import { LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera, LayoutDashboard, MapPin } from "lucide-react";
-import logoImage from "@assets/image_1769876349514.png";
+import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
