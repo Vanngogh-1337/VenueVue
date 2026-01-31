@@ -52,6 +52,20 @@ interface UserLocation {
   lng: number;
 }
 
+function FlyToUserLocation({ userLocation }: { userLocation: UserLocation | null }) {
+  const map = useMap();
+  const [hasCentered, setHasCentered] = useState(false);
+
+  useEffect(() => {
+    if (userLocation && !hasCentered) {
+      map.flyTo([userLocation.lat, userLocation.lng], 14, { duration: 1.5 });
+      setHasCentered(true);
+    }
+  }, [userLocation, map, hasCentered]);
+
+  return null;
+}
+
 function LocationControl({ userLocation }: { userLocation: UserLocation | null }) {
   const map = useMap();
 
@@ -190,6 +204,7 @@ export default function MapPage() {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <FlyToUserLocation userLocation={userLocation} />
 
           {venuesWithCoords.map((venue) => (
             <Marker
