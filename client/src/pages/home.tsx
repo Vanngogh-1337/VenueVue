@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { MapPin, Users, Zap, LogIn, UserPlus, Building, ArrowLeft } from "lucide-react";
+import { MapPin, Users, Zap, LogIn, UserPlus, Building, ArrowLeft, Navigation, Loader2 } from "lucide-react";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -37,8 +37,69 @@ export default function Home() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const { isAuthenticated, login } = useAuth();
   const { toast } = useToast();
+
+  const detectLocation = async () => {
+    if (!("geolocation" in navigator)) {
+      toast({
+        title: "Geolocation not supported",
+        description: "Please enter your city manually",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsDetectingLocation(true);
+    
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10`
+          );
+          const data = await response.json();
+          
+          const city = data.address?.city || data.address?.town || data.address?.village || data.address?.county || '';
+          const road = data.address?.road || '';
+          const houseNumber = data.address?.house_number || '';
+          const suburb = data.address?.suburb || data.address?.neighbourhood || '';
+          
+          setVenueRegisterForm(prev => ({
+            ...prev,
+            venueCity: city,
+            venueAddress: prev.venueAddress || [houseNumber, road, suburb].filter(Boolean).join(' ').trim(),
+          }));
+          
+          toast({
+            title: "Location detected",
+            description: city ? `City: ${city}` : "Approximate address filled",
+          });
+        } catch (error) {
+          console.error('Geocoding error:', error);
+          toast({
+            title: "Could not determine city",
+            description: "Please enter your city manually",
+            variant: "destructive",
+          });
+        } finally {
+          setIsDetectingLocation(false);
+        }
+      },
+      (error) => {
+        console.error('Geolocation error:', error);
+        setIsDetectingLocation(false);
+        toast({
+          title: "Location access denied",
+          description: "Please enter your city manually",
+          variant: "destructive",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
   
   // If already authenticated, redirect to venues page
   useEffect(() => {
@@ -506,7 +567,24 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-city">City</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="venue-city">City</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={detectLocation}
+                        disabled={isDetectingLocation}
+                        className="h-7 text-xs gap-1"
+                      >
+                        {isDetectingLocation ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Navigation className="h-3 w-3" />
+                        )}
+                        Detect Location
+                      </Button>
+                    </div>
                     <Input
                       id="venue-city"
                       name="venueCity"
