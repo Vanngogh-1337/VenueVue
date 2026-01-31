@@ -28,12 +28,16 @@ VenueVue is a social presence and real-time connection platform that enables use
 
 ## New Features (Latest Update)
 - **Tonight's Look Stories**: 24-hour expiring photo stories with image upload, captions, and Instagram-style story carousel
-- **Interactive Map**: Leaflet-based venue map with pins, popups, and user location
+- **Story Camera Support**: Separate "Take Photo" and "Choose Photo" buttons with mobile camera capture
+- **Interactive Map**: Leaflet-based venue map with pins, popups, and auto-centering on user location
 - **Inbox**: Unified messages and notifications with unread badges and tabbed interface
 - **Recently Met**: Track users you've encountered at venues in the past 24 hours
 - **Stories Browse**: Dedicated page to browse all active stories with venue/user filters
 - **Venue Dashboard**: Role-based analytics dashboard for venue owners (Bar, Restaurant, Cafe, Gym, Gallery types)
 - **Stripe Integration**: Payment processing for boosts, story packs, and venue subscriptions
+- **Instagram-style Profile**: Redesigned profile with photo grid, stats row, and lightbox gallery
+- **Profile Mode Bubbles**: Toggle Dating 💕, Academic 📚, Business 💼, Social 🎉 modes on your profile
+- **Extended About Me**: Cities traveled, languages spoken, favorite music, dislikes, and fun fact sections
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
