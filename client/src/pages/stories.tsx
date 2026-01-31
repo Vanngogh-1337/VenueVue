@@ -64,19 +64,21 @@ export default function Stories() {
     return Array.from(userSet.values());
   }, [activeStories]);
 
-  // Apply filters
+  // Apply filters and sort by time (newest first)
   const filteredStories = useMemo(() => {
-    return activeStories.filter(story => {
-      const matchesSearch = 
-        (story.user?.username && story.user.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (story.caption && story.caption.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (story.venue?.name && story.venue.name.toLowerCase().includes(searchQuery.toLowerCase()));
-      
-      const matchesVenue = !venueFilter || story.venueId === parseInt(venueFilter);
-      const matchesUser = !userFilter || story.userId === parseInt(userFilter);
-      
-      return matchesSearch && matchesVenue && matchesUser;
-    });
+    return activeStories
+      .filter(story => {
+        const matchesSearch = 
+          (story.user?.username && story.user.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          (story.caption && story.caption.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          (story.venue?.name && story.venue.name.toLowerCase().includes(searchQuery.toLowerCase()));
+        
+        const matchesVenue = !venueFilter || story.venueId === parseInt(venueFilter);
+        const matchesUser = !userFilter || story.userId === parseInt(userFilter);
+        
+        return matchesSearch && matchesVenue && matchesUser;
+      })
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
   }, [activeStories, searchQuery, venueFilter, userFilter]);
 
   const hasActiveFilters = venueFilter || userFilter || searchQuery;

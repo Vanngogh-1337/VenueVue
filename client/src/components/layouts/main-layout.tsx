@@ -66,23 +66,22 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const showNavigation = isAuthenticated && location !== '/';
 
   const desktopNavItems = [
-    { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
+    { id: 'venues', href: '/venues', icon: MapPin, label: 'Explore' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
     { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
     { id: 'people', href: currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues', icon: Users, label: 'People', matchPrefix: '/venue/' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
+    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
     ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Dashboard' }] : []),
     ...(user?.isAdmin ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
 
   const mobileNavItems = [
-    { id: 'venues', href: '/venues', icon: MapPin, label: 'Venues' },
+    { id: 'venues', href: '/venues', icon: MapPin, label: 'Explore' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
     { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Inbox', badge: totalInboxBadge },
+    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
   ];
 
@@ -220,7 +219,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                       </span>
                     )}
                   </div>
-                  <span className="text-xs mt-1 font-medium">{item.label}</span>
+                  <span className="text-[10px] mt-0.5 font-medium opacity-80">{item.label}</span>
                 </Link>
               );
             })}
