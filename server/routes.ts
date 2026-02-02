@@ -970,6 +970,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to update profile' });
     }
   });
+
+  app.post('/api/user/photos', requireAuth, upload.array('photos', 10), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ message: 'No photos uploaded' });
+      }
+      
+      const photoUrls = files.map(file => `/uploads/${file.filename}`);
+      
+      const currentUser = await storage.getUser(req.user.id);
+      if (!currentUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const existingPhotos = currentUser.photoGallery || [];
+      const updatedPhotos = [...existingPhotos, ...photoUrls];
+      
+      const updatedUser = await storage.updateUserProfile(req.user.id, {
+        photoGallery: updatedPhotos
+      });
+      
+      if (!updatedUser) {
+        return res.status(500).json({ message: 'Failed to update gallery' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser, newPhotos: photoUrls });
+    } catch (error) {
+      console.error('Error uploading photos:', error);
+      res.status(500).json({ message: 'Failed to upload photos' });
+    }
+  });
   
   app.post('/api/boost', requireAuth, async (req: AuthRequest, res) => {
     try {
