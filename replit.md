@@ -48,6 +48,18 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **Geolocation for Venue Registration**: Detect Location button auto-fills city and address using GPS
 - **Expanded Admin Tools**: View/edit all user profiles, manage reservations, moderate venue chat messages
 - **Whitespace Sanitization**: Input fields are sanitized to prevent whitespace-only entries
+- **Relationship Status**: Users can set and display relationship status on their profile
+- **Message CTA**: Quick message buttons on mini-profile modals and full profile views
+- **PS5/Pixel Design System**: Mode bubbles with neon glow effects, profile avatar rings with story pulse animation
+
+## Recent Changes (February 2, 2026)
+- Redesigned Profile page with 2-column desktop layout (identity card + content)
+- Added CSS scoping for Home/Explore pages to prevent style regressions
+- Enhanced mode bubble chips with PS5/Pixel style neon glow effects
+- Improved Tonight's Look module with PS5 Activity Card styling
+- Added relationshipStatus field to users schema
+- Fixed blockedUsers array check error in user-profile.tsx
+- Added Message and View Profile CTAs to user-profile-modal
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
