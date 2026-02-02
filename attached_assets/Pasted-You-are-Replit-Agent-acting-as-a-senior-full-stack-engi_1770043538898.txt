@@ -1,0 +1,49 @@
+You are Replit Agent acting as a senior full-stack engineer + UI engineer + SRE. You MUST NOT claim “done” until ALL acceptance criteria and validator checks pass.
+
+PROJECT: VenueVue
+GOAL: Lock the current Home/Explore page aesthetic (do not regress it), and rebuild/fix the Profile + Stories viewer + Messaging + Following + Venue registration list + Admin controls + system validators.
+
+NON-NEGOTIABLE DESIGN LANGUAGE (MUST MATCH):
+VenueVue UI v1 = PS5 “Activity Cards” + Pixel “Material You” + Instagram/TikTok social discovery
+
+UI RULES (ENFORCE IN CSS/TOKENS):
+1) Floating Depth: Cards never touch viewport edges; use consistent gutters.
+2) Focus State: Hover/selected cards scale slightly (e.g., 1.02–1.05) and get brighter border/glow.
+3) Immersive Background: Card images fill card; overlay text sits on bottom gradient.
+4) Dark mode first: no white panels; light mode must invert correctly and fully (global theme, not partial).
+5) Neon trims: buttons/toggles use “glassy” translucent backgrounds with neon outline trims.
+6) “Peek & Pop” story preview: long-press preview overlay (no full navigation) + tap to open full viewer.
+
+CRITICAL ENGINEERING RULES:
+- HOME/EXPLORE MUST BE FROZEN: Do NOT change layout/styling of Home/Explore except shared tokens that do not alter its look. Create snapshot tests for it.
+- Fix Profile page without breaking Explore.
+- Implement HARD validator checks with objective tests (DOM + API + DB + UI computed style checks).
+- If validator fails: auto-fix + re-run until pass.
+- Whitespace crash bug must be fixed globally (sanitize input, trim, prevent buffer crashes).
+
+ARCHITECTURE REQUIREMENT (keep simple but correct):
+- Frontend: React + routing, component-driven pages
+- Backend: Node/Express with a persistent DB (SQLite acceptable) and file storage (local /uploads acceptable for MVP)
+- Auth: sessions or JWT, but must preserve persistence across refresh and deploy
+- Storage: user/venue accounts persistent, stories persistent, photos stored on server (NOT URL-only)
+
+DATA MODELS (MUST IMPLEMENT):
+User:
+- id, username, displayName, email, passwordHash
+- profilePhotoPath (server upload)
+- city, age, bio, occupation, languages[], musicTaste[], dislikes[], countriesVisited[]
+- relationshipStatus (single, taken, married, open, preferNotToSay)
+- modes: { dating, business, academic, social, networking } with activeMode
+- interests[] (tag bubbles)
+- lookingFor[] (“Here for” bubbles)
+- privacy: { allowDMFromNonFriends, showAge, showCity }
+- blocks[], follows[], friends[] (optional if time; follow required)
+
+VenueAccount:
+- id, venueName, category (bar, restaurant, gym, school, conference, etc.)
+- address, city, geoLat, geoLng
+- coverPhotoPath, interiorPhotoPath
+- description, amenities[], hours
+- reservationEnabled, reservationConfig (capacity, slots)
+- orderingEnabled, staffCallEnabled, menuEnabled
+- ownerUserId or venueAuth cr

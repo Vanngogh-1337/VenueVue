@@ -1640,8 +1640,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const parseResult = insertEventSchema.safeParse({
         venueId,
-        title: req.body.title,
-        description: req.body.description,
+        title: sanitizeInput(req.body.title),
+        description: sanitizeInput(req.body.description),
         imageUrl: req.body.imageUrl,
         eventDate: new Date(req.body.eventDate)
       });
