@@ -2,6 +2,123 @@ import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// =====================================================================
+// ADMIN RBAC SYSTEM
+// =====================================================================
+// Role hierarchy: SUPER_ADMIN > ORG_ADMIN > MODERATOR > SUPPORT > USER
+export const AdminRole = {
+  SUPER_ADMIN: 'super_admin',    // Full system access
+  ORG_ADMIN: 'org_admin',        // Manages venues they own
+  MODERATOR: 'moderator',        // Reports/content enforcement
+  SUPPORT: 'support',            // Profile repairs, read-only metrics
+  USER: 'user',                  // Regular user (no admin access)
+} as const;
+
+export type AdminRoleType = typeof AdminRole[keyof typeof AdminRole];
+
+// Permission actions
+export const AdminAction = {
+  // System
+  VIEW_ADMIN_DASHBOARD: 'view_admin_dashboard',
+  VIEW_SYSTEM_HEALTH: 'view_system_health',
+  MANAGE_FEATURE_FLAGS: 'manage_feature_flags',
+  VIEW_AUDIT_LOGS: 'view_audit_logs',
+  
+  // Users
+  VIEW_USERS: 'view_users',
+  EDIT_USER_PROFILE: 'edit_user_profile',
+  EDIT_USER_MEDIA: 'edit_user_media',
+  BAN_USER: 'ban_user',
+  WARN_USER: 'warn_user',
+  TOGGLE_ADMIN: 'toggle_admin',
+  
+  // Venues
+  VIEW_VENUES: 'view_venues',
+  EDIT_VENUE: 'edit_venue',
+  CREATE_VENUE: 'create_venue',
+  DELETE_VENUE: 'delete_venue',
+  MANAGE_VENUE_STAFF: 'manage_venue_staff',
+  
+  // Content
+  VIEW_CONTENT: 'view_content',
+  DELETE_CONTENT: 'delete_content',
+  MODERATE_STORIES: 'moderate_stories',
+  
+  // Reports
+  VIEW_REPORTS: 'view_reports',
+  RESOLVE_REPORTS: 'resolve_reports',
+  ASSIGN_REPORTS: 'assign_reports',
+  
+  // Messaging
+  VIEW_MESSAGES: 'view_messages',
+  DELETE_MESSAGES: 'delete_messages',
+  SEND_SYSTEM_MESSAGE: 'send_system_message',
+} as const;
+
+export type AdminActionType = typeof AdminAction[keyof typeof AdminAction];
+
+// RBAC Matrix: Role -> Actions allowed
+export const RBAC_MATRIX: Record<AdminRoleType, AdminActionType[]> = {
+  [AdminRole.SUPER_ADMIN]: Object.values(AdminAction), // All permissions
+  
+  [AdminRole.ORG_ADMIN]: [
+    AdminAction.VIEW_ADMIN_DASHBOARD,
+    AdminAction.VIEW_USERS,
+    AdminAction.VIEW_VENUES,
+    AdminAction.EDIT_VENUE,
+    AdminAction.MANAGE_VENUE_STAFF,
+    AdminAction.VIEW_CONTENT,
+    AdminAction.MODERATE_STORIES,
+    AdminAction.VIEW_REPORTS,
+    AdminAction.RESOLVE_REPORTS,
+    AdminAction.VIEW_AUDIT_LOGS,
+  ],
+  
+  [AdminRole.MODERATOR]: [
+    AdminAction.VIEW_ADMIN_DASHBOARD,
+    AdminAction.VIEW_USERS,
+    AdminAction.VIEW_VENUES,
+    AdminAction.VIEW_CONTENT,
+    AdminAction.DELETE_CONTENT,
+    AdminAction.MODERATE_STORIES,
+    AdminAction.VIEW_REPORTS,
+    AdminAction.RESOLVE_REPORTS,
+    AdminAction.ASSIGN_REPORTS,
+    AdminAction.WARN_USER,
+    AdminAction.BAN_USER,
+    AdminAction.VIEW_MESSAGES,
+    AdminAction.DELETE_MESSAGES,
+  ],
+  
+  [AdminRole.SUPPORT]: [
+    AdminAction.VIEW_ADMIN_DASHBOARD,
+    AdminAction.VIEW_SYSTEM_HEALTH,
+    AdminAction.VIEW_USERS,
+    AdminAction.EDIT_USER_PROFILE,
+    AdminAction.EDIT_USER_MEDIA,
+    AdminAction.VIEW_VENUES,
+    AdminAction.VIEW_CONTENT,
+    AdminAction.VIEW_REPORTS,
+    AdminAction.VIEW_MESSAGES,
+    AdminAction.SEND_SYSTEM_MESSAGE,
+    AdminAction.VIEW_AUDIT_LOGS,
+  ],
+  
+  [AdminRole.USER]: [], // No admin permissions
+};
+
+// Helper to check if role has permission
+export function hasPermission(role: AdminRoleType | null | undefined, action: AdminActionType): boolean {
+  if (!role) return false;
+  return RBAC_MATRIX[role]?.includes(action) ?? false;
+}
+
+// Helper to check if role is any admin role
+export function isAdminRole(role: AdminRoleType | null | undefined): boolean {
+  if (!role) return false;
+  return role !== AdminRole.USER;
+}
+
 // Users Table
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -12,6 +129,7 @@ export const users = pgTable("users", {
   userType: text("user_type").default("user"), // 'user' or 'venue'
   datingMode: boolean("dating_mode").default(false),
   isAdmin: boolean("is_admin").default(false),
+  role: text("role").default("user"), // Admin role: 'super_admin', 'org_admin', 'moderator', 'support', 'user'
   // Profile fields
   profilePictureUrl: text("profile_picture_url"),
   bio: text("bio"),

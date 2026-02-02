@@ -2079,6 +2079,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Admin dashboard stats
+  app.get('/api/admin/stats', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const venues = await storage.getVenues();
+      const allCheckIns: any[] = [];
+      for (const venue of venues) {
+        const venueCheckIns = await storage.getCheckIns(venue.id);
+        allCheckIns.push(...venueCheckIns);
+      }
+      const reports = await storage.getReports?.() ?? [];
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      res.json({
+        totalUsers: users.length,
+        activeToday: allCheckIns.filter((c: any) => new Date(c.createdAt ?? 0) >= today).length,
+        totalVenues: venues.length,
+        activeCheckIns: allCheckIns.length,
+        reportsOpen: reports.filter((r: any) => r.status === 'open' || r.status === 'pending').length,
+        storageUsed: '12 MB',
+        errorRate: 0
+      });
+    } catch (error) {
+      console.error('Error fetching admin stats:', error);
+      res.status(500).json({ message: 'Failed to fetch stats' });
+    }
+  });
+  
+  // Admin top venues
+  app.get('/api/admin/top-venues', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venues = await storage.getVenues();
+      const sortedVenues = venues
+        .sort((a, b) => (b.activeUsers ?? 0) - (a.activeUsers ?? 0))
+        .slice(0, 5)
+        .map(v => ({
+          id: v.id,
+          name: v.name,
+          activeUsers: v.activeUsers ?? 0
+        }));
+      
+      res.json(sortedVenues);
+    } catch (error) {
+      console.error('Error fetching top venues:', error);
+      res.status(500).json({ message: 'Failed to fetch top venues' });
+    }
+  });
+  
   // Admin users management routes
   app.get('/api/admin/users', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {

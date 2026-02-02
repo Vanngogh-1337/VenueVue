@@ -1,0 +1,377 @@
+[REPLIT PROMPT — VenueVue ADMIN CONSOLE v2 (COMBINED) | ADUC + ACAS/Tenable + Social Platform Admin | MAX CUSTOMIZATION | HARD GATES | SCALE READY]
+
+ROLE
+You are the senior full-stack engineer + ops engineer + UI systems engineer.
+Goal: Build a production-grade admin console for a medium-tier app (thousands of users/venues) using the SAME design formula that succeeded for Profile (hyper-specific structure + hard acceptance gates + no false passes).
+
+ABSOLUTE NON-NEGOTIABLES
+1) PUBLIC UI LOCK:
+   - Home/Explore and Profile page are production-locked. Do not restyle or restructure them.
+   - Admin changes must be isolated under /admin and shared primitives proven non-breaking.
+2) TRUE RBAC:
+   - Admin UI must be invisible to non-admin users in navigation.
+   - Server must reject non-admin access (401/403).
+   - Never ship sensitive data to non-admin clients.
+3) SCALE READY:
+   - No “load all users/venues” ever.
+   - Server-side pagination, filtering, sorting, debounced search.
+   - Table virtualization when rendering >50 rows.
+   - Cached aggregates on dashboard (TTL 30–60s).
+4) NO FALSE “PASS”:
+   - Implement gates with strict DOM order checks, testids, real API assertions, and negative tests.
+   - Build must stop on failure.
+5) DESIGN FORMULA (MUST MATCH PROFILE SUCCESS):
+   - PS5 Activity Cards: floating depth, focus glow, overlay drawer interactions, cards never touch edges.
+   - Pixel OS: soft spacing, clean typography, minimal icons.
+   - Neon trims: thin and subtle; only for active/focus.
+   - Glass cards: blur + faint borders + soft shadows.
+6) MAX CUSTOMIZATION POWERS FOR ADMIN:
+   - Admin can fully service customers: edit user profiles, fix broken profiles, manage photos/stories, configure venues, menus, reservations, ordering toggles, staff roles, payments status, moderation, audit.
+
+=====================================================================
+PHASE 0 — DISCOVERY + BASELINES (MANDATORY)
+=====================================================================
+A) Produce “ADMIN SYSTEM MAP” comment at top of /admin layout file:
+   - Framework/router, styling, auth, DB, storage, existing models.
+B) Identify/implement roles:
+   - SUPER_ADMIN (everything)
+   - ORG_ADMIN (venues they manage only)
+   - MODERATOR (reports/content enforcement)
+   - SUPPORT (profile repairs, unblock, media fixes, read-only system metrics)
+C) Create RBAC matrix constants mapping actions → required roles.
+
+BASELINE SNAPSHOT (PUBLIC PAGES UNCHANGED)
+- Add a lightweight screenshot or DOM snapshot test for:
+  - Home/Explore route
+  - Profile route
+This test must fail if Admin work accidentally changes public UI.
+(Use Playwright screenshot comparison OR stable DOM signature checks.)
+
+STOP if Phase 0 is incomplete.
+
+=====================================================================
+PHASE 1 — ADMIN VISUAL SHELL + IA (UI ONLY, NO REAL DATA YET)
+=====================================================================
+Routes required:
+- /admin                (Overview)
+- /admin/users          (Directory)
+- /admin/venues         (Directory)
+- /admin/content        (Stories/Photos)
+- /admin/reports        (Moderation queue)
+- /admin/audit          (Audit logs)
+- /admin/system         (Health/errors/storage/flags)
+- /admin/validator      (Run validation)
+- /admin/settings       (Admin config)
+
+ADMIN LAYOUT (STRUCTURE — ADUC + ACAS + SOCIAL ADMIN)
+- Desktop:
+  - Left rail icon nav (collapsible)
+  - Split-view pages: left “Explorer Tree”, center table list, right drawer overlay
+- Mobile:
+  - Admin-only bottom icon nav
+  - Drawer becomes full-screen overlay
+
+REQUIRED DATA-TESTIDS (EXACT)
+Shell:
+- data-testid="admin-shell"
+- data-testid="admin-nav"
+- data-testid="admin-page-title"
+Overview:
+- data-testid="admin-kpi-row"
+- data-testid="admin-health-panel"
+Users:
+- data-testid="admin-users-tree"
+- data-testid="admin-users-table"
+- data-testid="admin-user-drawer"
+Venues:
+- data-testid="admin-venues-tree"
+- data-testid="admin-venues-table"
+- data-testid="admin-venue-drawer"
+Shared:
+- data-testid="admin-filterbar"
+- data-testid="admin-bulk-actions"
+- data-testid="admin-command-palette"
+
+OVERVIEW PAGE REQUIRED PANELS (KPI + ACAS FEEL)
+- KPI row cards:
+  Total Users | Active Today | Total Venues | Active Check-ins | Reports Open | Storage Used | Error Rate
+- “Risk & Health” card:
+  Upload failures, message failures, DB latency, API errors (sparkline/mini trend optional)
+- “Moderation Queue Preview” card (top 5 reports)
+- “Top Venues Now” card (ranked)
+- “Recent Admin Actions” audit preview
+
+Split-view pattern (Users/Venues):
+LEFT EXPLORER TREE (ADUC-like):
+- Saved views (clickable):
+  Users: All / New Today / Flagged / Banned / VIP / Support Cases / DM-abuse / Payment Issues
+  Venues: All / Pending Verification / Payment Issues / High Traffic / Reported / Category groupings
+CENTER LIST TABLE:
+- Search input (debounced)
+- Filter chips
+- Sort dropdown
+- Column picker
+- Bulk select
+RIGHT DRAWER (PS5 Activity Card overlay):
+- Opens on row click; does not navigate away.
+
+PHASE 1 ACCEPTANCE GATE (UI)
+Playwright tests:
+- /admin renders shell + KPI row
+- /admin/users renders split layout (tree + table) and drawer opens
+- /admin/venues renders split layout and drawer opens
+- Public pages snapshot unchanged test passes
+STOP if Phase 1 fails.
+
+=====================================================================
+PHASE 2 — DATA LAYER: SCALE-READY SERVER LISTS + INDEX-FRIENDLY FILTERS
+=====================================================================
+Implement admin APIs (or services) with:
+- pagination (cursor preferred)
+- server-side search/filter/sort
+- strict limits
+- safe sanitization (trim input, enforce max length)
+
+Users API:
+GET /api/admin/users?query=&status=&role=&flag=&createdFrom=&createdTo=&cursor=&limit=&sort=
+Return: { items, nextCursor, totalApprox, facets }
+
+Venues API:
+GET /api/admin/venues?query=&category=&verified=&city=&payment=&flag=&cursor=&limit=&sort=
+Return: { items, nextCursor, totalApprox, facets }
+
+Reports:
+GET /api/admin/reports?state=&severity=&type=&assignee=&cursor=&limit=&sort=
+
+Audit:
+GET /api/admin/audit?actor=&action=&targetType=&dateFrom=&dateTo=&cursor=&limit=&sort=
+
+System:
+GET /api/admin/system/health
+GET /api/admin/system/errors?severity=&range=&cursor=&limit
+GET /api/admin/system/storage
+GET /api/admin/system/flags
+
+PERFORMANCE RULES
+- default limit 25–50
+- search is debounced 250–400ms
+- no client-side filtering on huge sets
+- caching for dashboard aggregates TTL 60s
+
+SEED DATA (DEV ONLY)
+- Seed generator creating:
+  10k users, 2k venues, 5k reports, 50k audit entries (optional)
+Used for performance validation.
+
+PHASE 2 ACCEPTANCE GATE
+- API pagination works; nextCursor advances
+- Filtering changes results server-side (verify via network assertions)
+- Search debounced (no spam)
+- UI remains responsive (no freeze on 10k seed)
+STOP if Phase 2 fails.
+
+=====================================================================
+PHASE 3 — MAX ADMIN CUSTOMIZATION: USER PROFILE SERVICE CENTER (SOCIAL ADMIN LEVEL)
+=====================================================================
+User Drawer tabs (must exist + be functional):
+Tabs: Overview | Profile | Content | Messaging | Privacy/Safety | Moderation | Notes | History
+
+PROFILE TAB — FULL EDITOR (SUPPORT+)
+Admin can edit:
+- displayName, username (if allowed)
+- age (if your app stores), city (dropdown or geo)
+- relationship status enum:
+  Single / In relationship / Married / Open / It’s complicated / Prefer not to say
+- modes:
+  Dating / Business / Academic / Social (toggle bubbles)
+- “Here for” chips (beacon intent)
+- interests chips
+- languages, occupation, music taste
+- visited places, likes, dislikes, bio text
+- profile visibility settings:
+  public/private, allow DMs, allow message requests
+- “profile completeness” indicator
+
+CONTENT TAB — MEDIA MANAGER (SUPPORT+)
+- Profile picture replace (upload)
+- Gallery manager:
+  upload, reorder, delete, mark featured
+- Tonight’s Look manager:
+  view active story, expire early, remove, restore (if retained)
+- All uploads must be real file uploads stored server-side.
+
+MESSAGING TAB — CUSTOMER SERVICE TOOLS (SUPPORT+)
+- View message request status
+- Approve/deny message requests (if policy allows admin help)
+- Reset DM restrictions (if misconfigured)
+- Force refresh conversation indices (if you have indexing)
+- Send a “system message” (templated, logged)
+
+PRIVACY/SAFETY TAB (SUPPORT+ / MODERATOR+)
+- Blocklist viewer + unblock controls
+- Report history
+- “shadow-limit” toggles (MODERATOR+)
+- Rate limit flags (DM spam)
+
+MODERATION TAB (MODERATOR+)
+- Warn user
+- Timeout/suspend (duration)
+- Ban/unban
+- Delete content
+- Require re-verification
+Every action must create an audit record.
+
+NOTES TAB (SUPPORT+)
+- Internal notes (timestamped, author)
+- Case status: Open / Waiting / Resolved
+
+HISTORY TAB
+- Timeline of changes (diff view)
+- Who changed what, when, from where
+
+PHASE 3 ACCEPTANCE GATE (USERS)
+E2E tests:
+- SUPPORT can edit user profile fields and save; changes persist
+- MODERATOR can ban/unban; SUPPORT cannot
+- Media upload via admin works (fixture image) and appears in user gallery
+- Audit log entry created for each admin action
+STOP if Phase 3 fails.
+
+=====================================================================
+PHASE 4 — MAX ADMIN CUSTOMIZATION: VENUE CONTROL CENTER (VENUE OPS LEVEL)
+=====================================================================
+Venue Drawer tabs:
+Overview | Profile | Media | Menu/Controls | Reservations | Ordering | Staff/Operators | Payments | Reports | History
+
+VENUE PROFILE TAB (ORG_ADMIN+)
+Admin can edit:
+- name, category (bar/gym/school/restaurant/etc)
+- address + city + lat/lng (map pin / geosearch)
+- hours, contact info
+- capacity + “fullness rules”
+- verification status (admin)
+- venue description + amenities
+
+MEDIA TAB
+- cover image upload
+- interior images upload (required by your spec)
+- story feed moderation
+- gallery reorder
+
+MENU/CONTROLS TAB (VENUE-TYPE CONTROL PANEL)
+- Bubble controls visible to customers:
+  Menu | Call Staff | Order In App | Reservations | Stories
+- Venue-specific sections displayed based on category:
+  Bar: drink menu, table service, call staff
+  Restaurant: menu + reservations + ordering
+  School: attendance + announcements + schedules
+  Gym: class schedule + check-in + membership
+  Conference: agenda + attendee list + rooms
+These are configuration toggles and sections (structure must exist even if integrations are placeholders).
+
+RESERVATIONS TAB
+- Calendar view (month/week/day)
+- Reservation rules:
+  time slots, party size limits, confirmation type
+- Reservation events auto-populated by reservation requests
+
+ORDERING TAB (INTEGRATION-READY PLACEHOLDER)
+- Show “Provider integration” slots:
+  Square/Toast/etc (do not name if not implemented; allow generic provider)
+- “Order mode” toggle: external link vs native checkout (future)
+
+STAFF/OPERATORS TAB
+- Venue operator accounts with roles:
+  VenueOwner / Manager / Staff / Host
+- Permissions scoped to their venue
+
+PAYMENTS TAB
+- Subscription status (active/past due)
+- Billing contact
+- invoices list (structure)
+- webhooks status (if applicable)
+
+PHASE 4 ACCEPTANCE GATE (VENUES)
+E2E tests:
+- create/edit venue fields persist
+- interior image upload works and appears
+- reservations calendar renders entries after a reservation is created
+- staff roles enforce permissions
+STOP if Phase 4 fails.
+
+=====================================================================
+PHASE 5 — MODERATION QUEUE + REPORTS (SOCIAL PLATFORM STYLE)
+=====================================================================
+/admin/reports must support:
+- triage states: Open / Assigned / In progress / Resolved
+- severity: Low/Med/High/Critical
+- filters + saved views
+- remediation checklist per report
+- actions: warn, remove content, ban, mark resolved
+All actions audited.
+
+PHASE 5 ACCEPTANCE GATE
+- report state transitions persist
+- actions gated by role
+- audit record created
+STOP if Phase 5 fails.
+
+=====================================================================
+PHASE 6 — SYSTEM / OPS (ACAS/TENABLE FEEL) + FEATURE FLAGS
+=====================================================================
+/admin/system must show:
+- API/DB health
+- error viewer (paginated) with redacted stack traces
+- storage usage
+- message failure rate
+- upload failure rate
+Feature flags:
+- enableStories, enableTonightLook, enableReservations, enableOrdering, enableDMRequests, enableMapClustering
+Feature flag writes restricted to SUPER_ADMIN.
+
+PHASE 6 ACCEPTANCE GATE
+- flags require super admin
+- error logs paginate
+STOP if Phase 6 fails.
+
+=====================================================================
+PHASE 7 — VALIDATOR (NO MORE “PASS WHEN BROKEN”)
+=====================================================================
+/admin/validator includes “Run Full Validation”
+It must execute REAL checks and show PASS/FAIL with proof links:
+Checks (minimum):
+- RBAC blocking: non-admin cannot access /admin
+- Users list pagination works
+- User drawer edits persist
+- Admin media upload works (fixture) and appears
+- Venues list pagination works
+- Venue interior upload works
+- Reservation calendar reflects reservation creation
+- Report workflow transitions
+- Audit records created
+Validator must FAIL when an endpoint is intentionally disabled.
+
+PHASE 7 ACCEPTANCE GATE
+- validator behaves correctly in both fail/pass cases
+STOP if Phase 7 fails.
+
+=====================================================================
+DESIGN TOKENS (REUSE PROFILE TOKENS; EXTEND FOR ADMIN)
+=====================================================================
+Use same token foundation as Profile. Add severity badges and risk coloring via tokens only.
+All admin cards use the same base Card component with:
+- blur, faint border, radius 24px, soft shadow
+- neon focus trim only when active/selected
+No harsh white backgrounds.
+
+=====================================================================
+DEFINITION OF DONE
+- Admin console is feature-rich and scalable:
+  users/venues CRUD, content, moderation, audit, system health, flags, validator
+- Admin can fully customize user and venue profiles including media fixes
+- Strict RBAC enforced on both client and server
+- Hard-gated tests pass; public pages unchanged
+- Drawer overlay interactions feel like PS5 Activity Cards + Pixel OS polish
+
+BEGIN NOW.
+Proceed phase-by-phase and do not claim completion until all gates pass.

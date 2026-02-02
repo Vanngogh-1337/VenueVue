@@ -22,6 +22,16 @@ import VenueDashboard from "@/pages/venue-dashboard";
 import Settings from "@/pages/settings";
 import Following from "@/pages/following";
 import ProtectedRoute from "@/components/protected-route";
+import AdminLayout from "@/components/admin/admin-layout";
+import AdminOverview from "@/pages/admin/overview";
+import AdminUsers from "@/pages/admin/users";
+import AdminVenues from "@/pages/admin/venues";
+import AdminContent from "@/pages/admin/content";
+import AdminReports from "@/pages/admin/reports";
+import AdminAudit from "@/pages/admin/audit";
+import AdminSystem from "@/pages/admin/system";
+import AdminValidator from "@/pages/admin/validator";
+import AdminSettings from "@/pages/admin/settings";
 
 function Router() {
   return (
@@ -87,7 +97,62 @@ function Router() {
         )}
       </Route>
       
+      {/* Legacy Admin Route - redirects to new admin */}
       <Route path="/admin">
+        <AdminLayout>
+          <AdminOverview />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/users">
+        <AdminLayout>
+          <AdminUsers />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/venues">
+        <AdminLayout>
+          <AdminVenues />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/content">
+        <AdminLayout>
+          <AdminContent />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/reports">
+        <AdminLayout>
+          <AdminReports />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/audit">
+        <AdminLayout>
+          <AdminAudit />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/system">
+        <AdminLayout>
+          <AdminSystem />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/validator">
+        <AdminLayout>
+          <AdminValidator />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/settings">
+        <AdminLayout>
+          <AdminSettings />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/legacy">
         <ProtectedRoute>
           <Admin />
         </ProtectedRoute>
