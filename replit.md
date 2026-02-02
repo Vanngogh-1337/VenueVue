@@ -53,6 +53,14 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **PS5/Pixel Design System**: Mode bubbles with neon glow effects, profile avatar rings with story pulse animation
 
 ## Recent Changes (February 2, 2026)
+- **Profile Rebuild (9-Phase Project)**:
+  - Profile page with PS5 Activity Cards layout (identity, tonight's look, about, modes, interests, gallery, currently at)
+  - Added data-testid attributes for gate testing (profile-identity-card, profile-about-card, etc.)
+  - New social graph: follows and message_requests database tables
+  - Follow system APIs: POST/DELETE /api/follow/:userId, GET /api/followers, /following, /follow/status
+  - Added displayName and handle fields to users schema
+  - DM reactions column for message reactions
+  - Story viewer overlay with data-testid for testing
 - Redesigned Profile page with 2-column desktop layout (identity card + content)
 - Added CSS scoping for Home/Explore pages to prevent style regressions
 - Enhanced mode bubble chips with PS5/Pixel style neon glow effects
