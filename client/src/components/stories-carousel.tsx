@@ -171,7 +171,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
       </div>
 
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden">
+        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden" data-testid="story-viewer-overlay">
           {selectedStory && (
             <div className="relative h-[80vh] flex flex-col">
               <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/60 to-transparent">

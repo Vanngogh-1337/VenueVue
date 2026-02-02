@@ -7,6 +7,8 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  displayName: text("display_name"), // User's display name (can differ from username)
+  handle: text("handle"), // Handle for /u/:handle routing (optional)
   userType: text("user_type").default("user"), // 'user' or 'venue'
   datingMode: boolean("dating_mode").default(false),
   isAdmin: boolean("is_admin").default(false),
@@ -59,6 +61,7 @@ export const insertVenueUserSchema = createInsertSchema(users).pick({
 });
 
 export const updateUserProfileSchema = createInsertSchema(users).pick({
+  displayName: true,
   profilePictureUrl: true,
   bio: true,
   interests: true,
@@ -198,6 +201,7 @@ export const directMessages = pgTable("direct_messages", {
   fromUserId: integer("from_user_id").notNull(),
   toUserId: integer("to_user_id").notNull(),
   content: text("content").notNull(),
+  reactions: text("reactions"), // JSON string: { "❤️": [userId1, userId2], "🔥": [userId3] }
   createdAt: timestamp("created_at").defaultNow(),
   read: boolean("read").default(false),
 });
@@ -390,3 +394,37 @@ export type RecentlyMet = typeof recentlyMet.$inferSelect;
 // Mode types for check-in intent
 export const checkInModes = ['party', 'chill', 'network', 'study', 'explore'] as const;
 export type CheckInMode = typeof checkInModes[number];
+
+// Follows Table (for social graph)
+export const follows = pgTable("follows", {
+  id: serial("id").primaryKey(),
+  followerId: integer("follower_id").notNull(),
+  followingId: integer("following_id").notNull(),
+  status: text("status").notNull().default("following"), // 'following', 'requested', 'blocked'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertFollowSchema = createInsertSchema(follows).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFollow = z.infer<typeof insertFollowSchema>;
+export type Follow = typeof follows.$inferSelect;
+
+// Message Requests Table (for non-mutual DMs)
+export const messageRequests = pgTable("message_requests", {
+  id: serial("id").primaryKey(),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  status: text("status").notNull().default("pending"), // 'pending', 'accepted', 'declined'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMessageRequestSchema = createInsertSchema(messageRequests).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMessageRequest = z.infer<typeof insertMessageRequestSchema>;
+export type MessageRequest = typeof messageRequests.$inferSelect;
