@@ -274,6 +274,12 @@ export default function Profile() {
             </div>
           )}
           
+          {userProfile?.bio && (
+            <p className="text-gray-300 text-sm leading-relaxed mt-3">
+              {userProfile.bio}
+            </p>
+          )}
+          
           <div className="flex gap-2 mt-4">
             <button 
               onClick={() => setShowEditModal(true)} 
@@ -548,12 +554,6 @@ export default function Profile() {
               <span className={`${field.color} text-sm`}>{field.value}</span>
             </div>
           ))}
-          
-          {userProfile?.bio && (
-            <p className="text-gray-300 text-sm leading-relaxed pt-2 border-t border-white/10 mt-4">
-              {userProfile.bio}
-            </p>
-          )}
           
           {userProfile?.relationshipStatus && (
             <div className="pt-3 border-t border-white/10">
