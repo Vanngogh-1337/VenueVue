@@ -68,6 +68,8 @@ VenueVue is a social presence and real-time connection platform that enables use
 - Added relationshipStatus field to users schema
 - Fixed blockedUsers array check error in user-profile.tsx
 - Added Message and View Profile CTAs to user-profile-modal
+- **DM Permission Expansion**: Messaging now allowed if ANY condition met (dating match OR same venue OR mutual follow OR recently met within 24 hours OR existing conversation)
+- Fixed /api/conversations endpoint to return properly formatted data for inbox display
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
