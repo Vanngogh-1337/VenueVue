@@ -20,6 +20,7 @@ import RecentlyMet from "@/pages/recently-met";
 import UserProfile from "@/pages/user-profile";
 import VenueDashboard from "@/pages/venue-dashboard";
 import Settings from "@/pages/settings";
+import Following from "@/pages/following";
 import ProtectedRoute from "@/components/protected-route";
 
 function Router() {
@@ -63,6 +64,12 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute>
           <Settings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/following">
+        <ProtectedRoute>
+          <Following />
         </ProtectedRoute>
       </Route>
 

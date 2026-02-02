@@ -1,0 +1,148 @@
+YOU ARE THE LEAD UI ARCHITECT + INTERACTION DESIGNER + SYSTEMS ENGINEER FOR VenueVue. You must REFACTOR THE EXISTING CODEBASE (DO NOT REBUILD). Your only goal is to lock in correct layouts, navigation, interaction patterns, and fix critical broken flows. This task prioritizes LAYOUT CORRECTNESS + INTERACTION UX before any additional features.
+
+NON-NEGOTIABLE CONSTRAINTS
+1) Do not rebuild from scratch. Refactor in-place.
+2) Work in controlled phases; after each phase: validate and stop if failing.
+3) No new “nice to have” features unless explicitly required here.
+4) Implement UI behavior to match PS5 design language + modern social app patterns.
+5) If any acceptance test fails, STOP immediately, fix it, then re-run that test.
+
+========================================================
+PHASE 1 — GLOBAL LAYOUT SHELL (fix “weird sizing” first)
+========================================================
+1.1 Implement a single global App Shell across ALL pages:
+- Top HUD (nav bar)
+- Main content container
+- Background gradient + subtle texture (PS5/Pixel vibe)
+- Consistent spacing tokens
+
+REQUIREMENTS
+- Add a centered content container for all pages:
+  - Desktop target max-width: 1280–1440px
+  - Consistent side padding: 20–32px
+- Prevent cards/modules from stretching on wide screens.
+- Ensure content does not slide under nav (proper top offset).
+- Ensure consistent vertical rhythm across pages.
+
+ACCEPTANCE TESTS
+- At 1440px+: venue cards feel centered and premium (not stretched).
+- At 390px: cards stack correctly, nav remains usable.
+- No giant dead zones caused by layout/container issues.
+
+========================================================
+PHASE 2 — NAVIGATION IA REDESIGN (less “website,” more HUD)
+========================================================
+2.1 Restructure navigation into 3 zones:
+LEFT: logo + “VenueVue” wordmark (subtle)
+CENTER: primary tabs (icon-first)
+RIGHT: messages badge, profile avatar/name, theme toggle, logout
+
+PRIMARY TABS
+- Explore
+- Map
+- Stories
+- Following (REPLACES People)
+- Messages
+- Profile
+
+CONDITIONAL TABS
+- Admin only if server confirms isAdmin === true (no client-side guess)
+- Venue Ops only if userType === "venue" OR isVenueOwner === true
+
+VISUAL REQUIREMENTS
+- Icon-first, reduced height, premium HUD styling
+- Selected tab state: subtle neon underline/glow
+
+ACCEPTANCE TESTS
+- Non-admin users NEVER see Admin.
+- Tabs route correctly (no wrong redirects).
+- Messages badge is visible but not visually dominant.
+
+========================================================
+PHASE 3 — FIX “PEOPLE” (broken) → REPLACE WITH FOLLOWING PAGE
+========================================================
+3.1 Rename and reroute:
+- Rename People → Following
+- Fix route so it NEVER redirects to Explore.
+
+3.2 Following page layout (must be real UI, not placeholder-only):
+Two sub-tabs:
+- People
+- Venues
+
+PEOPLE MODULES (layout must exist even if data is stubbed)
+- Friends/Connections
+- Recently Met
+- Following
+- Suggested (based on city/venues; stub ok)
+
+VENUES MODULES
+- Followed venues
+- Category chips (Bars, Restaurants, Gyms, Schools, Events)
+- Hot near you (stub ok but layout must exist)
+
+ACCEPTANCE TESTS
+- Following loads reliably and stays stable.
+- Sub-tabs switch properly.
+- No reroute to Explore; no blank screen.
+
+========================================================
+PHASE 4 — PS5 “ACTIVITY CARDS” DESIGN LANGUAGE (required pattern)
+========================================================
+You must implement PS5 Activity Cards design language for:
+- “Venues Near Me” carousel
+- “Trending Now” carousel
+- “Tonight’s Look / Stories” viewer
+- Any feed lists representing discovery.
+
+4.1 Activity Cards requirements (critical)
+- Cards FLOAT (do NOT touch screen edges). Premium layering.
+- Selected card:
+  - scales slightly larger
+  - brighter border or glow
+  - clear focus state even without a cursor
+- Immersive background:
+  - image fills the entire card shape (no image inside a white box)
+  - text overlays at bottom with subtle dark gradient for readability
+- Motion:
+  - subtle transitions for focus/hover/selection (premium, not harsh)
+
+ACCEPTANCE TESTS
+- Carousels feel like PS5 control center cards.
+- Focus state is obvious.
+- Cards never look like “website thumbnails.”
+
+========================================================
+PHASE 5 — STORIES: FIX RAW IMAGE OPENING + “PEEK & POP” PREVIEW
+========================================================
+Currently stories open like a raw image in a browser tab. This is unacceptable.
+Stories must open in a dedicated Story Viewer overlay (IG / PS5 preview style).
+
+5.1 Story viewer requirements
+- Clicking a story opens a modal/overlay viewer (NOT a new tab raw image).
+- Viewer is centered floating card with depth, rounded corners, glow trim.
+- Auto progress bar at top (like IG), timeout ~5–7 seconds per story.
+- Tap/click left/right to move story.
+- Swipe support on mobile.
+- Close button MUST work always.
+- Background behind viewer becomes blurred/dimmed.
+
+5.2 “Peek & Pop / Long-Press Preview” interaction
+Implement long-press (mobile) / press-and-hold (desktop) on:
+- Venue cards
+- Story thumbnails
+
+BEHAVIOR
+- Press-and-hold opens a preview overlay card (Peek)
+- Release closes immediately
+- If user clicks/presses deeper → open full viewer (“Pop” into full)
+
+ACCEPTANCE TESTS
+- Stories NEVER open as raw images.
+- Stories open in IG/PS5 style overlay viewer.
+- Long-press preview works and feels premium.
+
+========================================================
+PHASE 6 — FIX “VIEW USER PROFILE” (currently broken)
+========================================================
+Anywhere a user appears (Who’s here, Following, Stories, Messages), clicking

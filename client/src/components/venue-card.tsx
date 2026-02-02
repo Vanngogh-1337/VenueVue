@@ -26,7 +26,7 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
     : venue.activeUsers;
 
   return (
-    <div className="venue-card flex flex-col h-full hover-glow press-scale rounded-[1.25rem]">
+    <div className="ps5-activity-card flex flex-col h-full press-scale">
       {/* Venue image */}
       <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
         <img 

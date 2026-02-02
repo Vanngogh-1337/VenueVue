@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
+import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -139,6 +140,42 @@ export default function Stories() {
   };
 
   const selectedStory = selectedStoryIndex !== null ? filteredStories[selectedStoryIndex] : null;
+  const [, setLocation] = useLocation();
+  const [storyProgress, setStoryProgress] = useState(0);
+  const progressIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearStoryTimer = () => {
+    if (progressIntervalRef.current) {
+      clearInterval(progressIntervalRef.current);
+      progressIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (showViewer && selectedStoryIndex !== null) {
+      setStoryProgress(0);
+      clearStoryTimer();
+      
+      progressIntervalRef.current = setInterval(() => {
+        setStoryProgress(prev => {
+          if (prev >= 100) {
+            clearStoryTimer();
+            setTimeout(() => handleNextStory(), 50);
+            return 100;
+          }
+          return prev + (100 / 70);
+        });
+      }, 100);
+    }
+
+    return () => clearStoryTimer();
+  }, [showViewer, selectedStoryIndex]);
+
+  const handleUserClick = (userId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    handleCloseViewer();
+    setLocation(`/user/${userId}`);
+  };
 
   return (
     <div className="animate-fade-in">
@@ -373,27 +410,30 @@ export default function Stories() {
         </>
       )}
 
-      {/* Story Viewer Modal */}
+      {/* Story Viewer Modal - PS5 Style */}
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden">
+        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl">
           {selectedStory && (
-            <div className="relative h-[80vh] flex flex-col">
+            <div className="relative h-[85vh] max-h-[700px] flex flex-col bg-black">
               {/* Header with user info and close */}
-              <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/60 to-transparent">
+              <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+                  <button 
+                    className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+                    onClick={(e) => selectedStory.userId && handleUserClick(selectedStory.userId, e)}
+                  >
                     {selectedStory.user?.profilePictureUrl ? (
                       <img
                         src={selectedStory.user.profilePictureUrl}
                         alt={selectedStory.user.username}
-                        className="w-10 h-10 rounded-full object-cover border-2 border-white"
+                        className="w-10 h-10 rounded-full object-cover ring-2 ring-cyan-400/50"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold uppercase border-2 border-white">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-purple-500 flex items-center justify-center text-white font-bold uppercase ring-2 ring-cyan-400/50">
                         {selectedStory.user?.username?.charAt(0) || '?'}
                       </div>
                     )}
-                    <div>
+                    <div className="text-left">
                       <p className="text-white font-semibold text-sm">
                         {selectedStory.user?.username || 'User'}
                       </p>
@@ -404,35 +444,40 @@ export default function Stories() {
                           <>
                             <span>•</span>
                             <MapPin className="h-3 w-3" />
-                            <span>{selectedStory.venue.name}</span>
+                            <span className="truncate max-w-[120px]">{selectedStory.venue.name}</span>
                           </>
                         )}
                       </div>
                     </div>
-                  </div>
+                  </button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleCloseViewer}
-                    className="text-white hover:bg-white/20 rounded-full h-8 w-8 p-0"
+                    className="text-white hover:bg-white/20 rounded-full h-10 w-10 p-0"
                   >
                     <X className="h-5 w-5" />
                   </Button>
                 </div>
 
-                {/* Progress bar */}
+                {/* Animated Progress bar */}
                 <div className="mt-3 flex gap-1">
                   {filteredStories.map((_, idx) => (
                     <div
                       key={idx}
-                      className={`h-0.5 flex-1 rounded-full ${
-                        idx === selectedStoryIndex
-                          ? 'bg-white'
-                          : idx < (selectedStoryIndex || 0)
-                          ? 'bg-white/70'
-                          : 'bg-white/30'
-                      }`}
-                    />
+                      className="h-1 flex-1 rounded-full bg-white/20 overflow-hidden"
+                    >
+                      <div 
+                        className="h-full bg-gradient-to-r from-cyan-400 to-purple-400 transition-all duration-100 ease-linear"
+                        style={{
+                          width: idx === selectedStoryIndex 
+                            ? `${storyProgress}%` 
+                            : idx < (selectedStoryIndex || 0) 
+                              ? '100%' 
+                              : '0%'
+                        }}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>

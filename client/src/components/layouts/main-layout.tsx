@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { LogOut, Heart, User, Users, Settings, Sun, Moon, MessageCircle, Inbox, Map, Camera, LayoutDashboard, MapPin } from "lucide-react";
+import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass } from "lucide-react";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -65,23 +65,28 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   const showNavigation = isAuthenticated && location !== '/';
 
-  const desktopNavItems = [
-    { id: 'venues', href: '/venues', icon: MapPin, label: 'Explore' },
+  const primaryNavItems = [
+    { id: 'explore', href: '/venues', icon: Compass, label: 'Explore' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
     { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
-    { id: 'people', href: currentUser?.venueId ? `/venue/${currentUser.venueId}` : '/venues', icon: Users, label: 'People', matchPrefix: '/venue/' },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
+    { id: 'following', href: '/following', icon: UserCheck, label: 'Following' },
+    { id: 'messages', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
-    ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Dashboard' }] : []),
-    ...(user?.isAdmin ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
 
+  const conditionalNavItems = [
+    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
+    ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Venue Ops' }] : []),
+    ...(user?.isAdmin === true ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
+  ];
+
+  const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];
+
   const mobileNavItems = [
-    { id: 'venues', href: '/venues', icon: MapPin, label: 'Explore' },
+    { id: 'explore', href: '/venues', icon: Compass, label: 'Explore' },
     { id: 'map', href: '/map', icon: Map, label: 'Map' },
     { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
-    { id: 'inbox', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
+    { id: 'messages', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
     { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
   ];
 
@@ -159,8 +164,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Desktop Navigation tabs - PS5 style */}
       {showNavigation && (
         <nav className="ps5-desktop-nav">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex">
+          <div className="app-shell-nav-container">
+            <div className="flex justify-center">
               {desktopNavItems.map((item) => {
                 const isActive = isActiveRoute(item);
                 const Icon = item.icon;
@@ -189,8 +194,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
       )}
 
       {/* Main content with proper spacing for sticky header and bottom nav */}
-      <main className={`flex-grow container mx-auto px-4 pt-6 md:pt-8 ${showNavigation ? 'pb-24 md:pb-8' : 'pb-6 md:pb-8'}`}>
-        {children}
+      <main className={`flex-grow ${showNavigation ? 'pb-24 md:pb-8' : 'pb-6 md:pb-8'}`}>
+        <div className="app-shell-content">
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Navigation - PS5 style, icon-only */}
