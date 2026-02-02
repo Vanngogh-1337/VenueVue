@@ -19,6 +19,7 @@ import Inbox from "@/pages/inbox";
 import RecentlyMet from "@/pages/recently-met";
 import UserProfile from "@/pages/user-profile";
 import VenueDashboard from "@/pages/venue-dashboard";
+import VenueOps from "@/pages/venue-ops";
 import Settings from "@/pages/settings";
 import Following from "@/pages/following";
 import ProtectedRoute from "@/components/protected-route";
@@ -161,6 +162,12 @@ function Router() {
       <Route path="/venue/dashboard">
         <ProtectedRoute>
           <VenueDashboard />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/venue-ops">
+        <ProtectedRoute>
+          <VenueOps />
         </ProtectedRoute>
       </Route>
       

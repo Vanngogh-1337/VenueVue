@@ -1,0 +1,236 @@
+REPLIT MEGA-PROMPT (3 PHASES): ADMIN COMPLETION + VENUE OPS MODULAR OPS + SOCIAL FLOW (HARD GATES, NO FALSE PASS)
+
+Context / Lock:
+- The Explore/Home page is LOCKED. Do not change layout, spacing, card sizing, nav arrangement, or visual style there. Treat as read-only.
+- Current Profile UI is “good” and must not be broken; only add missing features in the same style.
+- Admin UI is “good” and must not be visually replaced; we are extending missing pages + controls + validation.
+- All work must follow the proven design formula we “cracked”: premium floating cards, edge glow, depth, PS5 Activity Cards / Pixel OS style (selected item slightly larger, brighter outline, immersive background, nothing touches viewport edges).
+
+Non-Negotiables:
+- Thousands of users/venues scalability: add pagination, server-friendly filters, virtualization where needed.
+- Every new interactive element MUST have stable `data-testid`.
+- Implement deterministic validation gates + Playwright E2E tests so Replit cannot “false pass”.
+- If any Phase fails acceptance tests, STOP and fix before proceeding to next Phase.
+
+Deliverables:
+- Working pages + working routes + working feature gating.
+- Admin “Validator” page that runs deterministic checks and shows Pass/Fail.
+- Playwright suite that fails on missing routes, missing buttons, missing drawers, or non-persisting toggles.
+
+------------------------------------------------------------------------------------------------------------------------
+PHASE 1 — ADMIN: COMPLETE ALL NAV PAGES + ADD CONTROLS + SECOND-LAYER VALIDATION (NO DEAD ENDS)
+
+Goal:
+Every Admin left-nav item must route to a real page with meaningful controls. Missing pages/routes must be implemented. Add per-venue capability toggles that later drive Venue Ops modules.
+
+1) Phase 1.0 — Inventory + Route Registry (MANDATORY)
+- Inspect current routing and nav components.
+- Build a route registry for admin pages:
+  REQUIRED_ADMIN_ROUTES = ["overview","users","venues","content","reports","audit","system","validator","settings"]
+- Add `data-testid="nav-admin-<route>"` to each admin nav item.
+- Add a dev invariant on Admin mount:
+  - If any REQUIRED_ADMIN_ROUTES missing -> throw error in dev.
+
+2) Phase 1.1 — Implement Admin Pages (All Must Work)
+Routes:
+- /admin/overview (keep existing UI; extend with links)
+- /admin/users
+- /admin/venues
+- /admin/content
+- /admin/reports
+- /admin/audit
+- /admin/system
+- /admin/validator
+- /admin/settings
+
+UI rules:
+- Must use existing premium floating-card look (do not create a new theme).
+- Add consistent page header `data-testid="admin-page-title"` per route.
+
+3) Phase 1.2 — USERS Admin (Scalable + Drawer)
+- Users table with search, filters, sort, pagination (25/50/100).
+- Row action opens right-side “Activity Card Drawer” (not full page) with tabs:
+  Overview / Profile / Media / Security (stub ok) / Audit
+- Bulk actions: multi-select -> suspend/ban/verify/role change.
+- `data-testid="admin-users-table"`, `data-testid="admin-user-drawer"`.
+
+4) Phase 1.3 — VENUES Admin (Controls Tab = Capability Toggles)
+- Venues table with search + filters.
+- Drawer tabs: Overview / Profile / Media / Controls
+Controls tab MUST include capability toggles that drive Venue Ops:
+- reservationsEnabled
+- waitlistEnabled
+- tableSeatingEnabled
+- orderingEnabled
+- serviceRequestsEnabled
+- eventsEnabled
+- customModulesEnabled
+Plus service buttons config (labels/icons/types) and safety controls.
+- Button: “Open Venue Ops for this venue” -> `/venue-ops?venueId=<id>`
+- `data-testid="venue-capabilities-toggle-orderingEnabled"` etc.
+
+5) Phase 1.4 — SYSTEM Admin (ACAS/Tenable Vibe)
+- Health cards: API, DB, Storage, Message pipeline, Alerts.
+- Global feature flags:
+  enableStories, enableMessaging, enableReservations, enableOrdering, enableNewProfileUI
+- Flags must actually hide/disable features across app (no cosmetic toggle).
+
+6) Phase 1.5 — VALIDATOR Admin (Anti-False-Pass Harness)
+Route: /admin/validator
+- “Run Validation” button `data-testid="validator-run"`
+- At least 10 deterministic checks (routes, theme toggle, feature flags, follow button presence, venue ops gating stubs)
+- Output list items `data-testid="validator-result-<id>"`
+
+7) Phase 1.6 — Playwright E2E (Admin)
+Add tests that MUST pass:
+- Admin nav clicks each route -> asserts correct heading exists.
+- Users drawer open -> status change persists after reload.
+- Venue capability toggle persists after reload.
+- Theme toggle changes `data-theme` globally (not partial).
+
+PHASE 1 ACCEPTANCE GATES (MUST ALL PASS):
+A) Every admin nav item opens real page and renders expected testid title.
+B) Users drawer works and persists edits.
+C) Venues capability toggles persist and “Open Venue Ops” routes with venueId.
+D) Validator runs and shows pass/fail list.
+E) Playwright suite passes with strict `data-testid` selectors.
+
+------------------------------------------------------------------------------------------------------------------------
+PHASE 2 — VENUE OPS: MODULAR HOST/OPS CONSOLE (SEATING + RESERVATIONS + ORDERING + REQUESTS) DRIVEN BY CAPABILITIES
+
+Goal:
+Venue Ops becomes a modular operational console usable by staff/owners/admin. Modules appear ONLY if enabled per venue (from Admin > Venues > Controls). Must be scalable and testable.
+
+1) Phase 2.0 — Data Model + Persistence (Mandatory)
+Implement/extend TS interfaces + mock persistence for:
+- VenueOpsConfig (capabilities, table map, reservation rules, menu, service buttons)
+- Reservations, Waitlist, Orders, ServiceRequests
+State must survive refresh in dev.
+
+2) Phase 2.1 — Venue Ops Shell + Venue Picker
+Route: /venue-ops?venueId=<id>
+- If missing/invalid venueId -> show “Browse Venues” state with searchable picker modal.
+- Shell layout:
+  - Header: venue name + status pills (Open/Closed, Active tables, Queue size)
+  - Left rail: modules list (only enabled)
+  - Main: floating cards, PS5 Activity Card feel
+- `data-testid="venue-ops-shell"`, `venue-ops-module-<name>`
+
+3) Phase 2.2 — Modules (Capability Gated)
+A) Seating (tableSeatingEnabled)
+- Table map grid + table detail card.
+- Actions: seat party, mark dirty/clean, block, create order (if ordering), create request (if serviceRequests).
+- `data-testid="tablemap-table-<id>"`, `data-testid="table-detail-title"`
+
+B) Reservations (reservationsEnabled)
+- List + create reservation modal + seat flow (must pick open table).
+- Seat updates reservation status + table status.
+- Must show error toast if no open tables.
+
+C) Waitlist (waitlistEnabled)
+- Add entry + notify + seat + remove.
+
+D) Orders (orderingEnabled)
+- Lightweight POS: drafts/active, add items, submit -> in_progress, mark served.
+- Menu editor for admin/owner only.
+
+E) Requests (serviceRequestsEnabled)
+- Live queue: acknowledge/close.
+- Quick action chips from venue serviceButtons config.
+
+F) Settings (venue_owner/admin)
+- Configure table map, reservation rules, service buttons (only show if capabilities relevant).
+
+4) Phase 2.3 — Playwright E2E (Venue Ops)
+Tests MUST pass:
+- /venue-ops without venueId shows Browse state.
+- Capability gating: venue with ordering disabled does NOT show Orders module.
+- Seating: click table -> change status -> refresh persists.
+- Reservation seat flow: seat reservation -> table becomes occupied.
+
+PHASE 2 ACCEPTANCE GATES:
+A) Modules appear only when enabled.
+B) Key workflows persist state and are test-covered.
+C) Venue picker resolves “venue not found” dead end.
+D) Playwright passes.
+
+------------------------------------------------------------------------------------------------------------------------
+PHASE 3 — SOCIAL FLOW: FOLLOW EVERYWHERE + FOLLOWING PAGE + MESSAGE REQUESTS + ROUTING FIXES + SAFETY FIELDS
+
+Goal:
+Complete the social layer end-to-end without breaking locked pages. Fix Following tab behavior, follow button placement, profile routing, and messaging requests/acceptance. Add relationship status + boundaries.
+
+1) Phase 3.0 — Social Data Model + Rules
+Implement persistent entities:
+- FollowEdge (user->user, user->venue)
+- FriendEdge (pending/accepted/blocked)
+- MessageThread (active/request)
+- Message (queued/sent/failed)
+- UserSafetyProfile (relationshipStatus + boundaries)
+
+Rules:
+- Following ≠ friend.
+- Messaging:
+  - friends: direct thread active
+  - non-friends: thread request (if receiver allows requests)
+  - if receiver friends_only: block send with toast
+
+2) Phase 3.1 — Follow Button Placement (Must Exist Everywhere)
+Add Follow/Unfollow UI in ALL these surfaces (with `data-testid`):
+- User profile (viewing someone else): `profile-follow-btn`
+- Venue “Who’s here” user chips/cards: `usercard-follow-btn-<userId>`
+- Story viewer overlay: `story-follow-pill`
+- Following page list: `following-list`
+- Any user preview modal with “View Profile”: include follow CTA
+
+Must persist follow state and reflect after refresh.
+
+3) Phase 3.2 — Following Page Must Be Real (No Explore Reroute)
+Route: /following
+- Tabs: People / Venues
+- Search
+- Click user -> correct profile route
+
+4) Phase 3.3 — Canonical View Profile Routing Fix (Global)
+Create one helper:
+`toUserProfile(userId) => /u/:userId`
+- Replace all “View Profile” routes throughout app to use this helper.
+- Add route `/u/:userId` renders profile viewer.
+- If self userId, route to `/profile` (self view).
+
+5) Phase 3.4 — Messaging: Requests + Accept/Ignore/Block + Fix Send Failures
+Route: /messages
+- Tabs: Active / Requests
+- Request thread shows Accept/Ignore/Block to receiver.
+- Fix “Failed to send message”:
+  - no silent fail; show toast; mark message.failed; offer retry.
+
+6) Phase 3.5 — Safety Fields: Relationship Status + Boundaries
+Profile edit:
+- relationshipStatus: Single/Taken/Complicated/Prefer not
+- boundaries: dmFromNonFriends allow_requests/friends_only, showAge, showLocation
+Profile view:
+- show relationship status pill under name.
+
+7) Phase 3.6 — Playwright E2E (Social)
+Tests MUST pass:
+- Nav Following goes to /following and renders following-page testid.
+- Follow button exists on profile and toggles persists after reload.
+- View Profile routing works from at least 3 surfaces (venue who’s here, story viewer, following list).
+- Message request flow: create request -> receiver accepts -> becomes active -> send succeeds.
+
+PHASE 3 ACCEPTANCE GATES:
+A) Follow appears everywhere required and persists.
+B) Following page works and does not reroute to Explore.
+C) View Profile routing is consistent and correct.
+D) Messaging requests are functional with accept flow and no silent failures.
+E) Relationship status + boundaries persist and render.
+
+------------------------------------------------------------------------------------------------------------------------
+FINAL “NO FALSE PASS” RULES (GLOBAL)
+1) If ANY Playwright test fails, the build is not complete.
+2) If Validator page shows any FAIL, build is not complete.
+3) All required `data-testid` must exist; if missing, treat as incomplete.
+4) Do not claim completion until all phase gates pass.
+
+Start now with Phase 1, pass all gates, then proceed Phase 2, then Phase 3.

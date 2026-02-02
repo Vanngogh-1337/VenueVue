@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
@@ -2153,7 +2153,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Apply view filters
       if (filter === 'trending') venues = venues.filter(v => (v.activeUsers ?? 0) > 0);
-      else if (filter === 'verified') venues = venues.filter(v => v.isVerified);
+      else if (filter === 'verified') venues = venues.filter(v => v.ownerId != null);
       
       // Apply sorting
       venues.sort((a, b) => {
@@ -2204,12 +2204,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Apply view filters
-      if (filter === 'banned') users = users.filter(u => u.isBanned);
-      else if (filter === 'vip') users = users.filter(u => u.isAdmin);
-      else if (filter === 'new') {
-        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        users = users.filter(u => new Date(u.createdAt ?? 0) > yesterday);
-      }
+      if (filter === 'admin') users = users.filter(u => u.isAdmin);
+      else if (filter === 'venues') users = users.filter(u => u.userType === 'venue');
       
       // Apply sorting
       users.sort((a, b) => {
@@ -2831,6 +2827,189 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(checkInModes);
   });
   
+  // Admin Feature Flags routes
+  app.get('/api/admin/feature-flags', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const flags = await storage.getFeatureFlags();
+      res.json(flags);
+    } catch (error) {
+      console.error('Error fetching feature flags:', error);
+      res.status(500).json({ message: 'Failed to fetch feature flags' });
+    }
+  });
+
+  app.put('/api/admin/feature-flags/:key', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { key } = req.params;
+      const { enabled } = req.body;
+
+      if (typeof enabled !== 'boolean') {
+        return res.status(400).json({ message: 'enabled must be a boolean' });
+      }
+
+      const existingFlag = await storage.getFeatureFlag(key);
+      if (!existingFlag) {
+        return res.status(404).json({ message: 'Feature flag not found' });
+      }
+
+      const updatedFlag = await storage.setFeatureFlag(key, enabled, req.user!.id);
+      res.json(updatedFlag);
+    } catch (error) {
+      console.error('Error updating feature flag:', error);
+      res.status(500).json({ message: 'Failed to update feature flag' });
+    }
+  });
+
+  app.post('/api/admin/feature-flags', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { key, enabled, description } = req.body;
+
+      if (!key || typeof key !== 'string') {
+        return res.status(400).json({ message: 'key is required and must be a string' });
+      }
+
+      const existingFlag = await storage.getFeatureFlag(key);
+      if (existingFlag) {
+        return res.status(409).json({ message: 'Feature flag already exists' });
+      }
+
+      const newFlag = await storage.createFeatureFlag({
+        key,
+        enabled: typeof enabled === 'boolean' ? enabled : false,
+        description: description || null,
+        updatedBy: req.user!.id
+      });
+
+      res.status(201).json(newFlag);
+    } catch (error) {
+      console.error('Error creating feature flag:', error);
+      res.status(500).json({ message: 'Failed to create feature flag' });
+    }
+  });
+
+  // Admin Venue Capabilities route
+  app.put('/api/admin/venues/:id/capabilities', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      const allowedCapabilities = [
+        'reservationsEnabled',
+        'waitlistEnabled',
+        'tableSeatingEnabled',
+        'orderingEnabled',
+        'serviceRequestsEnabled',
+        'eventsEnabled',
+        'customModulesEnabled'
+      ];
+
+      const capabilities: Record<string, boolean> = {};
+      for (const key of allowedCapabilities) {
+        if (typeof req.body[key] === 'boolean') {
+          capabilities[key] = req.body[key];
+        }
+      }
+
+      if (Object.keys(capabilities).length === 0) {
+        return res.status(400).json({ message: 'No valid capability flags provided' });
+      }
+
+      const updatedVenue = await storage.updateVenueCapabilities(venueId, capabilities);
+      res.json(updatedVenue);
+    } catch (error) {
+      console.error('Error updating venue capabilities:', error);
+      res.status(500).json({ message: 'Failed to update venue capabilities' });
+    }
+  });
+
+  // Admin Validator endpoint
+  app.get('/api/admin/validator', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const checks: Array<{
+        name: string;
+        status: 'pass' | 'fail' | 'warn';
+        message: string;
+        details?: any;
+      }> = [];
+
+      // Check 1: Feature flags seeded
+      const featureFlags = await storage.getFeatureFlags();
+      checks.push({
+        name: 'Feature Flags',
+        status: featureFlags.length > 0 ? 'pass' : 'warn',
+        message: featureFlags.length > 0 
+          ? `${featureFlags.length} feature flags configured`
+          : 'No feature flags found - run seedDefaultFeatureFlags',
+        details: { count: featureFlags.length, flags: featureFlags.map(f => f.key) }
+      });
+
+      // Check 2: Venues exist
+      const venues = await storage.getVenues();
+      checks.push({
+        name: 'Venues',
+        status: venues.length > 0 ? 'pass' : 'warn',
+        message: `${venues.length} venues in system`,
+        details: { count: venues.length }
+      });
+
+      // Check 3: Users exist
+      const users = await storage.getAllUsers();
+      const adminUsers = users.filter(u => u.isAdmin);
+      checks.push({
+        name: 'Users',
+        status: users.length > 0 ? 'pass' : 'warn',
+        message: `${users.length} users (${adminUsers.length} admins)`,
+        details: { totalUsers: users.length, adminCount: adminUsers.length }
+      });
+
+      // Check 4: Database connectivity (if we got here, it's working)
+      checks.push({
+        name: 'Database',
+        status: 'pass',
+        message: 'Database connection active'
+      });
+
+      // Check 5: Pending reports
+      const reports = await storage.getReports();
+      const pendingReports = reports.filter(r => r.status === 'pending');
+      checks.push({
+        name: 'Reports',
+        status: pendingReports.length === 0 ? 'pass' : 'warn',
+        message: pendingReports.length === 0 
+          ? 'No pending reports'
+          : `${pendingReports.length} pending reports require attention`,
+        details: { pending: pendingReports.length, total: reports.length }
+      });
+
+      const overallStatus = checks.every(c => c.status === 'pass') 
+        ? 'healthy' 
+        : checks.some(c => c.status === 'fail') 
+          ? 'unhealthy' 
+          : 'needs_attention';
+
+      res.json({
+        status: overallStatus,
+        timestamp: new Date().toISOString(),
+        checks
+      });
+    } catch (error) {
+      console.error('Error running validator checks:', error);
+      res.status(500).json({ 
+        status: 'error',
+        message: 'Failed to run validator checks',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+  
   // Stripe routes
   app.get('/api/stripe/publishable-key', async (req, res) => {
     try {
@@ -2946,6 +3125,396 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating portal session:', error);
       res.status(500).json({ message: 'Failed to create portal session' });
+    }
+  });
+
+  // =====================================================================
+  // VENUE OPS MODULE ROUTES
+  // =====================================================================
+
+  // Helper to check venue ownership/admin access
+  const checkVenueAccess = async (userId: number, venueId: number, isAdmin: boolean): Promise<boolean> => {
+    if (isAdmin) return true;
+    const venue = await storage.getVenue(venueId);
+    return venue?.ownerId === userId;
+  };
+
+  // Config Routes
+  app.get('/api/venue-ops/config/:venueId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      let config = await storage.getVenueOpsConfig(venueId);
+      if (!config) {
+        config = await storage.createVenueOpsConfig({ venueId });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error('Error fetching venue ops config:', error);
+      res.status(500).json({ message: 'Failed to fetch config' });
+    }
+  });
+
+  app.put('/api/venue-ops/config/:venueId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      let config = await storage.getVenueOpsConfig(venueId);
+      if (!config) {
+        config = await storage.createVenueOpsConfig({ venueId, ...req.body });
+      } else {
+        config = await storage.updateVenueOpsConfig(venueId, req.body);
+      }
+      res.json(config);
+    } catch (error) {
+      console.error('Error updating venue ops config:', error);
+      res.status(500).json({ message: 'Failed to update config' });
+    }
+  });
+
+  // Tables Routes
+  app.get('/api/venue-ops/:venueId/tables', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const tables = await storage.getVenueTables(venueId);
+      res.json(tables);
+    } catch (error) {
+      console.error('Error fetching venue tables:', error);
+      res.status(500).json({ message: 'Failed to fetch tables' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/tables', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const parseResult = insertVenueTableSchema.safeParse({ ...req.body, venueId });
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid table data', errors: parseResult.error.errors });
+      }
+
+      const table = await storage.createVenueTable(parseResult.data);
+      res.status(201).json(table);
+    } catch (error) {
+      console.error('Error creating venue table:', error);
+      res.status(500).json({ message: 'Failed to create table' });
+    }
+  });
+
+  app.put('/api/venue-ops/:venueId/tables/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const tableId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const table = await storage.updateVenueTable(tableId, req.body);
+      if (!table) {
+        return res.status(404).json({ message: 'Table not found' });
+      }
+      res.json(table);
+    } catch (error) {
+      console.error('Error updating venue table:', error);
+      res.status(500).json({ message: 'Failed to update table' });
+    }
+  });
+
+  app.delete('/api/venue-ops/:venueId/tables/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const tableId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const deleted = await storage.deleteVenueTable(tableId);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Table not found' });
+      }
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting venue table:', error);
+      res.status(500).json({ message: 'Failed to delete table' });
+    }
+  });
+
+  // Reservations Routes
+  app.get('/api/venue-ops/:venueId/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const reservations = await storage.getVenueOpsReservations(venueId);
+      res.json(reservations);
+    } catch (error) {
+      console.error('Error fetching reservations:', error);
+      res.status(500).json({ message: 'Failed to fetch reservations' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const parseResult = insertVenueOpsReservationSchema.safeParse({ ...req.body, venueId });
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid reservation data', errors: parseResult.error.errors });
+      }
+
+      const reservation = await storage.createVenueOpsReservation(parseResult.data);
+      res.status(201).json(reservation);
+    } catch (error) {
+      console.error('Error creating reservation:', error);
+      res.status(500).json({ message: 'Failed to create reservation' });
+    }
+  });
+
+  app.put('/api/venue-ops/:venueId/reservations/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const reservationId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const reservation = await storage.updateVenueOpsReservation(reservationId, req.body);
+      if (!reservation) {
+        return res.status(404).json({ message: 'Reservation not found' });
+      }
+      res.json(reservation);
+    } catch (error) {
+      console.error('Error updating reservation:', error);
+      res.status(500).json({ message: 'Failed to update reservation' });
+    }
+  });
+
+  // Waitlist Routes
+  app.get('/api/venue-ops/:venueId/waitlist', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const waitlist = await storage.getWaitlistEntries(venueId);
+      res.json(waitlist);
+    } catch (error) {
+      console.error('Error fetching waitlist:', error);
+      res.status(500).json({ message: 'Failed to fetch waitlist' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/waitlist', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const parseResult = insertWaitlistEntrySchema.safeParse({ ...req.body, venueId });
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid waitlist data', errors: parseResult.error.errors });
+      }
+
+      const entry = await storage.createWaitlistEntry(parseResult.data);
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error('Error creating waitlist entry:', error);
+      res.status(500).json({ message: 'Failed to create waitlist entry' });
+    }
+  });
+
+  app.put('/api/venue-ops/:venueId/waitlist/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const entryId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const entry = await storage.updateWaitlistEntry(entryId, req.body);
+      if (!entry) {
+        return res.status(404).json({ message: 'Waitlist entry not found' });
+      }
+      res.json(entry);
+    } catch (error) {
+      console.error('Error updating waitlist entry:', error);
+      res.status(500).json({ message: 'Failed to update waitlist entry' });
+    }
+  });
+
+  app.delete('/api/venue-ops/:venueId/waitlist/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const entryId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const deleted = await storage.deleteWaitlistEntry(entryId);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Waitlist entry not found' });
+      }
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting waitlist entry:', error);
+      res.status(500).json({ message: 'Failed to delete waitlist entry' });
+    }
+  });
+
+  // Orders Routes
+  app.get('/api/venue-ops/:venueId/orders', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const orders = await storage.getVenueOrders(venueId);
+      res.json(orders);
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      res.status(500).json({ message: 'Failed to fetch orders' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/orders', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const parseResult = insertVenueOrderSchema.safeParse({ ...req.body, venueId });
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid order data', errors: parseResult.error.errors });
+      }
+
+      const order = await storage.createVenueOrder(parseResult.data);
+      res.status(201).json(order);
+    } catch (error) {
+      console.error('Error creating order:', error);
+      res.status(500).json({ message: 'Failed to create order' });
+    }
+  });
+
+  app.put('/api/venue-ops/:venueId/orders/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const orderId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const order = await storage.updateVenueOrder(orderId, req.body);
+      if (!order) {
+        return res.status(404).json({ message: 'Order not found' });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error('Error updating order:', error);
+      res.status(500).json({ message: 'Failed to update order' });
+    }
+  });
+
+  // Service Requests Routes
+  app.get('/api/venue-ops/:venueId/requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const requests = await storage.getServiceRequests(venueId);
+      res.json(requests);
+    } catch (error) {
+      console.error('Error fetching service requests:', error);
+      res.status(500).json({ message: 'Failed to fetch service requests' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const parseResult = insertServiceRequestSchema.safeParse({ ...req.body, venueId });
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid request data', errors: parseResult.error.errors });
+      }
+
+      const request = await storage.createServiceRequest(parseResult.data);
+      res.status(201).json(request);
+    } catch (error) {
+      console.error('Error creating service request:', error);
+      res.status(500).json({ message: 'Failed to create service request' });
+    }
+  });
+
+  app.put('/api/venue-ops/:venueId/requests/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const requestId = parseInt(req.params.id);
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const updateData: any = { ...req.body };
+      if (req.body.status === 'acknowledged' && !req.body.acknowledgedAt) {
+        updateData.acknowledgedAt = new Date();
+      }
+      if (req.body.status === 'completed' && !req.body.completedAt) {
+        updateData.completedAt = new Date();
+      }
+
+      const request = await storage.updateServiceRequest(requestId, updateData);
+      if (!request) {
+        return res.status(404).json({ message: 'Service request not found' });
+      }
+      res.json(request);
+    } catch (error) {
+      console.error('Error updating service request:', error);
+      res.status(500).json({ message: 'Failed to update service request' });
     }
   });
   

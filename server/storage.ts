@@ -15,7 +15,14 @@ import {
   stories, type Story, type InsertStory,
   notifications, type Notification, type InsertNotification,
   recentlyMet, type RecentlyMet, type InsertRecentlyMet,
-  follows, type Follow, type InsertFollow
+  follows, type Follow, type InsertFollow,
+  featureFlags, type FeatureFlag, type InsertFeatureFlag,
+  venueOpsConfigs, type VenueOpsConfig, type InsertVenueOpsConfig,
+  venueTables, type VenueTable, type InsertVenueTable,
+  venueOpsReservations, type VenueOpsReservation, type InsertVenueOpsReservation,
+  waitlistEntries, type WaitlistEntry, type InsertWaitlistEntry,
+  venueOrders, type VenueOrder, type InsertVenueOrder,
+  serviceRequests, type ServiceRequest, type InsertServiceRequest
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -149,6 +156,61 @@ export interface IStorage {
   getAllReservations(): Promise<Reservation[]>;
   getAllMessages(limit?: number): Promise<Message[]>;
   deleteMessage(id: number): Promise<boolean>;
+  
+  // Feature flags operations
+  getFeatureFlags(): Promise<FeatureFlag[]>;
+  getFeatureFlag(key: string): Promise<FeatureFlag | undefined>;
+  setFeatureFlag(key: string, enabled: boolean, updatedBy: number): Promise<FeatureFlag | undefined>;
+  createFeatureFlag(data: InsertFeatureFlag): Promise<FeatureFlag>;
+  seedDefaultFeatureFlags(): Promise<void>;
+  
+  // Venue capabilities operations
+  updateVenueCapabilities(venueId: number, capabilities: Partial<{
+    reservationsEnabled: boolean;
+    waitlistEnabled: boolean;
+    tableSeatingEnabled: boolean;
+    orderingEnabled: boolean;
+    serviceRequestsEnabled: boolean;
+    eventsEnabled: boolean;
+    customModulesEnabled: boolean;
+  }>): Promise<Venue | undefined>;
+  
+  // Venue Ops - Config operations
+  getVenueOpsConfig(venueId: number): Promise<VenueOpsConfig | undefined>;
+  createVenueOpsConfig(config: InsertVenueOpsConfig): Promise<VenueOpsConfig>;
+  updateVenueOpsConfig(venueId: number, config: Partial<InsertVenueOpsConfig>): Promise<VenueOpsConfig | undefined>;
+  
+  // Venue Ops - Table operations
+  getVenueTables(venueId: number): Promise<VenueTable[]>;
+  getVenueTable(id: number): Promise<VenueTable | undefined>;
+  createVenueTable(table: InsertVenueTable): Promise<VenueTable>;
+  updateVenueTable(id: number, table: Partial<InsertVenueTable>): Promise<VenueTable | undefined>;
+  deleteVenueTable(id: number): Promise<boolean>;
+  
+  // Venue Ops - Reservation operations
+  getVenueOpsReservations(venueId: number): Promise<VenueOpsReservation[]>;
+  getVenueOpsReservation(id: number): Promise<VenueOpsReservation | undefined>;
+  createVenueOpsReservation(reservation: InsertVenueOpsReservation): Promise<VenueOpsReservation>;
+  updateVenueOpsReservation(id: number, reservation: Partial<VenueOpsReservation>): Promise<VenueOpsReservation | undefined>;
+  
+  // Venue Ops - Waitlist operations
+  getWaitlistEntries(venueId: number): Promise<WaitlistEntry[]>;
+  getWaitlistEntry(id: number): Promise<WaitlistEntry | undefined>;
+  createWaitlistEntry(entry: InsertWaitlistEntry): Promise<WaitlistEntry>;
+  updateWaitlistEntry(id: number, entry: Partial<WaitlistEntry>): Promise<WaitlistEntry | undefined>;
+  deleteWaitlistEntry(id: number): Promise<boolean>;
+  
+  // Venue Ops - Order operations
+  getVenueOrders(venueId: number): Promise<VenueOrder[]>;
+  getVenueOrder(id: number): Promise<VenueOrder | undefined>;
+  createVenueOrder(order: InsertVenueOrder): Promise<VenueOrder>;
+  updateVenueOrder(id: number, order: Partial<VenueOrder>): Promise<VenueOrder | undefined>;
+  
+  // Venue Ops - Service Request operations
+  getServiceRequests(venueId: number): Promise<ServiceRequest[]>;
+  getServiceRequest(id: number): Promise<ServiceRequest | undefined>;
+  createServiceRequest(request: InsertServiceRequest): Promise<ServiceRequest>;
+  updateServiceRequest(id: number, request: Partial<ServiceRequest>): Promise<ServiceRequest | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -346,6 +408,7 @@ export class MemStorage implements IStorage {
       userType: insertUser.userType || 'user',
       datingMode: false,
       isAdmin: false,
+      role: 'user',
       profilePictureUrl: null,
       bio: null,
       interests: null,
@@ -467,6 +530,14 @@ export class MemStorage implements IStorage {
       latitude: (insertVenue as any).latitude || null,
       longitude: (insertVenue as any).longitude || null,
       ownerId: (insertVenue as any).ownerId || null,
+      reservationsEnabled: false,
+      waitlistEnabled: false,
+      tableSeatingEnabled: false,
+      orderingEnabled: false,
+      serviceRequestsEnabled: false,
+      eventsEnabled: true,
+      customModulesEnabled: false,
+      serviceButtonsConfig: null,
     };
     
     this.venues.set(id, venue);
@@ -1528,6 +1599,68 @@ export class MemStorage implements IStorage {
   async deleteMessage(id: number): Promise<boolean> {
     return this.messages.delete(id);
   }
+
+  async getFeatureFlags(): Promise<FeatureFlag[]> {
+    return [];
+  }
+
+  async getFeatureFlag(key: string): Promise<FeatureFlag | undefined> {
+    return undefined;
+  }
+
+  async setFeatureFlag(key: string, enabled: boolean, updatedBy: number): Promise<FeatureFlag | undefined> {
+    return undefined;
+  }
+
+  async createFeatureFlag(data: InsertFeatureFlag): Promise<FeatureFlag> {
+    throw new Error('Feature flags not supported in MemStorage');
+  }
+
+  async seedDefaultFeatureFlags(): Promise<void> {
+  }
+
+  async updateVenueCapabilities(venueId: number, capabilities: Partial<{
+    reservationsEnabled: boolean;
+    waitlistEnabled: boolean;
+    tableSeatingEnabled: boolean;
+    orderingEnabled: boolean;
+    serviceRequestsEnabled: boolean;
+    eventsEnabled: boolean;
+    customModulesEnabled: boolean;
+  }>): Promise<Venue | undefined> {
+    const venue = this.venues.get(venueId);
+    if (!venue) return undefined;
+    const updatedVenue = { ...venue, ...capabilities };
+    this.venues.set(venueId, updatedVenue);
+    return updatedVenue;
+  }
+
+  // Venue Ops stub implementations for MemStorage
+  async getVenueOpsConfig(venueId: number): Promise<VenueOpsConfig | undefined> { return undefined; }
+  async createVenueOpsConfig(config: InsertVenueOpsConfig): Promise<VenueOpsConfig> { throw new Error('Not implemented in MemStorage'); }
+  async updateVenueOpsConfig(venueId: number, config: Partial<InsertVenueOpsConfig>): Promise<VenueOpsConfig | undefined> { return undefined; }
+  async getVenueTables(venueId: number): Promise<VenueTable[]> { return []; }
+  async getVenueTable(id: number): Promise<VenueTable | undefined> { return undefined; }
+  async createVenueTable(table: InsertVenueTable): Promise<VenueTable> { throw new Error('Not implemented in MemStorage'); }
+  async updateVenueTable(id: number, table: Partial<InsertVenueTable>): Promise<VenueTable | undefined> { return undefined; }
+  async deleteVenueTable(id: number): Promise<boolean> { return false; }
+  async getVenueOpsReservations(venueId: number): Promise<VenueOpsReservation[]> { return []; }
+  async getVenueOpsReservation(id: number): Promise<VenueOpsReservation | undefined> { return undefined; }
+  async createVenueOpsReservation(reservation: InsertVenueOpsReservation): Promise<VenueOpsReservation> { throw new Error('Not implemented in MemStorage'); }
+  async updateVenueOpsReservation(id: number, reservation: Partial<VenueOpsReservation>): Promise<VenueOpsReservation | undefined> { return undefined; }
+  async getWaitlistEntries(venueId: number): Promise<WaitlistEntry[]> { return []; }
+  async getWaitlistEntry(id: number): Promise<WaitlistEntry | undefined> { return undefined; }
+  async createWaitlistEntry(entry: InsertWaitlistEntry): Promise<WaitlistEntry> { throw new Error('Not implemented in MemStorage'); }
+  async updateWaitlistEntry(id: number, entry: Partial<WaitlistEntry>): Promise<WaitlistEntry | undefined> { return undefined; }
+  async deleteWaitlistEntry(id: number): Promise<boolean> { return false; }
+  async getVenueOrders(venueId: number): Promise<VenueOrder[]> { return []; }
+  async getVenueOrder(id: number): Promise<VenueOrder | undefined> { return undefined; }
+  async createVenueOrder(order: InsertVenueOrder): Promise<VenueOrder> { throw new Error('Not implemented in MemStorage'); }
+  async updateVenueOrder(id: number, order: Partial<VenueOrder>): Promise<VenueOrder | undefined> { return undefined; }
+  async getServiceRequests(venueId: number): Promise<ServiceRequest[]> { return []; }
+  async getServiceRequest(id: number): Promise<ServiceRequest | undefined> { return undefined; }
+  async createServiceRequest(request: InsertServiceRequest): Promise<ServiceRequest> { throw new Error('Not implemented in MemStorage'); }
+  async updateServiceRequest(id: number, request: Partial<ServiceRequest>): Promise<ServiceRequest | undefined> { return undefined; }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2409,6 +2542,244 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(messages).where(eq(messages.id, id));
     return (result.rowCount ?? 0) > 0;
   }
+
+  async getFeatureFlags(): Promise<FeatureFlag[]> {
+    return db.query.featureFlags.findMany({
+      orderBy: asc(featureFlags.key)
+    });
+  }
+
+  async getFeatureFlag(key: string): Promise<FeatureFlag | undefined> {
+    return db.query.featureFlags.findFirst({
+      where: eq(featureFlags.key, key)
+    });
+  }
+
+  async setFeatureFlag(key: string, enabled: boolean, updatedBy: number): Promise<FeatureFlag | undefined> {
+    const [updated] = await db.update(featureFlags)
+      .set({ 
+        enabled, 
+        updatedBy,
+        updatedAt: new Date()
+      })
+      .where(eq(featureFlags.key, key))
+      .returning();
+    return updated;
+  }
+
+  async createFeatureFlag(data: InsertFeatureFlag): Promise<FeatureFlag> {
+    const [created] = await db.insert(featureFlags).values(data).returning();
+    return created;
+  }
+
+  async seedDefaultFeatureFlags(): Promise<void> {
+    const existing = await this.getFeatureFlags();
+    if (existing.length > 0) return;
+
+    const defaultFlags: InsertFeatureFlag[] = [
+      { key: 'enableStories', enabled: true, description: 'Enable stories feature' },
+      { key: 'enableMessaging', enabled: true, description: 'Enable direct messaging' },
+      { key: 'enableReservations', enabled: true, description: 'Enable venue reservations' },
+      { key: 'enableOrdering', enabled: false, description: 'Enable in-venue ordering' },
+      { key: 'enableNewProfileUI', enabled: false, description: 'Enable new profile UI design' },
+    ];
+
+    for (const flag of defaultFlags) {
+      await db.insert(featureFlags).values(flag).onConflictDoNothing();
+    }
+  }
+
+  async updateVenueCapabilities(venueId: number, capabilities: Partial<{
+    reservationsEnabled: boolean;
+    waitlistEnabled: boolean;
+    tableSeatingEnabled: boolean;
+    orderingEnabled: boolean;
+    serviceRequestsEnabled: boolean;
+    eventsEnabled: boolean;
+    customModulesEnabled: boolean;
+  }>): Promise<Venue | undefined> {
+    const [updated] = await db.update(venues)
+      .set(capabilities)
+      .where(eq(venues.id, venueId))
+      .returning();
+    return updated;
+  }
+
+  // =====================================================================
+  // VENUE OPS MODULE IMPLEMENTATIONS
+  // =====================================================================
+
+  // Venue Ops Config operations
+  async getVenueOpsConfig(venueId: number): Promise<VenueOpsConfig | undefined> {
+    return db.query.venueOpsConfigs.findFirst({
+      where: eq(venueOpsConfigs.venueId, venueId)
+    });
+  }
+
+  async createVenueOpsConfig(config: InsertVenueOpsConfig): Promise<VenueOpsConfig> {
+    const [created] = await db.insert(venueOpsConfigs).values(config).returning();
+    return created;
+  }
+
+  async updateVenueOpsConfig(venueId: number, config: Partial<InsertVenueOpsConfig>): Promise<VenueOpsConfig | undefined> {
+    const [updated] = await db.update(venueOpsConfigs)
+      .set({ ...config, updatedAt: new Date() })
+      .where(eq(venueOpsConfigs.venueId, venueId))
+      .returning();
+    return updated;
+  }
+
+  // Venue Tables operations
+  async getVenueTables(venueId: number): Promise<VenueTable[]> {
+    return db.query.venueTables.findMany({
+      where: eq(venueTables.venueId, venueId),
+      orderBy: asc(venueTables.tableNumber)
+    });
+  }
+
+  async getVenueTable(id: number): Promise<VenueTable | undefined> {
+    return db.query.venueTables.findFirst({
+      where: eq(venueTables.id, id)
+    });
+  }
+
+  async createVenueTable(table: InsertVenueTable): Promise<VenueTable> {
+    const [created] = await db.insert(venueTables).values(table).returning();
+    return created;
+  }
+
+  async updateVenueTable(id: number, table: Partial<InsertVenueTable>): Promise<VenueTable | undefined> {
+    const [updated] = await db.update(venueTables)
+      .set(table)
+      .where(eq(venueTables.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVenueTable(id: number): Promise<boolean> {
+    const result = await db.delete(venueTables).where(eq(venueTables.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Venue Ops Reservations operations
+  async getVenueOpsReservations(venueId: number): Promise<VenueOpsReservation[]> {
+    return db.query.venueOpsReservations.findMany({
+      where: eq(venueOpsReservations.venueId, venueId),
+      orderBy: desc(venueOpsReservations.reservationDate)
+    });
+  }
+
+  async getVenueOpsReservation(id: number): Promise<VenueOpsReservation | undefined> {
+    return db.query.venueOpsReservations.findFirst({
+      where: eq(venueOpsReservations.id, id)
+    });
+  }
+
+  async createVenueOpsReservation(reservation: InsertVenueOpsReservation): Promise<VenueOpsReservation> {
+    const [created] = await db.insert(venueOpsReservations).values(reservation).returning();
+    return created;
+  }
+
+  async updateVenueOpsReservation(id: number, reservation: Partial<VenueOpsReservation>): Promise<VenueOpsReservation | undefined> {
+    const [updated] = await db.update(venueOpsReservations)
+      .set({ ...reservation, updatedAt: new Date() })
+      .where(eq(venueOpsReservations.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Waitlist operations
+  async getWaitlistEntries(venueId: number): Promise<WaitlistEntry[]> {
+    return db.query.waitlistEntries.findMany({
+      where: and(
+        eq(waitlistEntries.venueId, venueId),
+        eq(waitlistEntries.status, 'waiting')
+      ),
+      orderBy: asc(waitlistEntries.createdAt)
+    });
+  }
+
+  async getWaitlistEntry(id: number): Promise<WaitlistEntry | undefined> {
+    return db.query.waitlistEntries.findFirst({
+      where: eq(waitlistEntries.id, id)
+    });
+  }
+
+  async createWaitlistEntry(entry: InsertWaitlistEntry): Promise<WaitlistEntry> {
+    const [created] = await db.insert(waitlistEntries).values(entry).returning();
+    return created;
+  }
+
+  async updateWaitlistEntry(id: number, entry: Partial<WaitlistEntry>): Promise<WaitlistEntry | undefined> {
+    const [updated] = await db.update(waitlistEntries)
+      .set(entry)
+      .where(eq(waitlistEntries.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteWaitlistEntry(id: number): Promise<boolean> {
+    const result = await db.delete(waitlistEntries).where(eq(waitlistEntries.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Venue Orders operations
+  async getVenueOrders(venueId: number): Promise<VenueOrder[]> {
+    return db.query.venueOrders.findMany({
+      where: eq(venueOrders.venueId, venueId),
+      orderBy: desc(venueOrders.createdAt)
+    });
+  }
+
+  async getVenueOrder(id: number): Promise<VenueOrder | undefined> {
+    return db.query.venueOrders.findFirst({
+      where: eq(venueOrders.id, id)
+    });
+  }
+
+  async createVenueOrder(order: InsertVenueOrder): Promise<VenueOrder> {
+    const [created] = await db.insert(venueOrders).values(order).returning();
+    return created;
+  }
+
+  async updateVenueOrder(id: number, order: Partial<VenueOrder>): Promise<VenueOrder | undefined> {
+    const [updated] = await db.update(venueOrders)
+      .set({ ...order, updatedAt: new Date() })
+      .where(eq(venueOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Service Requests operations
+  async getServiceRequests(venueId: number): Promise<ServiceRequest[]> {
+    return db.query.serviceRequests.findMany({
+      where: eq(serviceRequests.venueId, venueId),
+      orderBy: desc(serviceRequests.createdAt)
+    });
+  }
+
+  async getServiceRequest(id: number): Promise<ServiceRequest | undefined> {
+    return db.query.serviceRequests.findFirst({
+      where: eq(serviceRequests.id, id)
+    });
+  }
+
+  async createServiceRequest(request: InsertServiceRequest): Promise<ServiceRequest> {
+    const [created] = await db.insert(serviceRequests).values(request).returning();
+    return created;
+  }
+
+  async updateServiceRequest(id: number, request: Partial<ServiceRequest>): Promise<ServiceRequest | undefined> {
+    const [updated] = await db.update(serviceRequests)
+      .set(request)
+      .where(eq(serviceRequests.id, id))
+      .returning();
+    return updated;
+  }
 }
 
 export const storage = new DatabaseStorage();
+
+storage.seedDefaultFeatureFlags().catch(err => {
+  console.error('Failed to seed default feature flags:', err);
+});

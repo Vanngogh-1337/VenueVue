@@ -3,85 +3,76 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CheckSquare, Play, CheckCircle, XCircle, Clock, RefreshCw } from "lucide-react";
+import { CheckSquare, Play, CheckCircle, XCircle, RefreshCw, AlertTriangle } from "lucide-react";
 
 interface ValidationCheck {
-  id: string;
   name: string;
-  description: string;
-  status: "pending" | "running" | "pass" | "fail";
-  proof?: string;
-  apiEndpoint?: string;
+  status: "pass" | "fail" | "warn";
+  message: string;
+  details?: any;
 }
 
-const initialChecks: ValidationCheck[] = [
-  { id: "api-health", name: "API Health", description: "Server responds to health check", status: "pending", apiEndpoint: "/api/auth/user" },
-  { id: "admin-stats", name: "Admin Stats API", description: "Admin stats endpoint returns data", status: "pending", apiEndpoint: "/api/admin/stats" },
-  { id: "users-api", name: "Users API", description: "Users pagination API returns data", status: "pending", apiEndpoint: "/api/admin/users?page=1&limit=10" },
-  { id: "venues-api", name: "Venues API", description: "Venues pagination API returns data", status: "pending", apiEndpoint: "/api/admin/venues?page=1&limit=10" },
-  { id: "stories-api", name: "Stories API", description: "Stories API returns data", status: "pending", apiEndpoint: "/api/stories" },
-  { id: "reports-api", name: "Reports API", description: "Reports API returns data", status: "pending", apiEndpoint: "/api/reports" },
-  { id: "venues-public", name: "Public Venues", description: "Public venues endpoint works", status: "pending", apiEndpoint: "/api/venues" },
-  { id: "notifications", name: "Notifications API", description: "Notifications count endpoint works", status: "pending", apiEndpoint: "/api/notifications/count" },
-];
+interface ValidatorResponse {
+  status: "healthy" | "unhealthy" | "needs_attention" | "error";
+  timestamp: string;
+  checks: ValidationCheck[];
+  message?: string;
+}
 
 export default function AdminValidator() {
-  const [checks, setChecks] = useState<ValidationCheck[]>(initialChecks);
+  const [validationResult, setValidationResult] = useState<ValidatorResponse | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [lastRunTime, setLastRunTime] = useState<Date | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const runValidation = async () => {
     setIsRunning(true);
-    setChecks(initialChecks.map(c => ({ ...c, status: "pending", proof: undefined })));
+    setError(null);
 
-    for (let i = 0; i < initialChecks.length; i++) {
-      const check = initialChecks[i];
-      
-      setChecks(prev => prev.map((c, idx) => 
-        idx === i ? { ...c, status: "running" } : c
-      ));
+    try {
+      const response = await fetch("/api/admin/validator", {
+        credentials: "include",
+      });
 
-      try {
-        const response = await fetch(check.apiEndpoint || "/api/health", {
-          credentials: "include",
-        });
-        
-        const isSuccess = response.ok;
-        let proof = `Status: ${response.status}`;
-        
-        if (isSuccess) {
-          try {
-            const data = await response.json();
-            if (Array.isArray(data)) {
-              proof = `Status: ${response.status}, Items: ${data.length}`;
-            } else if (data.data && Array.isArray(data.data)) {
-              proof = `Status: ${response.status}, Items: ${data.data.length}, Total: ${data.pagination?.total || "N/A"}`;
-            } else if (typeof data === "object") {
-              proof = `Status: ${response.status}, Keys: ${Object.keys(data).slice(0, 3).join(", ")}...`;
-            }
-          } catch {
-            proof = `Status: ${response.status}`;
-          }
-        }
-
-        setChecks(prev => prev.map((c, idx) => 
-          idx === i ? { ...c, status: isSuccess ? "pass" : "fail", proof } : c
-        ));
-      } catch (error) {
-        setChecks(prev => prev.map((c, idx) => 
-          idx === i ? { ...c, status: "fail", proof: `Error: ${error instanceof Error ? error.message : "Unknown error"}` } : c
-        ));
+      if (!response.ok) {
+        throw new Error(`Validation failed: ${response.status}`);
       }
 
-      await new Promise(resolve => setTimeout(resolve, 200));
+      const data: ValidatorResponse = await response.json();
+      setValidationResult(data);
+      setLastRunTime(new Date());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unknown error");
+      setValidationResult(null);
+    } finally {
+      setIsRunning(false);
     }
-
-    setIsRunning(false);
-    setLastRunTime(new Date());
   };
 
+  const checks = validationResult?.checks || [];
   const passCount = checks.filter(c => c.status === "pass").length;
   const failCount = checks.filter(c => c.status === "fail").length;
+  const warnCount = checks.filter(c => c.status === "warn").length;
+
+  const getCheckId = (name: string): string => {
+    return name.toLowerCase().replace(/\s+/g, "_");
+  };
+
+  const formatProof = (check: ValidationCheck): string => {
+    if (check.details) {
+      const parts: string[] = [];
+      if (check.details.count !== undefined) parts.push(`Count: ${check.details.count}`);
+      if (check.details.totalUsers !== undefined) parts.push(`Users: ${check.details.totalUsers}`);
+      if (check.details.adminCount !== undefined) parts.push(`Admins: ${check.details.adminCount}`);
+      if (check.details.pending !== undefined) parts.push(`Pending: ${check.details.pending}`);
+      if (check.details.total !== undefined && check.details.pending !== undefined) parts.push(`Total: ${check.details.total}`);
+      if (check.details.flags && Array.isArray(check.details.flags)) {
+        parts.push(`Flags: ${check.details.flags.slice(0, 3).join(", ")}${check.details.flags.length > 3 ? "..." : ""}`);
+      }
+      return parts.length > 0 ? parts.join(" | ") : check.message;
+    }
+    return check.message;
+  };
 
   return (
     <div className="space-y-6" data-testid="admin-validator-page">
@@ -102,7 +93,7 @@ export default function AdminValidator() {
             onClick={runValidation} 
             disabled={isRunning}
             className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
-            data-testid="run-validation-btn"
+            data-testid="validator-run"
           >
             {isRunning ? (
               <>
@@ -118,7 +109,13 @@ export default function AdminValidator() {
           </Button>
         </CardHeader>
         <CardContent>
-          {(passCount > 0 || failCount > 0) && (
+          {error && (
+            <div className="mb-6 p-4 rounded-lg bg-red-900/20 border border-red-500/30 text-red-400">
+              <span className="font-medium">Error:</span> {error}
+            </div>
+          )}
+
+          {validationResult && (
             <div className="flex gap-4 mb-6 p-4 rounded-lg bg-[var(--vv-stroke)]/30" data-testid="validation-summary">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-green-400" />
@@ -128,68 +125,81 @@ export default function AdminValidator() {
                 <XCircle className="h-5 w-5 text-red-400" />
                 <span className="text-[var(--vv-text)]" data-testid="fail-count">{failCount} failed</span>
               </div>
+              {warnCount > 0 && (
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-yellow-400" />
+                  <span className="text-[var(--vv-text)]" data-testid="warn-count">{warnCount} warnings</span>
+                </div>
+              )}
               <div className="ml-auto">
                 <Badge
                   variant="outline"
                   className={
-                    failCount === 0 && passCount > 0
+                    validationResult.status === "healthy"
                       ? "bg-green-900/20 text-green-400 border-green-500/30"
-                      : failCount > 0
+                      : validationResult.status === "unhealthy"
                       ? "bg-red-900/20 text-red-400 border-red-500/30"
-                      : "bg-[var(--vv-stroke)] text-[var(--vv-muted)]"
+                      : "bg-yellow-900/20 text-yellow-400 border-yellow-500/30"
                   }
                 >
-                  {failCount === 0 && passCount > 0 ? "ALL PASS" : failCount > 0 ? "HAS FAILURES" : "PENDING"}
+                  {validationResult.status === "healthy" ? "ALL PASS" : 
+                   validationResult.status === "unhealthy" ? "HAS FAILURES" : "NEEDS ATTENTION"}
                 </Badge>
               </div>
             </div>
           )}
 
-          <ScrollArea className="h-[500px]">
-            <div className="space-y-3" data-testid="validation-checks">
-              {checks.map((check) => (
-                <div 
-                  key={check.id} 
-                  className="p-4 rounded-lg bg-[var(--vv-stroke)]/30"
-                  data-testid={`check-${check.id}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-sm font-medium text-[var(--vv-text)]">{check.name}</div>
-                      <div className="text-xs text-[var(--vv-muted)]">{check.description}</div>
-                      {check.proof && (
-                        <div className="text-xs text-[var(--vv-neon-cyan)] mt-1 font-mono">{check.proof}</div>
-                      )}
-                    </div>
-                    {check.status === "pending" && (
-                      <Badge variant="outline" className="bg-[var(--vv-stroke)] text-[var(--vv-muted)]">
-                        <Clock className="h-3 w-3 mr-1" />
-                        Pending
-                      </Badge>
-                    )}
-                    {check.status === "running" && (
-                      <Badge variant="outline" className="bg-blue-900/20 text-blue-400 border-blue-500/30">
-                        <div className="h-3 w-3 mr-1 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                        Running
-                      </Badge>
-                    )}
-                    {check.status === "pass" && (
-                      <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">
-                        <CheckCircle className="h-3 w-3 mr-1" />
-                        PASS
-                      </Badge>
-                    )}
-                    {check.status === "fail" && (
-                      <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">
-                        <XCircle className="h-3 w-3 mr-1" />
-                        FAIL
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              ))}
+          {!validationResult && !error && (
+            <div className="text-center py-12 text-[var(--vv-muted)]">
+              <CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>Click "Run Full Validation" to check system status</p>
             </div>
-          </ScrollArea>
+          )}
+
+          {checks.length > 0 && (
+            <ScrollArea className="h-[500px]">
+              <div className="space-y-3" data-testid="validation-checks">
+                {checks.map((check) => {
+                  const checkId = getCheckId(check.name);
+                  return (
+                    <div 
+                      key={checkId} 
+                      className="p-4 rounded-lg bg-[var(--vv-stroke)]/30"
+                      data-testid={`validator-result-${checkId}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-[var(--vv-text)]">{check.name}</div>
+                          <div className="text-xs text-[var(--vv-muted)]">{check.message}</div>
+                          <div className="text-xs text-[var(--vv-neon-cyan)] mt-1 font-mono">
+                            {formatProof(check)}
+                          </div>
+                        </div>
+                        {check.status === "pass" && (
+                          <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            PASS
+                          </Badge>
+                        )}
+                        {check.status === "fail" && (
+                          <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">
+                            <XCircle className="h-3 w-3 mr-1" />
+                            FAIL
+                          </Badge>
+                        )}
+                        {check.status === "warn" && (
+                          <Badge variant="outline" className="bg-yellow-900/20 text-yellow-400 border-yellow-500/30">
+                            <AlertTriangle className="h-3 w-3 mr-1" />
+                            WARN
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </ScrollArea>
+          )}
         </CardContent>
       </Card>
     </div>

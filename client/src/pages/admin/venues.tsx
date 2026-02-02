@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -46,6 +48,7 @@ import {
   Save,
   Loader2,
   ExternalLink,
+  Settings,
 } from "lucide-react";
 import { Venue } from "@shared/schema";
 import { cn } from "@/lib/utils";
@@ -90,8 +93,19 @@ export default function AdminVenues() {
   const [editDescription, setEditDescription] = useState("");
   const [editVenueType, setEditVenueType] = useState("");
 
+  const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const capabilityToggles = [
+    { field: "reservationsEnabled", label: "Reservations" },
+    { field: "waitlistEnabled", label: "Waitlist" },
+    { field: "tableSeatingEnabled", label: "Table Seating" },
+    { field: "orderingEnabled", label: "In-App Ordering" },
+    { field: "serviceRequestsEnabled", label: "Service Requests" },
+    { field: "eventsEnabled", label: "Events" },
+    { field: "customModulesEnabled", label: "Custom Modules" },
+  ] as const;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -143,6 +157,26 @@ export default function AdminVenues() {
       toast({ title: "Error", description: "Failed to update venue", variant: "destructive" });
     },
   });
+
+  const updateCapabilitiesMutation = useMutation({
+    mutationFn: async (data: Record<string, boolean>) => {
+      if (!selectedVenue) return;
+      return apiRequest('PUT', `/api/admin/venues/${selectedVenue.id}/capabilities`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Capabilities updated", description: "Venue capabilities have been saved" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update capabilities", variant: "destructive" });
+    },
+  });
+
+  const handleCapabilityToggle = (field: string, checked: boolean) => {
+    if (!selectedVenue) return;
+    setSelectedVenue({ ...selectedVenue, [field]: checked } as Venue);
+    updateCapabilitiesMutation.mutate({ [field]: checked });
+  };
 
   return (
     <div className="flex gap-4 h-[calc(100vh-12rem)]">
@@ -439,7 +473,7 @@ export default function AdminVenues() {
                         <span className="text-sm font-medium text-[var(--vv-text)]">Check-in Code</span>
                       </div>
                       <div className="text-2xl font-mono font-bold text-[var(--vv-neon-cyan)]">
-                        {selectedVenue.quickCode || "N/A"}
+                        {selectedVenue.checkInCode || "N/A"}
                       </div>
                       <p className="text-xs text-[var(--vv-muted)] mt-1">6-character code for quick check-in</p>
                     </div>
@@ -447,58 +481,35 @@ export default function AdminVenues() {
 
                   <TabsContent value="controls" className="p-6 space-y-4 mt-0" data-testid="admin-venue-controls-tab">
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Users className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Current Activity</span>
+                      <div className="flex items-center gap-2 mb-4">
+                        <Settings className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
+                        <span className="text-sm font-medium text-[var(--vv-text)]">Venue Capabilities</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="vv-card p-3 rounded-lg">
-                          <div className="text-2xl font-bold text-[var(--vv-neon-cyan)]">
-                            {selectedVenue.activeUsers || 0}
+                      <div className="space-y-4">
+                        {capabilityToggles.map((toggle) => (
+                          <div
+                            key={toggle.field}
+                            className="flex items-center justify-between py-2 border-b border-[var(--vv-stroke)] last:border-0"
+                          >
+                            <Label className="text-[var(--vv-text)]">{toggle.label}</Label>
+                            <Switch
+                              data-testid={`venue-capabilities-toggle-${toggle.field}`}
+                              checked={selectedVenue[toggle.field as keyof Venue] === true}
+                              onCheckedChange={(checked) => handleCapabilityToggle(toggle.field, checked)}
+                              disabled={updateCapabilitiesMutation.isPending}
+                            />
                           </div>
-                          <div className="text-xs text-[var(--vv-muted)]">Active Users</div>
-                        </div>
-                        <div className="vv-card p-3 rounded-lg">
-                          <div className="text-2xl font-bold text-[var(--vv-text)]">
-                            {selectedVenue.totalCheckIns || 0}
-                          </div>
-                          <div className="text-xs text-[var(--vv-muted)]">Total Check-ins</div>
-                        </div>
+                        ))}
                       </div>
                     </div>
 
-                    <div className="vv-card p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Calendar className="h-4 w-4 text-[var(--vv-neon-pink)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Events & Reservations</span>
-                      </div>
-                      <p className="text-sm text-[var(--vv-muted)]">
-                        Venue events and reservations can be managed from the venue dashboard.
-                      </p>
-                      <Button
-                        variant="outline"
-                        className="w-full mt-3 vv-btn-outline"
-                        onClick={() => window.open(`/venue/${selectedVenue.id}/dashboard`, '_blank')}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-2" />
-                        Open Venue Dashboard
-                      </Button>
-                    </div>
-
-                    <div className="vv-card p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-3">
-                        <CheckCircle className="h-4 w-4 text-green-400" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Verification Status</span>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={selectedVenue.isVerified 
-                          ? "bg-green-900/20 text-green-400 border-green-500/30" 
-                          : "bg-yellow-900/20 text-yellow-400 border-yellow-500/30"}
-                      >
-                        {selectedVenue.isVerified ? "Verified" : "Pending Verification"}
-                      </Badge>
-                    </div>
+                    <Button
+                      className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                      onClick={() => navigate(`/venue-ops?venueId=${selectedVenue.id}`)}
+                    >
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Open Venue Ops
+                    </Button>
                   </TabsContent>
                 </ScrollArea>
               </Tabs>

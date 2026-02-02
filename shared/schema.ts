@@ -220,7 +220,35 @@ export const venues = pgTable("venues", {
   latitude: text("latitude"),
   longitude: text("longitude"),
   ownerId: integer("owner_id"),
+  // Venue capability flags (for Venue Ops modules)
+  reservationsEnabled: boolean("reservations_enabled").default(false),
+  waitlistEnabled: boolean("waitlist_enabled").default(false),
+  tableSeatingEnabled: boolean("table_seating_enabled").default(false),
+  orderingEnabled: boolean("ordering_enabled").default(false),
+  serviceRequestsEnabled: boolean("service_requests_enabled").default(false),
+  eventsEnabled: boolean("events_enabled").default(true),
+  customModulesEnabled: boolean("custom_modules_enabled").default(false),
+  // Service buttons config (JSON string)
+  serviceButtonsConfig: text("service_buttons_config"),
 });
+
+// Feature Flags Table (global system settings)
+export const featureFlags = pgTable("feature_flags", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  enabled: boolean("enabled").notNull().default(true),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const insertFeatureFlagSchema = createInsertSchema(featureFlags).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertFeatureFlag = z.infer<typeof insertFeatureFlagSchema>;
+export type FeatureFlag = typeof featureFlags.$inferSelect;
 
 export const insertVenueSchema = createInsertSchema(venues).omit({
   id: true,
@@ -546,3 +574,148 @@ export const insertMessageRequestSchema = createInsertSchema(messageRequests).om
 
 export type InsertMessageRequest = z.infer<typeof insertMessageRequestSchema>;
 export type MessageRequest = typeof messageRequests.$inferSelect;
+
+// =====================================================================
+// VENUE OPS MODULE - Operational console for venue staff/owners
+// =====================================================================
+
+// Venue Ops Configs Table - Settings per venue
+export const venueOpsConfigs = pgTable("venue_ops_configs", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().unique(),
+  tableMapConfig: text("table_map_config"), // JSON string for table layout
+  reservationRules: text("reservation_rules"), // JSON string for reservation rules
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueOpsConfigSchema = createInsertSchema(venueOpsConfigs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueOpsConfig = z.infer<typeof insertVenueOpsConfigSchema>;
+export type VenueOpsConfig = typeof venueOpsConfigs.$inferSelect;
+
+// Venue Tables Table - Table entities for seating
+export const venueTables = pgTable("venue_tables", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  tableNumber: text("table_number").notNull(),
+  capacity: integer("capacity").notNull().default(4),
+  status: text("status").notNull().default("available"), // 'available', 'occupied', 'reserved', 'cleaning'
+  positionX: integer("position_x").default(0),
+  positionY: integer("position_y").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVenueTableSchema = createInsertSchema(venueTables).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVenueTable = z.infer<typeof insertVenueTableSchema>;
+export type VenueTable = typeof venueTables.$inferSelect;
+
+// Venue Ops Reservations Table - With proper status tracking
+export const venueOpsReservations = pgTable("venue_ops_reservations", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  tableId: integer("table_id"), // Optional - can be assigned later
+  userId: integer("user_id"), // Optional - for guest reservations
+  guestName: text("guest_name").notNull(),
+  guestPhone: text("guest_phone"),
+  guestEmail: text("guest_email"),
+  partySize: integer("party_size").notNull(),
+  reservationDate: timestamp("reservation_date").notNull(),
+  reservationTime: text("reservation_time").notNull(),
+  status: text("status").notNull().default("pending"), // 'pending', 'confirmed', 'seated', 'completed', 'cancelled', 'no_show'
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueOpsReservationSchema = createInsertSchema(venueOpsReservations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+});
+
+export type InsertVenueOpsReservation = z.infer<typeof insertVenueOpsReservationSchema>;
+export type VenueOpsReservation = typeof venueOpsReservations.$inferSelect;
+
+// Waitlist Entries Table - Queue management
+export const waitlistEntries = pgTable("waitlist_entries", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  guestName: text("guest_name").notNull(),
+  guestPhone: text("guest_phone"),
+  partySize: integer("party_size").notNull(),
+  estimatedWait: integer("estimated_wait"), // Minutes
+  status: text("status").notNull().default("waiting"), // 'waiting', 'notified', 'seated', 'cancelled', 'no_show'
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  notifiedAt: timestamp("notified_at"),
+  seatedAt: timestamp("seated_at"),
+});
+
+export const insertWaitlistEntrySchema = createInsertSchema(waitlistEntries).omit({
+  id: true,
+  createdAt: true,
+  notifiedAt: true,
+  seatedAt: true,
+  status: true,
+});
+
+export type InsertWaitlistEntry = z.infer<typeof insertWaitlistEntrySchema>;
+export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
+
+// Venue Orders Table - Simple POS
+export const venueOrders = pgTable("venue_orders", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  tableId: integer("table_id"),
+  items: text("items").notNull(), // JSON string: [{ name, quantity, price, notes }]
+  status: text("status").notNull().default("pending"), // 'pending', 'preparing', 'ready', 'served', 'paid', 'cancelled'
+  subtotal: integer("subtotal").notNull().default(0), // In cents
+  tax: integer("tax").notNull().default(0), // In cents
+  total: integer("total").notNull().default(0), // In cents
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueOrderSchema = createInsertSchema(venueOrders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueOrder = z.infer<typeof insertVenueOrderSchema>;
+export type VenueOrder = typeof venueOrders.$inferSelect;
+
+// Service Requests Table - Staff call system
+export const serviceRequests = pgTable("service_requests", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  tableId: integer("table_id"),
+  requestType: text("request_type").notNull(), // 'waiter', 'water', 'check', 'help', 'other'
+  status: text("status").notNull().default("pending"), // 'pending', 'acknowledged', 'in_progress', 'completed', 'cancelled'
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertServiceRequestSchema = createInsertSchema(serviceRequests).omit({
+  id: true,
+  createdAt: true,
+  acknowledgedAt: true,
+  completedAt: true,
+  status: true,
+});
+
+export type InsertServiceRequest = z.infer<typeof insertServiceRequestSchema>;
+export type ServiceRequest = typeof serviceRequests.$inferSelect;
