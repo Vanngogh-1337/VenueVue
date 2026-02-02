@@ -1,0 +1,254 @@
+REPLIT AGENT PROMPT (VenueVue) — PROFILE PAGE OVERHAUL + ROUTING + MESSAGING + “ACTIVITY CARDS” UI
+PROJECT: VenueVue (web app; must remain web+mobile compatible)
+
+YOU ARE: Senior full-stack engineer + UI/UX implementer. Act like an “AI-to-AI coengineer.” Be strict about acceptance criteria and do not hand-wave. Implement + verify.
+
+NON-NEGOTIABLE CONSTRAINTS
+1) DO NOT CHANGE OR “IMPROVE” THE HOME/EXPLORE PAGE LAYOUT. It is “locked” and the user loves it. 
+   - You may only apply safe fixes that do not visually alter Explore (bugfixes, perf, security, correctness).
+2) Focus work ONLY on: Profile page, user profile routing, follow/DM flows, stories/tonight’s look viewer behavior, messaging reliability, dark/light mode consistency, and nav IA for Profile/Following/Messages.
+3) UI TARGET: premium dark-mode first; design language = PS5 Control Center “Activity Cards” + Pixel OS.
+   - Floating depth (cards don’t touch edges), subtle blur, layered panels, neon trims, clear bubble trims.
+   - Selected/focus state scales slightly + brighter border/glow.
+   - Immersive cards: image fills the card; text overlays on subtle bottom gradient.
+4) All uploads MUST be from device (file picker / camera). NO URL-only uploads anywhere for profile/gallery/stories/tonight’s look.
+5) Fix broken “View Profile” routing from other areas of the site. It must open the correct user profile every time.
+6) Fix interpersonal messaging (currently failing to send; “failed to send message”). It must work reliably.
+
+PHASE 0 — REPO AUDIT (DO THIS FIRST, THEN IMPLEMENT)
+A) Identify stack:
+   - Frontend framework (React/Vite/Next/etc), routing library, state mgmt.
+   - Backend (Express/Fastify/etc), auth/session method, DB (SQLite/Postgres), file upload handling, real-time (Socket.io/WebSockets) if present.
+B) Map current routes + key components:
+   - Explore, Map, Stories, People/Following, Messages, Profile, Admin.
+C) Confirm current data models:
+   - Users, Venues, Checkins, Stories, Messages, Reservations, Admin roles.
+D) Confirm why messaging fails:
+   - Missing endpoint, auth rejection, CORS, DB error, payload shape mismatch, socket not connected, etc.
+E) Confirm why “View Profile” breaks:
+   - Wrong route param, wrong link, component expects id vs username, missing API, etc.
+
+DELIVERABLE GOAL (WHAT “DONE” LOOKS LIKE)
+A) Profile is a SOCIAL DASHBOARD (Instagram/TikTok vibe), not an account settings page.
+B) Profile has clear sub-sections with smooth transitions:
+   - Overview (top)
+   - About
+   - Interests + “What I’m here for” (mode beacon bubbles)
+   - Tonight’s Look (24h)
+   - Photo Gallery (grid)
+   - Settings (separate route/page — NOT embedded in main profile view)
+C) Tonight’s Look and Stories open as PS5 “Activity Card” overlays:
+   - Not a raw desktop image page.
+   - “Peek & Pop” preview (long-press / click-hold opens preview without full navigation)
+   - Full viewer overlay supports next/prev, close, progress/TTL, swipe on mobile, keyboard on desktop.
+D) Profile photos / gallery / stories all support device upload + persist to server storage + show everywhere they should.
+E) Follow + DM request exists:
+   - Non-friends: can “Follow” and can “Request Message.”
+   - Friends/follow-accepted: can DM directly (based on your rules; choose one consistent policy and implement it).
+F) Messaging works across accounts, shows correct displayName (NOT “user3”), supports reactions in chat UI, and includes “in-venue messaging” option.
+G) Dark/Light mode toggle works site-wide (currently broken): consistent CSS variables, persists preference, no partial-page toggling.
+
+CRITICAL FIXES REQUESTED BY USER (MUST ADDRESS)
+1) Profile page layout is “hideous” and does not flow. Must be redesigned with PS5/Pixel activity-card style.
+2) Photos section is missing: no photo array/grid, no upload button. Restore + implement properly.
+3) Remove management/settings (Danger Zone, account delete, etc.) from the main profile view. Put in dedicated /settings.
+4) Tonight’s Look card is too big/awkward; should be mini “story” style (PS/Android squares) with bubble/tiles and correct viewer overlay.
+5) “View Profile” broken from other pages and from mini-profile overlays. Fix routing and links.
+6) No option to follow user or private message (message request for non friends). Add.
+7) Stories open like a regular computer image. Replace with overlay viewer + Peek&Pop.
+8) Interpersonal messaging is broken; fix send failures and identity labels.
+9) Relationship/marital status missing: add to profile fields (for safety/social clarity).
+
+IMPLEMENTATION PLAN (DO NOT SKIP STEPS)
+
+PHASE 1 — ROUTING + PROFILE VIEW CONSISTENCY (FOUNDATIONAL)
+1) Standardize profile routes:
+   - /profile  => current logged-in user dashboard
+   - /u/:handle (or /users/:id) => public user profile view (others)
+   Pick ONE canonical public route and ensure every “View Profile” button uses it.
+2) Fix all sources of broken “View Profile”:
+   - User bubbles in venues (“Who’s here”)
+   - People/Following lists
+   - Chat header avatar/name click
+   - Story author click
+3) Add a single “ProfileResolver” logic:
+   - If route references handle, resolve handle -> userId via API.
+   - If route references id, fetch user by id.
+   - Return 404 state gracefully (no blank screens).
+4) Ensure “mini-profile overlay” and “full profile view” use same underlying user DTO.
+
+ACCEPTANCE CRITERIA (PHASE 1)
+- Clicking “View Profile” from anywhere always opens correct user profile.
+- No redirects back to Explore by accident.
+- No console errors; no white-space crash behavior.
+
+PHASE 2 — PROFILE PAGE REDESIGN (PS5/PIXEL “ACTIVITY CARDS”)
+REBUILD Profile UI structure. DO NOT PATCH RANDOM CSS ON TOP OF BAD LAYOUT.
+
+2.1 Layout architecture (desktop + mobile responsive)
+- Use a ProfileShell layout with three zones:
+  ZONE A (Left rail, collapses on mobile): Identity card
+    - avatar, displayName, age, city (auto or dropdown), occupation badge
+    - quick actions: Edit Profile, Follow/Unfollow (for other user), Message/Request
+  ZONE B (Main content): Activity Cards feed
+    - Card 1: “Tonight’s Look” (story tile row)
+    - Card 2: “About” (personality, languages, music taste, visited cities/countries, dislikes, etc.)
+    - Card 3: “Here For” (mode/beacon bubbles)
+    - Card 4: Interests (chip cloud)
+    - Card 5: Photo Gallery (grid)
+  ZONE C (Context strip): “Currently at” venue card (activity card) with “View Venue” action
+- On mobile: convert to stacked cards with sticky mini header and bottom nav icons.
+
+2.2 Remove Settings from profile view
+- Create /settings route:
+  - account delete, password/email changes, notifications preferences, theme toggle
+  - “Danger Zone” only here
+
+2.3 Mode/beacon bubbles (cute toggle bubbles)
+- Dating / Academic / Business / Social
+- “What I’m here for” chips (Party, Explore, Study, Networking, etc.)
+- Relationship status field: single / taken / married / open to friends / prefer not to say (choose safe options)
+- Make these appear in mini-profile overlays too, but only the most relevant based on active mode.
+
+2.4 Visual style rules (must match target)
+- Cards float with margin from edges; rounded corners; soft blur behind; subtle gradient.
+- Neon trim lines and clear bubble trims (thin border with glow).
+- Focus state: hover/active scale + glow.
+- Typography: high contrast; reduce giant headings; keep premium minimal.
+- Navigation: icon-first; reduce “overexpressed” bar; group logically.
+
+ACCEPTANCE CRITERIA (PHASE 2)
+- Profile looks like social media dashboard, not settings.
+- No huge awkward empty gaps; cards align; consistent spacing.
+- Settings not visible on Profile except “Edit Profile” (opens editor modal/page) and “Account Settings” link to /settings.
+
+PHASE 3 — PHOTO GALLERY (UPLOAD + STORAGE + DISPLAY)
+3.1 Data model
+- Add a Photos table/collection:
+  Fields: id, userId, url/path, type (profile|gallery|story|tonightsLook), createdAt, visibility (public/friends/private), metadata (width/height optional)
+3.2 Upload pipeline (MANDATORY)
+- Client: file input supports camera on mobile:
+  - accept="image/*" and capture enabled where supported
+- Server: implement multipart upload handler (e.g., multer) storing to:
+  - local /uploads in Replit for demo OR object storage if already used
+- Persist record in DB with returned URL.
+3.3 Display
+- Profile page “Gallery” card shows grid (3 columns mobile, 4–6 desktop) with lazy loading.
+- Profile avatar upload: separate endpoint and sets user.profilePhotoUrl.
+- Ensure “Who’s here” bubbles show actual profile photo (not blank/placeholder).
+
+ACCEPTANCE CRITERIA (PHASE 3)
+- No URL-only upload UX. User can pick from device/camera.
+- Uploaded images persist after refresh (server + DB).
+- Gallery visible on profile dashboard.
+
+PHASE 4 — TONIGHT’S LOOK + STORIES VIEWER (ACTIVITY CARD OVERLAY + PEEK & POP)
+4.1 Define hierarchy
+- Tonight’s Look = user-specific 24h post.
+- Stories = can be venue stories and user stories; Tonight’s Look is a special story type for the user.
+- Optional: user can cross-post Tonight’s Look to venue story feed (auto-tags venue if checked in).
+
+4.2 TTL behavior
+- Tonight’s Look expires at createdAt + 24h; server should enforce expiry (don’t just hide client-side).
+
+4.3 Viewer UX (REQUIRED)
+- Clicking story/tile does NOT navigate to a raw image page.
+- Open overlay modal styled as PS5 Activity Card:
+  - floating card centered with safe margins
+  - background dim + blur
+  - progress bar/top indicators
+  - close button always works
+  - left/right nav (desktop), swipe (mobile)
+- Peek & Pop:
+  - On desktop: click-and-hold ~250–400ms opens preview overlay; releasing closes unless user clicks “Open”
+  - On mobile: long-press does preview
+  - This must feel like iOS “Peek & Pop” / PS5 “Activity Cards”
+
+ACCEPTANCE CRITERIA (PHASE 4)
+- Stories/Tonight’s Look open in overlay viewer, not separate image page.
+- Peek & Pop works.
+- Close button works reliably.
+
+PHASE 5 — FOLLOW + MESSAGE REQUEST + DM
+5.1 Social graph
+- Add Follows table: followerId, followingId, status (following|requested|blocked)
+5.2 DM policy (choose and implement)
+- Policy suggestion:
+  - If not mutual: “Request Message” creates a pending thread visible to recipient; recipient can accept/decline.
+  - If mutual or accepted: full DM unlocked.
+5.3 UI requirements
+- On user profile view:
+  - Follow/Unfollow
+  - Message or Request Message (depending on status)
+  - Block/Unblock (must not error; must show unblock)
+- Add “Following” page that shows:
+  - People you follow + venues you follow (this is what “Peoples” should become)
+  - Must not reroute to Explore incorrectly
+
+ACCEPTANCE CRITERIA (PHASE 5)
+- Follow works, persists, shows in Following page.
+- Message request works; recipient sees it.
+- Block shows Unblock and does not throw errors.
+
+PHASE 6 — MESSAGING RELIABILITY + REACTIONS + IDENTITY FIX
+6.1 Fix send failure
+- Identify root cause from Phase 0 and fix properly (endpoint, auth, DB writes, etc.).
+- Add error logging server-side with correlationId so issues are traceable.
+6.2 Identity labels
+- Ensure chat UI displays user.displayName/handle (not user3).
+- Ensure message sender/recipient resolution uses correct user record.
+6.3 Reactions + livelier chat
+- Add lightweight reactions to messages (👍 😂 🔥 ❤️) stored per message.
+- In-venue chat should look alive:
+  - message bubbles with subtle animation
+  - reaction bar on long-press
+  - “Wave / Say Hi” should create a lightweight message event (and must work)
+
+ACCEPTANCE CRITERIA (PHASE 6)
+- Two accounts can exchange messages reliably.
+- Names display correctly.
+- Reactions work.
+
+PHASE 7 — THEME TOGGLE (DARK/LIGHT) SITE-WIDE
+- Implement theme via CSS variables on :root (or body data-theme).
+- Toggle persists (localStorage or user preference in DB).
+- Ensure ALL pages respond (currently broken/partial).
+
+ACCEPTANCE CRITERIA (PHASE 7)
+- Switching theme updates the entire UI consistently.
+- No page remains half-dark/half-light.
+
+PHASE 8 — QA / VALIDATION LOOP (MUST RUN BEFORE YOU STOP)
+Implement a “Validation Checklist Runner” approach:
+A) Create a manual test matrix (must output it in logs/README) and run through:
+   - Profile: edit fields, upload avatar, upload gallery, view as other user
+   - Tonight’s Look: upload, view overlay, peek&pop, expiry simulation (set TTL to 5 minutes in dev mode to test)
+   - Stories: upload, filter, open overlay, close behavior
+   - Following page works
+   - Message request flow works
+   - DM send/receive works + reactions
+   - Block/unblock works without errors
+   - Mobile responsive checks (Chrome devtools mobile + actual phone if possible)
+B) Add “responsible but effective” automated checks:
+   - If Playwright/Cypress feasible, add smoke tests for routing and messaging.
+   - If not, add a minimal server-side health + DB integrity checks endpoint for dev only.
+
+IMPORTANT: TIME/FAIL CHECKS MUST BE RESPONSIBLE
+- For TTL tests: add a DEV override env (e.g., DEV_TTL_SECONDS) so you can simulate 24h expiry quickly without waiting.
+- For repeated checks: do not run heavy loops; use targeted smoke tests.
+
+OUTPUT REQUIREMENTS (WHAT YOU MUST RETURN AFTER IMPLEMENTING)
+1) A short “What changed” list referencing the exact files/components touched.
+2) A “How to test” section with step-by-step reproduction tests for all acceptance criteria.
+3) Confirmation that Explore/Home was not visually altered (locked).
+
+KNOWN CURRENT VISUAL/UX ISSUES TO FIX DURING PROFILE WORK
+- The profile page currently shows large awkward panels and dead space; rebuild layout with floating activity cards.
+- The “Account Settings / Danger Zone” area appears in the profile view; move it.
+- Tonight’s Look is currently a giant flat image block; change to story tiles + overlay viewer.
+- View Profile broken; fix all links.
+
+BEGIN NOW:
+- Execute Phase 0 audit, then implement Phases 1–8 in order.
+- If any phase fails acceptance criteria, do not proceed; fix first.
+- Do not stop until messaging works and gallery uploads from device are working and visible.

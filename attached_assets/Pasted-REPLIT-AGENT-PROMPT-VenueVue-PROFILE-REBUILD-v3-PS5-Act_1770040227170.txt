@@ -1,0 +1,276 @@
+REPLIT AGENT PROMPT (VenueVue) — PROFILE REBUILD v3 (PS5 Activity Cards + Pixel OS) + HARD GATES (NO FALSE PASSES)
+PROJECT: VenueVue (web app; must be web+mobile compatible; Pixel + iPhone)
+
+ROLE / BEHAVIOR
+You are a senior full-stack engineer + UI architect. Treat this as a production refactor with strict gates.
+DO NOT “declare success” unless every gate below is met with observable proof (screens + logs + test outputs).
+
+PRIMARY GOAL
+Rebuild the Profile experience into a premium “social dashboard” that matches our inspiration:
+- PS5 Control Center “Activity Cards” (floating panels layered over blurred background)
+- Pixel OS “Material You” surfaces (soft elevation, rounded cards, consistent spacing, subtle gradients)
+- Instagram Stories interaction (story tiles + viewer overlay + progress)
+- iOS “Peek & Pop” style long-press preview (preview overlay without full navigation)
+
+NON-NEGOTIABLE LOCK
+1) EXPLORE/HOME IS LOCKED. Do not change its layout, typography scale, spacing, or card arrangement.
+   - Only allowed changes: bugfixes that do not alter visuals, performance, security, or backend fixes.
+   - Add a “visual snapshot” to prove Explore is unchanged (see HARD GATE G0).
+
+2) Focus ONLY on:
+   - Profile page layout + sections + viewer overlays
+   - User profile routing (View Profile must work everywhere)
+   - Follow + message request + DM reliability
+   - Stories / Tonight’s Look viewer behavior (Activity Card overlay + Peek & Pop)
+   - Upload pipeline (device/camera, server storage, DB persistence)
+   - Dark/Light mode (site-wide)
+   - Nav information architecture: People/Following/Messages naming + routing correctness
+
+INSPIRATION — VISUAL SPEC (YOU MUST IMPLEMENT THESE DETAILS)
+A) PS5 “Activity Cards” cues (Control Center)
+- Cards FLOAT: they never touch screen edges; keep safe margins (>= 16px mobile, >= 32px desktop).
+- Depth layering: background is dimmed + blurred; the active card sits on top with stronger shadow/outline.
+- Focus state: selected card is 2–4% larger and has a brighter border/glow.
+- Card images are FULL-BLEED: no “white box with image inside.” Image fills the card, with text overlay.
+- Readability overlay: bottom gradient (transparent -> 60–70% black) behind text.
+- Motion: subtle ease-in-out transitions (150–220ms) for hover/focus/open/close.
+
+B) Pixel OS / Material You cues
+- Rounded corners: 18–28px depending on component size (bigger = more radius).
+- Soft elevation: not harsh; use layered shadows + subtle stroke.
+- Chips / bubbles: pill-shaped, semi-transparent, glow trim (neon edge).
+- Spacing rhythm: 8/12/16/24 grid; no random margins.
+
+C) Instagram / iOS interaction cues
+- Stories / Tonight’s Look appear as a horizontal row of tiles (squares/rounded rectangles) with subtle ring.
+- Viewer overlay includes:
+  - top progress indicator
+  - swipe navigation (mobile)
+  - left/right arrow + ESC close (desktop)
+- Peek & Pop:
+  - long-press (touch) or click-hold (mouse) triggers preview overlay after 300ms
+  - release closes preview unless user taps “Open”
+  - no full route navigation for preview
+
+AESTHETIC NOTES (WHAT “WRONG” LOOKS LIKE)
+- Wrong: giant empty fields, settings panel dominating profile, “flat desktop settings page”
+- Wrong: opening stories as a raw image page (browser shows just the image)
+- Wrong: broken “View Profile” links that route to Explore or do nothing
+- Wrong: URL-only uploads, or uploads not persisting on refresh
+
+HARD GATES (NO FALSE POSITIVES)
+Replit has been “passing tests” while UI is clearly failing. We will enforce “hard gates” that cannot be misinterpreted.
+
+G0 — Explore/Home Locked Gate
+- Create a small “UI Snapshot Script” that captures:
+  - current Explore DOM structure checksum OR a screenshot hash (Playwright preferred)
+- Store baseline snapshot in /tests/ui-baseline/
+- After changes, re-run snapshot comparison:
+  - if diff exists beyond allowed minor dynamic content -> FAIL BUILD
+OUTPUT REQUIRED:
+- Screenshot before + after OR a diff report showing “no changes” in Explore layout.
+
+G1 — Routing Gate (View Profile)
+- Provide an automated test that clicks “View Profile” from:
+  1) Venue “Who’s here” bubble
+  2) People/Following list
+  3) Story author name/avatar
+  4) Chat header avatar/name
+- Each click must land on canonical route:
+  - /u/:handle (recommended) OR /users/:id (choose one)
+- Must show correct user identity on page (displayName + avatar match)
+OUTPUT REQUIRED:
+- Playwright test logs + passing output
+- If Playwright not feasible, implement a “RouteProbe” dev page that runs these flows and prints PASS/FAIL with direct API verification.
+
+G2 — Upload Gate (No URL-only uploads)
+- Assert that every upload UI uses <input type="file" accept="image/*"> and supports camera capture on mobile.
+- Provide automated check:
+  - scan frontend for “Image URL” fields on profile/gallery/story uploads and ensure they are removed/disabled.
+- Upload must persist after refresh:
+  - DB record exists
+  - file exists on server storage path
+  - UI displays it in gallery after reload
+OUTPUT REQUIRED:
+- Test: upload image -> refresh -> still present + displayed
+- Log: DB row inserted + storage path returned
+
+G3 — Stories/Tonight’s Look Viewer Gate (No raw image page)
+- Clicking a story or Tonight’s Look tile MUST open overlay viewer component, not a new page with just an image.
+- Automated check:
+  - click tile -> expect overlay container present (data-testid="story-viewer-overlay")
+  - expect document URL does not change OR changes only via modal state (no direct image navigation)
+OUTPUT REQUIRED:
+- Passing test output
+
+G4 — Messaging Reliability Gate (No “Failed to send message”)
+- Two accounts must exchange messages successfully:
+  - message stored in DB
+  - displayed in both UIs
+  - sender name correct (NOT “user3”)
+- Must include:
+  - message reactions (👍 😂 🔥 ❤️) stored per message
+- If any send fails, must log root error server-side with correlationId and return actionable error.
+OUTPUT REQUIRED:
+- Test transcript or automated test with DB verification
+- Screenshot or logs confirming message appears both sides
+
+G5 — Profile Layout Gate (Visual Spec)
+This is the subjective one — so we make it objective via structure checks:
+- Profile page must render these sections in this order (desktop):
+  1) Identity Card (left rail)
+  2) Activity Cards stack (main)
+     - Tonight’s Look (tile row)
+     - About (rich personality fields)
+     - Here For / Modes (bubbles)
+     - Interests (chips)
+     - Photo Gallery (grid)
+  3) Context Card: “Currently at” venue (top strip or right strip)
+- Must NOT include “Danger Zone / Delete account” on profile route.
+- Must include a separate /settings route that contains account management.
+AUTOMATED CHECK:
+- data-testid presence for each card:
+  - profile-identity-card
+  - profile-tonightslook-card
+  - profile-about-card
+  - profile-modes-card
+  - profile-interests-card
+  - profile-gallery-card
+  - profile-currentlyat-card
+- Ensure /profile does not contain “Delete Account” string; /settings does.
+OUTPUT REQUIRED:
+- Test output confirming selectors present and forbidden elements absent
+
+BUILD SESSION RULE (VERY IMPORTANT)
+DO NOT END YOUR BUILD SESSION until ALL gates G0–G5 pass.
+If a gate fails, STOP and FIX. Only proceed when gate passes.
+Print a “Gate Report” summary table at the end.
+
+========================
+IMPLEMENTATION PHASES (STRICT ORDER)
+========================
+
+PHASE 0 — STACK AUDIT + BUG ROOT CAUSE
+1) Identify stack: frontend framework + router + backend + DB + auth.
+2) Find exact causes:
+   - Why “View Profile” breaks (wrong param, wrong route, missing API, etc.)
+   - Why messaging fails (“Failed to send message”)
+   - Why uploads are URL-based or not persistent
+3) Document findings briefly in /docs/audit.md
+
+PHASE 1 — CANONICAL ROUTING + PROFILE RESOLVER
+Choose ONE canonical public profile route:
+- Preferred: /u/:handle (stable, readable)
+Implement:
+- /profile => my dashboard (logged in)
+- /u/:handle => public view of any user (including self if visited)
+Create ProfileResolver:
+- resolve handle -> userId via API
+- fetch user DTO
+- 404 gracefully (no blank screen)
+Update ALL “View Profile” sources to use canonical route.
+
+HARD GATE: G1
+
+PHASE 2 — PROFILE UI REBUILD (FROM SCRATCH, NOT CSS PATCH)
+Create components:
+- ProfileShell (responsive layout)
+- IdentityRailCard (left; collapses on mobile)
+- ActivityCardsColumn (center)
+- CurrentlyAtCard (context strip)
+- Bottom icon nav (mobile)
+
+Desktop layout target:
+- Left rail fixed width (280–340px)
+- Center column fluid (min 540px)
+- Right context optional or top strip
+- Cards float with spacing and never touch edges
+
+Remove settings from profile:
+- create /settings route
+- move Delete/Password/Notifications/Theme there
+
+HARD GATE: G5
+
+PHASE 3 — DATA MODEL EXPANSION (PROFILE PERSONALITY)
+Add/confirm user fields (server + DB + UI):
+- displayName, handle, age, city (auto location or dropdown), languages, musicTaste, visitedCities, visitedCountries, dislikes
+- relationshipStatus: single / taken / married / open-to-friends / prefer-not-say
+- modes/beacons: dating/academic/business/social + “hereFor” list
+Ensure mini-profile (venue bubble) shows contextually relevant subset:
+- If beacon=business => show job/industry + languages + “here for: networking”
+- If beacon=dating => show relationship status + personality highlights + interests
+
+PHASE 4 — UPLOAD PIPELINE (DEVICE/CAMERA ONLY) + GALLERY GRID
+Implement unified media upload service:
+- POST /api/media/upload (multipart)
+- returns { mediaId, url, type, ownerId }
+Persist to DB + storage.
+No URL-only uploads in UI.
+Gallery grid:
+- 3 cols mobile; 4–6 desktop
+- lazy load, modal viewer overlay
+
+HARD GATE: G2
+
+PHASE 5 — TONIGHT’S LOOK + STORIES (ACTIVITY CARD OVERLAY + PEEK & POP)
+Define:
+- TonightLook = story subtype, TTL 24h (server-enforced)
+Viewer overlay:
+- data-testid="story-viewer-overlay"
+- PS5 activity card feel: float, blur background, progress bar
+Peek & Pop:
+- 300ms click-hold triggers preview; release closes unless “Open”
+Make sure it does NOT open raw image page.
+
+HARD GATE: G3
+
+PHASE 6 — SOCIAL GRAPH + DM REQUEST
+Implement follow system:
+- follows table with status (following/requested/blocked)
+Implement message request:
+- non mutual => request; mutual => DM
+Profile buttons:
+- Follow/Unfollow
+- Message or Request Message
+Block/Unblock (must not error; must show unblock)
+
+PHASE 7 — MESSAGING RELIABILITY + REACTIONS + IDENTITY FIX
+Fix send failures:
+- add server logs with correlationId
+- ensure DB insert + retrieval
+Identity:
+- displayName everywhere; never “user3”
+Reactions:
+- store per message
+UI:
+- reactions on long-press or hover
+- livelier chat bubbles
+
+HARD GATE: G4
+
+PHASE 8 — THEME TOGGLE (SITE-WIDE)
+Implement theme via CSS variables and data-theme on body.
+Persist in localStorage or user settings.
+Must affect all pages, no partial toggling.
+
+HARD GATE: Add to G5 checks:
+- toggling theme changes computed background color on Profile + Explore + Messages.
+
+PHASE 9 — QA / SIMULATION (NO FALSE PASSES)
+Add Playwright (preferred) or a “GateRunner” script:
+- Runs gates G0–G5
+- Outputs a Gate Report table
+- Fails CI/build if any gate fails
+
+END OF BUILD OUTPUT REQUIREMENTS
+1) Gate Report (G0–G5) with PASS/FAIL
+2) “What changed” list (files + modules)
+3) “How to test manually” list (steps for phone + desktop)
+4) Proof Explore unchanged (snapshot report)
+
+START NOW:
+- Perform audit -> implement phases -> enforce gates -> only then stop.
+- If you cannot implement Playwright, you MUST implement a deterministic GateRunner that checks DOM testids, API results, and route outcomes in a way that cannot false-pass.
+
+DO NOT SAY “DONE” UNTIL YOU PROVIDE GATE REPORT WITH ALL PASS.
