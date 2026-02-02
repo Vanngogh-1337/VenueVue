@@ -1353,7 +1353,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Unable to send message to this user' });
       }
       
-      // Check messaging permissions: dating match OR same venue OR mutual follow
+      // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met
       const match = await storage.getMatchByUsers(fromUserId, toUserId);
       const isDatingMatch = match && match.status === 'matched';
       
@@ -1367,9 +1367,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const targetFollowsUser = await storage.isFollowing(toUserId, fromUserId);
       const isMutualFollow = userFollowsTarget && targetFollowsUser;
       
+      // Check if they recently met at a venue
+      const recentlyMet = await storage.haveRecentlyMet(fromUserId, toUserId);
+      
       // Allow messaging if ANY condition is met
-      if (!isDatingMatch && !isSameVenue && !isMutualFollow) {
-        return res.status(403).json({ message: 'You can message users you are matched with, at the same venue, or who mutually follow you' });
+      if (!isDatingMatch && !isSameVenue && !isMutualFollow && !recentlyMet) {
+        return res.status(403).json({ message: 'You can message users you are matched with, at the same venue, who mutually follow you, or who you recently met' });
       }
       
       const parseResult = insertDirectMessageSchema.safeParse({
@@ -1410,7 +1413,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Unable to view messages with this user' });
       }
       
-      // Check messaging permissions: dating match OR same venue OR mutual follow OR existing conversation
+      // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met OR existing conversation
       const match = await storage.getMatchByUsers(currentUserId, otherUserId);
       const isDatingMatch = match && match.status === 'matched';
       
@@ -1424,13 +1427,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const otherFollowsUser = await storage.isFollowing(otherUserId, currentUserId);
       const isMutualFollow = userFollowsOther && otherFollowsUser;
       
+      // Check if they recently met at a venue
+      const recentlyMet = await storage.haveRecentlyMet(currentUserId, otherUserId);
+      
       // Check for existing conversation (allow viewing if messages already exist)
       const existingMessages = await storage.getDirectMessages(currentUserId, otherUserId);
       const hasExistingConversation = existingMessages.length > 0;
       
       // Allow viewing if ANY condition is met
-      if (!isDatingMatch && !isSameVenue && !isMutualFollow && !hasExistingConversation) {
-        return res.status(403).json({ message: 'You can view messages with matched users, users at the same venue, or mutual followers' });
+      if (!isDatingMatch && !isSameVenue && !isMutualFollow && !recentlyMet && !hasExistingConversation) {
+        return res.status(403).json({ message: 'You can view messages with matched users, users at the same venue, mutual followers, or users you recently met' });
       }
       
       await storage.markMessagesAsRead(otherUserId, currentUserId);
@@ -1450,7 +1456,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const userId = req.user.id;
-      const conversations = await storage.getConversations(userId);
+      const rawConversations = await storage.getConversations(userId);
+      
+      // Transform to the expected frontend format
+      const conversations = await Promise.all(
+        rawConversations.map(async (conv) => {
+          const otherUser = await storage.getUser(conv.userId);
+          return {
+            id: conv.userId, // Use otherUserId as the id
+            otherUserId: conv.userId,
+            otherUsername: otherUser?.username || `User #${conv.userId}`,
+            lastMessage: conv.lastMessage.content,
+            lastMessageAt: conv.lastMessage.createdAt,
+            unreadCount: conv.unreadCount,
+          };
+        })
+      );
+      
       res.json(conversations);
     } catch (error) {
       console.error('Error fetching conversations:', error);

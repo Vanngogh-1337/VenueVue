@@ -132,6 +132,7 @@ export interface IStorage {
   // Recently Met operations
   addRecentlyMet(entry: InsertRecentlyMet): Promise<RecentlyMet>;
   getRecentlyMet(userId: number): Promise<RecentlyMet[]>;
+  haveRecentlyMet(userId1: number, userId2: number): Promise<boolean>;
   cleanupExpiredRecentlyMet(): Promise<void>;
   
   // Follow operations
@@ -1458,6 +1459,19 @@ export class MemStorage implements IStorage {
       });
   }
   
+  async haveRecentlyMet(userId1: number, userId2: number): Promise<boolean> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    // Check if either user has met the other in the past 24 hours
+    const found = Array.from(this.recentlyMetMap.values()).find(r => 
+      ((r.userId === userId1 && r.metUserId === userId2) ||
+       (r.userId === userId2 && r.metUserId === userId1)) &&
+      r.createdAt && r.createdAt > twentyFourHoursAgo
+    );
+    
+    return !!found;
+  }
+  
   async cleanupExpiredRecentlyMet(): Promise<void> {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     
@@ -2342,6 +2356,22 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  async haveRecentlyMet(userId1: number, userId2: number): Promise<boolean> {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    const found = await db.query.recentlyMet.findFirst({
+      where: and(
+        or(
+          and(eq(recentlyMet.userId, userId1), eq(recentlyMet.metUserId, userId2)),
+          and(eq(recentlyMet.userId, userId2), eq(recentlyMet.metUserId, userId1))
+        ),
+        gt(recentlyMet.createdAt, twentyFourHoursAgo)
+      )
+    });
+    
+    return !!found;
+  }
+  
   async cleanupExpiredRecentlyMet(): Promise<void> {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     await db.delete(recentlyMet).where(lt(recentlyMet.createdAt, twentyFourHoursAgo));
