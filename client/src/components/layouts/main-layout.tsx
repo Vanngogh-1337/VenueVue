@@ -101,7 +101,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             <img 
               src={logoImage} 
               alt="VenueVue" 
-              className="h-[240px] w-auto object-contain"
+              className="h-12 w-auto object-contain"
             />
           </Link>
           
