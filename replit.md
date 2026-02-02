@@ -1,10 +1,10 @@
 # VenueVue - Social Presence Platform
 
 ## Version
-**VenueVue-V1-2-3-2026-FollowSystem**
+**VenueVue-V1-2-4-2026-StoryViewer**
 - Snapshot Date: February 2, 2026
-- Commit: 27863816e11e0193633ab0bb7e0b7604971cc256
-- Status: Follow system connected, admin verified
+- Commit: e05a0a2ebef582f1a8267287f95cb6c58e6b29b5
+- Status: Story Viewer Overlay + Peek & Pop implemented
 
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
@@ -74,6 +74,10 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **Inbox Profile Pictures Fixed**: Conversation list shows correct profile pictures and OTHER user's name
 - **Admin Controls Verified**: All admin tabs (Venues, Users, Check-ins, Reservations, Messages) working correctly
 - **Whitespace Sanitization**: Global input validation to prevent whitespace-only entries
+- **Story Viewer Overlay**: PS5 Activity Card style story viewer with progress bars, blur background, and reaction buttons
+- **Peek & Pop Preview**: Long-press (350ms) on story tiles triggers floating preview overlay
+- **Tonight's Look Strip**: Horizontal scrollable story strip with multiple stories and upload tile
+- **Photo Gallery Upload**: Grid-based gallery with file picker upload (no URL input), camera capture on mobile
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
