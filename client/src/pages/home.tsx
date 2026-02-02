@@ -376,7 +376,7 @@ export default function Home() {
           <img 
             src={logoImage} 
             alt="VenueVue" 
-            className="h-[600px] w-auto mx-auto -mb-2 object-contain"
+            className="h-[600px] w-auto mx-auto -mb-16 object-contain"
           />
           <CardTitle className="text-display">Welcome to VenueVue</CardTitle>
           <CardDescription className="text-caption mt-2">Connect with people at real places</CardDescription>
