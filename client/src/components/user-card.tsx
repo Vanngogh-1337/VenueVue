@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Match } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { createReaction, likeUser, CheckInWithProfile } from "@/lib/api";
+import { createReaction, likeUser, CheckInWithProfile, followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Heart } from "lucide-react";
+import { Heart, UserPlus, UserCheck, Loader2 } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 
 interface UserCardProps {
@@ -38,6 +39,37 @@ export default function UserCard({
   const [isReacting, setIsReacting] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
   const [isWaving, setIsWaving] = useState(false);
+
+  const targetUserId = parseInt(user.sessionId);
+  const isValidUserId = !isNaN(targetUserId) && targetUserId !== currentUserId;
+
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', targetUserId],
+    queryFn: () => getFollowStatus(targetUserId),
+    enabled: isValidUserId,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: () => followStatus?.isFollowing ? unfollowUser(targetUserId) : followUser(targetUserId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', targetUserId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      toast({
+        title: followStatus?.isFollowing ? "Unfollowed" : "Following",
+        description: followStatus?.isFollowing 
+          ? `You unfollowed ${user.displayName}`
+          : `You are now following ${user.displayName}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const getTagStyle = (tag: string | null) => {
     if (!tag) return '';
@@ -235,6 +267,30 @@ export default function UserCard({
           >
             💬 Say Hi
           </Button>
+          
+          {isValidUserId && (
+            <Button
+              data-testid={`usercard-follow-btn-${targetUserId}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => followMutation.mutate()}
+              disabled={followMutation.isPending}
+              className={`press-scale text-sm rounded-full px-3 transition-colors ${
+                followStatus?.isFollowing
+                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500/30'
+                  : 'text-muted-foreground hover:text-foreground bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)]'
+              }`}
+            >
+              {followMutation.isPending ? (
+                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+              ) : followStatus?.isFollowing ? (
+                <UserCheck className="h-3 w-3 mr-1" />
+              ) : (
+                <UserPlus className="h-3 w-3 mr-1" />
+              )}
+              {followMutation.isPending ? '...' : followStatus?.isFollowing ? 'Following' : 'Follow'}
+            </Button>
+          )}
           
           {showDatingHeart && (
             isMatched ? (

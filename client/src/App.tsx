@@ -97,6 +97,14 @@ function Router() {
           </ProtectedRoute>
         )}
       </Route>
+
+      <Route path="/u/:id">
+        {(params) => (
+          <ProtectedRoute>
+            <UserProfile />
+          </ProtectedRoute>
+        )}
+      </Route>
       
       {/* Legacy Admin Route - redirects to new admin */}
       <Route path="/admin">

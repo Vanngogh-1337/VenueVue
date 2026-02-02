@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Heart, ThumbsUp, Laugh, ChevronLeft, ChevronRight } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { X, Heart, ThumbsUp, Laugh, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2 } from "lucide-react";
+import { followUser, unfollowUser, getFollowStatus } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { Story, User } from "@shared/schema";
 
 interface EnrichedStory extends Story {
@@ -32,6 +36,7 @@ export default function StoryViewerOverlay({
   onClose,
   onReaction
 }: StoryViewerOverlayProps) {
+  const { toast } = useToast();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -39,6 +44,36 @@ export default function StoryViewerOverlay({
   const STORY_DURATION = 5000;
 
   const currentStory = stories[currentIndex];
+  const storyUserId = currentStory?.userId;
+  const isOwnStory = currentUser?.id === storyUserId;
+
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', storyUserId],
+    queryFn: () => getFollowStatus(storyUserId!),
+    enabled: !!storyUserId && !isOwnStory,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: () => followStatus?.isFollowing ? unfollowUser(storyUserId!) : followUser(storyUserId!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', storyUserId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      toast({
+        title: followStatus?.isFollowing ? "Unfollowed" : "Following",
+        description: followStatus?.isFollowing 
+          ? `You unfollowed ${currentStory?.username}`
+          : `You are now following ${currentStory?.username}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   useEffect(() => {
     if (isPaused || !currentStory) return;
@@ -153,8 +188,37 @@ export default function StoryViewerOverlay({
               )}
             </div>
             <div>
-              <p className="text-white font-semibold text-sm">
+              <p className="text-white font-semibold text-sm flex items-center gap-2">
                 {currentStory.username || 'User'}
+                {!isOwnStory && storyUserId && (
+                  <button
+                    data-testid="story-follow-pill"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      followMutation.mutate();
+                    }}
+                    disabled={followMutation.isPending}
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                      followStatus?.isFollowing
+                        ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-400/50'
+                        : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                  >
+                    {followMutation.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : followStatus?.isFollowing ? (
+                      <>
+                        <UserCheck className="h-3 w-3" />
+                        Following
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-3 w-3" />
+                        Follow
+                      </>
+                    )}
+                  </button>
+                )}
               </p>
               <p className="text-white/60 text-xs flex items-center gap-2">
                 <span>Tonight's Look</span>

@@ -22,7 +22,8 @@ import {
   venueOpsReservations, type VenueOpsReservation, type InsertVenueOpsReservation,
   waitlistEntries, type WaitlistEntry, type InsertWaitlistEntry,
   venueOrders, type VenueOrder, type InsertVenueOrder,
-  serviceRequests, type ServiceRequest, type InsertServiceRequest
+  serviceRequests, type ServiceRequest, type InsertServiceRequest,
+  messageRequests, type MessageRequest, type InsertMessageRequest
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -211,6 +212,14 @@ export interface IStorage {
   getServiceRequest(id: number): Promise<ServiceRequest | undefined>;
   createServiceRequest(request: InsertServiceRequest): Promise<ServiceRequest>;
   updateServiceRequest(id: number, request: Partial<ServiceRequest>): Promise<ServiceRequest | undefined>;
+  
+  // Message Request operations
+  createMessageRequest(request: InsertMessageRequest): Promise<MessageRequest>;
+  getMessageRequest(id: number): Promise<MessageRequest | undefined>;
+  getMessageRequestsByUser(userId: number): Promise<MessageRequest[]>;
+  getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined>;
+  updateMessageRequestStatus(id: number, status: 'pending' | 'accepted' | 'declined'): Promise<MessageRequest | undefined>;
+  hasAcceptedMessageRequest(userId1: number, userId2: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -231,6 +240,7 @@ export class MemStorage implements IStorage {
   private notificationsMap: Map<number, Notification>;
   private recentlyMetMap: Map<number, RecentlyMet>;
   private followsMap: Map<number, Follow>;
+  private messageRequestsMap: Map<number, MessageRequest>;
   
   private userId: number;
   private venueId: number;
@@ -249,6 +259,7 @@ export class MemStorage implements IStorage {
   private notificationId: number;
   private recentlyMetId: number;
   private followId: number;
+  private messageRequestId: number;
   
   constructor() {
     this.users = new Map();
@@ -268,6 +279,7 @@ export class MemStorage implements IStorage {
     this.notificationsMap = new Map();
     this.recentlyMetMap = new Map();
     this.followsMap = new Map();
+    this.messageRequestsMap = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -286,6 +298,7 @@ export class MemStorage implements IStorage {
     this.notificationId = 1;
     this.recentlyMetId = 1;
     this.followId = 1;
+    this.messageRequestId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -1661,6 +1674,56 @@ export class MemStorage implements IStorage {
   async getServiceRequest(id: number): Promise<ServiceRequest | undefined> { return undefined; }
   async createServiceRequest(request: InsertServiceRequest): Promise<ServiceRequest> { throw new Error('Not implemented in MemStorage'); }
   async updateServiceRequest(id: number, request: Partial<ServiceRequest>): Promise<ServiceRequest | undefined> { return undefined; }
+
+  async createMessageRequest(request: InsertMessageRequest): Promise<MessageRequest> {
+    const id = this.messageRequestId++;
+    const now = new Date();
+    const messageRequest: MessageRequest = {
+      id,
+      fromUserId: request.fromUserId,
+      toUserId: request.toUserId,
+      status: request.status || 'pending',
+      createdAt: now,
+    };
+    this.messageRequestsMap.set(id, messageRequest);
+    return messageRequest;
+  }
+
+  async getMessageRequest(id: number): Promise<MessageRequest | undefined> {
+    return this.messageRequestsMap.get(id);
+  }
+
+  async getMessageRequestsByUser(userId: number): Promise<MessageRequest[]> {
+    return Array.from(this.messageRequestsMap.values())
+      .filter(req => req.toUserId === userId && req.status === 'pending')
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined> {
+    return Array.from(this.messageRequestsMap.values()).find(
+      req => req.fromUserId === fromUserId && req.toUserId === toUserId
+    );
+  }
+
+  async updateMessageRequestStatus(id: number, status: 'pending' | 'accepted' | 'declined'): Promise<MessageRequest | undefined> {
+    const request = this.messageRequestsMap.get(id);
+    if (!request) return undefined;
+    const updated = { ...request, status };
+    this.messageRequestsMap.set(id, updated);
+    return updated;
+  }
+
+  async hasAcceptedMessageRequest(userId1: number, userId2: number): Promise<boolean> {
+    return Array.from(this.messageRequestsMap.values()).some(
+      req => ((req.fromUserId === userId1 && req.toUserId === userId2) || 
+              (req.fromUserId === userId2 && req.toUserId === userId1)) && 
+             req.status === 'accepted'
+    );
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2775,6 +2838,57 @@ export class DatabaseStorage implements IStorage {
       .where(eq(serviceRequests.id, id))
       .returning();
     return updated;
+  }
+
+  async createMessageRequest(request: InsertMessageRequest): Promise<MessageRequest> {
+    const [created] = await db.insert(messageRequests).values(request).returning();
+    return created;
+  }
+
+  async getMessageRequest(id: number): Promise<MessageRequest | undefined> {
+    return db.query.messageRequests.findFirst({
+      where: eq(messageRequests.id, id)
+    });
+  }
+
+  async getMessageRequestsByUser(userId: number): Promise<MessageRequest[]> {
+    return db.query.messageRequests.findMany({
+      where: and(
+        eq(messageRequests.toUserId, userId),
+        eq(messageRequests.status, 'pending')
+      ),
+      orderBy: desc(messageRequests.createdAt)
+    });
+  }
+
+  async getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined> {
+    return db.query.messageRequests.findFirst({
+      where: and(
+        eq(messageRequests.fromUserId, fromUserId),
+        eq(messageRequests.toUserId, toUserId)
+      )
+    });
+  }
+
+  async updateMessageRequestStatus(id: number, status: 'pending' | 'accepted' | 'declined'): Promise<MessageRequest | undefined> {
+    const [updated] = await db.update(messageRequests)
+      .set({ status })
+      .where(eq(messageRequests.id, id))
+      .returning();
+    return updated;
+  }
+
+  async hasAcceptedMessageRequest(userId1: number, userId2: number): Promise<boolean> {
+    const request = await db.query.messageRequests.findFirst({
+      where: and(
+        or(
+          and(eq(messageRequests.fromUserId, userId1), eq(messageRequests.toUserId, userId2)),
+          and(eq(messageRequests.fromUserId, userId2), eq(messageRequests.toUserId, userId1))
+        ),
+        eq(messageRequests.status, 'accepted')
+      )
+    });
+    return !!request;
   }
 }
 

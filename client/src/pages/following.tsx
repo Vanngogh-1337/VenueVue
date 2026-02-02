@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus } from "lucide-react";
+import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { getFollowing, getFollowers, unfollowUser } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
@@ -26,6 +27,7 @@ export default function Following() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('people');
   const [venueCategory, setVenueCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
     queryKey: ['/api/recently-met'],
@@ -48,6 +50,7 @@ export default function Following() {
     mutationFn: unfollowUser,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
     },
   });
 
@@ -56,28 +59,72 @@ export default function Following() {
     enabled: activeTab === 'venues',
   });
 
-  const filteredVenues = venueCategory === 'all' 
-    ? venues 
-    : venues.filter((v: any) => v.venueType === venueCategory);
+  const filteredFollowing = useMemo(() => {
+    if (!searchQuery.trim()) return followingList;
+    const query = searchQuery.toLowerCase();
+    return followingList.filter((person: User) =>
+      person.username?.toLowerCase().includes(query) ||
+      person.city?.toLowerCase().includes(query)
+    );
+  }, [followingList, searchQuery]);
+
+  const filteredFollowers = useMemo(() => {
+    if (!searchQuery.trim()) return followersList;
+    const query = searchQuery.toLowerCase();
+    return followersList.filter((person: User) =>
+      person.username?.toLowerCase().includes(query) ||
+      person.city?.toLowerCase().includes(query)
+    );
+  }, [followersList, searchQuery]);
+
+  const filteredVenues = useMemo(() => {
+    let filtered = venueCategory === 'all' 
+      ? venues 
+      : venues.filter((v: any) => v.venueType === venueCategory);
+    
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((venue: any) =>
+        venue.name?.toLowerCase().includes(query) ||
+        venue.city?.toLowerCase().includes(query) ||
+        venue.venueType?.toLowerCase().includes(query)
+      );
+    }
+    return filtered;
+  }, [venues, venueCategory, searchQuery]);
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in" data-testid="following-page">
       <div className="mb-6">
         <h1 className="text-display mb-2">Following</h1>
         <p className="text-caption">People and venues you're connected with</p>
       </div>
 
+      {/* Search Bar */}
+      <div className="mb-6">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            type="text"
+            placeholder={activeTab === 'people' ? "Search people..." : "Search venues..."}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10 bg-white/5 border-white/10 focus:border-cyan-400"
+          />
+        </div>
+      </div>
+
       {/* Sub-tabs */}
       <div className="flex gap-2 mb-6">
         <button
-          onClick={() => setActiveTab('people')}
+          onClick={() => { setActiveTab('people'); setSearchQuery(''); }}
           className={`ps5-chip ${activeTab === 'people' ? 'active' : ''}`}
         >
           <Users className="h-4 w-4" />
           People
         </button>
         <button
-          onClick={() => setActiveTab('venues')}
+          onClick={() => { setActiveTab('venues'); setSearchQuery(''); }}
           className={`ps5-chip ${activeTab === 'venues' ? 'active' : ''}`}
         >
           <MapPin className="h-4 w-4" />
@@ -87,7 +134,7 @@ export default function Following() {
 
       {/* People Tab Content */}
       {activeTab === 'people' && (
-        <div className="space-y-6">
+        <div className="space-y-6" data-testid="following-list">
           {/* Followers Section */}
           <section className="ps5-card-elevated p-5">
             <div className="flex items-center justify-between mb-4">
@@ -95,7 +142,7 @@ export default function Following() {
                 <UserPlus className="h-5 w-5 text-cyan-400" />
                 Followers
               </h3>
-              <Badge variant="secondary">{followersList.length}</Badge>
+              <Badge variant="secondary">{filteredFollowers.length}</Badge>
             </div>
             
             {followersLoading ? (
@@ -104,18 +151,18 @@ export default function Following() {
                   <Skeleton key={i} className="h-24 rounded-xl" />
                 ))}
               </div>
-            ) : followersList.length === 0 ? (
+            ) : filteredFollowers.length === 0 ? (
               <div className="text-center py-8">
                 <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                <p className="text-caption">No followers yet</p>
-                <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>
+                <p className="text-caption">{searchQuery ? 'No followers match your search' : 'No followers yet'}</p>
+                {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {followersList.slice(0, 8).map((person: User) => (
+                {filteredFollowers.slice(0, 8).map((person: User) => (
                   <button
                     key={person.id}
-                    onClick={() => setLocation(`/user/${person.id}`)}
+                    onClick={() => setLocation(`/u/${person.id}`)}
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
                   >
                     <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2 overflow-hidden">
@@ -165,7 +212,7 @@ export default function Following() {
                 {recentlyMet.slice(0, 8).map((person: any) => (
                   <button
                     key={person.id}
-                    onClick={() => setLocation(`/user/${person.id}`)}
+                    onClick={() => setLocation(`/u/${person.id}`)}
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
                   >
                     <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2">
@@ -190,7 +237,7 @@ export default function Following() {
                 <Users className="h-5 w-5 text-blue-400" />
                 Following
               </h3>
-              <Badge variant="secondary">{followingList.length}</Badge>
+              <Badge variant="secondary">{filteredFollowing.length}</Badge>
             </div>
             
             {followingLoading ? (
@@ -199,21 +246,21 @@ export default function Following() {
                   <Skeleton key={i} className="h-24 rounded-xl" />
                 ))}
               </div>
-            ) : followingList.length === 0 ? (
+            ) : filteredFollowing.length === 0 ? (
               <div className="text-center py-8">
                 <UserPlus className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                <p className="text-caption">Not following anyone yet</p>
-                <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>
+                <p className="text-caption">{searchQuery ? 'No following match your search' : 'Not following anyone yet'}</p>
+                {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {followingList.map((person: User) => (
+                {filteredFollowing.map((person: User) => (
                   <div
                     key={person.id}
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform relative group"
                   >
                     <button
-                      onClick={() => setLocation(`/user/${person.id}`)}
+                      onClick={() => setLocation(`/u/${person.id}`)}
                       className="w-full"
                     >
                       <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center mb-2 overflow-hidden">
@@ -229,7 +276,10 @@ export default function Following() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => unfollowMutation.mutate(person.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unfollowMutation.mutate(person.id);
+                      }}
                       disabled={unfollowMutation.isPending}
                       className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0"
                     >
@@ -259,7 +309,7 @@ export default function Following() {
 
       {/* Venues Tab Content */}
       {activeTab === 'venues' && (
-        <div className="space-y-6">
+        <div className="space-y-6" data-testid="following-list">
           {/* Category Chips */}
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
             {VENUE_CATEGORIES.map((cat) => {
@@ -313,7 +363,7 @@ export default function Following() {
             ) : filteredVenues.length === 0 ? (
               <div className="text-center py-8">
                 <MapPin className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                <p className="text-caption">No venues found</p>
+                <p className="text-caption">{searchQuery ? 'No venues match your search' : 'No venues found'}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

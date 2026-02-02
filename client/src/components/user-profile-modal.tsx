@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getUserById, blockUser, reportUser, getVenue } from "@/lib/api";
+import { getUserById, blockUser, reportUser, getVenue, followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Briefcase, Calendar, Ban, Flag, AlertTriangle, Clock, ExternalLink, MessageCircle, User as UserIcon } from "lucide-react";
+import { MapPin, Briefcase, Calendar, Ban, Flag, AlertTriangle, Clock, ExternalLink, MessageCircle, User as UserIcon, UserPlus, UserCheck, Loader2 } from "lucide-react";
 import type { User, CheckIn, Venue } from "@shared/schema";
 
 function formatCountdown(expiryTime: Date): string {
@@ -72,6 +72,8 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [countdown, setCountdown] = useState<string>("");
+
+  const isOwnProfile = currentUser?.id === userId;
 
   const { data: user, isLoading } = useQuery<Omit<User, 'password'>>({
     queryKey: ['/api/user', userId],
@@ -151,6 +153,34 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
     },
   });
 
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', userId],
+    queryFn: () => getFollowStatus(userId!),
+    enabled: !!userId && !isOwnProfile,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: () => followStatus?.isFollowing ? unfollowUser(userId!) : followUser(userId!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', userId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      toast({
+        title: followStatus?.isFollowing ? "Unfollowed" : "Following",
+        description: followStatus?.isFollowing 
+          ? `You unfollowed ${user?.username}`
+          : `You are now following ${user?.username}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleBlock = () => {
     if (userId) {
       blockMutation.mutate(userId);
@@ -162,8 +192,6 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
       reportMutation.mutate({ targetUserId: userId, reason: reportReason });
     }
   };
-
-  const isOwnProfile = currentUser?.id === userId;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -329,28 +357,47 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
             {!isOwnProfile && (
               <>
                 {/* Action CTAs */}
-                <div className="border-t pt-4 flex gap-2">
+                <div className="border-t pt-4 space-y-2">
                   <Button
-                    className="flex-1 bg-primary hover:bg-primary/90 text-white"
-                    onClick={() => {
-                      onClose();
-                      setLocation(`/chat/${userId}`);
-                    }}
+                    data-testid="modal-follow-btn"
+                    className={`w-full ${followStatus?.isFollowing 
+                      ? 'bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200' 
+                      : 'bg-primary hover:bg-primary/90 text-white'}`}
+                    onClick={() => followMutation.mutate()}
+                    disabled={followMutation.isPending}
                   >
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Message
+                    {followMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : followStatus?.isFollowing ? (
+                      <UserCheck className="h-4 w-4 mr-2" />
+                    ) : (
+                      <UserPlus className="h-4 w-4 mr-2" />
+                    )}
+                    {followMutation.isPending ? 'Loading...' : followStatus?.isFollowing ? 'Following' : 'Follow'}
                   </Button>
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      onClose();
-                      setLocation(`/user/${userId}`);
-                    }}
-                  >
-                    <UserIcon className="h-4 w-4 mr-2" />
-                    View Profile
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      className="flex-1 bg-primary hover:bg-primary/90 text-white"
+                      onClick={() => {
+                        onClose();
+                        setLocation(`/chat/${userId}`);
+                      }}
+                    >
+                      <MessageCircle className="h-4 w-4 mr-2" />
+                      Message
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        onClose();
+                        setLocation(`/user/${userId}`);
+                      }}
+                    >
+                      <UserIcon className="h-4 w-4 mr-2" />
+                      View Profile
+                    </Button>
+                  </div>
                 </div>
                 
                 {showReportForm ? (

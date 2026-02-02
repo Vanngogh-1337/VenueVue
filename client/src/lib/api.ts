@@ -432,3 +432,29 @@ export async function getFollowStatus(userId: number) {
   if (!res.ok) throw new Error('Failed to fetch follow status');
   return res.json() as Promise<{ isFollowing: boolean; isFollowedBy: boolean }>;
 }
+
+export interface MessageRequestWithUser {
+  id: number;
+  fromUserId: number;
+  toUserId: number;
+  status: string;
+  createdAt: string;
+  fromUsername: string;
+  fromProfilePicture: string | null;
+}
+
+export async function getMessageRequests() {
+  const res = await fetch('/api/message-requests', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch message requests');
+  return res.json() as Promise<MessageRequestWithUser[]>;
+}
+
+export async function acceptMessageRequest(requestId: number) {
+  const res = await apiRequest('PUT', `/api/message-requests/${requestId}/accept`, {});
+  return res.json();
+}
+
+export async function declineMessageRequest(requestId: number) {
+  const res = await apiRequest('PUT', `/api/message-requests/${requestId}/decline`, {});
+  return res.json();
+}

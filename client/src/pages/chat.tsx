@@ -50,14 +50,21 @@ export default function Chat() {
 
   const sendMutation = useMutation({
     mutationFn: (content: string) => sendDirectMessage(userId, content),
-    onSuccess: () => {
+    onSuccess: (data: { messageRequest?: boolean; message?: string }) => {
       setMessage("");
-      queryClient.invalidateQueries({ queryKey: ['/api/dm', userId] });
+      if (data.messageRequest) {
+        toast({
+          title: "Message request sent",
+          description: "The user will need to accept your request before you can chat.",
+        });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['/api/dm', userId] });
+      }
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to send message",
+        title: "Failed to send message",
+        description: "Please try again.",
         variant: "destructive",
       });
     },

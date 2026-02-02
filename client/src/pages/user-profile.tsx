@@ -1,14 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useParams } from "wouter";
-import { getUserById, blockUser, unblockUser, reportUser } from "@/lib/api";
+import { getUserById, blockUser, unblockUser, reportUser, followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
-import { ArrowLeft, MapPin, MessageCircle, Ban, Flag } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +34,16 @@ export default function UserProfile() {
   const [showBlockDialog, setShowBlockDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
 
+  useEffect(() => {
+    if (currentUser?.id === userId) {
+      setLocation('/profile');
+    }
+  }, [currentUser?.id, userId, setLocation]);
+
+  if (currentUser?.id === userId) {
+    return null;
+  }
+
   const { data: user, isLoading } = useQuery<User>({
     queryKey: ['/api/user', userId],
     queryFn: () => getUserById(userId),
@@ -43,6 +53,34 @@ export default function UserProfile() {
   const { data: blockedUsersData } = useQuery({
     queryKey: ['/api/user/blocked'],
     queryFn: () => fetch('/api/user/blocked', { credentials: 'include' }).then(r => r.json()),
+  });
+
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', userId],
+    queryFn: () => getFollowStatus(userId),
+    enabled: userId > 0 && currentUser?.id !== userId,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: () => followStatus?.isFollowing ? unfollowUser(userId) : followUser(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', userId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      toast({
+        title: followStatus?.isFollowing ? "Unfollowed" : "Following",
+        description: followStatus?.isFollowing 
+          ? `You unfollowed ${user?.username}`
+          : `You are now following ${user?.username}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const blockedUsers = Array.isArray(blockedUsersData) ? blockedUsersData : [];
@@ -266,6 +304,23 @@ export default function UserProfile() {
         {/* Action Buttons */}
         {currentUser?.id !== userId && (
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex flex-col gap-3">
+            <Button 
+              data-testid="profile-follow-btn"
+              className={`w-full ${followStatus?.isFollowing 
+                ? 'bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200' 
+                : 'bg-primary hover:bg-primary/90 text-white'}`}
+              onClick={() => followMutation.mutate()}
+              disabled={followMutation.isPending}
+            >
+              {followMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : followStatus?.isFollowing ? (
+                <UserCheck className="h-4 w-4 mr-2" />
+              ) : (
+                <UserPlus className="h-4 w-4 mr-2" />
+              )}
+              {followMutation.isPending ? 'Loading...' : followStatus?.isFollowing ? 'Following' : 'Follow'}
+            </Button>
             <Button 
               className="w-full bg-primary hover:bg-primary/90 text-white"
               onClick={() => setLocation(`/chat/${userId}`)}

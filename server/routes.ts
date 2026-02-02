@@ -1390,7 +1390,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Unable to send message to this user' });
       }
       
-      // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met
+      // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met OR accepted message request
       const match = await storage.getMatchByUsers(fromUserId, toUserId);
       const isDatingMatch = match && match.status === 'matched';
       
@@ -1407,9 +1407,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if they recently met at a venue
       const recentlyMet = await storage.haveRecentlyMet(fromUserId, toUserId);
       
-      // Allow messaging if ANY condition is met
-      if (!isDatingMatch && !isSameVenue && !isMutualFollow && !recentlyMet) {
-        return res.status(403).json({ message: 'You can message users you are matched with, at the same venue, who mutually follow you, or who you recently met' });
+      // Check if there's an accepted message request between the two users
+      const hasAcceptedRequest = await storage.hasAcceptedMessageRequest(fromUserId, toUserId);
+      
+      // Check if user can message directly (friend)
+      const canMessageDirectly = isDatingMatch || isSameVenue || isMutualFollow || recentlyMet || hasAcceptedRequest;
+      
+      if (!canMessageDirectly) {
+        // Non-friend: create a message request instead
+        // Check if there's already a pending request from this user
+        const existingRequest = await storage.getMessageRequestBetweenUsers(fromUserId, toUserId);
+        
+        if (existingRequest) {
+          if (existingRequest.status === 'pending') {
+            return res.status(200).json({ 
+              messageRequest: true, 
+              message: 'Message request already pending',
+              requestId: existingRequest.id
+            });
+          } else if (existingRequest.status === 'declined') {
+            return res.status(403).json({ message: 'Unable to send message to this user' });
+          }
+          // If accepted, we shouldn't reach here (hasAcceptedRequest would be true)
+        }
+        
+        // Create a new message request
+        const newRequest = await storage.createMessageRequest({
+          fromUserId,
+          toUserId,
+          status: 'pending'
+        });
+        
+        return res.status(201).json({ 
+          messageRequest: true, 
+          message: 'Message request sent',
+          requestId: newRequest.id
+        });
       }
       
       const parseResult = insertDirectMessageSchema.safeParse({
@@ -1549,6 +1582,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error marking messages as read:', error);
       res.status(500).json({ message: 'Failed to mark messages as read' });
+    }
+  });
+  
+  // Message Request routes
+  app.get('/api/message-requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const requests = await storage.getMessageRequestsByUser(req.user.id);
+      
+      const requestsWithUserInfo = await Promise.all(
+        requests.map(async (request) => {
+          const fromUser = await storage.getUser(request.fromUserId);
+          return {
+            ...request,
+            fromUsername: fromUser?.username || fromUser?.displayName || `User #${request.fromUserId}`,
+            fromProfilePicture: fromUser?.profilePictureUrl || null,
+          };
+        })
+      );
+      
+      res.json(requestsWithUserInfo);
+    } catch (error) {
+      console.error('Error fetching message requests:', error);
+      res.status(500).json({ message: 'Failed to fetch message requests' });
+    }
+  });
+  
+  app.put('/api/message-requests/:id/accept', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const requestId = parseInt(req.params.id);
+      if (isNaN(requestId)) {
+        return res.status(400).json({ message: 'Invalid request ID' });
+      }
+      
+      const request = await storage.getMessageRequest(requestId);
+      if (!request) {
+        return res.status(404).json({ message: 'Message request not found' });
+      }
+      
+      if (request.toUserId !== req.user.id) {
+        return res.status(403).json({ message: 'Not authorized to accept this request' });
+      }
+      
+      const updated = await storage.updateMessageRequestStatus(requestId, 'accepted');
+      res.json(updated);
+    } catch (error) {
+      console.error('Error accepting message request:', error);
+      res.status(500).json({ message: 'Failed to accept message request' });
+    }
+  });
+  
+  app.put('/api/message-requests/:id/decline', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const requestId = parseInt(req.params.id);
+      if (isNaN(requestId)) {
+        return res.status(400).json({ message: 'Invalid request ID' });
+      }
+      
+      const request = await storage.getMessageRequest(requestId);
+      if (!request) {
+        return res.status(404).json({ message: 'Message request not found' });
+      }
+      
+      if (request.toUserId !== req.user.id) {
+        return res.status(403).json({ message: 'Not authorized to decline this request' });
+      }
+      
+      const updated = await storage.updateMessageRequestStatus(requestId, 'declined');
+      res.json(updated);
+    } catch (error) {
+      console.error('Error declining message request:', error);
+      res.status(500).json({ message: 'Failed to decline message request' });
     }
   });
   
