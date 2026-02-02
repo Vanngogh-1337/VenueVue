@@ -1,5 +1,11 @@
 # VenueVue - Social Presence Platform
 
+## Version
+**VenueVue-V1-2-2-2026-Preconfig**
+- Snapshot Date: February 2, 2026
+- Commit: c222a147769d119dd5bf5b30dba213ad026c7f71
+- Status: Pre-configuration MVP with responsive design
+
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
 
