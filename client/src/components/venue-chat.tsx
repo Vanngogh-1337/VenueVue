@@ -129,36 +129,36 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
               <p className="text-sm">Start the conversation!</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {messages.map((msg) => {
                 const reactions = parseReactions(msg.reactions || null);
                 const hasReactions = Object.keys(reactions).length > 0;
                 
                 return (
-                  <div key={msg.id} className="group flex items-start gap-2">
+                  <div key={msg.id} className="group flex items-start gap-3">
                     {msg.senderProfilePictureUrl ? (
                       <img 
                         src={msg.senderProfilePictureUrl} 
                         alt="" 
-                        className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-0.5"
+                        className="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5"
                       />
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <span className="text-xs font-bold text-primary">
+                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <span className="text-sm font-bold text-primary">
                           {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
                         </span>
                       </div>
                     )}
                     <div className="flex flex-col flex-1 min-w-0">
                       <div className="flex items-baseline space-x-2">
-                        <span className="font-semibold text-sm text-primary truncate">
+                        <span className="font-semibold text-base text-primary truncate">
                           {msg.senderUsername || `User #${msg.senderId}`}
                         </span>
                         <span className="text-xs text-gray-400 flex-shrink-0">
                           {formatTime(msg.createdAt)}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-0.5">{msg.content}</p>
+                      <p className="text-base text-gray-700 dark:text-gray-300 mt-1">{msg.content}</p>
                       
                       {/* Reactions display and buttons */}
                       <div className="flex items-center gap-1 mt-1">
