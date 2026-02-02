@@ -1,10 +1,10 @@
 # VenueVue - Social Presence Platform
 
 ## Version
-**VenueVue-pre-major-change-profile-ui**
+**VenueVue-Profile-PS5-Cards-v1**
 - Snapshot Date: February 2, 2026
-- Commit: 90501c02ea9cc7bac923a0c906601e1fe6c96561
-- Status: Stable snapshot before major profile UI changes
+- Previous Stable: 90501c02ea9cc7bac923a0c906601e1fe6c96561
+- Status: Profile page redesigned with PS5 Activity Cards + Pixel OS design system
 
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
@@ -53,9 +53,20 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **PS5/Pixel Design System**: Mode bubbles with neon glow effects, profile avatar rings with story pulse animation
 
 ## Recent Changes (February 2, 2026)
+- **Profile Page PS5 Activity Cards Redesign**:
+  - Complete profile rewrite with exact 6-card structure per spec
+  - data-testid attributes: profile-currently-at, profile-identity, profile-mode-toggle, profile-tonights-look, profile-photo-gallery, profile-about-me
+  - VenueVue design tokens centralized in index.css (--vv-bg, --vv-card, --vv-neon-*, etc.)
+  - vv-card and vv-btn-outline CSS classes with neon gradient borders and glass blur
+  - 2-column desktop layout (lg:grid-cols-2), 1-column mobile
+  - Cards float with margins (never edge-to-edge)
+  - Story upload API now accepts file uploads via multer (POST /api/stories with image field)
+  - Photo Gallery has Camera tile (capture=environment) and Upload tile
+  - Mode Toggle card with 4 bubbles (Dating, Business, Academic, Social) using aria-pressed
+  - Stats row integrated into Identity Card (Check-ins, Matches, Reactions)
 - **Profile Rebuild (9-Phase Project)**:
   - Profile page with PS5 Activity Cards layout (identity, tonight's look, about, modes, interests, gallery, currently at)
-  - Added data-testid attributes for gate testing (profile-identity-card, profile-about-card, etc.)
+  - Added data-testid attributes for gate testing
   - New social graph: follows and message_requests database tables
   - Follow system APIs: POST/DELETE /api/follow/:userId, GET /api/followers, /following, /follow/status
   - Added displayName and handle fields to users schema
