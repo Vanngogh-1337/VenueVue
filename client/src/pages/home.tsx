@@ -369,14 +369,14 @@ export default function Home() {
           <img 
             src={logoImage} 
             alt="" 
-            className="w-64 h-64 object-contain opacity-[0.08]"
+            className="w-[1536px] h-[1536px] object-contain opacity-[0.08]"
           />
         </div>
         <CardHeader className="text-center relative z-10">
           <img 
             src={logoImage} 
             alt="VenueVue" 
-            className="h-20 w-auto mx-auto mb-4 object-contain"
+            className="h-[480px] w-auto mx-auto mb-4 object-contain"
           />
           <CardTitle className="text-display">Welcome to VenueVue</CardTitle>
           <CardDescription className="text-caption mt-2">Connect with people at real places</CardDescription>
