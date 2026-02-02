@@ -69,7 +69,7 @@ export default function OnboardingModal({ show, onClose }: OnboardingModalProps)
   const isLastStep = currentStep === steps.length - 1;
 
   return (
-    <Dialog open={show} onOpenChange={() => {}}>
+    <Dialog open={show} onOpenChange={(open) => { if (!open) handleComplete(); }}>
       <DialogContent className="sm:max-w-md rounded-2xl border-0 shadow-2xl animate-scale-in" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="text-center pb-2">
           <DialogTitle className="sr-only">Onboarding</DialogTitle>
