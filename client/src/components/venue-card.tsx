@@ -29,11 +29,17 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
     <div className="ps5-activity-card flex flex-col h-full press-scale">
       {/* Venue image */}
       <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
-        <img 
-          src={venue.imageUrl} 
-          alt={venue.name} 
-          className="w-full h-full object-cover transition-transform duration-500 hover:scale-110" 
-        />
+        {venue.imageUrl ? (
+          <img 
+            src={venue.imageUrl} 
+            alt={venue.name} 
+            className="w-full h-full object-cover transition-transform duration-500 hover:scale-110" 
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-teal-500/20">
+            <span className="text-6xl">🏢</span>
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         
         {/* Active users badge - prominent */}
