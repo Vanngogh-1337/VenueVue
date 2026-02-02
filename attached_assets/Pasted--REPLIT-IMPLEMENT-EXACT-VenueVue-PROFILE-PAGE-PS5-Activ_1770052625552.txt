@@ -1,0 +1,272 @@
+[REPLIT — IMPLEMENT EXACT VenueVue PROFILE PAGE | “PS5 Activity Cards + Pixel OS” | HYPER-SPEC + NO FALSE PASSES]
+
+ROLE: You are the senior UI/UX engineer + QA gatekeeper. Your job is to implement the PROFILE page to match the provided concept exactly.
+
+NON-NEGOTIABLE RULES
+1) HOME/EXPLORE IS LOCKED:
+   - Do NOT modify Home/Explore layout or styles.
+   - If shared components must change, they must be non-breaking and verified by screenshot test (below).
+2) “PASSING” MUST MEAN “MATCHES SPEC”:
+   - If tests can pass while UI is wrong, the tests are invalid. Fix them.
+3) BUILD MUST STOP IF ANY PHASE FAILS:
+   - Implement in phases with hard acceptance gates.
+4) NO RAW IMAGE OPENING FOR STORIES:
+   - Stories must open in an overlay viewer (Peek/Pop), NOT open a direct image URL page.
+
+====================================================================
+PHASE 0 — DISCOVERY (MANDATORY)
+====================================================================
+A) Identify stack + locations:
+   - Router: (Next/React Router/etc)
+   - Styling: (Tailwind/CSS modules/etc)
+   - Profile route file(s)
+   - User profile schema + storage (DB/storage provider)
+B) Add a comment block at the TOP of the profile page file:
+   /* VenueVue Profile Page — Stack Summary:
+      Router: __
+      Styling: __
+      Data: __
+      Files touched: __
+   */
+
+====================================================================
+PHASE 1 — LAYOUT: EXACT CARD STRUCTURE (UI ONLY, NO NEW FEATURES YET)
+====================================================================
+TARGET DESIGN: “PS5 Activity Cards” + “Pixel OS”
+- Cards float (outer margin). No edge-to-edge sections.
+- Glass blur background on cards.
+- Neon trim: thin gradient border + soft glow (only on focused/active elements).
+- Consistent spacing: 16/20/24 padding rhythm.
+
+IMPLEMENT EXACT ORDER OF CARDS (MOBILE + DESKTOP RESPONSIVE)
+Create a Profile container with max width and centered layout:
+- Desktop: max-width 1200–1400px, 2-column grid
+- Mobile: 1-column stacked cards
+- Must prevent overflow:
+  - page wrapper: overflow-x:hidden
+  - flex children: min-width:0
+  - text: truncate for long names
+
+CARD LIST (MUST EXIST IN THIS ORDER) — each MUST have data-testid:
+
+(1) CurrentlyAtBannerCard   data-testid="profile-currently-at"
+(2) ProfileIdentityCard     data-testid="profile-identity"
+(3) ModeToggleCard          data-testid="profile-mode-toggle"
+(4) TonightsLookCard        data-testid="profile-tonights-look"
+(5) PhotoGalleryCard        data-testid="profile-photo-gallery"
+(6) AboutMeCard             data-testid="profile-about-me"
+
+IMPORTANT REMOVAL:
+- Remove “Danger Zone / Delete Account” from Profile UI.
+- Move account management to a separate /settings route OR a gear modal.
+
+CARD SPECS (PIXEL+PS5 EXACT)
+------------------------------------------------------------
+(1) CurrentlyAtBannerCard
+- left: location icon
+- title: “Currently at {venueName}”
+- meta: “Checked in {timeAgo} • {timeLeft} left”
+- right: pill button “View ↗”
+- floats with margin; max height ~72–90px
+------------------------------------------------------------
+(2) ProfileIdentityCard
+- avatar with neon ring
+- Name: “{username}, {age}” + verified badge
+- relationship: “♡ {relationshipStatus}”
+- location: “{city}”
+- bio: 1 line
+- CTA row:
+  - self view: Edit Profile / Customize / Message
+  - other view: Follow / Message (Message Request if not mutual)
+- Stats: Check-ins / Matches / Reactions (mini row)
+------------------------------------------------------------
+(3) ModeToggleCard
+- 4 bubble toggles:
+  Dating / Business / Academic / Social
+- Selected bubble:
+  - scale 1.08
+  - stronger glow
+  - brighter border
+- Buttons must be real toggles (aria-pressed)
+------------------------------------------------------------
+(4) TonightsLookCard (STORIES STRIP)
+- title: “Tonight’s Look • 24h”
+- hint right: “Long-press for preview”
+- horizontal row of SQUARE tiles:
+  - first tile is “+ Upload”
+  - others are thumbnails with remaining time badges
+- Do NOT implement viewer yet in Phase 1; only layout placeholder area.
+------------------------------------------------------------
+(5) PhotoGalleryCard
+- tabs: Photos / Tagged / Favorites
+- grid thumbnails full-bleed
+- special tiles: “+ Camera” and “+ Upload”
+- no URL-only upload UI on the main surface
+------------------------------------------------------------
+(6) AboutMeCard
+Key/value lines:
+- Occupation
+- Relationship Status (enum)
+- Languages (multi)
+- Music Taste
+- Interests
+- Looking For
+- Here for
+- Cities visited
+- Likes
+- Dislikes
+Chips: Cocktails / Photography / Festivals / Networking / Vibes
+
+====================================================================
+PHASE 1 ACCEPTANCE GATE (AUTOMATED — CANNOT BE FAKED)
+====================================================================
+Add tests that verify structure + ordering + floating style.
+
+REQUIRED: create test IDs exactly as specified.
+REQUIRED: verify card order in DOM.
+
+Example Playwright assertions (adapt to your test setup):
+- expect(page.locator('[data-testid="profile-currently-at"]')).toBeVisible()
+- ensure order:
+  const ids = await page.$$eval('[data-testid^="profile-"]', els => els.map(e=>e.getAttribute('data-testid')));
+  expect(ids).toEqual([
+    "profile-currently-at",
+    "profile-identity",
+    "profile-mode-toggle",
+    "profile-tonights-look",
+    "profile-photo-gallery",
+    "profile-about-me"
+  ]);
+
+FLOATING CHECK (CSS):
+- Verify cards are not full-bleed:
+  - each card bounding box left > 0 AND right < viewportWidth
+  - i.e. margin exists
+(Implement test reading boundingClientRect)
+
+STOP if Phase 1 fails. Do not continue.
+
+====================================================================
+PHASE 2 — STORIES “PEEK & POP” OVERLAY (FUNCTION + UI)
+====================================================================
+Goal: Stories must NOT open as raw image in browser.
+
+Implement:
+A) Long-press preview (“Peek and Pop”)
+- On story tile:
+  - pointerdown starts timer (>= 280ms)
+  - if still pressed, open overlay viewer (no navigation)
+  - pointerup cancels if < threshold
+B) Overlay viewer UI (PS5 replay / IG viewer hybrid)
+- data-testid="story-viewer-overlay"
+- includes:
+  - close button X (top right)
+  - progress bar (top)
+  - story media full-bleed in viewer frame
+  - reaction row (🔥 😍 😂 👍)
+  - optional reply input
+C) Clicking tile opens same overlay (not a route change)
+
+E2E TESTS:
+- long press opens overlay
+- ensure URL does NOT become direct image URL
+- overlay has progress bar + close works
+
+STOP if Phase 2 fails.
+
+====================================================================
+PHASE 3 — PHOTO GALLERY UPLOAD (REAL DEVICE UPLOAD)
+====================================================================
+Requirements:
+- “+ Upload” uses <input type="file" accept="image/*" />
+- “+ Camera” uses capture on mobile if supported: accept="image/*" capture="environment"
+- After upload, photo appears immediately in grid (state + persisted)
+- Must store metadata: ownerId, createdAt, url/storageKey
+
+E2E TEST:
+- upload fixture image
+- assert new thumbnail tile appears
+
+STOP if Phase 3 fails.
+
+====================================================================
+PHASE 4 — ROUTING + MESSAGING FIXES (PROFILE-RELATED)
+====================================================================
+Fix these specifically:
+1) “View Profile” from anywhere must route to the correct profile:
+   - /u/:userId (or your equivalent)
+   - Must not bounce to Explore
+2) Messaging:
+   - If not mutual follow: show “Message Request”
+   - Create request record + show pending UI
+3) Fix “Failed to send message”:
+   - Log real error
+   - Provide retry button
+   - Confirm message persists + renders in thread
+
+E2E tests:
+- view profile routing
+- message request created
+- send message works (or request flows)
+
+STOP if Phase 4 fails.
+
+====================================================================
+PHASE 5 — THEME FIX (DARK/LIGHT MUST APPLY FULL PAGE)
+====================================================================
+- Theme toggle must affect:
+  - background, cards, text, borders, buttons
+- Persist preference (local storage or user profile)
+- Set root attribute: <html data-theme="dark|light">
+
+E2E:
+- toggle theme changes html attribute and card background changes
+
+STOP if Phase 5 fails.
+
+====================================================================
+DESIGN TOKENS (CENTRALIZE — REQUIRED)
+====================================================================
+Create a single tokens file used by Profile components:
+
+/* tokens.css or tailwind config variables */
+--vv-bg: #070A10;
+--vv-card: rgba(18,24,38,0.55);
+--vv-stroke: rgba(255,255,255,0.10);
+--vv-text: rgba(255,255,255,0.92);
+--vv-muted: rgba(255,255,255,0.65);
+--vv-radius-xl: 24px;
+--vv-blur: 18px;
+--vv-neon-cyan: #2DE2E6;
+--vv-neon-magenta: #FF2DAA;
+--vv-neon-purple: #7A5CFF;
+
+Neon border pattern (use pseudo-element):
+.card::before {
+  content:"";
+  position:absolute; inset:0;
+  border-radius:inherit;
+  padding:1px;
+  background: linear-gradient(90deg,var(--vv-neon-cyan),var(--vv-neon-magenta),var(--vv-neon-purple));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity:0.35;
+  pointer-events:none;
+}
+.card--focus::before { opacity:0.70; filter: drop-shadow(0 0 16px rgba(122,92,255,0.25)); }
+
+====================================================================
+DEFINITION OF DONE (MUST MEET)
+====================================================================
+- Profile matches the concept structure (cards A–F in order)
+- Floating PS5 card feel (margins + depth)
+- Mode bubble toggles look correct
+- Stories open overlay (Peek & Pop) — NOT raw image
+- Gallery supports device upload, images appear in grid
+- View profile routing works everywhere
+- Messaging works or message request works
+- Dark/light theme applies fully
+- All E2E tests pass
+- Home/Explore unchanged (verify via snapshot or screenshot test)
+
+BEGIN WORK NOW. Do not claim complete until ALL phases pass.

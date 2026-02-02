@@ -1,13 +1,18 @@
+/* VenueVue Profile Page — Stack Summary:
+   Router: wouter
+   Styling: Tailwind CSS + shadcn/ui
+   Data: TanStack Query + PostgreSQL via Drizzle ORM
+   Files touched: client/src/pages/profile.tsx, client/src/index.css
+*/
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X, Settings, Plus, Check, MessageCircle, MoreHorizontal } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -53,10 +58,10 @@ function formatExpiryTime(checkInTime: Date): string {
 }
 
 const PROFILE_MODES = [
-  { id: 'Dating', label: 'Dating', icon: Heart },
-  { id: 'Business', label: 'Business', icon: Briefcase },
-  { id: 'Academic', label: 'Academic', icon: () => <span>📚</span> },
-  { id: 'Social', label: 'Social', icon: Users },
+  { id: 'Dating', label: 'Dating', icon: Heart, color: 'dating' },
+  { id: 'Business', label: 'Business', icon: Briefcase, color: 'business' },
+  { id: 'Academic', label: 'Academic', icon: GraduationCap, color: 'academic' },
+  { id: 'Social', label: 'Social', icon: PartyPopper, color: 'social' },
 ];
 
 export default function Profile() {
@@ -115,7 +120,6 @@ export default function Profile() {
     },
   });
 
-  const isDatingMode = authData?.user?.datingMode ?? false;
   const profileModes = userProfile?.profileModes || [];
 
   const toggleProfileMode = (modeId: string) => {
@@ -149,7 +153,7 @@ export default function Profile() {
     longPressTimer.current = setTimeout(() => {
       setPeekStory(story);
       setPeekPosition({ x: clientX, y: clientY });
-    }, 350);
+    }, 280);
   }, []);
 
   const handleStoryLongPressEnd = useCallback(() => {
@@ -184,8 +188,8 @@ export default function Profile() {
 
   if (userLoading) {
     return (
-      <div className="profile-page px-4 py-4 lg:px-8">
-        <div className="ps5-card p-6 animate-fade-in">
+      <div className="profile-page px-4 py-4 lg:px-8 max-w-[1400px] mx-auto overflow-x-hidden">
+        <div className="vv-card p-6 animate-fade-in mx-4">
           <div className="space-y-6">
             <Skeleton className="w-28 h-28 rounded-full mx-auto" />
             <Skeleton className="h-6 w-32 mx-auto" />
@@ -200,454 +204,193 @@ export default function Profile() {
     );
   }
 
-  const CurrentlyAtBanner = () => {
-    if (!currentCheckIn || !currentVenue) return null;
-    
-    return (
-      <div 
-        data-testid="profile-currentlyat-banner"
-        className="rounded-full px-5 py-3 flex items-center justify-between"
-        style={{
-          background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.8) 0%, rgba(249, 115, 22, 0.8) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          margin: '0 8px 16px 8px'
-        }}
-      >
-        <div className="flex items-center gap-2 text-white text-sm">
-          <span>Currently at <strong>{currentVenue.name}</strong></span>
-          <span className="opacity-70">•</span>
-          <span className="opacity-80">Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}</span>
-          <span className="opacity-70">•</span>
-          <span className="opacity-80">{countdown}</span>
-        </div>
-        <button 
-          onClick={() => setLocation(`/venue/${currentVenue.id}`)}
-          className="flex items-center gap-1 text-white font-medium text-sm hover:underline"
-        >
-          View <ExternalLink className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    );
-  };
-
-  const IdentityCard = () => (
-    <div 
-      data-testid="profile-identity-card"
-      className="ps5-card p-5"
-      style={{ margin: '0 8px' }}
-    >
-      <div className="flex items-start gap-4">
-        <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
-          {userProfile?.profilePictureUrl ? (
-            <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
-          ) : (
-            <div className="profile-avatar-inner bg-gray-700 flex items-center justify-center">
-              <span className="text-3xl font-bold text-gray-300 uppercase">
-                {(userProfile?.username || 'U').charAt(0)}
-              </span>
-            </div>
-          )}
-        </div>
-        
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                {userProfile?.username || 'User'}
-                {userProfile?.age && <span className="opacity-70">, {userProfile.age}</span>}
-                <Check className="h-4 w-4 text-cyan-400" />
-              </h2>
-              {userProfile?.relationshipStatus && (
-                <div className="flex items-center text-pink-300 text-sm mt-0.5">
-                  <Heart className="h-3.5 w-3.5 mr-1 fill-current" /> {userProfile.relationshipStatus}
-                </div>
-              )}
-            </div>
-            <button className="p-2 text-gray-400 hover:text-white transition-colors">
-              <MoreHorizontal className="h-5 w-5" />
-            </button>
-          </div>
-          
-          {userProfile?.city && (
-            <div className="flex items-center text-gray-400 text-sm mt-2">
-              <MapPin className="h-3.5 w-3.5 mr-1" /> {userProfile.city}
-            </div>
-          )}
-          
-          {userProfile?.bio && (
-            <p className="text-gray-300 text-sm leading-relaxed mt-3">
-              {userProfile.bio}
-            </p>
-          )}
-          
-          <div className="flex gap-2 mt-4">
-            <button 
-              onClick={() => setShowEditModal(true)} 
-              className="ps5-btn-outline flex-1 text-sm py-2"
-            >
-              Edit Profile
-            </button>
-            <button className="ps5-btn-outline flex-1 text-sm py-2">
-              Customize
-            </button>
-            <button 
-              onClick={() => setLocation('/inbox')}
-              className="ps5-btn-outline flex-1 text-sm py-2"
-            >
-              Message
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const ModesRow = () => (
-    <div 
-      data-testid="profile-modes-card"
-      className="ps5-card p-3"
-      style={{ margin: '0 8px' }}
-    >
-      <div className="flex gap-2 justify-center">
-        {PROFILE_MODES.map((mode) => {
-          const Icon = mode.icon;
-          const isActive = profileModes.includes(mode.id);
-          return (
-            <button
-              key={mode.id}
-              onClick={() => toggleProfileMode(mode.id)}
-              disabled={profileModeMutation.isPending}
-              className={`profile-mode-chip ${isActive ? 'active' : ''}`}
-              data-mode={mode.id.toLowerCase()}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{mode.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-
-  const TonightsLookCard = () => {
-    const storyUploadRef = useRef<HTMLInputElement>(null);
-    
-    const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      
-      const formData = new FormData();
-      formData.append('image', file);
-      formData.append('storyType', 'tonights_look');
-      if (currentCheckIn?.venueId) {
-        formData.append('venueId', currentCheckIn.venueId.toString());
-      }
-      
-      try {
-        const res = await fetch('/api/stories', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include'
-        });
-        if (res.ok) {
-          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-          toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live for 24h" });
-        }
-      } catch (error) {
-        toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
-      }
-    };
-    
-    return (
-      <div 
-        data-testid="profile-tonightslook-card"
-        className="ps5-card p-4"
-        style={{ margin: '0 8px' }}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-white">Tonight's Look</h3>
-            <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
-          </div>
-          <span className="text-xs text-gray-400 flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Long-press for preview
-          </span>
-        </div>
-        
-        <ScrollArea className="w-full">
-          <div className="flex gap-3 pb-2">
-            <button
-              onClick={() => storyUploadRef.current?.click()}
-              className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-            >
-              <Plus className="h-5 w-5 text-cyan-400" />
-              <span className="text-[10px] text-cyan-300">Upload</span>
-            </button>
-            <input
-              ref={storyUploadRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleStoryUpload}
-              className="hidden"
-            />
-            
-            {enrichedStories.map((story, index) => (
-              <button
-                key={story.id}
-                className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
-                onMouseDown={(e) => handleStoryLongPressStart(story, e)}
-                onMouseUp={handleStoryLongPressEnd}
-                onMouseLeave={handleStoryLongPressEnd}
-                onTouchStart={(e) => handleStoryLongPressStart(story, e)}
-                onTouchEnd={handleStoryLongPressEnd}
-                onClick={() => handleStoryClick(index)}
-              >
-                <img 
-                  src={story.imageUrl} 
-                  alt="Story" 
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                <div className="absolute bottom-1.5 left-1 right-1 text-center">
-                  <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
-                    <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
-                  </span>
-                </div>
-              </button>
-            ))}
-            
-            {enrichedStories.length === 0 && (
-              <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-white/5 flex items-center justify-center">
-                <p className="text-[10px] text-gray-500 text-center px-1">No stories</p>
-              </div>
-            )}
-          </div>
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
-      </div>
-    );
-  };
-
-  const PhotoGalleryCard = () => {
-    const galleryUploadRef = useRef<HTMLInputElement>(null);
-    
-    const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (!files || files.length === 0) return;
-      
-      const formData = new FormData();
-      Array.from(files).forEach(file => {
-        formData.append('photos', file);
-      });
-      
-      try {
-        const res = await fetch('/api/user/photos', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include'
-        });
-        if (res.ok) {
-          queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-          toast({ title: "Photos uploaded!", description: "Your gallery has been updated" });
-        }
-      } catch (error) {
-        toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
-      }
-    };
-    
-    const photos = userProfile?.photoGallery || [];
-    
-    return (
-      <div 
-        data-testid="profile-gallery-card"
-        className="ps5-card p-4"
-        style={{ margin: '0 8px' }}
-      >
-        <h3 className="font-semibold text-white mb-3">Photo Gallery Card</h3>
-        
-        <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
-          <TabsList className="grid grid-cols-3 mb-4 bg-white/5 p-1 rounded-lg">
-            <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Photos</TabsTrigger>
-            <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Tagged</TabsTrigger>
-            <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Favorites</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="photos">
-            <div className="grid grid-cols-3 gap-2">
-              {photos.map((photo, index) => (
-                <button 
-                  key={index} 
-                  className="aspect-square rounded-lg overflow-hidden relative group"
-                  onClick={() => setSelectedPhoto(photo)}
-                >
-                  <img 
-                    src={photo} 
-                    alt={`Photo ${index + 1}`} 
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
-                </button>
-              ))}
-              
-              <button
-                onClick={() => galleryUploadRef.current?.click()}
-                className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-              >
-                <Plus className="h-5 w-5 text-cyan-400" />
-                <span className="text-[10px] text-cyan-300">Upload</span>
-              </button>
-              <input
-                ref={galleryUploadRef}
-                type="file"
-                accept="image/*"
-                multiple
-                capture="environment"
-                onChange={handleGalleryUpload}
-                className="hidden"
-                data-testid="gallery-upload-input"
-              />
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="tagged">
-            <div className="text-center py-8 text-gray-500 text-sm">
-              No tagged photos yet
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="favorites">
-            <div className="text-center py-8 text-gray-500 text-sm">
-              No favorites yet
-            </div>
-          </TabsContent>
-        </Tabs>
-      </div>
-    );
-  };
-
-  const AboutMeCard = () => {
-    const fields = [
-      { label: 'Occupation', value: userProfile?.occupation, color: 'text-cyan-300' },
-      { label: 'Languages', value: userProfile?.languages?.join(', '), color: 'text-cyan-300' },
-      { label: 'Music', value: userProfile?.favoriteMusic, color: 'text-cyan-300' },
-      { label: 'Interests', value: userProfile?.interests?.join(', '), color: 'text-cyan-300' },
-      { label: 'Looking for', value: userProfile?.lookingFor?.join(', '), color: 'text-cyan-300' },
-      { label: 'Here for', value: profileModes.length > 0 ? profileModes.join(', ') : null, color: 'text-cyan-300' },
-      { label: 'Cities visited', value: userProfile?.citiesTraveled?.join(', '), color: 'text-cyan-300' },
-      { label: 'Likes', value: userProfile?.funFact, color: 'text-cyan-300' },
-      { label: 'Dislikes', value: userProfile?.dislikes, color: 'text-cyan-300' },
-    ].filter(f => f.value);
-    
-    return (
-      <div 
-        data-testid="profile-about-card"
-        className="ps5-card p-4"
-        style={{ margin: '0 8px' }}
-      >
-        <h3 className="font-semibold text-white mb-4">About Me Card</h3>
-        
-        <div className="space-y-3">
-          {fields.map((field, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <span className="text-gray-400 text-sm w-24 flex-shrink-0">{field.label}</span>
-              <span className={`${field.color} text-sm`}>{field.value}</span>
-            </div>
-          ))}
-          
-          {userProfile?.relationshipStatus && (
-            <div className="pt-3 border-t border-white/10">
-              <div className="flex items-start gap-3">
-                <span className="text-gray-400 text-sm w-24 flex-shrink-0">Relationship Status</span>
-                <span className="text-cyan-300 text-sm">{userProfile.relationshipStatus}</span>
-              </div>
-            </div>
-          )}
-          
-          <div className="flex items-center justify-between pt-3 border-t border-white/10">
-            <span className="text-gray-400 text-sm">Boundaries</span>
-            <Switch checked={false} />
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const StatsMiniCard = () => (
-    <div 
-      data-testid="profile-stats-card"
-      className="ps5-card p-4"
-      style={{ margin: '0 8px' }}
-    >
-      <h3 className="font-semibold text-white mb-4">Stats Mini Card</h3>
-      <div className="flex justify-around text-center">
-        <div>
-          <p className="text-2xl font-bold text-white">12</p>
-          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Check-ins</p>
-        </div>
-        <div>
-          <p className="text-2xl font-bold text-white">5</p>
-          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Matches</p>
-        </div>
-        <div>
-          <p className="text-2xl font-bold text-white">28</p>
-          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Reactions</p>
-        </div>
-      </div>
-    </div>
-  );
-
-  const QuickLinksSection = () => (
-    <div className="space-y-2" style={{ margin: '0 8px' }}>
-      <button 
-        onClick={() => setLocation('/recently-met')} 
-        className="ps5-btn-secondary press-scale w-full text-purple-400 text-sm"
-      >
-        <Users className="h-4 w-4 mr-2" /> Recently Met
-      </button>
-      
-      {user?.userType === 'venue' && (
-        <button 
-          onClick={() => setLocation('/venue/dashboard')} 
-          className="ps5-btn-primary press-scale w-full text-sm"
-        >
-          <BarChart3 className="h-4 w-4 mr-2" /> Venue Dashboard
-        </button>
-      )}
-      
-      <div className="text-center pt-2">
-        <button 
-          onClick={() => setLocation('/settings')} 
-          className="text-sm text-gray-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
-        >
-          <Settings className="h-3.5 w-3.5" /> Account Settings
-        </button>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="profile-page animate-fade-in px-2 py-4 lg:px-6 max-w-3xl mx-auto">
+    <div className="profile-page animate-fade-in px-2 py-4 lg:px-6 max-w-[1400px] mx-auto overflow-x-hidden">
       
-      <CurrentlyAtBanner />
-      
-      <div className="space-y-4">
-        <IdentityCard />
-        
-        <ModesRow />
-        
-        <TonightsLookCard />
-        
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <PhotoGalleryCard />
-          <AboutMeCard />
+      {/* (1) CurrentlyAtBannerCard */}
+      {currentCheckIn && currentVenue && (
+        <div 
+          data-testid="profile-currently-at"
+          className="vv-card vv-card-glow mx-4 mb-4 px-5 py-3.5 flex items-center justify-between"
+          style={{
+            background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.75) 0%, rgba(249, 115, 22, 0.75) 100%)',
+            borderRadius: '9999px',
+          }}
+        >
+          <div className="flex items-center gap-3 text-white text-sm min-w-0">
+            <MapPin className="h-4 w-4 flex-shrink-0" />
+            <div className="min-w-0">
+              <span className="font-medium">Currently at </span>
+              <strong className="truncate">{currentVenue.name}</strong>
+            </div>
+            <span className="opacity-60 hidden sm:inline">•</span>
+            <span className="opacity-80 text-xs hidden sm:inline">Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}</span>
+            <span className="opacity-60 hidden sm:inline">•</span>
+            <span className="opacity-80 text-xs hidden sm:inline">{countdown}</span>
+          </div>
+          <button 
+            onClick={() => setLocation(`/venue/${currentVenue.id}`)}
+            className="flex items-center gap-1.5 text-white font-medium text-sm hover:underline flex-shrink-0 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full transition-colors"
+          >
+            View <ExternalLink className="h-3.5 w-3.5" />
+          </button>
         </div>
+      )}
+
+      {/* Desktop 2-column grid / Mobile 1-column */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-4">
         
-        <StatsMiniCard />
-        
-        <QuickLinksSection />
+        {/* LEFT COLUMN: Identity Card */}
+        <div className="space-y-4">
+          {/* (2) ProfileIdentityCard */}
+          <div 
+            data-testid="profile-identity"
+            className="vv-card vv-card-glow p-5"
+          >
+            <div className="flex items-start gap-4">
+              <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
+                {userProfile?.profilePictureUrl ? (
+                  <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
+                ) : (
+                  <div className="profile-avatar-inner bg-gray-700 flex items-center justify-center">
+                    <span className="text-3xl font-bold text-gray-300 uppercase">
+                      {(userProfile?.username || 'U').charAt(0)}
+                    </span>
+                  </div>
+                )}
+              </div>
+              
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-bold text-white flex items-center gap-2 truncate">
+                      {userProfile?.username || 'User'}
+                      {userProfile?.age && <span className="opacity-70">, {userProfile.age}</span>}
+                      <Check className="h-4 w-4 text-cyan-400 flex-shrink-0" />
+                    </h2>
+                    {userProfile?.relationshipStatus && (
+                      <div className="flex items-center text-pink-300 text-sm mt-0.5">
+                        <Heart className="h-3.5 w-3.5 mr-1 fill-current" /> {userProfile.relationshipStatus}
+                      </div>
+                    )}
+                  </div>
+                  <button className="p-2 text-gray-400 hover:text-white transition-colors flex-shrink-0">
+                    <MoreHorizontal className="h-5 w-5" />
+                  </button>
+                </div>
+                
+                {userProfile?.city && (
+                  <div className="flex items-center text-gray-400 text-sm mt-2">
+                    <MapPin className="h-3.5 w-3.5 mr-1 flex-shrink-0" /> 
+                    <span className="truncate">{userProfile.city}</span>
+                  </div>
+                )}
+                
+                {userProfile?.bio && (
+                  <p className="text-gray-300 text-sm leading-relaxed mt-3 line-clamp-2">
+                    {userProfile.bio}
+                  </p>
+                )}
+              </div>
+            </div>
+            
+            {/* Stats mini row */}
+            <div className="flex justify-around text-center mt-4 pt-4 border-t border-white/10">
+              <div>
+                <p className="text-lg font-bold text-white">12</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Check-ins</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-white">5</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Matches</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-white">28</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Reactions</p>
+              </div>
+            </div>
+            
+            {/* CTA row */}
+            <div className="flex gap-2 mt-4">
+              <button 
+                onClick={() => setShowEditModal(true)} 
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                Edit Profile
+              </button>
+              <button 
+                onClick={() => setLocation('/settings')}
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                Customize
+              </button>
+              <button 
+                onClick={() => setLocation('/inbox')}
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                <MessageCircle className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* (6) AboutMeCard - LEFT COLUMN on desktop */}
+          <AboutMeCard userProfile={userProfile} profileModes={profileModes} />
+        </div>
+
+        {/* RIGHT COLUMN: Modes, Tonight's Look, Gallery */}
+        <div className="space-y-4">
+          {/* (3) ModeToggleCard */}
+          <div 
+            data-testid="profile-mode-toggle"
+            className="vv-card vv-card-glow p-4"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-white text-sm">Mode Toggle</h3>
+              <span className="text-gray-400 text-xs">Bubble</span>
+            </div>
+            <div className="flex gap-2 justify-center flex-wrap">
+              {PROFILE_MODES.map((mode) => {
+                const Icon = mode.icon;
+                const isActive = profileModes.includes(mode.id);
+                return (
+                  <button
+                    key={mode.id}
+                    onClick={() => toggleProfileMode(mode.id)}
+                    disabled={profileModeMutation.isPending}
+                    aria-pressed={isActive}
+                    className={`profile-mode-chip ${isActive ? 'active' : ''}`}
+                    data-mode={mode.id.toLowerCase()}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="hidden sm:inline">{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* (4) TonightsLookCard */}
+          <TonightsLookCard 
+            enrichedStories={enrichedStories}
+            currentCheckIn={currentCheckIn}
+            handleStoryLongPressStart={handleStoryLongPressStart}
+            handleStoryLongPressEnd={handleStoryLongPressEnd}
+            handleStoryClick={handleStoryClick}
+            toast={toast}
+          />
+
+          {/* (5) PhotoGalleryCard */}
+          <PhotoGalleryCard 
+            userProfile={userProfile}
+            galleryTab={galleryTab}
+            setGalleryTab={setGalleryTab}
+            setSelectedPhoto={setSelectedPhoto}
+            toast={toast}
+          />
+        </div>
       </div>
 
+      {/* Photo lightbox dialog */}
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
         <DialogContent className="max-w-3xl p-0 bg-black/95 border-0">
           <button 
@@ -686,6 +429,324 @@ export default function Profile() {
       {peekStory && (
         <StoryPeekPreview story={peekStory} position={peekPosition} />
       )}
+    </div>
+  );
+}
+
+function TonightsLookCard({ 
+  enrichedStories, 
+  currentCheckIn, 
+  handleStoryLongPressStart, 
+  handleStoryLongPressEnd, 
+  handleStoryClick,
+  toast 
+}: {
+  enrichedStories: EnrichedStory[];
+  currentCheckIn: any;
+  handleStoryLongPressStart: (story: EnrichedStory, e: React.MouseEvent | React.TouchEvent) => void;
+  handleStoryLongPressEnd: () => void;
+  handleStoryClick: (index: number) => void;
+  toast: any;
+}) {
+  const storyUploadRef = useRef<HTMLInputElement>(null);
+  
+  const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const formData = new FormData();
+    formData.append('image', file);
+    formData.append('storyType', 'tonights_look');
+    if (currentCheckIn?.venueId) {
+      formData.append('venueId', currentCheckIn.venueId.toString());
+    }
+    
+    try {
+      const res = await fetch('/api/stories', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      });
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+        toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live for 24h" });
+      }
+    } catch (error) {
+      toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
+    }
+    if (storyUploadRef.current) storyUploadRef.current.value = '';
+  };
+  
+  return (
+    <div 
+      data-testid="profile-tonights-look"
+      className="vv-card vv-card-glow p-4"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-white">Tonight's Look</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+        </div>
+        <span className="text-xs text-gray-400 flex items-center gap-1">
+          <Clock className="h-3 w-3" /> Long-press for preview
+        </span>
+      </div>
+      
+      <ScrollArea className="w-full">
+        <div className="flex gap-3 pb-2">
+          <button
+            onClick={() => storyUploadRef.current?.click()}
+            className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+          >
+            <Plus className="h-5 w-5 text-cyan-400" />
+            <span className="text-[10px] text-cyan-300">Upload</span>
+          </button>
+          <input
+            ref={storyUploadRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleStoryUpload}
+            className="hidden"
+          />
+          
+          {enrichedStories.map((story, index) => (
+            <button
+              key={story.id}
+              className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
+              onMouseDown={(e) => handleStoryLongPressStart(story, e)}
+              onMouseUp={handleStoryLongPressEnd}
+              onMouseLeave={handleStoryLongPressEnd}
+              onTouchStart={(e) => handleStoryLongPressStart(story, e)}
+              onTouchEnd={handleStoryLongPressEnd}
+              onClick={() => handleStoryClick(index)}
+            >
+              <img 
+                src={story.imageUrl} 
+                alt="Story" 
+                className="w-full h-full object-cover transition-transform group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+              <div className="absolute bottom-1.5 left-1 right-1 text-center">
+                <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
+                  <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
+                </span>
+              </div>
+            </button>
+          ))}
+          
+          {enrichedStories.length === 0 && (
+            <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-white/5 flex items-center justify-center">
+              <p className="text-[10px] text-gray-500 text-center px-1">No stories</p>
+            </div>
+          )}
+        </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
+    </div>
+  );
+}
+
+function PhotoGalleryCard({ 
+  userProfile, 
+  galleryTab, 
+  setGalleryTab, 
+  setSelectedPhoto,
+  toast 
+}: {
+  userProfile: UserType | undefined;
+  galleryTab: string;
+  setGalleryTab: (tab: string) => void;
+  setSelectedPhoto: (photo: string | null) => void;
+  toast: any;
+}) {
+  const galleryUploadRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    
+    const formData = new FormData();
+    Array.from(files).forEach(file => {
+      formData.append('photos', file);
+    });
+    
+    try {
+      const res = await fetch('/api/user/photos', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      });
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+        toast({ title: "Photos uploaded!", description: "Your gallery has been updated" });
+      }
+    } catch (error) {
+      toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
+    }
+    if (galleryUploadRef.current) galleryUploadRef.current.value = '';
+    if (cameraRef.current) cameraRef.current.value = '';
+  };
+  
+  const photos = userProfile?.photoGallery || [];
+  
+  return (
+    <div 
+      data-testid="profile-photo-gallery"
+      className="vv-card vv-card-glow p-4"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-white">Photo Gallery</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+        </div>
+        <button 
+          onClick={() => galleryUploadRef.current?.click()}
+          className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
+        >
+          <Plus className="h-3 w-3" /> Upload
+        </button>
+      </div>
+      
+      <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
+        <TabsList className="grid grid-cols-3 mb-4 bg-white/5 p-1 rounded-lg">
+          <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Photos</TabsTrigger>
+          <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Tagged</TabsTrigger>
+          <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Favorites</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="photos">
+          <div className="grid grid-cols-3 gap-2">
+            {/* Camera tile */}
+            <button
+              onClick={() => cameraRef.current?.click()}
+              className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+            >
+              <Camera className="h-5 w-5 text-gray-400" />
+              <span className="text-[10px] text-gray-400">Camera</span>
+            </button>
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleGalleryUpload}
+              className="hidden"
+            />
+            
+            {photos.slice(0, 5).map((photo, index) => (
+              <button 
+                key={index} 
+                className="aspect-square rounded-lg overflow-hidden relative group"
+                onClick={() => setSelectedPhoto(photo)}
+              >
+                <img 
+                  src={photo} 
+                  alt={`Photo ${index + 1}`} 
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+              </button>
+            ))}
+            
+            {/* Upload tile */}
+            <button
+              onClick={() => galleryUploadRef.current?.click()}
+              className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+            >
+              <Plus className="h-5 w-5 text-cyan-400" />
+              <span className="text-[10px] text-cyan-300">Upload</span>
+            </button>
+            <input
+              ref={galleryUploadRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleGalleryUpload}
+              className="hidden"
+              data-testid="gallery-upload-input"
+            />
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="tagged">
+          <div className="text-center py-8 text-gray-500 text-sm">
+            No tagged photos yet
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="favorites">
+          <div className="text-center py-8 text-gray-500 text-sm">
+            No favorites yet
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function AboutMeCard({ 
+  userProfile, 
+  profileModes 
+}: { 
+  userProfile: UserType | undefined; 
+  profileModes: string[];
+}) {
+  const fields = [
+    { label: 'Occupation', value: userProfile?.occupation },
+    { label: 'Relationship', value: userProfile?.relationshipStatus },
+    { label: 'Languages', value: userProfile?.languages?.join(', ') },
+    { label: 'Music Taste', value: userProfile?.favoriteMusic },
+    { label: 'Interests', value: userProfile?.interests?.join(', ') },
+    { label: 'Looking for', value: userProfile?.lookingFor?.join(', ') },
+    { label: 'Here for', value: profileModes.length > 0 ? profileModes.join(', ') : null },
+    { label: 'Cities visited', value: userProfile?.citiesTraveled?.join(', ') },
+    { label: 'Likes', value: userProfile?.funFact },
+    { label: 'Dislikes', value: userProfile?.dislikes },
+  ].filter(f => f.value);
+  
+  const chips = ['Cocktails', 'Photography', 'Festivals', 'Networking', 'Vibes'];
+  
+  return (
+    <div 
+      data-testid="profile-about-me"
+      className="vv-card vv-card-glow p-4"
+    >
+      <h3 className="font-semibold text-white mb-4">About Me</h3>
+      
+      <div className="space-y-2.5">
+        {fields.map((field, i) => (
+          <div key={i} className="flex items-start gap-3 text-sm">
+            <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
+            <span className="text-cyan-300">{field.value}</span>
+          </div>
+        ))}
+      </div>
+      
+      {/* Interest chips */}
+      <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
+        {chips.map((chip) => (
+          <span 
+            key={chip}
+            className="px-3 py-1.5 rounded-full text-xs bg-white/5 text-gray-300 border border-white/10"
+          >
+            {chip}
+          </span>
+        ))}
+      </div>
+      
+      {/* Looking For row */}
+      <div className="flex flex-wrap gap-2 mt-3">
+        {['Looking For', 'Dates', 'Friendships', 'Networking'].map((item, i) => (
+          <span 
+            key={item}
+            className={`px-3 py-1.5 rounded-full text-xs ${i === 0 ? 'bg-white/5 text-gray-400' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+          >
+            {item}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

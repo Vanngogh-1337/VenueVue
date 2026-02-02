@@ -217,6 +217,62 @@
 
 .ps5-card:hover {
   transform: translateY(-2px);
+}
+
+/* ============================================
+   VENUEVUE DESIGN TOKENS (CENTRALIZED)
+   PS5 Activity Cards + Pixel OS Hybrid
+   ============================================ */
+
+:root {
+  --vv-bg: #070A10;
+  --vv-card: rgba(18, 24, 38, 0.55);
+  --vv-stroke: rgba(255, 255, 255, 0.10);
+  --vv-text: rgba(255, 255, 255, 0.92);
+  --vv-muted: rgba(255, 255, 255, 0.65);
+  --vv-radius-xl: 24px;
+  --vv-blur: 18px;
+  --vv-neon-cyan: #2DE2E6;
+  --vv-neon-magenta: #FF2DAA;
+  --vv-neon-purple: #7A5CFF;
+}
+
+.vv-card {
+  @apply relative overflow-hidden transition-all duration-300 ease-out;
+  background: var(--vv-card);
+  backdrop-filter: blur(var(--vv-blur));
+  -webkit-backdrop-filter: blur(var(--vv-blur));
+  border-radius: var(--vv-radius-xl);
+  border: 1px solid var(--vv-stroke);
+}
+
+.vv-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, var(--vv-neon-cyan), var(--vv-neon-magenta), var(--vv-neon-purple));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.vv-card-glow {
+  box-shadow: 
+    0 4px 24px -4px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.vv-card-glow:hover::before {
+  opacity: 0.70;
+  filter: drop-shadow(0 0 16px rgba(122, 92, 255, 0.25));
+}
+
+.vv-card:hover {
+  transform: translateY(-2px);
   box-shadow: 
     0 8px 32px -4px hsla(225, 15%, 0%, 0.35),
     0 0 0 1px hsla(217, 91%, 60%, 0.1);
@@ -377,6 +433,24 @@
 }
 
 .ps5-btn-outline:active {
+  transform: scale(0.97);
+}
+
+.vv-btn-outline {
+  @apply inline-flex items-center justify-center font-medium rounded-full transition-all duration-200;
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: 1px solid var(--vv-stroke);
+  padding: 0.5rem 1rem;
+}
+
+.vv-btn-outline:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--vv-neon-cyan);
+  box-shadow: 0 0 12px rgba(45, 226, 230, 0.15);
+}
+
+.vv-btn-outline:active {
   transform: scale(0.97);
 }
 
