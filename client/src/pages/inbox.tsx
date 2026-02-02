@@ -24,6 +24,7 @@ interface Conversation {
   id: number;
   otherUserId: number;
   otherUsername: string;
+  otherProfilePicture: string | null;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;
@@ -147,8 +148,16 @@ export default function InboxPage() {
                       conversation.unreadCount > 0 ? 'bg-[hsl(217,91%,55%)]/10 border-[hsl(217,91%,55%)]/30' : ''
                     }`}
                   >
-                    <div className="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-full flex items-center justify-center">
-                      <User className="h-6 w-6 text-primary" />
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center overflow-hidden bg-primary/10 dark:bg-primary/20">
+                      {conversation.otherProfilePicture ? (
+                        <img 
+                          src={conversation.otherProfilePicture} 
+                          alt={conversation.otherUsername}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <User className="h-6 w-6 text-primary" />
+                      )}
                     </div>
                     <div className="flex-grow min-w-0">
                       <div className="flex items-center justify-between">

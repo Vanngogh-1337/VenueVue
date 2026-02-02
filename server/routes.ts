@@ -1466,6 +1466,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             id: conv.userId, // Use otherUserId as the id
             otherUserId: conv.userId,
             otherUsername: otherUser?.username || `User #${conv.userId}`,
+            otherProfilePicture: otherUser?.profilePictureUrl || null,
             lastMessage: conv.lastMessage.content,
             lastMessageAt: conv.lastMessage.createdAt,
             unreadCount: conv.unreadCount,
