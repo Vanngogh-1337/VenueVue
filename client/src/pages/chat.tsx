@@ -205,23 +205,40 @@ export default function Chat() {
               <div className="space-y-4">
                 {messages.map((msg) => {
                   const isMe = msg.fromUserId === user?.id;
+                  const senderAvatar = isMe ? user?.profilePictureUrl : otherUser?.profilePictureUrl;
+                  const senderName = isMe ? user?.username : otherUser?.username;
                   return (
                     <div
                       key={msg.id}
-                      className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
+                      className={`flex items-end gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}
                     >
-                      <div
-                        className={`max-w-[75%] rounded-lg px-4 py-2 ${
-                          isMe
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                        }`}
-                      >
-                        <p className="text-sm">{msg.content}</p>
+                      <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
+                        {senderAvatar ? (
+                          <img
+                            src={senderAvatar}
+                            alt={senderName || "User"}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs font-medium text-gray-500 dark:text-gray-400">
+                            {senderName?.charAt(0).toUpperCase() || "?"}
+                          </div>
+                        )}
                       </div>
-                      <span className="text-xs text-gray-400 mt-1">
-                        {formatMessageTime(msg.createdAt)}
-                      </span>
+                      <div className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+                        <div
+                          className={`max-w-[75%] rounded-lg px-4 py-2 ${
+                            isMe
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                          }`}
+                        >
+                          <p className="text-sm">{msg.content}</p>
+                        </div>
+                        <span className="text-xs text-gray-400 mt-1">
+                          {formatMessageTime(msg.createdAt)}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
