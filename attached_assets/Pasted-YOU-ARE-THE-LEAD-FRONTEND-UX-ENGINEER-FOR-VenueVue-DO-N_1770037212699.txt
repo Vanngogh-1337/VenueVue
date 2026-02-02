@@ -1,0 +1,229 @@
+YOU ARE THE LEAD FRONTEND/UX ENGINEER FOR VenueVue. DO NOT REBUILD. We are going to “LOCK” the Home/Explore page (it is perfect) and focus 100% on fixing the PROFILE page layout + behavior. You must refactor in-place with minimal blast radius.
+
+===============================
+PRIORITY 0 — LOCK HOME PAGE
+===============================
+GOAL: Home/Explore must NOT visually regress.
+
+HARD RULES
+1) Do not edit Explore/Home components unless absolutely required for shared tokens.
+2) If you must touch shared styles, do it via NEW tokens/vars that default to current behavior.
+3) Do not rename Explore/Home CSS classes, change markup structure, or reorder DOM in Explore/Home.
+
+LOCK-IN MECHANISM (must implement)
+A) Create a “visual snapshot” guard:
+   - Add a lightweight Playwright (or equivalent) smoke test that loads Explore/Home and takes a screenshot.
+   - Compare against baseline on each run.
+   - If snapshot diff > small threshold: FAIL build and STOP.
+
+B) Create a CSS blast-radius boundary:
+   - Move Explore/Home page styles to a scoped module (CSS module / styled components / namespaced classes).
+   - Ensure Profile changes cannot accidentally affect Explore.
+
+C) Add an explicit CHANGELOG note:
+   - “Explore/Home locked. Any modifications require explicit approval.”
+
+ACCEPTANCE TESTS (Home Lock)
+- Open Explore/Home: layout identical to current “fire” version.
+- Venue cards, nav, and trending tags render exactly as before.
+- No new spacing, font, or color regressions on Explore.
+
+====================================
+PHASE 1 — PROFILE PAGE: FIX LAYOUT
+====================================
+CURRENT ISSUE (based on screenshot):
+- Profile page is “flat” and spaced poorly; huge dead space right side.
+- Reads like “settings dashboard” not IG/TikTok social profile.
+- Mode toggles look like random buttons, not premium bubbles.
+- Missing strong content sections: Gallery, Tonight’s Look, About, etc.
+
+TARGET DESIGN LANGUAGE
+- PS5/Pixel “floating cards” + neon trims + clear bubble chips.
+- IG/TikTok profile: avatar + identity + content grid + stories.
+- NO website-like tables/forms as the primary view.
+
+1.1 Implement a 2-column responsive grid for Profile
+DESKTOP (>=1024px):
+LEFT column (primary): content & media
+RIGHT column (secondary): identity card + quick actions + stats
+
+MOBILE (<1024px):
+Stack in this order:
+1) Identity header card
+2) Mode bubbles + “What I’m here for”
+3) Tonight’s Look
+4) Gallery grid
+5) About/Interests
+6) Settings (collapsed)
+
+ACCEPTANCE TESTS
+- No giant empty space on desktop.
+- On 1440px wide: profile area remains centered (max-width container).
+- On 390px: everything stacks cleanly and is scrollable.
+
+=========================================
+PHASE 2 — PROFILE PAGE: NEW STRUCTURE
+=========================================
+2.1 Replace the current “Account Settings” bar as a primary UI element
+- Settings must be moved into a “Settings” tab or drawer, not centered on the page.
+
+2.2 Create a proper Profile Header (top module)
+This should feel like a social profile, not admin settings.
+
+PROFILE HEADER MUST INCLUDE:
+- Avatar (real image; if none, placeholder)
+- Display name + optional handle
+- Age, City (dropdown or location-based), Languages (chips)
+- Relationship status (Single/In a relationship/Married/etc.)
+- Primary CTA buttons:
+  - Edit Profile (owner only)
+  - View Public Profile (owner)
+  - Message (others)
+  - Wave/Hi (others)
+- Status badges:
+  - Checked-in venue (if checked in) with “View Venue” button
+  - Mode indicator (Dating/Business/Academic/Social)
+- “Tonight’s Look” indicator (active/inactive + countdown)
+
+ACCEPTANCE TESTS
+- “View” (public profile) works and routes correctly.
+- Buttons display correctly based on viewer (self vs other user).
+- Relationship status displays and persists.
+
+=============================================
+PHASE 3 — PROFILE PAGE: MODE BUBBLES (CUTE)
+=============================================
+3.1 Convert mode toggles into PS5/Pixel-style “bubble chips”
+- Dating / Business / Academic / Social as bubble chips with:
+  - Active state glow
+  - Inactive state subtle outline
+  - Hover/focus scale (desktop) + tap highlight (mobile)
+- Only ONE active “primary mode” at a time (unless product requires multi-select; default single-select)
+- Add “What I’m here for” chips that are contextual to active mode.
+
+CONTEXT RULES
+- If Dating mode: show personality/relationship chips first.
+- If Business mode: show occupation/industry/networking chips first.
+- If Academic mode: show school/program/study chips first.
+- If Social mode: show vibe/interests/city exploration chips first.
+
+ACCEPTANCE TESTS
+- Mode selection updates UI instantly.
+- Selected mode is obvious (glow + slight size).
+- No layout shift that breaks other sections.
+
+=========================================
+PHASE 4 — TONIGHT’S LOOK (USER ONLY, 24H)
+=========================================
+4.1 Add “Tonight’s Look” module to user profile (NOT venue profile)
+REQUIREMENTS
+- 24-hour media post (image/video) that expires.
+- When posted while checked-in: auto-tag the venue.
+- User can optionally cross-post as a venue story.
+
+UI REQUIREMENTS (PS5 Activity Card style)
+- Large floating card with the media as the background.
+- Bottom gradient overlay with text:
+  - “Tonight’s Look”
+  - Venue tag (if checked in)
+  - Time remaining
+- Tap opens story viewer overlay (NOT raw image).
+
+ACCEPTANCE TESTS
+- Posting creates a Tonight’s Look item.
+- Opening uses overlay viewer, not raw browser image.
+- Expiration countdown visible.
+
+=========================================
+PHASE 5 — GALLERY (FIX THE “MISSING GALLERY” PROBLEM)
+=========================================
+5.1 Restore a real profile Gallery grid (IG style)
+- Grid of uploaded photos/videos
+- Upload must be device-based (file picker/camera), NOT URL-only
+- Thumbnails load reliably
+- Clicking opens a modal viewer (carousel)
+
+TECH REQUIREMENTS
+- Store uploads on the app server (or existing storage layer).
+- Persist references in user profile record.
+- No broken links; show skeleton loaders.
+
+ACCEPTANCE TESTS
+- Upload from device works (desktop + mobile).
+- Gallery shows on profile immediately after upload.
+- Media persists after refresh / logout/login.
+
+=========================================
+PHASE 6 — ABOUT SECTION (PERSONALITY + SAFETY)
+=========================================
+6.1 About section should not be a blank wall of text.
+Use structured fields + chips with personality.
+
+FIELDS (minimum)
+- Bio (short)
+- Occupation / Role / Industry (Business mode uses this prominently)
+- Education (Academic mode)
+- Languages (chips)
+- Music taste (chips)
+- Cities visited (chips)
+- Interests (chips)
+- Dislikes / boundaries (optional but helpful)
+- Relationship status (mandatory field for safety/social order)
+
+MINI-PROFILE DISPLAY RULE
+When other users view your mini-profile from a venue:
+- If your active mode is Business → show occupation/industry + languages + city
+- If Dating → show relationship status + vibe + top interests + languages
+- If Academic → show school/program + study focus + city
+- If Social → show vibe + top interests + languages
+
+ACCEPTANCE TESTS
+- About fields save and display.
+- Mini-profile shows correct “most relevant” subset based on active mode.
+
+=========================================
+PHASE 7 — PROFILE ROUTING + VIEW PROFILE FIX (CRITICAL)
+=========================================
+7.1 Fix “view user profile” broken links
+- Anywhere a user appears (Who’s here / Following / Messages / Stories):
+  - clicking avatar opens mini-profile overlay
+  - clicking “View full profile” routes to /profile/:userId (or existing route)
+
+ACCEPTANCE TESTS
+- No link sends you to Explore incorrectly.
+- No blank page.
+- Correct user ID loads.
+
+=========================================
+PHASE 8 — MESSAGING ENTRY POINTS (PROFILE-SIDE)
+=========================================
+8.1 Messaging must be available from profile/mini-profile
+- Add “Message” CTA to mini-profile and full profile (when viewing others)
+- If messaging is restricted (match-only):
+  - show “Request Chat” button and a clear UI note (“Match required”)
+
+ACCEPTANCE TESTS
+- “Message” or “Request Chat” always appears where expected.
+- No silent failures; show toast/error if message fails.
+
+=========================================
+PHASE 9 — FINAL VALIDATION (PROFILE ONLY, PLUS HOME LOCK)
+=========================================
+Add a “Run UI Validation” button in Admin → System:
+- Home snapshot unchanged (pass/fail)
+- Profile layout: no major empty columns on desktop
+- Gallery exists and loads
+- Tonight’s Look opens viewer overlay
+- View Profile routing works
+- Mode bubbles are clickable + persistent
+- Relationship status set + displayed
+- Messaging CTA appears in mini-profile
+
+OUTPUT REQUIRED
+1) A short list of EXACT files changed (Profile-only)
+2) Confirmation: Explore/Home untouched (or list any forced shared token edits)
+3) Pass/Fail results for all acceptance tests above
+
+STOP CONDITIONS
+- If ANY Home snapshot diff occurs: revert and isolate CSS before continuing.
+- If Profile still has major empty space or looks like settings page: continue iterating until it matches social profile expectations.

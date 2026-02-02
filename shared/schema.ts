@@ -28,6 +28,7 @@ export const users = pgTable("users", {
   favoriteMusic: text("favorite_music"),
   dislikes: text("dislikes"),
   funFact: text("fun_fact"),
+  relationshipStatus: text("relationship_status"), // 'single', 'in_a_relationship', 'married', 'divorced', 'widowed', 'its_complicated', 'prefer_not_to_say'
   // Privacy settings
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
@@ -74,6 +75,7 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   favoriteMusic: true,
   dislikes: true,
   funFact: true,
+  relationshipStatus: true,
 }).partial();
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

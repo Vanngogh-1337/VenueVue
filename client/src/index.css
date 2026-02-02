@@ -1016,3 +1016,271 @@
 .card-hover:hover {
   @apply shadow-xl -translate-y-1;
 }
+
+/* ============================================
+   EXPLORE/HOME PAGE - LOCKED STYLES
+   DO NOT MODIFY without explicit approval.
+   These classes are scoped to prevent regressions.
+   ============================================ */
+
+.explore-page {
+  /* Scoped container for Explore/Home page */
+}
+
+.explore-page .venue-grid {
+  @apply grid gap-4;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+@media (min-width: 768px) {
+  .explore-page .venue-grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* ============================================
+   PROFILE PAGE - SOCIAL PROFILE STYLES
+   Instagram/TikTok inspired layout
+   ============================================ */
+
+.profile-page {
+  @apply w-full max-w-6xl mx-auto;
+}
+
+/* Profile Header - IG Style */
+.profile-header-card {
+  @apply ps5-card-elevated p-6 relative overflow-hidden;
+}
+
+.profile-header-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 120px;
+  background: linear-gradient(135deg, hsla(187, 92%, 49%, 0.15), hsla(263, 70%, 58%, 0.15));
+  opacity: 0.5;
+}
+
+/* Profile Avatar Ring - IG Style gradient border */
+.profile-avatar-ring {
+  @apply relative p-1 rounded-full;
+  background: linear-gradient(135deg, hsl(330, 81%, 60%), hsl(25, 95%, 53%), hsl(263, 70%, 58%));
+}
+
+.profile-avatar-ring.has-story {
+  animation: storyPulse 2s ease-in-out infinite;
+}
+
+@keyframes storyPulse {
+  0%, 100% { box-shadow: 0 0 0 0 hsla(330, 81%, 60%, 0.4); }
+  50% { box-shadow: 0 0 0 4px hsla(330, 81%, 60%, 0.2); }
+}
+
+.profile-avatar-inner {
+  @apply w-full h-full rounded-full object-cover border-4 border-[hsl(225,14%,11%)];
+}
+
+/* Profile Stats Row */
+.profile-stats-row {
+  @apply flex justify-around py-4 mt-4 border-y border-[hsl(225,10%,18%)];
+}
+
+.profile-stat {
+  @apply text-center;
+}
+
+.profile-stat-value {
+  @apply text-2xl font-bold text-[hsl(220,14%,92%)];
+}
+
+.profile-stat-label {
+  @apply text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase tracking-wide;
+}
+
+/* Enhanced Mode Bubbles - PS5/Pixel Style */
+.mode-bubble {
+  @apply inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full transition-all duration-300 cursor-pointer select-none;
+  background: hsla(var(--surface-overlay), 0.6);
+  color: hsl(var(--muted-foreground));
+  border: 1.5px solid transparent;
+}
+
+.mode-bubble:hover {
+  background: hsla(var(--surface-overlay), 0.9);
+  transform: scale(1.02);
+}
+
+.mode-bubble.active {
+  transform: scale(1.05);
+}
+
+/* Mode-specific active states with neon glow */
+.mode-bubble[data-mode="dating"].active {
+  background: hsla(330, 81%, 60%, 0.18);
+  border-color: hsla(330, 81%, 60%, 0.6);
+  color: hsl(330, 81%, 70%);
+  box-shadow: 
+    0 0 16px hsla(330, 81%, 60%, 0.35),
+    inset 0 0 12px hsla(330, 81%, 60%, 0.1);
+}
+
+.mode-bubble[data-mode="academic"].active {
+  background: hsla(142, 71%, 45%, 0.18);
+  border-color: hsla(142, 71%, 45%, 0.6);
+  color: hsl(142, 71%, 60%);
+  box-shadow: 
+    0 0 16px hsla(142, 71%, 45%, 0.35),
+    inset 0 0 12px hsla(142, 71%, 45%, 0.1);
+}
+
+.mode-bubble[data-mode="business"].active {
+  background: hsla(263, 70%, 58%, 0.18);
+  border-color: hsla(263, 70%, 58%, 0.6);
+  color: hsl(263, 70%, 72%);
+  box-shadow: 
+    0 0 16px hsla(263, 70%, 58%, 0.35),
+    inset 0 0 12px hsla(263, 70%, 58%, 0.1);
+}
+
+.mode-bubble[data-mode="social"].active {
+  background: hsla(187, 92%, 49%, 0.18);
+  border-color: hsla(187, 92%, 49%, 0.6);
+  color: hsl(187, 92%, 60%);
+  box-shadow: 
+    0 0 16px hsla(187, 92%, 49%, 0.35),
+    inset 0 0 12px hsla(187, 92%, 49%, 0.1);
+}
+
+/* Tonight's Look Card - PS5 Activity Card Style */
+.tonights-look-card {
+  @apply relative overflow-hidden rounded-2xl;
+  background: linear-gradient(145deg, hsla(187, 92%, 49%, 0.08), hsla(263, 70%, 58%, 0.08));
+  border: 1px solid hsla(187, 92%, 49%, 0.25);
+}
+
+.tonights-look-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 60%, hsla(225, 15%, 8%, 0.9));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tonights-look-content {
+  @apply relative z-10 p-4;
+}
+
+.tonights-look-media {
+  @apply w-full aspect-[4/3] object-cover rounded-xl;
+}
+
+.tonights-look-badge {
+  @apply inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full;
+  background: hsla(187, 92%, 49%, 0.2);
+  color: hsl(187, 92%, 60%);
+  border: 1px solid hsla(187, 92%, 49%, 0.3);
+}
+
+/* Profile Gallery Grid - IG Style */
+.profile-gallery {
+  @apply grid gap-1;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (min-width: 768px) {
+  .profile-gallery {
+    @apply gap-2;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.profile-gallery-item {
+  @apply aspect-square overflow-hidden cursor-pointer relative;
+  border-radius: 4px;
+}
+
+.profile-gallery-item img {
+  @apply w-full h-full object-cover transition-transform duration-300;
+}
+
+.profile-gallery-item:hover img {
+  transform: scale(1.08);
+}
+
+.profile-gallery-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: hsla(0, 0%, 0%, 0);
+  transition: background 0.3s ease;
+}
+
+.profile-gallery-item:hover::after {
+  background: hsla(0, 0%, 0%, 0.2);
+}
+
+/* About Section Cards */
+.about-card {
+  @apply ps5-card p-4;
+}
+
+.about-card-title {
+  @apply flex items-center gap-2 text-sm font-semibold text-[hsl(220,14%,92%)] mb-3;
+}
+
+.about-card-chips {
+  @apply flex flex-wrap gap-2;
+}
+
+/* Profile Two-Column Layout */
+@media (min-width: 1024px) {
+  .profile-grid {
+    @apply grid gap-6;
+    grid-template-columns: 340px 1fr;
+  }
+  
+  .profile-sidebar {
+    @apply space-y-4;
+  }
+  
+  .profile-sidebar .profile-header-card {
+    @apply sticky top-24;
+  }
+  
+  .profile-main {
+    @apply space-y-4;
+  }
+}
+
+/* Profile About Grid */
+.about-grid {
+  @apply grid gap-3;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+@media (min-width: 768px) {
+  .about-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Relationship Status Badge */
+.relationship-badge {
+  @apply inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full;
+  background: hsla(330, 81%, 60%, 0.15);
+  color: hsl(330, 81%, 65%);
+  border: 1px solid hsla(330, 81%, 60%, 0.3);
+}
+
+/* Message CTA Button */
+.profile-message-btn {
+  @apply ps5-btn-primary w-full flex items-center justify-center gap-2;
+  background: linear-gradient(135deg, hsl(217, 91%, 55%), hsl(187, 92%, 49%));
+}
+
+.profile-message-btn:hover {
+  box-shadow: 0 0 20px hsla(187, 92%, 49%, 0.4);
+}
