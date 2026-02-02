@@ -1,0 +1,196 @@
+ROLE: Senior Frontend Engineer + UX Implementer.
+PROJECT: VenueVue
+TASK: Rebuild the /profile page UI to match the provided concept mockup (PS5 “Activity Cards” floating cards + Pixel OS clean softness). DO NOT change Home/Explore styles or layout. Lock Home/Explore as-is.
+
+GOAL (VISUAL):
+The Profile page must look like SCREEN 2 (PROFILE) from the concept image:
+- Dark premium background
+- Floating rounded cards that never touch the screen edges
+- Soft blur / glass effect
+- Neon trims (subtle) and “clear bubble trims”
+- Clean spacing, premium hierarchy, smooth transitions
+- Card-based composition, not a settings form page
+
+DESIGN LANGUAGE REFERENCES:
+1) PS5 Activity Cards:
+   - Cards float with depth, no edge-to-edge panels
+   - Selected/active elements have brighter border/glow
+   - Card images fill shapes; text overlays use bottom gradient
+2) Pixel OS:
+   - Soft rounded rectangles
+   - Smooth shadows
+   - Simple readable typography
+   - Minimal clutter, strong spacing rhythm
+
+PROFILE PAGE INFORMATION ARCHITECTURE (MUST MATCH MOCKUP):
+Profile page is split into these floating cards/sections:
+
+A) “Currently At” Status Card (top, full-width card)
+- Gradient strip (pink → orange like mockup)
+- Left: pin icon + “Currently at” + Venue Name
+- Under: “Checked in X min ago” + “Time left (hh:mm)”
+- Right: “View” button (go to venue page)
+- On mobile: same card stacks nicely, stays within padding
+- This card MUST look like the mockup and not clip.
+
+B) Left Column: Profile Identity Card
+- Avatar (circle) with subtle neon ring trim
+- Name + age on one line (example: “vannqogh, 38”)
+- City under (pin icon)
+- Small bio line (1–2 lines)
+- Stats row (CHECK-INS, MATCHES, REACTIONS)
+- Primary actions row:
+  - “Edit Profile”
+  - “Check In”
+- DO NOT place “Account Settings” inside this card. Settings must be moved to a separate Settings route/modal (not visible in main profile layout).
+
+C) Mode Toggle Bubble Card (top-right area)
+This must be cute “bubble toggles” like the mockup:
+- 4 modes: Dating, Business, Academic, Social
+- Each is a pill/bubble with icon + label
+- Selecting a mode:
+  - adds neon outline + slightly brighter background
+  - visually “lifts” the bubble (scale 1.02–1.04)
+- Modes drive what shows in the mini-profile preview elsewhere (later), so store selected mode in user profile state.
+
+D) Tonight’s Look (Stories Row) Card (right column, below mode bubbles)
+This must look like a “story bubbles strip”, but more like PS5/Android mini squares:
+- Title: “Tonight’s Look” with “24h” indicator
+- Horizontal row of story items:
+  - Each item is a rounded square (NOT tiny circles), image fills the square
+  - Subtle ring glow trim for active/new
+  - If none posted: show placeholder card
+- Must include an “Upload +” tile at end (rounded square) that triggers device upload (NOT URL input)
+- Interaction:
+  - tap opens “Story Viewer” overlay (not new tab)
+  - long-press triggers “Peek & Pop” preview (see section G)
+
+E) Photo Gallery Grid Card (right column, below Tonight’s Look)
+We previously lost the profile photo array. Bring it back.
+- A 2-row grid (3 columns desktop; 2 columns mobile)
+- Images fill tiles; bottom gradient for any overlay text
+- Must include an “Upload” tile that uses file picker + camera capture on mobile
+- Uploads must store to app storage/server (not URL-based). Remove URL upload UI entirely.
+
+F) About Me Card (right column, below photos grid)
+This must be personality-rich and compact:
+- Title: “About Me”
+- Display key fields (labels + values) with chips:
+  REQUIRED FIELDS:
+   - Occupation
+   - Relationship status (Single / In a relationship / Married / Prefer not to say)
+   - Languages
+   - Music taste
+   - Interests (chips)
+   - Looking for / What I’m here for (chips)
+   - Cities visited / Countries visited (optional chips)
+   - Dislikes (optional)
+   - Short “About” text
+- The card should feel like IG/TikTok profile summary, not a form.
+
+G) Story Viewer + “Peek & Pop” (must correct current behavior)
+Currently stories open like a normal image on a computer. Replace with overlay viewer:
+- Viewer is a floating “activity card” overlay:
+  - background blurs/dims
+  - center card with rounded corners
+  - progress timer bar at top
+  - close button top-right
+  - reaction buttons bottom (❤️ 👍 😂 etc)
+- “Peek & Pop” long-press preview:
+  - On long-press of story tile: open mini overlay preview (smaller), no full commit
+  - On release: close preview
+  - On “press deeper / click”: open full viewer
+Implement:
+  - Desktop: click-and-hold (mousedown for >350ms) triggers peek
+  - Mobile: long-press (>350ms) triggers peek
+
+H) Bottom Action Bar (only when viewing OTHER user profiles)
+When viewing someone else:
+- Buttons: Follow, Message Request (if not friends), Block, Report
+- If friends: Message (direct)
+- “View Profile” routing must work from everywhere (venues “who’s here”, search results, etc.)
+
+LAYOUT RULES (CRITICAL):
+- Must be responsive and look premium at:
+  - 390x844 (mobile)
+  - 768x1024 (tablet)
+  - 1280x800 (desktop)
+- Use a max-width container (example 1200–1300px) and center it.
+- All cards must “float” with consistent padding and spacing.
+- No giant empty dead-space like the current page.
+- Navigation bar should not dominate profile page; keep it subtle.
+- Do not rename Home tabs in this task; only profile page layout/flow.
+
+THEME RULES:
+- Fix Dark/Light mode so it actually affects the whole page:
+  - Use CSS variables (or Tailwind theme tokens) applied to body/root
+  - Every component should derive colors from theme tokens
+- Add subtle texture/grain:
+  - optional overlay pattern at very low opacity
+- Neon trims:
+  - subtle outlines for selected items and important cards
+  - no over-saturation
+
+FUNCTIONAL REQUIREMENTS (MUST FIX WHILE REBUILDING):
+1) “View Profile” must route correctly from all areas (venues/people lists/messages)
+2) Profile uploads:
+   - remove URL upload option
+   - allow file picker and camera capture (mobile)
+   - store uploads persistently
+3) Photo gallery must render in profile dashboard (not hidden)
+4) Story tiles must open viewer overlay (not raw image page)
+5) Add relationship status field to profile data model + UI
+6) Ensure mode toggles persist to user profile (DB) and rehydrate on reload
+7) Do not include account settings on profile page; move to /settings route or modal
+
+IMPLEMENTATION GUIDANCE (DO THIS EXACTLY):
+- Create/ensure these components:
+  - ProfilePageLayout
+  - StatusCardCurrentlyAt
+  - ProfileIdentityCard
+  - ModeBubbleToggleCard
+  - TonightsLookCard (story strip)
+  - ProfileGalleryCard (grid)
+  - AboutMeCard
+  - StoryViewerOverlay + PeekPreviewOverlay
+- Use consistent Card base component:
+  - border-radius: 20–28px
+  - background: rgba(20,20,24,0.7) with blur
+  - subtle border: rgba(255,255,255,0.06)
+  - shadow: soft
+- Add motion:
+  - hover lift on desktop
+  - smooth transitions on selection
+- Ensure spacing:
+  - outer padding: 24px desktop, 14–16px mobile
+  - card gaps: 16–20px
+
+NON-NEGOTIABLE ACCEPTANCE TESTS (must not false-pass):
+Add Playwright (or equivalent) UI tests that verify:
+A) /profile contains:
+   - “Currently at” status card
+   - Tonight’s Look strip
+   - Photo gallery grid with at least 1 upload tile
+   - About Me card with relationship status label
+B) Clicking story tile opens overlay viewer (assert overlay exists)
+C) Long-press triggers peek overlay (simulate hold >350ms)
+D) Upload button opens file picker input element (not a URL input)
+E) Theme toggle changes background + card tokens across the entire page
+F) Responsive snapshots:
+   - test at widths 390, 768, 1280 and confirm key cards visible without overlap
+If ANY test fails, the build is NOT DONE. Fix until all pass.
+
+DELIVERABLES:
+1) Updated /profile page matching the concept image layout
+2) Overlay story viewer + peek preview behavior
+3) Restored photo gallery grid
+4) Relationship status added and displayed
+5) Strong responsive layout
+6) Automated tests that cannot false-pass (assert actual DOM elements and visible states)
+
+IMPORTANT:
+- Do NOT refactor unrelated pages.
+- Do NOT break Home/Explore UI.
+- If you must touch global styles to fix theme tokens, do it in a backward-compatible way and verify Home/Explore unchanged.
+
+BEGIN NOW.

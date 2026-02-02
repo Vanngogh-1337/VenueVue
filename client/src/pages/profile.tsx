@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X, Settings } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X, Settings, Plus } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
+import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,11 @@ import { queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { User as UserType, Story } from "@shared/schema";
+
+interface EnrichedStory extends Story {
+  username?: string;
+  userProfilePicture?: string;
+}
 
 function formatCountdown(expiryTime: Date): string {
   const now = new Date();
@@ -46,6 +52,11 @@ export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [showStoryViewer, setShowStoryViewer] = useState(false);
+  const [storyViewerIndex, setStoryViewerIndex] = useState(0);
+  const [peekStory, setPeekStory] = useState<EnrichedStory | null>(null);
+  const [peekPosition, setPeekPosition] = useState({ x: 0, y: 0 });
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
   
@@ -124,6 +135,40 @@ export default function Profile() {
     const interval = setInterval(updateCountdown, 60000);
     return () => clearInterval(interval);
   }, [currentCheckIn?.createdAt]);
+
+  const handleStoryLongPressStart = useCallback((story: EnrichedStory, e: React.MouseEvent | React.TouchEvent) => {
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    longPressTimer.current = setTimeout(() => {
+      setPeekStory(story);
+      setPeekPosition({ x: clientX, y: clientY });
+    }, 350);
+  }, []);
+
+  const handleStoryLongPressEnd = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    setPeekStory(null);
+  }, []);
+
+  const handleStoryClick = useCallback((index: number) => {
+    if (!peekStory) {
+      setStoryViewerIndex(index);
+      setShowStoryViewer(true);
+    }
+  }, [peekStory]);
+
+  const enrichedStories: EnrichedStory[] = userStories.filter(story => {
+    const now = new Date();
+    return new Date(story.expiresAt) > now;
+  }).map(story => ({
+    ...story,
+    username: userProfile?.username,
+    userProfilePicture: userProfile?.profilePictureUrl || undefined
+  }));
 
   if (userLoading) {
     return (
@@ -300,34 +345,106 @@ export default function Profile() {
   };
 
   const TonightsLookCard = () => {
-    if (!activeUserStory) return null;
+    const storyUploadRef = useRef<HTMLInputElement>(null);
+    
+    const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('storyType', 'tonights_look');
+      if (currentCheckIn?.venueId) {
+        formData.append('venueId', currentCheckIn.venueId.toString());
+      }
+      
+      try {
+        const res = await fetch('/api/stories', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include'
+        });
+        if (res.ok) {
+          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+          toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live for 24h" });
+        }
+      } catch (error) {
+        toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
+      }
+    };
     
     return (
       <div 
         data-testid="profile-tonightslook-card"
-        className="tonights-look-card"
+        className="ps5-card-elevated p-4"
         style={{ margin: '0 4px' }}
       >
-        <div className="tonights-look-content">
-          <div className="flex items-center gap-3 mb-3">
-            <span className="tonights-look-badge">
-              <Sparkles className="h-4 w-4" />
-              Tonight's Look
-            </span>
-            <span className="text-xs text-muted-foreground ml-auto">⏳ {formatCountdown(new Date(activeUserStory.expiresAt))}</span>
-          </div>
-          <div className="relative rounded-xl overflow-hidden">
-            <img 
-              src={activeUserStory.imageUrl} 
-              alt="Tonight's Look" 
-              className="w-full aspect-[4/3] object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-          </div>
-          {activeUserStory.caption && (
-            <p className="text-sm text-foreground/80 mt-3">{activeUserStory.caption}</p>
-          )}
+        <div className="flex items-center gap-3 mb-4">
+          <span className="tonights-look-badge">
+            <Sparkles className="h-4 w-4" />
+            Tonight's Look
+          </span>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-cyan-500/20 text-cyan-300 border-cyan-500/30">24h</Badge>
         </div>
+        
+        <ScrollArea className="w-full">
+          <div className="flex gap-3 pb-2">
+            {/* Upload tile */}
+            <button
+              onClick={() => storyUploadRef.current?.click()}
+              className="flex-shrink-0 w-24 h-32 rounded-xl border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-2 transition-all hover:bg-cyan-500/5"
+            >
+              <div className="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center">
+                <Plus className="h-5 w-5 text-cyan-400" />
+              </div>
+              <span className="text-xs text-cyan-300">Add Story</span>
+            </button>
+            <input
+              ref={storyUploadRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleStoryUpload}
+              className="hidden"
+            />
+            
+            {/* Story tiles */}
+            {enrichedStories.map((story, index) => (
+              <button
+                key={story.id}
+                className="flex-shrink-0 w-24 h-32 rounded-xl overflow-hidden relative group"
+                style={{
+                  boxShadow: '0 0 0 2px rgba(0, 229, 255, 0.3), 0 0 15px rgba(0, 229, 255, 0.15)'
+                }}
+                onMouseDown={(e) => handleStoryLongPressStart(story, e)}
+                onMouseUp={handleStoryLongPressEnd}
+                onMouseLeave={handleStoryLongPressEnd}
+                onTouchStart={(e) => handleStoryLongPressStart(story, e)}
+                onTouchEnd={handleStoryLongPressEnd}
+                onClick={() => handleStoryClick(index)}
+              >
+                <img 
+                  src={story.imageUrl} 
+                  alt="Story" 
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <div className="absolute bottom-2 left-2 right-2">
+                  <span className="text-[10px] text-white/80 bg-black/30 px-1.5 py-0.5 rounded-full">
+                    ⏳ {formatCountdown(new Date(story.expiresAt))}
+                  </span>
+                </div>
+              </button>
+            ))}
+            
+            {enrichedStories.length === 0 && (
+              <div className="flex-shrink-0 w-24 h-32 rounded-xl bg-white/5 flex items-center justify-center">
+                <p className="text-xs text-muted-foreground text-center px-2">No stories yet</p>
+              </div>
+            )}
+          </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
       </div>
     );
   };
@@ -482,7 +599,33 @@ export default function Profile() {
   };
 
   const GalleryCard = () => {
-    if (!userProfile?.photoGallery || userProfile.photoGallery.length === 0) return null;
+    const galleryUploadRef = useRef<HTMLInputElement>(null);
+    
+    const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+      
+      const formData = new FormData();
+      Array.from(files).forEach(file => {
+        formData.append('photos', file);
+      });
+      
+      try {
+        const res = await fetch('/api/user/photos', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include'
+        });
+        if (res.ok) {
+          queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+          toast({ title: "Photos uploaded!", description: "Your gallery has been updated" });
+        }
+      } catch (error) {
+        toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
+      }
+    };
+    
+    const photos = userProfile?.photoGallery || [];
     
     return (
       <div 
@@ -494,17 +637,45 @@ export default function Profile() {
           <Camera className="h-4 w-4 text-cyan-400" />
           Photos
         </h4>
-        <div className="profile-gallery">
-          {userProfile.photoGallery.map((photo, index) => (
-            <div 
+        <div className="grid grid-cols-3 gap-2">
+          {/* Upload tile */}
+          <button
+            onClick={() => galleryUploadRef.current?.click()}
+            className="aspect-square rounded-xl border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+          >
+            <Plus className="h-6 w-6 text-cyan-400" />
+            <span className="text-[10px] text-cyan-300">Add</span>
+          </button>
+          <input
+            ref={galleryUploadRef}
+            type="file"
+            accept="image/*"
+            multiple
+            capture="environment"
+            onChange={handleGalleryUpload}
+            className="hidden"
+            data-testid="gallery-upload-input"
+          />
+          
+          {/* Photo tiles */}
+          {photos.slice(0, 5).map((photo, index) => (
+            <button 
               key={index} 
-              className="profile-gallery-item" 
+              className="aspect-square rounded-xl overflow-hidden relative group"
               onClick={() => setSelectedPhoto(photo)}
             >
-              <img src={photo} alt={`Photo ${index + 1}`} />
-            </div>
+              <img 
+                src={photo} 
+                alt={`Photo ${index + 1}`} 
+                className="w-full h-full object-cover transition-transform group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            </button>
           ))}
         </div>
+        {photos.length > 5 && (
+          <p className="text-xs text-muted-foreground text-center mt-2">+{photos.length - 5} more</p>
+        )}
       </div>
     );
   };
@@ -603,6 +774,21 @@ export default function Profile() {
         currentCheckIn={currentCheckIn} 
         onSuccess={handleEditSuccess} 
       />
+
+      {/* Story Viewer Overlay */}
+      {showStoryViewer && enrichedStories.length > 0 && (
+        <StoryViewerOverlay
+          stories={enrichedStories}
+          initialIndex={storyViewerIndex}
+          currentUser={userProfile}
+          onClose={() => setShowStoryViewer(false)}
+        />
+      )}
+
+      {/* Peek Preview */}
+      {peekStory && (
+        <StoryPeekPreview story={peekStory} position={peekPosition} />
+      )}
     </div>
   );
 }

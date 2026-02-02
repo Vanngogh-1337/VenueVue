@@ -1,0 +1,182 @@
+[REPLIT PROMPT — “VenueVue Profile + Admin Rebuild (Hard-Gated, No False Passes)”]
+
+ROLE:
+You are the senior full-stack engineer. Your job is to implement the PROFILE PAGES and the ADMIN DASHBOARD so they match the attached UI reference style and the functional requirements below. Do NOT modify the Explore/Home page (LOCK IT IN). Treat Home/Explore as frozen.
+
+TARGET:
+- Profile pages must look/feel like PS5 Activity Cards + Pixel/Material You dark mode.
+- Admin dashboard must be deep “system administration grade” (reports, control panels, moderation, user/venue CRUD, logs, system health).
+- MUST include strict validation gates so you cannot incorrectly claim “tests passed” while behavior is broken.
+
+NON-NEGOTIABLE RULES:
+1) DO NOT TOUCH / DO NOT RESTYLE Explore/Home page except for navigation label fixes if needed. Preserve all existing Explore visuals and logic.
+2) Admin access MUST NOT be visible to non-admin users. Remove Admin tab/button from public nav for non-admins. Enforce RBAC on backend routes too.
+3) Uploads MUST be device/camera file picker (no URL-only uploads). Store to server storage.
+4) No whitespace crash: sanitize all user inputs; trim; guard render; prevent layout crash from empty/null/undefined.
+5) All completion must be blocked behind automated validation that is hard to “fake pass”.
+
+PHASE 0 — DISCOVERY (MANDATORY OUTPUT FIRST):
+Before changing code, print a short “SYSTEM MAP” in console/log output:
+- Stack (Next.js/React/Vite/etc), router method, backend API tech, DB, storage approach
+- Existing routes relevant to profile/admin: /profile, /users/:id, /admin, /messages, etc
+- Existing data models for User, Venue, Story, Photo, Message
+Then proceed.
+
+PHASE 1 — PROFILE PAGE REBUILD (UI + DATA + ROUTING)
+Implement three distinct profile-related routes:
+
+A) /profile  (self profile dashboard)
+- Shows editable profile with “Edit Profile” + “Customize” button
+- Shows Tonight’s Look story strip, Photo Gallery, About Me cards
+- Shows Mode toggles (Dating/Business/Academic/Social) as cute bubble chips
+- Relationship status must exist and be visible
+- NO “Account Settings / Danger Zone” clutter on main profile surface. Move those into a separate route:
+  /settings (or /profile/settings) accessible from a small gear icon only.
+
+B) /u/:username  (public view profile)
+- Shows Follow button and Message button (message is a request if not friends)
+- Shows About Me fields subset + Tonight’s Look + Photo gallery preview
+- Safety buttons: Block, Report
+- Must not allow admin actions.
+
+C) /u/:username/peek  (Peek & Pop modal/overlay)
+- Implement story preview overlay like PS5 Activity Card / iOS peek:
+  - Long-press or hover on a Tonight’s Look tile triggers a floating overlay viewer (not a separate page)
+  - Overlay has blurred background, progress bar, close X, reaction buttons
+  - Viewer is time-limited story behavior (auto-advance, exits)
+This must NOT open like a plain image in a browser tab.
+
+UI SPEC (must match reference style):
+- Floating cards with margins from edges (no edge-to-edge)
+- Dark glassmorphism, subtle borders, minimal neon
+- Selected card has brighter border glow, slightly larger scale
+- Typography: clean modern sans (Pixel-like)
+- Rounded corners: consistent (e.g., 20–28 radius)
+- Use card-based layout: identity card left, content cards right (desktop), stacked (mobile)
+
+PROFILE REQUIRED SECTIONS (MUST EXIST):
+1) “Currently at” gradient status card (shows venue + check-in time + time left + View button)
+2) Identity card: avatar, username, age, city, relationship status, mini-stats
+3) Mode bubble toggles (Dating/Business/Academic/Social)
+4) Tonight’s Look (24h) story strip with +Upload tile
+5) Photo Gallery grid with device upload + camera option (mobile)
+6) About Me rich fields:
+   - Occupation, Industry
+   - Relationship status
+   - Languages
+   - Music taste
+   - Interests chips
+   - Looking for chips
+   - Here for chips
+   - Cities/Countries visited
+   - Likes/Dislikes
+   - Short bio paragraph
+7) Follow + Message request logic for non-friends
+8) View Profile from anywhere must route correctly to /u/:username and not break
+
+UPLOAD REQUIREMENTS (STRICT):
+- Profile picture upload: file picker + drag/drop (web), camera capture (mobile)
+- Gallery upload: multiple files allowed
+- Tonight’s Look upload: single file + caption + TTL (24h auto expire)
+- Storage: save file to server storage (local disk or object storage). Persist URL in DB.
+- Never accept only URL-based uploads. Remove/disable URL upload inputs.
+
+STORIES REQUIREMENTS:
+- Stories must appear in Stories feed AND on profile Tonight’s Look strip
+- Stories viewer must be an overlay card viewer (PS5 activity card style)
+- Add long-press preview (“Peek & Pop”) for story tiles:
+  - Desktop: mouse-down/hold 400ms
+  - Mobile: press/hold
+- Viewer UI:
+  - top: progress bar + “Tonight’s Look • expires in Xh”
+  - bottom: reaction buttons + reply field
+- Must not open in a new browser tab.
+
+MESSAGING REQUIREMENTS:
+- Fix interpersonal messaging so sending works reliably
+- Chat header must show correct account name/avatar (not “user3”)
+- Message send failures must surface meaningful error text + retry
+- If the user is blocked: sending disabled + explanation
+- Non-friends: create message request state (pending acceptance)
+
+PHASE 2 — ADMIN DASHBOARD (SYSTEM ADMIN DEPTH)
+Admin must look/feel like the reference “Reports & System Control” and must provide real power:
+
+Admin route: /admin (RBAC protected)
+Admin sections (cards/tabs):
+1) Reports & System Control (top):
+   - System Health (API latency, error rate, DB status)
+   - BG Status / queue status (if any async jobs)
+   - Storage usage (photos/stories total bytes)
+2) Audit Logs:
+   - Logins, role changes, bans, deletions, venue edits
+3) Error Logs:
+   - recent server errors with stack traces (redacted secrets)
+4) User Management (CRUD):
+   - search user, view profile snapshot, edit profile fields, reset password, disable, ban/unban, unblock management
+5) Venue Management (CRUD):
+   - create/edit venue, set category, capacity, images, hours, menu links, reservation rules
+6) Moderation:
+   - reports queue, action decisions, content takedown, shadowban option
+7) Operational Tools:
+   - “Force Checkout” user from venue
+   - “Fix corrupted profile” tool (rebuild missing fields defaults)
+   - “Re-index stories” tool
+8) Notifications control:
+   - send announcement to all / to venue / to user
+
+Admin UI:
+- Same glass card + premium floating layout
+- Cards grouped, not cluttered nav
+- Use icons + concise labels
+
+PHASE 3 — HARD VALIDATION GATES (NO FALSE PASSES)
+Implement a validation system that cannot be misinterpreted:
+
+A) Automated E2E Tests (Playwright preferred)
+Create tests for:
+- Profile renders all required sections
+- Upload flows (profile pic, gallery, tonight’s look) using real file fixture
+- Story viewer opens as overlay (not new tab) and has progress UI
+- Message send succeeds between two users and displays correct names
+- RBAC: non-admin cannot see /admin link; direct /admin navigation blocked
+- View profile route works from Explore/Venue/People lists
+- No whitespace crash: test inputs with leading/trailing whitespace and empty strings
+
+B) “Runtime Validator” page for admins: /admin/validator
+- A button: “Run Full System Validation”
+- Runs server checks + UI checks and prints PASS/FAIL with reasons
+- If any FAIL: show exact failing route/component/function
+
+C) Build must STOP if tests fail
+- In final output, you must show:
+  1) test command executed
+  2) test results summary (counts)
+  3) links or filenames of test files created
+- If any fail, do not claim completion; fix and rerun.
+
+PHASE 4 — RESPONSIVE + MOBILE COMPATIBILITY CHECK
+Profile and Admin must be responsive:
+- Breakpoints: mobile, tablet, desktop
+- Ensure floating cards remain centered and never stretch awkwardly wide
+- Ensure nav is not oversized; group items; use icons
+
+CRITICAL UI FIXES (from current bugs):
+- Fix Profile layout: remove dead space; use structured card grid
+- Remove “management settings” from profile surface; push to settings route
+- Fix “View Profile” not working from other areas
+- Fix messaging send error
+- Restore Photo gallery array + upload button
+- Make dark/light mode toggle apply to ALL pages (if you keep light mode). If not ready, lock dark mode and hide light toggle until complete.
+- Trending tag visibility: implement subtle RGB pulse or increased contrast
+
+DELIVERABLES (MUST OUTPUT):
+1) List of files changed
+2) New routes added
+3) DB/schema changes (if any)
+4) Storage implementation details
+5) Commands to run tests locally
+6) Confirmation checklist showing each requirement and where it is implemented
+
+START NOW.
+Begin with Phase 0 “SYSTEM MAP”, then implement Phase 1 profile rebuild, then Admin, then Validation gates, then rerun tests until PASS.
