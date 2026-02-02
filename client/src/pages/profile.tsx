@@ -231,7 +231,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="ps5-card-elevated overflow-hidden animate-fade-in">
+    <div className="ps5-card-elevated overflow-hidden animate-fade-in max-w-lg mx-auto w-full">
       {/* Current Check-in Banner */}
       {currentCheckIn && currentVenue && (
         <div className="p-4 bg-gradient-to-r from-pink-500 to-orange-400 text-white">
