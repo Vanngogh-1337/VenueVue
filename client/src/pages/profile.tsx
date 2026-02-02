@@ -1,30 +1,19 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getCurrentUser, getVenue, toggleDatingMode, deleteAccount, updateUserProfile, getStories } from "@/lib/api";
+import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, Heart, Briefcase, User, Camera, Clock, ExternalLink, Trash2, AlertTriangle, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X } from "lucide-react";
+import { MapPin, Heart, Briefcase, User, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import type { User as UserType, Story } from "@shared/schema";
 
 function formatCountdown(expiryTime: Date): string {
@@ -57,11 +46,8 @@ const PROFILE_MODES = [
 export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   
   const { data: currentCheckIn } = useQuery({
@@ -126,30 +112,6 @@ export default function Profile() {
     setShowEditModal(false);
     refetchUser();
     queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-  };
-
-  const handleDeleteAccount = async () => {
-    if (!deletePassword) {
-      toast({ title: "Error", description: "Please enter your password", variant: "destructive" });
-      return;
-    }
-    setIsDeleting(true);
-    try {
-      const result = await deleteAccount(deletePassword);
-      if (result.success) {
-        toast({ title: "Account Deleted", description: "Your account has been permanently deleted" });
-        logout();
-        setLocation('/');
-      } else {
-        toast({ title: "Error", description: result.message || "Failed to delete account", variant: "destructive" });
-      }
-    } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to delete account", variant: "destructive" });
-    } finally {
-      setIsDeleting(false);
-      setShowDeleteDialog(false);
-      setDeletePassword("");
-    }
   };
 
   const [countdown, setCountdown] = useState<string>("");
@@ -413,12 +375,10 @@ export default function Profile() {
           </div>
         )}
 
-        {/* Danger Zone */}
-        <div className="ps5-card-elevated p-4">
-          <h4 className="text-title text-red-500 mb-3 flex items-center text-sm"><AlertTriangle className="h-4 w-4 mr-2" />Danger Zone</h4>
-          <button onClick={() => setShowDeleteDialog(true)} className="ps5-btn-primary press-scale w-full bg-red-600 hover:bg-red-700"><Trash2 className="h-4 w-4 mr-2" />Delete Account</button>
-          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 mt-2 text-center">This action cannot be undone.</p>
-        </div>
+        {/* Account Settings */}
+        <button onClick={() => setLocation('/settings')} className="ps5-btn-secondary press-scale w-full">
+          Account Settings
+        </button>
       </div>
 
       {/* DESKTOP LAYOUT - Two columns */}
@@ -626,12 +586,10 @@ export default function Profile() {
             </div>
           )}
 
-          {/* Danger Zone */}
-          <div className="ps5-card-elevated p-4">
-            <h4 className="text-title text-red-500 mb-3 flex items-center text-sm"><AlertTriangle className="h-4 w-4 mr-2" />Danger Zone</h4>
-            <button onClick={() => setShowDeleteDialog(true)} className="ps5-btn-primary press-scale bg-red-600 hover:bg-red-700"><Trash2 className="h-4 w-4 mr-2" />Delete Account</button>
-            <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 mt-2">This action cannot be undone.</p>
-          </div>
+          {/* Account Settings */}
+          <button onClick={() => setLocation('/settings')} className="ps5-btn-secondary press-scale w-full">
+            Account Settings
+          </button>
         </div>
       </div>
 
@@ -647,28 +605,6 @@ export default function Profile() {
 
       {/* Edit Profile Modal */}
       <ProfileEditModal show={showEditModal} onClose={() => setShowEditModal(false)} currentUser={userProfile || null} currentCheckIn={currentCheckIn} onSuccess={handleEditSuccess} />
-
-      {/* Delete Account Dialog */}
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-600"><AlertTriangle className="h-5 w-5" />Delete Account</AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <p>Are you sure you want to delete your account? This action is permanent.</p>
-              <div className="pt-2">
-                <Label htmlFor="delete-password">Enter your password to confirm</Label>
-                <Input id="delete-password" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="Your password" className="mt-2" />
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDeletePassword("")}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteAccount} disabled={isDeleting || !deletePassword} className="bg-red-600 hover:bg-red-700 text-white">
-              {isDeleting ? "Deleting..." : "Delete My Account"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
