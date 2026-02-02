@@ -9,6 +9,7 @@ interface AuthUser {
   isAdmin: boolean;
   datingMode: boolean;
   userType: string;
+  profilePictureUrl?: string | null;
 }
 
 interface AuthState {

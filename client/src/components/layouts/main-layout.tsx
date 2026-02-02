@@ -133,10 +133,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
               
               {/* Profile avatar */}
               <Link href="/profile">
-                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale">
-                  {currentUser?.displayName ? (
+                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale overflow-hidden">
+                  {user?.profilePictureUrl ? (
+                    <img 
+                      src={user.profilePictureUrl} 
+                      alt={user.username || 'Profile'} 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : user?.username ? (
                     <span className="font-bold text-sm uppercase">
-                      {currentUser.displayName.charAt(0)}
+                      {user.username.charAt(0)}
                     </span>
                   ) : (
                     <User className="h-5 w-5" />
