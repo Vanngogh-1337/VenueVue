@@ -2311,20 +2311,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Story routes (Tonight's Look)
-  app.post('/api/stories', requireAuth, async (req: AuthRequest, res) => {
+  // Story routes (Tonight's Look) - Supports both file upload and imageUrl
+  app.post('/api/stories', requireAuth, upload.single('image'), async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
-      const { imageUrl, caption, venueId } = req.body;
+      let imageUrl = req.body.imageUrl;
+      const { caption, venueId, storyType } = req.body;
+      
+      // Handle file upload
+      if (req.file) {
+        imageUrl = `/uploads/${req.file.filename}`;
+      }
       
       // Sanitize caption
       const sanitizedCaption = sanitizeInput(caption);
       
       if (!imageUrl) {
-        return res.status(400).json({ message: 'Image URL is required' });
+        return res.status(400).json({ message: 'Image is required (upload a file or provide imageUrl)' });
       }
       
       // Check if user is checked in (required for Tonight's Look)
@@ -2340,10 +2346,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const story = await storage.createStory({
         userId: req.user.id,
-        venueId: venueId || checkIn.venueId,
+        venueId: venueId ? parseInt(venueId) : checkIn.venueId,
         imageUrl,
         caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
-        storyType: 'user',
+        storyType: storyType || 'user',
         expiresAt,
       });
       
