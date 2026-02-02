@@ -403,3 +403,32 @@ export async function createStripePortalSession() {
   const res = await apiRequest('POST', '/api/stripe/portal', {});
   return res.json() as Promise<{ url: string }>;
 }
+
+// Follow API
+export async function followUser(userId: number) {
+  const res = await apiRequest('POST', `/api/follow/${userId}`, {});
+  return res.json();
+}
+
+export async function unfollowUser(userId: number) {
+  const res = await apiRequest('DELETE', `/api/follow/${userId}`, {});
+  return res.json();
+}
+
+export async function getFollowers(userId: number) {
+  const res = await fetch(`/api/followers/${userId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch followers');
+  return res.json();
+}
+
+export async function getFollowing(userId: number) {
+  const res = await fetch(`/api/following/${userId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch following');
+  return res.json();
+}
+
+export async function getFollowStatus(userId: number) {
+  const res = await fetch(`/api/follow/status/${userId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch follow status');
+  return res.json() as Promise<{ isFollowing: boolean; isFollowedBy: boolean }>;
+}

@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock } from "lucide-react";
+import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { getFollowing, getFollowers, unfollowUser } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import type { User } from "@shared/schema";
 
 type TabType = 'people' | 'venues';
 
@@ -26,6 +30,25 @@ export default function Following() {
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
     queryKey: ['/api/recently-met'],
     enabled: activeTab === 'people',
+  });
+
+  const { data: followingList = [], isLoading: followingLoading } = useQuery<User[]>({
+    queryKey: ['/api/following', user?.id],
+    queryFn: () => getFollowing(user!.id),
+    enabled: activeTab === 'people' && !!user?.id,
+  });
+
+  const { data: followersList = [], isLoading: followersLoading } = useQuery<User[]>({
+    queryKey: ['/api/followers', user?.id],
+    queryFn: () => getFollowers(user!.id),
+    enabled: activeTab === 'people' && !!user?.id,
+  });
+
+  const unfollowMutation = useMutation({
+    mutationFn: unfollowUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+    },
   });
 
   const { data: venues = [], isLoading: venuesLoading } = useQuery<any[]>({
@@ -65,16 +88,49 @@ export default function Following() {
       {/* People Tab Content */}
       {activeTab === 'people' && (
         <div className="space-y-6">
-          {/* Friends / Connections Section */}
+          {/* Followers Section */}
           <section className="ps5-card-elevated p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-title flex items-center gap-2">
                 <UserPlus className="h-5 w-5 text-cyan-400" />
-                Friends & Connections
+                Followers
               </h3>
-              <Badge variant="secondary">Coming soon</Badge>
+              <Badge variant="secondary">{followersList.length}</Badge>
             </div>
-            <p className="text-caption text-sm">Connect with people you meet at venues</p>
+            
+            {followersLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-xl" />
+                ))}
+              </div>
+            ) : followersList.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                <p className="text-caption">No followers yet</p>
+                <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {followersList.slice(0, 8).map((person: User) => (
+                  <button
+                    key={person.id}
+                    onClick={() => setLocation(`/user/${person.id}`)}
+                    className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
+                  >
+                    <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2 overflow-hidden">
+                      {person.profilePictureUrl ? (
+                        <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                      ) : (
+                        <span className="text-lg font-bold text-white/80">{person.username?.charAt(0).toUpperCase()}</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-medium truncate">{person.username}</p>
+                    {person.city && <p className="text-xs text-gray-500 truncate">{person.city}</p>}
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Recently Met Section */}
@@ -134,9 +190,55 @@ export default function Following() {
                 <Users className="h-5 w-5 text-blue-400" />
                 Following
               </h3>
-              <Badge variant="secondary">Coming soon</Badge>
+              <Badge variant="secondary">{followingList.length}</Badge>
             </div>
-            <p className="text-caption text-sm">Follow people to see their activity</p>
+            
+            {followingLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-xl" />
+                ))}
+              </div>
+            ) : followingList.length === 0 ? (
+              <div className="text-center py-8">
+                <UserPlus className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                <p className="text-caption">Not following anyone yet</p>
+                <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {followingList.map((person: User) => (
+                  <div
+                    key={person.id}
+                    className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform relative group"
+                  >
+                    <button
+                      onClick={() => setLocation(`/user/${person.id}`)}
+                      className="w-full"
+                    >
+                      <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center mb-2 overflow-hidden">
+                        {person.profilePictureUrl ? (
+                          <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                        ) : (
+                          <span className="text-lg font-bold text-white/80">{person.username?.charAt(0).toUpperCase()}</span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium truncate">{person.username}</p>
+                      {person.city && <p className="text-xs text-gray-500 truncate">{person.city}</p>}
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => unfollowMutation.mutate(person.id)}
+                      disabled={unfollowMutation.isPending}
+                      className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0"
+                    >
+                      <UserMinus className="h-3 w-3 text-red-400" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Suggested Section */}
