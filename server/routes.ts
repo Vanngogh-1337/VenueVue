@@ -2401,6 +2401,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to fetch recently met' });
     }
   });
+
+  // Follow/Unfollow routes
+  app.post('/api/follow/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const targetUserId = parseInt(req.params.userId);
+      
+      if (isNaN(targetUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      if (targetUserId === req.user.id) {
+        return res.status(400).json({ message: 'Cannot follow yourself' });
+      }
+
+      // Check if target user exists
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      // Check if already following
+      const isAlreadyFollowing = await storage.isFollowing(req.user.id, targetUserId);
+      if (isAlreadyFollowing) {
+        return res.status(400).json({ message: 'Already following this user' });
+      }
+
+      const follow = await storage.followUser(req.user.id, targetUserId);
+
+      res.json({ success: true, follow });
+    } catch (error) {
+      console.error('Error following user:', error);
+      res.status(500).json({ message: 'Failed to follow user' });
+    }
+  });
+
+  app.delete('/api/follow/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const targetUserId = parseInt(req.params.userId);
+      
+      if (isNaN(targetUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      // Check if currently following
+      const isFollowing = await storage.isFollowing(req.user.id, targetUserId);
+      if (!isFollowing) {
+        return res.status(400).json({ message: 'Not following this user' });
+      }
+
+      await storage.unfollowUser(req.user.id, targetUserId);
+
+      res.json({ success: true, message: 'Unfollowed successfully' });
+    } catch (error) {
+      console.error('Error unfollowing user:', error);
+      res.status(500).json({ message: 'Failed to unfollow user' });
+    }
+  });
+
+  app.get('/api/followers/:userId', async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      // Check if user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const followers = await storage.getFollowers(userId);
+
+      // Return minimal user info
+      const followerInfo = followers.map(follower => ({
+        id: follower.id,
+        username: follower.username,
+        displayName: follower.displayName,
+        profilePictureUrl: follower.profilePictureUrl
+      }));
+
+      res.json(followerInfo);
+    } catch (error) {
+      console.error('Error fetching followers:', error);
+      res.status(500).json({ message: 'Failed to fetch followers' });
+    }
+  });
+
+  app.get('/api/following/:userId', async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      // Check if user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const following = await storage.getFollowing(userId);
+
+      // Return minimal user info
+      const followingInfo = following.map(user => ({
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        profilePictureUrl: user.profilePictureUrl
+      }));
+
+      res.json(followingInfo);
+    } catch (error) {
+      console.error('Error fetching following:', error);
+      res.status(500).json({ message: 'Failed to fetch following' });
+    }
+  });
+
+  app.get('/api/follow/status/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const targetUserId = parseInt(req.params.userId);
+      
+      if (isNaN(targetUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      // Check if target user exists
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const isFollowing = await storage.isFollowing(req.user.id, targetUserId);
+      const followCounts = await storage.getFollowCounts(targetUserId);
+
+      res.json({
+        isFollowing,
+        followerCount: followCounts.followers,
+        followingCount: followCounts.following
+      });
+    } catch (error) {
+      console.error('Error checking follow status:', error);
+      res.status(500).json({ message: 'Failed to check follow status' });
+    }
+  });
   
   // Get available check-in modes
   app.get('/api/checkin-modes', (req, res) => {

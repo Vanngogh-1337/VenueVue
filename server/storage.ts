@@ -14,7 +14,8 @@ import {
   reports, type Report, type InsertReport,
   stories, type Story, type InsertStory,
   notifications, type Notification, type InsertNotification,
-  recentlyMet, type RecentlyMet, type InsertRecentlyMet
+  recentlyMet, type RecentlyMet, type InsertRecentlyMet,
+  follows, type Follow, type InsertFollow
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -133,6 +134,14 @@ export interface IStorage {
   getRecentlyMet(userId: number): Promise<RecentlyMet[]>;
   cleanupExpiredRecentlyMet(): Promise<void>;
   
+  // Follow operations
+  followUser(followerId: number, followingId: number): Promise<Follow>;
+  unfollowUser(followerId: number, followingId: number): Promise<void>;
+  getFollowers(userId: number): Promise<User[]>;
+  getFollowing(userId: number): Promise<User[]>;
+  isFollowing(followerId: number, followingId: number): Promise<boolean>;
+  getFollowCounts(userId: number): Promise<{followers: number, following: number}>;
+  
   // Admin extended operations
   getAllUsers(): Promise<User[]>;
   updateUserById(userId: number, updates: Partial<User>): Promise<User | undefined>;
@@ -158,6 +167,7 @@ export class MemStorage implements IStorage {
   private storiesMap: Map<number, Story>;
   private notificationsMap: Map<number, Notification>;
   private recentlyMetMap: Map<number, RecentlyMet>;
+  private followsMap: Map<number, Follow>;
   
   private userId: number;
   private venueId: number;
@@ -175,6 +185,7 @@ export class MemStorage implements IStorage {
   private storyId: number;
   private notificationId: number;
   private recentlyMetId: number;
+  private followId: number;
   
   constructor() {
     this.users = new Map();
@@ -193,6 +204,7 @@ export class MemStorage implements IStorage {
     this.storiesMap = new Map();
     this.notificationsMap = new Map();
     this.recentlyMetMap = new Map();
+    this.followsMap = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -210,6 +222,7 @@ export class MemStorage implements IStorage {
     this.storyId = 1;
     this.notificationId = 1;
     this.recentlyMetId = 1;
+    this.followId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -290,19 +303,19 @@ export class MemStorage implements IStorage {
     
     this.users.delete(id);
     
-    for (const [checkInId, checkIn] of this.checkIns.entries()) {
-      if (checkIn.userId === id) {
+    for (const [checkInId, checkIn] of Array.from(this.checkIns.entries())) {
+      if (checkIn.sessionId === `user-${id}`) {
         this.checkIns.delete(checkInId);
       }
     }
     
-    for (const [matchId, match] of this.matches.entries()) {
+    for (const [matchId, match] of Array.from(this.matches.entries())) {
       if (match.userId1 === id || match.userId2 === id) {
         this.matches.delete(matchId);
       }
     }
     
-    for (const [dmId, dm] of this.directMessages.entries()) {
+    for (const [dmId, dm] of Array.from(this.directMessages.entries())) {
       if (dm.fromUserId === id || dm.toUserId === id) {
         this.directMessages.delete(dmId);
       }
@@ -327,6 +340,8 @@ export class MemStorage implements IStorage {
       id,
       username: insertUser.username,
       password: insertUser.password,
+      displayName: null,
+      handle: null,
       userType: insertUser.userType || 'user',
       datingMode: false,
       isAdmin: false,
@@ -340,6 +355,13 @@ export class MemStorage implements IStorage {
       age: null,
       city: null,
       photoGallery: null,
+      profileModes: null,
+      citiesTraveled: null,
+      languages: null,
+      favoriteMusic: null,
+      dislikes: null,
+      funFact: null,
+      relationshipStatus: null,
       profileVisibility: 'public',
       ghostMode: false,
       venueName: insertUser.venueName || null,
@@ -759,6 +781,7 @@ export class MemStorage implements IStorage {
       venueId: insertMessage.venueId,
       senderId: insertMessage.senderId,
       content: insertMessage.content,
+      reactions: null,
       createdAt: now
     };
     
@@ -838,6 +861,7 @@ export class MemStorage implements IStorage {
       fromUserId: insertDM.fromUserId,
       toUserId: insertDM.toUserId,
       content: insertDM.content,
+      reactions: null,
       createdAt: now,
       read: false
     };
@@ -1163,6 +1187,71 @@ export class MemStorage implements IStorage {
     return Array.from(this.blockedUsers.values()).some(
       b => b.blockerId === blockerId && b.blockedUserId === blockedUserId
     );
+  }
+
+  // Follow methods
+  async followUser(followerId: number, followingId: number): Promise<Follow> {
+    const id = this.followId++;
+    const now = new Date();
+
+    const follow: Follow = {
+      id,
+      followerId,
+      followingId,
+      status: 'following',
+      createdAt: now
+    };
+
+    this.followsMap.set(id, follow);
+    return follow;
+  }
+
+  async unfollowUser(followerId: number, followingId: number): Promise<void> {
+    const entry = Array.from(this.followsMap.values()).find(
+      f => f.followerId === followerId && f.followingId === followingId
+    );
+
+    if (entry) {
+      this.followsMap.delete(entry.id);
+    }
+  }
+
+  async getFollowers(userId: number): Promise<User[]> {
+    const followerIds = Array.from(this.followsMap.values())
+      .filter(f => f.followingId === userId && f.status === 'following')
+      .map(f => f.followerId);
+
+    return followerIds
+      .map(id => this.users.get(id))
+      .filter((user): user is User => user !== undefined);
+  }
+
+  async getFollowing(userId: number): Promise<User[]> {
+    const followingIds = Array.from(this.followsMap.values())
+      .filter(f => f.followerId === userId && f.status === 'following')
+      .map(f => f.followingId);
+
+    return followingIds
+      .map(id => this.users.get(id))
+      .filter((user): user is User => user !== undefined);
+  }
+
+  async isFollowing(followerId: number, followingId: number): Promise<boolean> {
+    return Array.from(this.followsMap.values()).some(
+      f => f.followerId === followerId && f.followingId === followingId && f.status === 'following'
+    );
+  }
+
+  async getFollowCounts(userId: number): Promise<{followers: number, following: number}> {
+    const followers = Array.from(this.followsMap.values()).filter(
+      f => f.followingId === userId && f.status === 'following'
+    ).length;
+
+    const following = Array.from(this.followsMap.values()).filter(
+      f => f.followerId === userId && f.status === 'following'
+    ).length;
+
+    return { followers, following };
   }
   
   // Report methods
@@ -2032,6 +2121,94 @@ export class DatabaseStorage implements IStorage {
       )
     });
     return !!result;
+  }
+
+  async followUser(followerId: number, followingId: number): Promise<Follow> {
+    const [follow] = await db.insert(follows).values({
+      followerId,
+      followingId,
+      status: 'following'
+    }).returning();
+    return follow;
+  }
+
+  async unfollowUser(followerId: number, followingId: number): Promise<void> {
+    await db.delete(follows).where(and(
+      eq(follows.followerId, followerId),
+      eq(follows.followingId, followingId)
+    ));
+  }
+
+  async getFollowers(userId: number): Promise<User[]> {
+    const followersList = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followingId, userId),
+        eq(follows.status, 'following')
+      )
+    });
+
+    const followerIds = followersList.map(f => f.followerId);
+    
+    if (followerIds.length === 0) {
+      return [];
+    }
+
+    const conditions = followerIds.map(id => eq(users.id, id));
+    return db.query.users.findMany({
+      where: conditions.length === 1 ? conditions[0] : or(...conditions)
+    });
+  }
+
+  async getFollowing(userId: number): Promise<User[]> {
+    const followingList = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followerId, userId),
+        eq(follows.status, 'following')
+      )
+    });
+
+    const followingIds = followingList.map(f => f.followingId);
+    
+    if (followingIds.length === 0) {
+      return [];
+    }
+
+    const conditions = followingIds.map(id => eq(users.id, id));
+    return db.query.users.findMany({
+      where: conditions.length === 1 ? conditions[0] : or(...conditions)
+    });
+  }
+
+  async isFollowing(followerId: number, followingId: number): Promise<boolean> {
+    const result = await db.query.follows.findFirst({
+      where: and(
+        eq(follows.followerId, followerId),
+        eq(follows.followingId, followingId),
+        eq(follows.status, 'following')
+      )
+    });
+    return !!result;
+  }
+
+  async getFollowCounts(userId: number): Promise<{followers: number, following: number}> {
+    const followersList = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followingId, userId),
+        eq(follows.status, 'following')
+      )
+    });
+
+    const followingList = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followerId, userId),
+        eq(follows.status, 'following')
+      )
+    });
+
+    return {
+      followers: followersList.length,
+      following: followingList.length
+    };
   }
 
   async createReport(insertReport: InsertReport): Promise<Report> {
