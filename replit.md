@@ -1,10 +1,11 @@
 # VenueVue - Social Presence Platform
 
 ## Version
-**perfect-profile-2**
+**perfect-profile-1**
 - Snapshot Date: February 2, 2026
-- Rollback Point: perfect-profile-1 (commit f4c9bde66f58b34aea2fea8b71f745df9a04341a)
-- Status: Profile page updated with clean PS5 × Material You design from zip reference
+- Commit: f4c9bde66f58b34aea2fea8b71f745df9a04341a
+- Previous Stable: 90501c02ea9cc7bac923a0c906601e1fe6c96561
+- Status: Profile page redesigned with PS5 Activity Cards + Pixel OS design system
 
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.

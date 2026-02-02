@@ -205,125 +205,190 @@ export default function Profile() {
   }
 
   return (
-    <div className="profile-page min-h-screen flex items-start justify-center p-6 text-white animate-fade-in">
-      <div className="w-full max-w-[420px] space-y-6">
+    <div className="profile-page animate-fade-in px-2 py-4 lg:px-6 max-w-[1400px] mx-auto overflow-x-hidden">
       
       {/* (1) CurrentlyAtBannerCard */}
       {currentCheckIn && currentVenue && (
         <div 
           data-testid="profile-currently-at"
-          className="rounded-card bg-gradient-to-r from-pink-500/40 to-orange-400/40 p-5 shadow-mid backdrop-blur-md"
+          className="vv-card vv-card-glow mx-4 mb-4 px-5 py-3.5 flex items-center justify-between"
+          style={{
+            background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.75) 0%, rgba(249, 115, 22, 0.75) 100%)',
+            borderRadius: '9999px',
+          }}
         >
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm opacity-80">📍 Currently at</p>
-              <h2 className="text-xl font-medium">{currentVenue.name}</h2>
-              <p className="text-xs opacity-70">Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""} • {countdown}</p>
+          <div className="flex items-center gap-3 text-white text-sm min-w-0">
+            <MapPin className="h-4 w-4 flex-shrink-0" />
+            <div className="min-w-0">
+              <span className="font-medium">Currently at </span>
+              <strong className="truncate">{currentVenue.name}</strong>
             </div>
-            <button 
-              onClick={() => setLocation(`/venue/${currentVenue.id}`)}
-              className="px-3 py-2 rounded-full bg-black/30 border border-white/10"
-            >
-              View ↗
-            </button>
+            <span className="opacity-60 hidden sm:inline">•</span>
+            <span className="opacity-80 text-xs hidden sm:inline">Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}</span>
+            <span className="opacity-60 hidden sm:inline">•</span>
+            <span className="opacity-80 text-xs hidden sm:inline">{countdown}</span>
           </div>
+          <button 
+            onClick={() => setLocation(`/venue/${currentVenue.id}`)}
+            className="flex items-center gap-1.5 text-white font-medium text-sm hover:underline flex-shrink-0 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full transition-colors"
+          >
+            View <ExternalLink className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
-      {/* (2) Identity Card */}
-      <div 
-        data-testid="profile-identity"
-        className="rounded-card bg-glass p-5 shadow-mid backdrop-blur-md"
-      >
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-400 to-pink-500 p-[2px]">
-            {userProfile?.profilePictureUrl ? (
-              <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="w-full h-full rounded-full object-cover" />
-            ) : (
-              <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
-                <span className="text-2xl font-bold text-gray-300 uppercase">
-                  {(userProfile?.username || 'U').charAt(0)}
-                </span>
+      {/* Desktop 2-column grid / Mobile 1-column */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-4">
+        
+        {/* LEFT COLUMN: Identity Card */}
+        <div className="space-y-4">
+          {/* (2) ProfileIdentityCard */}
+          <div 
+            data-testid="profile-identity"
+            className="vv-card vv-card-glow p-5"
+          >
+            <div className="flex items-start gap-4">
+              <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
+                {userProfile?.profilePictureUrl ? (
+                  <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
+                ) : (
+                  <div className="profile-avatar-inner bg-gray-700 flex items-center justify-center">
+                    <span className="text-3xl font-bold text-gray-300 uppercase">
+                      {(userProfile?.username || 'U').charAt(0)}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
+              
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-bold text-white flex items-center gap-2 truncate">
+                      {userProfile?.username || 'User'}
+                      {userProfile?.age && <span className="opacity-70">, {userProfile.age}</span>}
+                      <Check className="h-4 w-4 text-cyan-400 flex-shrink-0" />
+                    </h2>
+                    {userProfile?.relationshipStatus && (
+                      <div className="flex items-center text-pink-300 text-sm mt-0.5">
+                        <Heart className="h-3.5 w-3.5 mr-1 fill-current" /> {userProfile.relationshipStatus}
+                      </div>
+                    )}
+                  </div>
+                  <button className="p-2 text-gray-400 hover:text-white transition-colors flex-shrink-0">
+                    <MoreHorizontal className="h-5 w-5" />
+                  </button>
+                </div>
+                
+                {userProfile?.city && (
+                  <div className="flex items-center text-gray-400 text-sm mt-2">
+                    <MapPin className="h-3.5 w-3.5 mr-1 flex-shrink-0" /> 
+                    <span className="truncate">{userProfile.city}</span>
+                  </div>
+                )}
+                
+                {userProfile?.bio && (
+                  <p className="text-gray-300 text-sm leading-relaxed mt-3 line-clamp-2">
+                    {userProfile.bio}
+                  </p>
+                )}
+              </div>
+            </div>
+            
+            {/* Stats mini row */}
+            <div className="flex justify-around text-center mt-4 pt-4 border-t border-white/10">
+              <div>
+                <p className="text-lg font-bold text-white">12</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Check-ins</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-white">5</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Matches</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-white">28</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Reactions</p>
+              </div>
+            </div>
+            
+            {/* CTA row */}
+            <div className="flex gap-2 mt-4">
+              <button 
+                onClick={() => setShowEditModal(true)} 
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                Edit Profile
+              </button>
+              <button 
+                onClick={() => setLocation('/settings')}
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                Customize
+              </button>
+              <button 
+                onClick={() => setLocation('/inbox')}
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                <MessageCircle className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-          <div>
-            <h3 className="text-lg">{userProfile?.username || 'User'}{userProfile?.age ? `, ${userProfile.age}` : ''}</h3>
-            <p className="text-sm opacity-70">📍 {userProfile?.city || 'No location set'}</p>
-          </div>
+
+          {/* (6) AboutMeCard - LEFT COLUMN on desktop */}
+          <AboutMeCard userProfile={userProfile} profileModes={profileModes} />
         </div>
 
-        {userProfile?.bio && (
-          <p className="mt-3 opacity-80">{userProfile.bio}</p>
-        )}
-
-        <div className="flex justify-between text-xs mt-4 opacity-70">
-          <span>12 CHECK-INS</span>
-          <span>5 MATCHES</span>
-          <span>28 REACTIONS</span>
-        </div>
-
-        <div className="flex gap-3 mt-4">
-          <button 
-            onClick={() => setShowEditModal(true)} 
-            className="flex-1 rounded-full border border-white/10 py-2"
+        {/* RIGHT COLUMN: Modes, Tonight's Look, Gallery */}
+        <div className="space-y-4">
+          {/* (3) ModeToggleCard */}
+          <div 
+            data-testid="profile-mode-toggle"
+            className="vv-card vv-card-glow p-4"
           >
-            Edit Profile
-          </button>
-          <button 
-            onClick={() => currentCheckIn ? setLocation(`/venue/${currentCheckIn.venueId}`) : setLocation('/venues')}
-            className="flex-1 rounded-full bg-gradient-to-r from-cyan-400 to-teal-400 text-black py-2 shadow-high"
-          >
-            {currentCheckIn ? 'View Venue' : 'Check In'}
-          </button>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-white text-sm">Mode Toggle</h3>
+              <span className="text-gray-400 text-xs">Bubble</span>
+            </div>
+            <div className="flex gap-2 justify-center flex-wrap">
+              {PROFILE_MODES.map((mode) => {
+                const Icon = mode.icon;
+                const isActive = profileModes.includes(mode.id);
+                return (
+                  <button
+                    key={mode.id}
+                    onClick={() => toggleProfileMode(mode.id)}
+                    disabled={profileModeMutation.isPending}
+                    aria-pressed={isActive}
+                    className={`profile-mode-chip ${isActive ? 'active' : ''}`}
+                    data-mode={mode.id.toLowerCase()}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="hidden sm:inline">{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* (4) TonightsLookCard */}
+          <TonightsLookCard 
+            enrichedStories={enrichedStories}
+            currentCheckIn={currentCheckIn}
+            handleStoryLongPressStart={handleStoryLongPressStart}
+            handleStoryLongPressEnd={handleStoryLongPressEnd}
+            handleStoryClick={handleStoryClick}
+            toast={toast}
+          />
+
+          {/* (5) PhotoGalleryCard */}
+          <PhotoGalleryCard 
+            userProfile={userProfile}
+            galleryTab={galleryTab}
+            setGalleryTab={setGalleryTab}
+            setSelectedPhoto={setSelectedPhoto}
+            toast={toast}
+          />
         </div>
       </div>
-
-      {/* (3) Mode Toggle */}
-      <div 
-        data-testid="profile-mode-toggle"
-        className="rounded-card bg-glass p-4 shadow-low backdrop-blur-md flex justify-between"
-      >
-        {PROFILE_MODES.map((mode) => {
-          const isActive = profileModes.includes(mode.id);
-          return (
-            <button
-              key={mode.id}
-              onClick={() => toggleProfileMode(mode.id)}
-              disabled={profileModeMutation.isPending}
-              aria-pressed={isActive}
-              className={isActive
-                ? "px-4 py-2 rounded-full bg-cyan-400/20 border border-cyan-400 shadow-high"
-                : "px-4 py-2 rounded-full border border-white/10 opacity-70"
-              }
-            >
-              {mode.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* (4) Tonight's Look */}
-      <TonightsLookCard 
-        enrichedStories={enrichedStories}
-        currentCheckIn={currentCheckIn}
-        handleStoryLongPressStart={handleStoryLongPressStart}
-        handleStoryLongPressEnd={handleStoryLongPressEnd}
-        handleStoryClick={handleStoryClick}
-        toast={toast}
-      />
-
-      {/* (5) Photo Gallery */}
-      <PhotoGalleryCard 
-        userProfile={userProfile}
-        galleryTab={galleryTab}
-        setGalleryTab={setGalleryTab}
-        setSelectedPhoto={setSelectedPhoto}
-        toast={toast}
-      />
-
-      {/* (6) About Me */}
-      <AboutMeCard userProfile={userProfile} profileModes={profileModes} />
 
       {/* Photo lightbox dialog */}
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
@@ -364,7 +429,6 @@ export default function Profile() {
       {peekStory && (
         <StoryPeekPreview story={peekStory} position={peekPosition} />
       )}
-      </div>
     </div>
   );
 }
@@ -416,15 +480,40 @@ function TonightsLookCard({
   return (
     <div 
       data-testid="profile-tonights-look"
-      className="rounded-card bg-glass p-4 shadow-low backdrop-blur-md"
+      className="vv-card vv-card-glow p-4"
     >
-      <h4 className="mb-3 opacity-80">Tonight's Look · 24h</h4>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-white">Tonight's Look</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+        </div>
+        <span className="text-xs text-gray-400 flex items-center gap-1">
+          <Clock className="h-3 w-3" /> Long-press for preview
+        </span>
+      </div>
       
-      <div className="flex gap-3">
+      <ScrollArea className="w-full">
+        <div className="flex gap-3 pb-2">
+          <button
+            onClick={() => storyUploadRef.current?.click()}
+            className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+          >
+            <Plus className="h-5 w-5 text-cyan-400" />
+            <span className="text-[10px] text-cyan-300">Upload</span>
+          </button>
+          <input
+            ref={storyUploadRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleStoryUpload}
+            className="hidden"
+          />
+          
           {enrichedStories.map((story, index) => (
             <button
               key={story.id}
-              className="w-24 h-24 rounded-xl bg-black/40 flex items-end p-2 text-xs overflow-hidden relative"
+              className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
               onMouseDown={(e) => handleStoryLongPressStart(story, e)}
               onMouseUp={handleStoryLongPressEnd}
               onMouseLeave={handleStoryLongPressEnd}
@@ -435,28 +524,25 @@ function TonightsLookCard({
               <img 
                 src={story.imageUrl} 
                 alt="Story" 
-                className="absolute inset-0 w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform group-hover:scale-105"
               />
-              <span className="relative z-10 bg-black/50 px-1 rounded text-[10px]">
-                {formatCountdown(new Date(story.expiresAt))}
-              </span>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+              <div className="absolute bottom-1.5 left-1 right-1 text-center">
+                <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
+                  <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
+                </span>
+              </div>
             </button>
           ))}
-          <button
-            onClick={() => storyUploadRef.current?.click()}
-            className="w-24 h-24 rounded-xl bg-black/40 flex items-center justify-center text-xs border-2 border-dashed border-white/20"
-          >
-            + Upload
-          </button>
-          <input
-            ref={storyUploadRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleStoryUpload}
-            className="hidden"
-          />
+          
+          {enrichedStories.length === 0 && (
+            <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-white/5 flex items-center justify-center">
+              <p className="text-[10px] text-gray-500 text-center px-1">No stories</p>
+            </div>
+          )}
         </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
     </div>
   );
 }
@@ -508,53 +594,94 @@ function PhotoGalleryCard({
   return (
     <div 
       data-testid="profile-photo-gallery"
-      className="rounded-card bg-glass p-4 shadow-low backdrop-blur-md"
+      className="vv-card vv-card-glow p-4"
     >
-      <h4 className="mb-3 opacity-80">Photo Gallery</h4>
-      <div className="grid grid-cols-3 gap-3">
-        <button
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-white">Photo Gallery</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+        </div>
+        <button 
           onClick={() => galleryUploadRef.current?.click()}
-          className="h-24 rounded-xl bg-black/40 flex items-center justify-center text-xs border-2 border-dashed border-white/20"
+          className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
         >
-          + Upload
+          <Plus className="h-3 w-3" /> Upload
         </button>
-        <input
-          ref={galleryUploadRef}
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handleGalleryUpload}
-          className="hidden"
-          data-testid="gallery-upload-input"
-        />
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleGalleryUpload}
-          className="hidden"
-        />
-        {photos.slice(0, 5).map((photo, index) => (
-          <button 
-            key={index} 
-            className="h-24 rounded-xl bg-black/40 flex items-center justify-center text-xs overflow-hidden"
-            onClick={() => setSelectedPhoto(photo)}
-          >
-            <img 
-              src={photo} 
-              alt={`Photo ${index + 1}`} 
-              className="w-full h-full object-cover"
-            />
-          </button>
-        ))}
-        {photos.length === 0 && (
-          <>
-            <div className="h-24 rounded-xl bg-black/40 flex items-center justify-center text-xs">Photo</div>
-            <div className="h-24 rounded-xl bg-black/40 flex items-center justify-center text-xs">Photo</div>
-          </>
-        )}
       </div>
+      
+      <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
+        <TabsList className="grid grid-cols-3 mb-4 bg-white/5 p-1 rounded-lg">
+          <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Photos</TabsTrigger>
+          <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Tagged</TabsTrigger>
+          <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Favorites</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="photos">
+          <div className="grid grid-cols-3 gap-2">
+            {/* Camera tile */}
+            <button
+              onClick={() => cameraRef.current?.click()}
+              className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+            >
+              <Camera className="h-5 w-5 text-gray-400" />
+              <span className="text-[10px] text-gray-400">Camera</span>
+            </button>
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleGalleryUpload}
+              className="hidden"
+            />
+            
+            {photos.slice(0, 5).map((photo, index) => (
+              <button 
+                key={index} 
+                className="aspect-square rounded-lg overflow-hidden relative group"
+                onClick={() => setSelectedPhoto(photo)}
+              >
+                <img 
+                  src={photo} 
+                  alt={`Photo ${index + 1}`} 
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+              </button>
+            ))}
+            
+            {/* Upload tile */}
+            <button
+              onClick={() => galleryUploadRef.current?.click()}
+              className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+            >
+              <Plus className="h-5 w-5 text-cyan-400" />
+              <span className="text-[10px] text-cyan-300">Upload</span>
+            </button>
+            <input
+              ref={galleryUploadRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleGalleryUpload}
+              className="hidden"
+              data-testid="gallery-upload-input"
+            />
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="tagged">
+          <div className="text-center py-8 text-gray-500 text-sm">
+            No tagged photos yet
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="favorites">
+          <div className="text-center py-8 text-gray-500 text-sm">
+            No favorites yet
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -584,18 +711,39 @@ function AboutMeCard({
   return (
     <div 
       data-testid="profile-about-me"
-      className="rounded-card bg-glass p-4 shadow-low backdrop-blur-md"
+      className="vv-card vv-card-glow p-4"
     >
-      <h4 className="mb-2 opacity-80">About Me</h4>
-      <p className="text-sm opacity-70">Occupation: {userProfile?.occupation || 'Not set'}</p>
-      <p className="text-sm opacity-70">Relationship: {userProfile?.relationshipStatus || 'Not set'}</p>
-      <p className="text-sm opacity-70">Languages: {userProfile?.languages?.join(', ') || 'Not set'}</p>
-      <p className="text-sm opacity-70">Music: {userProfile?.favoriteMusic || 'Not set'}</p>
-
+      <h3 className="font-semibold text-white mb-4">About Me</h3>
+      
+      <div className="space-y-2.5">
+        {fields.map((field, i) => (
+          <div key={i} className="flex items-start gap-3 text-sm">
+            <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
+            <span className="text-cyan-300">{field.value}</span>
+          </div>
+        ))}
+      </div>
+      
+      {/* Interest chips */}
+      <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
+        {chips.map((chip) => (
+          <span 
+            key={chip}
+            className="px-3 py-1.5 rounded-full text-xs bg-white/5 text-gray-300 border border-white/10"
+          >
+            {chip}
+          </span>
+        ))}
+      </div>
+      
+      {/* Looking For row */}
       <div className="flex flex-wrap gap-2 mt-3">
-        {(userProfile?.interests || ['Cocktails', 'Photography', 'Festivals', 'Networking']).map((interest) => (
-          <span key={interest} className="px-3 py-1 rounded-full border border-white/10 text-xs">
-            {interest}
+        {['Looking For', 'Dates', 'Friendships', 'Networking'].map((item, i) => (
+          <span 
+            key={item}
+            className={`px-3 py-1.5 rounded-full text-xs ${i === 0 ? 'bg-white/5 text-gray-400' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+          >
+            {item}
           </span>
         ))}
       </div>

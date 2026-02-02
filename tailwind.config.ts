@@ -9,15 +9,8 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
-        card: "24px",
-      },
-      boxShadow: {
-        low: "0 2px 12px rgba(0,0,0,.25)",
-        mid: "0 8px 32px rgba(0,0,0,.35)",
-        high: "0 18px 60px rgba(0,255,255,.25)",
       },
       colors: {
-        glass: "rgba(17,24,39,0.55)",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {
