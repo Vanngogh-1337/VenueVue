@@ -1,11 +1,10 @@
 # VenueVue - Social Presence Platform
 
 ## Version
-**perfect-profile-1**
+**admin-console-v2**
 - Snapshot Date: February 2, 2026
-- Commit: f4c9bde66f58b34aea2fea8b71f745df9a04341a
-- Previous Stable: 90501c02ea9cc7bac923a0c906601e1fe6c96561
-- Status: Profile page redesigned with PS5 Activity Cards + Pixel OS design system
+- Previous: perfect-profile-1
+- Status: Admin Console v2 with production-grade RBAC, scale-ready APIs, PS5 Activity Cards design
 
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
@@ -54,6 +53,19 @@ VenueVue is a social presence and real-time connection platform that enables use
 - **PS5/Pixel Design System**: Mode bubbles with neon glow effects, profile avatar rings with story pulse animation
 
 ## Recent Changes (February 2, 2026)
+- **Admin Console v2**:
+  - Production-grade admin console with 9 admin routes
+  - Scale-ready APIs with server-side pagination, filtering, sorting (max 50 items/page)
+  - User Profile Service Center with full drawer (Overview, Profile, Content, Moderation tabs)
+  - Venue Control Center with full drawer (Overview, Profile, Media, Controls tabs)
+  - Moderation Queue + Reports page with status management
+  - Content moderation with story management and deletion
+  - System/Ops dashboard with health status and feature flags
+  - Validator with real API checks and PASS/FAIL proof
+  - All admin endpoints protected with requireAuth + requireAdmin middleware
+  - Admin routes: /admin, /admin/users, /admin/venues, /admin/content, /admin/reports, /admin/audit, /admin/system, /admin/validator, /admin/settings
+  - Key testids: admin-shell, admin-nav, admin-kpi-row, admin-users-table, admin-venues-table, admin-user-drawer, admin-venue-drawer, admin-reports-page, admin-validator-page
+
 - **Profile Page PS5 Activity Cards Redesign**:
   - Complete profile rewrite with exact 6-card structure per spec
   - data-testid attributes: profile-currently-at, profile-identity, profile-mode-toggle, profile-tonights-look, profile-photo-gallery, profile-about-me

@@ -2129,15 +2129,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Admin users management routes
+  // Admin venues management routes with pagination
+  app.get('/api/admin/venues', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const search = (req.query.search as string) || '';
+      const sort = (req.query.sort as string) || 'id';
+      const order = (req.query.order as string) === 'desc' ? 'desc' : 'asc';
+      const filter = (req.query.filter as string) || 'all';
+      
+      let venues = await storage.getVenues();
+      
+      // Apply search filter
+      if (search) {
+        const searchLower = search.toLowerCase();
+        venues = venues.filter(v => 
+          v.name.toLowerCase().includes(searchLower) ||
+          v.location.toLowerCase().includes(searchLower) ||
+          (v.city?.toLowerCase() || '').includes(searchLower)
+        );
+      }
+      
+      // Apply view filters
+      if (filter === 'trending') venues = venues.filter(v => (v.activeUsers ?? 0) > 0);
+      else if (filter === 'verified') venues = venues.filter(v => v.isVerified);
+      
+      // Apply sorting
+      venues.sort((a, b) => {
+        let valA: any = (a as any)[sort] ?? '';
+        let valB: any = (b as any)[sort] ?? '';
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+        if (valA < valB) return order === 'asc' ? -1 : 1;
+        if (valA > valB) return order === 'asc' ? 1 : -1;
+        return 0;
+      });
+      
+      const total = venues.length;
+      const totalPages = Math.ceil(total / limit);
+      const offset = (page - 1) * limit;
+      const paginatedVenues = venues.slice(offset, offset + limit);
+      
+      res.json({
+        data: paginatedVenues,
+        pagination: { page, limit, total, totalPages }
+      });
+    } catch (error) {
+      console.error('Error fetching admin venues:', error);
+      res.status(500).json({ message: 'Failed to fetch venues' });
+    }
+  });
+  
+  // Admin users management routes with pagination
   app.get('/api/admin/users', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const users = await storage.getAllUsers();
-      const safeUsers = users.map(user => {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const search = (req.query.search as string) || '';
+      const sort = (req.query.sort as string) || 'id';
+      const order = (req.query.order as string) === 'desc' ? 'desc' : 'asc';
+      const filter = (req.query.filter as string) || 'all';
+      
+      let users = await storage.getAllUsers();
+      
+      // Apply search filter
+      if (search) {
+        const searchLower = search.toLowerCase();
+        users = users.filter(u => 
+          u.username.toLowerCase().includes(searchLower) ||
+          (u.displayName?.toLowerCase() || '').includes(searchLower) ||
+          (u.city?.toLowerCase() || '').includes(searchLower)
+        );
+      }
+      
+      // Apply view filters
+      if (filter === 'banned') users = users.filter(u => u.isBanned);
+      else if (filter === 'vip') users = users.filter(u => u.isAdmin);
+      else if (filter === 'new') {
+        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        users = users.filter(u => new Date(u.createdAt ?? 0) > yesterday);
+      }
+      
+      // Apply sorting
+      users.sort((a, b) => {
+        let valA: any = (a as any)[sort] ?? '';
+        let valB: any = (b as any)[sort] ?? '';
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+        if (valA < valB) return order === 'asc' ? -1 : 1;
+        if (valA > valB) return order === 'asc' ? 1 : -1;
+        return 0;
+      });
+      
+      const total = users.length;
+      const totalPages = Math.ceil(total / limit);
+      const offset = (page - 1) * limit;
+      const paginatedUsers = users.slice(offset, offset + limit);
+      
+      const safeUsers = paginatedUsers.map(user => {
         const { password, ...safeUser } = user;
         return safeUser;
       });
-      res.json(safeUsers);
+      
+      res.json({
+        data: safeUsers,
+        pagination: { page, limit, total, totalPages }
+      });
     } catch (error) {
       console.error('Error fetching all users:', error);
       res.status(500).json({ message: 'Failed to fetch users' });
@@ -2358,6 +2456,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error uploading image:', error);
       res.status(500).json({ success: false, message: 'Failed to upload image' });
+    }
+  });
+  
+  // Reports API routes (admin only)
+  app.get('/api/reports', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reports = await storage.getReports();
+      res.json(reports);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+      res.status(500).json({ message: 'Failed to fetch reports' });
+    }
+  });
+  
+  app.put('/api/reports/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const reportId = parseInt(req.params.id);
+      if (isNaN(reportId)) {
+        return res.status(400).json({ message: 'Invalid report ID' });
+      }
+      
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ message: 'Status is required' });
+      }
+      
+      const updated = await storage.updateReportStatus(reportId, status);
+      if (!updated) {
+        return res.status(404).json({ message: 'Report not found' });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating report:', error);
+      res.status(500).json({ message: 'Failed to update report' });
     }
   });
   
