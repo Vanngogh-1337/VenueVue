@@ -1345,12 +1345,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Message content is required' });
       }
       
-      const match = await storage.getMatchByUsers(fromUserId, toUserId);
-      
-      if (!match || match.status !== 'matched') {
-        return res.status(403).json({ message: 'You can only message users you are matched with' });
-      }
-      
       // Check if either user has blocked the other
       const isBlockedByRecipient = await storage.isBlocked(toUserId, fromUserId);
       const hasBlockedRecipient = await storage.isBlocked(fromUserId, toUserId);
@@ -1359,18 +1353,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Unable to send message to this user' });
       }
       
-      // Check if both users are at the same venue
+      // Check messaging permissions: dating match OR same venue OR mutual follow
+      const match = await storage.getMatchByUsers(fromUserId, toUserId);
+      const isDatingMatch = match && match.status === 'matched';
+      
+      // Check if at same venue
       const senderCheckIn = await storage.getCheckInBySessionId(fromUserId.toString());
       const receiverCheckIn = await storage.getCheckInBySessionId(toUserId.toString());
+      const isSameVenue = senderCheckIn && receiverCheckIn && senderCheckIn.venueId === receiverCheckIn.venueId;
       
-      // Both users must be checked in at a venue
-      if (!senderCheckIn || !receiverCheckIn) {
-        return res.status(403).json({ message: 'You must be at the same venue to send a direct message' });
-      }
+      // Check for mutual follow
+      const userFollowsTarget = await storage.isFollowing(fromUserId, toUserId);
+      const targetFollowsUser = await storage.isFollowing(toUserId, fromUserId);
+      const isMutualFollow = userFollowsTarget && targetFollowsUser;
       
-      // Both users must be at the same venue
-      if (senderCheckIn.venueId !== receiverCheckIn.venueId) {
-        return res.status(403).json({ message: 'You must be at the same venue to send a direct message' });
+      // Allow messaging if ANY condition is met
+      if (!isDatingMatch && !isSameVenue && !isMutualFollow) {
+        return res.status(403).json({ message: 'You can message users you are matched with, at the same venue, or who mutually follow you' });
       }
       
       const parseResult = insertDirectMessageSchema.safeParse({
@@ -1403,18 +1402,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentUserId = req.user.id;
       const otherUserId = parseInt(req.params.userId);
       
-      const match = await storage.getMatchByUsers(currentUserId, otherUserId);
-      
-      if (!match || match.status !== 'matched') {
-        return res.status(403).json({ message: 'You can only view messages with matched users' });
-      }
-      
       // Check if either user has blocked the other
       const isBlockedByOther = await storage.isBlocked(otherUserId, currentUserId);
       const hasBlockedOther = await storage.isBlocked(currentUserId, otherUserId);
       
       if (isBlockedByOther || hasBlockedOther) {
         return res.status(403).json({ message: 'Unable to view messages with this user' });
+      }
+      
+      // Check messaging permissions: dating match OR same venue OR mutual follow OR existing conversation
+      const match = await storage.getMatchByUsers(currentUserId, otherUserId);
+      const isDatingMatch = match && match.status === 'matched';
+      
+      // Check if at same venue
+      const userCheckIn = await storage.getCheckInBySessionId(currentUserId.toString());
+      const otherCheckIn = await storage.getCheckInBySessionId(otherUserId.toString());
+      const isSameVenue = userCheckIn && otherCheckIn && userCheckIn.venueId === otherCheckIn.venueId;
+      
+      // Check for mutual follow
+      const userFollowsOther = await storage.isFollowing(currentUserId, otherUserId);
+      const otherFollowsUser = await storage.isFollowing(otherUserId, currentUserId);
+      const isMutualFollow = userFollowsOther && otherFollowsUser;
+      
+      // Check for existing conversation (allow viewing if messages already exist)
+      const existingMessages = await storage.getDirectMessages(currentUserId, otherUserId);
+      const hasExistingConversation = existingMessages.length > 0;
+      
+      // Allow viewing if ANY condition is met
+      if (!isDatingMatch && !isSameVenue && !isMutualFollow && !hasExistingConversation) {
+        return res.status(403).json({ message: 'You can view messages with matched users, users at the same venue, or mutual followers' });
       }
       
       await storage.markMessagesAsRead(otherUserId, currentUserId);
