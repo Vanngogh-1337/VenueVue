@@ -1,10 +1,10 @@
 # VenueVue - Social Presence Platform
 
 ## Version
-**VenueVue-V1-2-2-2026-Preconfig**
+**VenueVue-V1-2-3-2026-FollowSystem**
 - Snapshot Date: February 2, 2026
-- Commit: c222a147769d119dd5bf5b30dba213ad026c7f71
-- Status: Pre-configuration MVP with responsive design
+- Commit: 27863816e11e0193633ab0bb7e0b7604971cc256
+- Status: Follow system connected, admin verified
 
 ## Overview
 VenueVue is a social presence and real-time connection platform that enables users to check into venues, share their status, and interact with others at the same physical location. This proof of concept simulates beacon-based presence through manual check-ins with auto-expiry.
@@ -70,6 +70,10 @@ VenueVue is a social presence and real-time connection platform that enables use
 - Added Message and View Profile CTAs to user-profile-modal
 - **DM Permission Expansion**: Messaging now allowed if ANY condition met (dating match OR same venue OR mutual follow OR recently met within 24 hours OR existing conversation)
 - Fixed /api/conversations endpoint to return properly formatted data for inbox display
+- **Following Page Connected**: Followers and following lists now display real data with unfollow functionality
+- **Inbox Profile Pictures Fixed**: Conversation list shows correct profile pictures and OTHER user's name
+- **Admin Controls Verified**: All admin tabs (Venues, Users, Check-ins, Reservations, Messages) working correctly
+- **Whitespace Sanitization**: Global input validation to prevent whitespace-only entries
 
 ## UI Design
 - **Dark Mode Default**: Premium dark theme with light mode toggle
