@@ -35,9 +35,47 @@ export default function Home() {
     password: '',
     confirmPassword: ''
   });
+  const [venueImageFile, setVenueImageFile] = useState<File | null>(null);
+  const [venueImagePreview, setVenueImagePreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  
+  const handleVenueImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setVenueImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setVenueImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const uploadVenueImage = async (): Promise<string | null> => {
+    if (!venueImageFile) return null;
+    
+    const formData = new FormData();
+    formData.append('image', venueImageFile);
+    
+    try {
+      const response = await fetch('/api/upload/image', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to upload image');
+      }
+      
+      const data = await response.json();
+      return data.url;
+    } catch (error) {
+      console.error('Image upload error:', error);
+      return null;
+    }
+  };
   const { isAuthenticated, login } = useAuth();
   const { toast } = useToast();
 
@@ -301,6 +339,15 @@ export default function Home() {
     
     setIsRegisterLoading(true);
     try {
+      // Upload venue image if provided
+      let venueImageUrl = venueRegisterForm.venueImageUrl?.trim() || null;
+      if (venueImageFile) {
+        const uploadedUrl = await uploadVenueImage();
+        if (uploadedUrl) {
+          venueImageUrl = uploadedUrl;
+        }
+      }
+      
       // Create the venue user
       const response = await fetch('/api/users', {
         method: 'POST',
@@ -316,7 +363,7 @@ export default function Home() {
           venueType: venueRegisterForm.venueType,
           venueAddress: sanitizedVenueAddress,
           venueCity: sanitizedVenueCity,
-          venueImageUrl: venueRegisterForm.venueImageUrl?.trim() || null,
+          venueImageUrl: venueImageUrl,
         })
       });
       
@@ -348,6 +395,8 @@ export default function Home() {
         password: '',
         confirmPassword: ''
       });
+      setVenueImageFile(null);
+      setVenueImagePreview(null);
       setRegistrationType('selection');
       
     } catch (error) {
@@ -614,16 +663,35 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-image">Interior Photo URL (optional)</Label>
-                    <input
-                      id="venue-image"
-                      name="venueImageUrl"
-                      type="url"
-                      placeholder="https://example.com/image.jpg"
-                      value={venueRegisterForm.venueImageUrl}
-                      onChange={handleVenueRegisterChange}
-                      className="ps5-input"
-                    />
+                    <Label htmlFor="venue-image">Interior Photo (optional)</Label>
+                    <div className="space-y-3">
+                      {venueImagePreview && (
+                        <div className="relative w-full h-32 rounded-lg overflow-hidden">
+                          <img 
+                            src={venueImagePreview} 
+                            alt="Venue preview" 
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVenueImageFile(null);
+                              setVenueImagePreview(null);
+                            }}
+                            className="absolute top-2 right-2 w-6 h-6 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center text-white text-sm"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      )}
+                      <input
+                        id="venue-image"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleVenueImageChange}
+                        className="ps5-input file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30"
+                      />
+                    </div>
                   </div>
                   
                   <div className="border-b pb-3 mb-3 mt-6">
