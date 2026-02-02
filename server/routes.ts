@@ -157,6 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log('User created successfully:', newUser);
         
         // If registering as a venue, also create a venue entry in the venues table
+        // This MUST succeed - atomic operation
         if (userType === 'venue') {
           try {
             const newVenue = await storage.createVenue({
@@ -171,7 +172,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log('Venue created in directory:', newVenue);
           } catch (venueError) {
             console.error('Error creating venue entry:', venueError);
-            // Don't fail registration if venue creation fails
+            // Rollback: delete the user since venue creation failed
+            try {
+              await storage.deleteUser(newUser.id);
+              console.log('Rolled back user creation due to venue creation failure');
+            } catch (rollbackError) {
+              console.error('Failed to rollback user:', rollbackError);
+            }
+            return res.status(500).json({ 
+              success: false, 
+              message: 'Failed to create venue. Please try again.' 
+            });
           }
         }
         
@@ -1349,8 +1360,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if both users are at the same venue
-      const senderCheckIn = await storage.getCheckInBySessionId(`user-${fromUserId}`);
-      const receiverCheckIn = await storage.getCheckInBySessionId(`user-${toUserId}`);
+      const senderCheckIn = await storage.getCheckInBySessionId(fromUserId.toString());
+      const receiverCheckIn = await storage.getCheckInBySessionId(toUserId.toString());
       
       // Both users must be checked in at a venue
       if (!senderCheckIn || !receiverCheckIn) {
@@ -2241,8 +2252,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user is checked in (required for Tonight's Look)
-      const userIdStr = `user-${req.user.id}`;
-      const checkIn = await storage.getCheckInBySessionId(userIdStr);
+      const sessionId = req.user.id.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
       
       if (!checkIn) {
         return res.status(400).json({ message: 'You must be checked in to post a story' });
