@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X, Settings, Plus } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Store, BarChart3, Globe, Music, ThumbsDown, Sparkles, X, Settings, Plus, Check, MessageCircle, MoreHorizontal } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { User as UserType, Story } from "@shared/schema";
 
 interface EnrichedStory extends Story {
@@ -27,7 +28,7 @@ function formatCountdown(expiryTime: Date): string {
   if (diff <= 0) return "Expired";
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h ${minutes}m left`;
+  if (hours > 0) return `${hours}h left`;
   return `${minutes}m left`;
 }
 
@@ -41,11 +42,21 @@ function formatTimeAgo(date: Date): string {
   return `${hours}h ago`;
 }
 
+function formatExpiryTime(checkInTime: Date): string {
+  const expiryTime = new Date(checkInTime.getTime() + 2 * 60 * 60 * 1000);
+  const now = new Date();
+  const diff = expiryTime.getTime() - now.getTime();
+  if (diff <= 0) return "Expired";
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  return `${hours}h ${minutes}m left`;
+}
+
 const PROFILE_MODES = [
-  { id: 'Dating', label: 'Dating', emoji: '💕' },
-  { id: 'Academic', label: 'Academic', emoji: '📚' },
-  { id: 'Business', label: 'Business', emoji: '💼' },
-  { id: 'Social', label: 'Social', emoji: '🎉' },
+  { id: 'Dating', label: 'Dating', icon: Heart },
+  { id: 'Business', label: 'Business', icon: Briefcase },
+  { id: 'Academic', label: 'Academic', icon: () => <span>📚</span> },
+  { id: 'Social', label: 'Social', icon: Users },
 ];
 
 export default function Profile() {
@@ -56,6 +67,7 @@ export default function Profile() {
   const [storyViewerIndex, setStoryViewerIndex] = useState(0);
   const [peekStory, setPeekStory] = useState<EnrichedStory | null>(null);
   const [peekPosition, setPeekPosition] = useState({ x: 0, y: 0 });
+  const [galleryTab, setGalleryTab] = useState("photos");
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
@@ -106,11 +118,6 @@ export default function Profile() {
   const isDatingMode = authData?.user?.datingMode ?? false;
   const profileModes = userProfile?.profileModes || [];
 
-  const activeUserStory = userStories.find(story => {
-    const now = new Date();
-    return new Date(story.expiresAt) > now;
-  });
-
   const toggleProfileMode = (modeId: string) => {
     const newModes = profileModes.includes(modeId)
       ? profileModes.filter(m => m !== modeId)
@@ -129,8 +136,7 @@ export default function Profile() {
   useEffect(() => {
     if (!currentCheckIn?.createdAt) return;
     const checkInTime = new Date(currentCheckIn.createdAt);
-    const expiryTime = new Date(checkInTime.getTime() + 2 * 60 * 60 * 1000);
-    const updateCountdown = () => setCountdown(formatCountdown(expiryTime));
+    const updateCountdown = () => setCountdown(formatExpiryTime(checkInTime));
     updateCountdown();
     const interval = setInterval(updateCountdown, 60000);
     return () => clearInterval(interval);
@@ -170,10 +176,16 @@ export default function Profile() {
     userProfilePicture: userProfile?.profilePictureUrl || undefined
   }));
 
+  const activeUserStory = userStories.find(story => {
+    const now = new Date();
+    return new Date(story.expiresAt) > now;
+  });
+  const hasActiveStory = !!activeUserStory;
+
   if (userLoading) {
     return (
       <div className="profile-page px-4 py-4 lg:px-8">
-        <div className="profile-header-card p-6 animate-fade-in">
+        <div className="ps5-card p-6 animate-fade-in">
           <div className="space-y-6">
             <Skeleton className="w-28 h-28 rounded-full mx-auto" />
             <Skeleton className="h-6 w-32 mx-auto" />
@@ -188,161 +200,128 @@ export default function Profile() {
     );
   }
 
-  const hasActiveStory = !!activeUserStory;
+  const CurrentlyAtBanner = () => {
+    if (!currentCheckIn || !currentVenue) return null;
+    
+    return (
+      <div 
+        data-testid="profile-currentlyat-banner"
+        className="rounded-full px-5 py-3 flex items-center justify-between"
+        style={{
+          background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.8) 0%, rgba(249, 115, 22, 0.8) 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.2)',
+          margin: '0 8px 16px 8px'
+        }}
+      >
+        <div className="flex items-center gap-2 text-white text-sm">
+          <span>Currently at <strong>{currentVenue.name}</strong></span>
+          <span className="opacity-70">•</span>
+          <span className="opacity-80">Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}</span>
+          <span className="opacity-70">•</span>
+          <span className="opacity-80">{countdown}</span>
+        </div>
+        <button 
+          onClick={() => setLocation(`/venue/${currentVenue.id}`)}
+          className="flex items-center gap-1 text-white font-medium text-sm hover:underline"
+        >
+          View <ExternalLink className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  };
 
-  const IdentityCard = ({ isMobile = false }: { isMobile?: boolean }) => (
+  const IdentityCard = () => (
     <div 
       data-testid="profile-identity-card"
-      className="profile-header-card p-6"
+      className="ps5-card p-5"
+      style={{ margin: '0 8px' }}
     >
-      <div className="flex flex-col items-center text-center relative">
-        <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} ${isMobile ? 'w-28 h-28' : 'w-36 h-36'} mb-4`}>
+      <div className="flex items-start gap-4">
+        <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
           {userProfile?.profilePictureUrl ? (
             <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
           ) : (
-            <div className="profile-avatar-inner bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-              <span className={`text-gray-600 dark:text-gray-300 uppercase font-bold ${isMobile ? 'text-4xl' : 'text-5xl'}`}>
+            <div className="profile-avatar-inner bg-gray-700 flex items-center justify-center">
+              <span className="text-3xl font-bold text-gray-300 uppercase">
                 {(userProfile?.username || 'U').charAt(0)}
               </span>
             </div>
           )}
         </div>
-        {currentCheckIn && (
-          <div className="absolute bottom-16 right-1/2 translate-x-14 w-7 h-7 bg-green-500 rounded-full border-3 border-[hsl(225,14%,11%)] flex items-center justify-center">
-            <span className="text-xs">📍</span>
+        
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                {userProfile?.username || 'User'}
+                {userProfile?.age && <span className="opacity-70">, {userProfile.age}</span>}
+                <Check className="h-4 w-4 text-cyan-400" />
+              </h2>
+              {userProfile?.relationshipStatus && (
+                <div className="flex items-center text-pink-300 text-sm mt-0.5">
+                  <Heart className="h-3.5 w-3.5 mr-1 fill-current" /> {userProfile.relationshipStatus}
+                </div>
+              )}
+            </div>
+            <button className="p-2 text-gray-400 hover:text-white transition-colors">
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
           </div>
-        )}
-        <h3 className={`font-bold text-[hsl(220,14%,92%)] ${isMobile ? 'text-2xl' : 'text-xl'}`}>
-          {userProfile?.username || 'User'}
-          {userProfile?.age && <span className="font-normal opacity-70">, {userProfile.age}</span>}
-        </h3>
-        {userProfile?.city && (
-          <div className="flex items-center text-[hsl(220,14%,92%)] opacity-60 mt-1">
-            <MapPin className="h-4 w-4 mr-1" /><span>{userProfile.city}</span>
+          
+          {userProfile?.city && (
+            <div className="flex items-center text-gray-400 text-sm mt-2">
+              <MapPin className="h-3.5 w-3.5 mr-1" /> {userProfile.city}
+            </div>
+          )}
+          
+          <div className="flex gap-2 mt-4">
+            <button 
+              onClick={() => setShowEditModal(true)} 
+              className="ps5-btn-outline flex-1 text-sm py-2"
+            >
+              Edit Profile
+            </button>
+            <button className="ps5-btn-outline flex-1 text-sm py-2">
+              Customize
+            </button>
+            <button 
+              onClick={() => setLocation('/inbox')}
+              className="ps5-btn-outline flex-1 text-sm py-2"
+            >
+              Message
+            </button>
           </div>
-        )}
-        {userProfile?.relationshipStatus && (
-          <Badge className="mt-2 bg-pink-500/20 text-pink-300 border-pink-500/30">
-            <Heart className="h-3 w-3 mr-1" />{userProfile.relationshipStatus}
-          </Badge>
-        )}
-      </div>
-
-      <div className="profile-stats-row">
-        <div className="profile-stat">
-          <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">12</p>
-          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase">Check-ins</p>
         </div>
-        <div className="profile-stat">
-          <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">5</p>
-          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase">Matches</p>
-        </div>
-        <div className="profile-stat">
-          <p className="text-2xl font-bold text-[hsl(220,14%,92%)]">28</p>
-          <p className="text-xs text-[hsl(220,14%,92%)] opacity-50 uppercase">Reactions</p>
-        </div>
-      </div>
-
-      <div className="flex gap-2 mt-4">
-        <button onClick={() => setShowEditModal(true)} className="ps5-btn-secondary press-scale flex-1">
-          <span className="mr-2">✏️</span> Edit Profile
-        </button>
-        {!currentCheckIn && (
-          <button onClick={() => setLocation('/venues')} className="ps5-btn-primary press-scale flex-1">Check In</button>
-        )}
-      </div>
-
-      <div className="pt-4 mt-4 border-t border-[hsl(225,10%,18%)]">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center space-x-2">
-            <Heart className={`h-5 w-5 ${isDatingMode ? 'text-pink-500' : 'opacity-30'}`} />
-            <Label htmlFor={`dating-mode-${isMobile ? 'mobile' : 'desktop'}`} className="font-medium text-[hsl(220,14%,92%)]">Dating Mode</Label>
-          </div>
-          <Switch 
-            id={`dating-mode-${isMobile ? 'mobile' : 'desktop'}`} 
-            checked={isDatingMode} 
-            onCheckedChange={() => datingModeMutation.mutate()} 
-            disabled={datingModeMutation.isPending} 
-          />
-        </div>
-        <p className="text-xs text-[hsl(220,14%,92%)] opacity-50">
-          {isDatingMode ? "You're visible to other singles" : "Enable to match"}
-        </p>
       </div>
     </div>
   );
 
-  const ModesCard = () => (
+  const ModesRow = () => (
     <div 
       data-testid="profile-modes-card"
-      className="ps5-card-elevated p-4"
-      style={{ margin: '0 4px' }}
+      className="ps5-card p-3"
+      style={{ margin: '0 8px' }}
     >
-      <h4 className="about-card-title mb-3">
-        <Sparkles className="h-4 w-4 text-cyan-400" />
-        My Modes
-      </h4>
-      <ScrollArea className="w-full whitespace-nowrap">
-        <div className="flex gap-3 pb-2">
-          {PROFILE_MODES.map((mode) => (
+      <div className="flex gap-2 justify-center">
+        {PROFILE_MODES.map((mode) => {
+          const Icon = mode.icon;
+          const isActive = profileModes.includes(mode.id);
+          return (
             <button
               key={mode.id}
               onClick={() => toggleProfileMode(mode.id)}
               disabled={profileModeMutation.isPending}
-              className={`mode-bubble press-scale whitespace-nowrap ${profileModes.includes(mode.id) ? 'active' : ''}`}
+              className={`profile-mode-chip ${isActive ? 'active' : ''}`}
               data-mode={mode.id.toLowerCase()}
             >
-              <span>{mode.emoji}</span>
+              <Icon className="h-4 w-4" />
               <span>{mode.label}</span>
             </button>
-          ))}
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+          );
+        })}
+      </div>
     </div>
   );
-
-  const CurrentlyAtCard = () => {
-    if (!currentCheckIn || !currentVenue) return null;
-    
-    return (
-      <div 
-        data-testid="profile-currentlyat-card"
-        className="relative overflow-hidden rounded-2xl"
-        style={{ 
-          background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.9) 0%, rgba(249, 115, 22, 0.9) 100%)',
-          margin: '0 4px'
-        }}
-      >
-        <div className="p-4 text-white">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm">
-                <MapPin className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm font-medium opacity-90">Currently at</p>
-                <h3 className="text-lg font-bold">{currentVenue.name}</h3>
-              </div>
-            </div>
-            <button 
-              onClick={() => setLocation(`/venue/${currentVenue.id}`)}
-              className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-sm font-medium transition-all duration-200 flex items-center gap-1"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> View
-            </button>
-          </div>
-          <div className="mt-3 flex items-center gap-4 text-sm opacity-90">
-            <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              Checked in {currentCheckIn.createdAt ? formatTimeAgo(new Date(currentCheckIn.createdAt)) : ""}
-            </span>
-            <span className="flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded-full">⏳ {countdown}</span>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   const TonightsLookCard = () => {
     const storyUploadRef = useRef<HTMLInputElement>(null);
@@ -376,28 +355,27 @@ export default function Profile() {
     return (
       <div 
         data-testid="profile-tonightslook-card"
-        className="ps5-card-elevated p-4"
-        style={{ margin: '0 4px' }}
+        className="ps5-card p-4"
+        style={{ margin: '0 8px' }}
       >
-        <div className="flex items-center gap-3 mb-4">
-          <span className="tonights-look-badge">
-            <Sparkles className="h-4 w-4" />
-            Tonight's Look
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <h3 className="font-semibold text-white">Tonight's Look</h3>
+            <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+          </div>
+          <span className="text-xs text-gray-400 flex items-center gap-1">
+            <Clock className="h-3 w-3" /> Long-press for preview
           </span>
-          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-cyan-500/20 text-cyan-300 border-cyan-500/30">24h</Badge>
         </div>
         
         <ScrollArea className="w-full">
           <div className="flex gap-3 pb-2">
-            {/* Upload tile */}
             <button
               onClick={() => storyUploadRef.current?.click()}
-              className="flex-shrink-0 w-24 h-32 rounded-xl border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-2 transition-all hover:bg-cyan-500/5"
+              className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
             >
-              <div className="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center">
-                <Plus className="h-5 w-5 text-cyan-400" />
-              </div>
-              <span className="text-xs text-cyan-300">Add Story</span>
+              <Plus className="h-5 w-5 text-cyan-400" />
+              <span className="text-[10px] text-cyan-300">Upload</span>
             </button>
             <input
               ref={storyUploadRef}
@@ -408,14 +386,10 @@ export default function Profile() {
               className="hidden"
             />
             
-            {/* Story tiles */}
             {enrichedStories.map((story, index) => (
               <button
                 key={story.id}
-                className="flex-shrink-0 w-24 h-32 rounded-xl overflow-hidden relative group"
-                style={{
-                  boxShadow: '0 0 0 2px rgba(0, 229, 255, 0.3), 0 0 15px rgba(0, 229, 255, 0.15)'
-                }}
+                className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
                 onMouseDown={(e) => handleStoryLongPressStart(story, e)}
                 onMouseUp={handleStoryLongPressEnd}
                 onMouseLeave={handleStoryLongPressEnd}
@@ -429,17 +403,17 @@ export default function Profile() {
                   className="w-full h-full object-cover transition-transform group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                <div className="absolute bottom-2 left-2 right-2">
-                  <span className="text-[10px] text-white/80 bg-black/30 px-1.5 py-0.5 rounded-full">
-                    ⏳ {formatCountdown(new Date(story.expiresAt))}
+                <div className="absolute bottom-1.5 left-1 right-1 text-center">
+                  <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
+                    <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
                   </span>
                 </div>
               </button>
             ))}
             
             {enrichedStories.length === 0 && (
-              <div className="flex-shrink-0 w-24 h-32 rounded-xl bg-white/5 flex items-center justify-center">
-                <p className="text-xs text-muted-foreground text-center px-2">No stories yet</p>
+              <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-white/5 flex items-center justify-center">
+                <p className="text-[10px] text-gray-500 text-center px-1">No stories</p>
               </div>
             )}
           </div>
@@ -449,156 +423,7 @@ export default function Profile() {
     );
   };
 
-  const AboutCard = () => {
-    const hasBio = userProfile?.bio;
-    const hasOccupation = userProfile?.occupation || userProfile?.company;
-    const hasFunFact = userProfile?.funFact;
-    const hasFavoriteMusic = userProfile?.favoriteMusic;
-    const hasDislikes = userProfile?.dislikes;
-    const hasLanguages = userProfile?.languages && userProfile.languages.length > 0;
-    const hasCities = userProfile?.citiesTraveled && userProfile.citiesTraveled.length > 0;
-    const hasLookingFor = userProfile?.lookingFor && userProfile.lookingFor.length > 0;
-    
-    if (!hasBio && !hasOccupation && !hasFunFact && !hasFavoriteMusic && !hasDislikes && !hasLanguages && !hasCities && !hasLookingFor) {
-      return null;
-    }
-    
-    return (
-      <div 
-        data-testid="profile-about-card"
-        className="ps5-card-elevated p-5"
-        style={{ margin: '0 4px' }}
-      >
-        <h4 className="about-card-title mb-4">
-          <span className="text-lg">👤</span>
-          About Me
-        </h4>
-        
-        <div className="space-y-4">
-          {hasBio && (
-            <p className="text-[hsl(220,14%,92%)] opacity-80 text-sm leading-relaxed">{userProfile.bio}</p>
-          )}
-          
-          {hasOccupation && (
-            <div className="flex items-center text-[hsl(220,14%,92%)] opacity-70 text-sm">
-              <Briefcase className="h-4 w-4 mr-2 text-purple-400" />
-              {userProfile?.occupation && <span>{userProfile.occupation}</span>}
-              {userProfile?.occupation && userProfile?.company && <span className="mx-1">at</span>}
-              {userProfile?.company && <span className="font-medium">{userProfile.company}</span>}
-            </div>
-          )}
-          
-          {hasFunFact && (
-            <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20">
-              <div className="flex items-center gap-2 text-purple-300 text-xs font-medium mb-1">
-                <Sparkles className="h-3.5 w-3.5" /> Fun Fact
-              </div>
-              <p className="text-[hsl(220,14%,92%)] opacity-80 text-sm">{userProfile.funFact}</p>
-            </div>
-          )}
-          
-          {hasFavoriteMusic && (
-            <div className="flex items-start gap-2">
-              <Music className="h-4 w-4 text-violet-400 mt-0.5" />
-              <div>
-                <p className="text-xs text-violet-300 font-medium mb-0.5">Favorite Music</p>
-                <p className="text-[hsl(220,14%,92%)] opacity-70 text-sm">{userProfile.favoriteMusic}</p>
-              </div>
-            </div>
-          )}
-          
-          {hasDislikes && (
-            <div className="flex items-start gap-2">
-              <ThumbsDown className="h-4 w-4 text-red-400 mt-0.5" />
-              <div>
-                <p className="text-xs text-red-300 font-medium mb-0.5">Not a fan of</p>
-                <p className="text-[hsl(220,14%,92%)] opacity-70 text-sm">{userProfile.dislikes}</p>
-              </div>
-            </div>
-          )}
-          
-          {hasLanguages && (
-            <div>
-              <div className="flex items-center gap-2 text-blue-300 text-xs font-medium mb-2">
-                <span>🗣️</span> Languages
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {userProfile.languages?.map((lang, i) => (
-                  <Badge key={i} variant="secondary" className="bg-blue-500/15 text-blue-300 border-blue-500/30">
-                    {lang}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {hasCities && (
-            <div>
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium mb-2">
-                <Globe className="h-3.5 w-3.5" /> Cities Traveled
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {userProfile.citiesTraveled?.map((city, i) => (
-                  <Badge key={i} variant="secondary" className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
-                    <MapPin className="h-3 w-3 mr-1" />{city}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {hasLookingFor && (
-            <div>
-              <div className="flex items-center gap-2 text-pink-300 text-xs font-medium mb-2">
-                <Heart className="h-3.5 w-3.5" /> Looking for
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {userProfile.lookingFor?.map((item) => (
-                  <Badge key={item} className="bg-pink-500/15 text-pink-300 border-pink-500/30">
-                    {item}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const InterestsCard = () => {
-    if (!userProfile?.interests || userProfile.interests.length === 0) return null;
-    
-    return (
-      <div 
-        data-testid="profile-interests-card"
-        className="ps5-card-elevated p-5"
-        style={{ margin: '0 4px' }}
-      >
-        <h4 className="about-card-title mb-3">
-          <span className="text-lg">✨</span>
-          Interests
-        </h4>
-        <div className="flex flex-wrap gap-2">
-          {userProfile.interests.map((interest) => (
-            <span 
-              key={interest}
-              className="px-3 py-1.5 text-sm font-medium rounded-full capitalize transition-all duration-200"
-              style={{
-                background: 'hsla(187, 92%, 49%, 0.12)',
-                color: 'hsl(187, 92%, 60%)',
-                border: '1px solid hsla(187, 92%, 49%, 0.25)',
-              }}
-            >
-              {interest}
-            </span>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
-  const GalleryCard = () => {
+  const PhotoGalleryCard = () => {
     const galleryUploadRef = useRef<HTMLInputElement>(null);
     
     const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -630,58 +455,150 @@ export default function Profile() {
     return (
       <div 
         data-testid="profile-gallery-card"
-        className="ps5-card-elevated p-4"
-        style={{ margin: '0 4px' }}
+        className="ps5-card p-4"
+        style={{ margin: '0 8px' }}
       >
-        <h4 className="about-card-title mb-3">
-          <Camera className="h-4 w-4 text-cyan-400" />
-          Photos
-        </h4>
-        <div className="grid grid-cols-3 gap-2">
-          {/* Upload tile */}
-          <button
-            onClick={() => galleryUploadRef.current?.click()}
-            className="aspect-square rounded-xl border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-          >
-            <Plus className="h-6 w-6 text-cyan-400" />
-            <span className="text-[10px] text-cyan-300">Add</span>
-          </button>
-          <input
-            ref={galleryUploadRef}
-            type="file"
-            accept="image/*"
-            multiple
-            capture="environment"
-            onChange={handleGalleryUpload}
-            className="hidden"
-            data-testid="gallery-upload-input"
-          />
+        <h3 className="font-semibold text-white mb-3">Photo Gallery Card</h3>
+        
+        <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
+          <TabsList className="grid grid-cols-3 mb-4 bg-white/5 p-1 rounded-lg">
+            <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Photos</TabsTrigger>
+            <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Tagged</TabsTrigger>
+            <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Favorites</TabsTrigger>
+          </TabsList>
           
-          {/* Photo tiles */}
-          {photos.slice(0, 5).map((photo, index) => (
-            <button 
-              key={index} 
-              className="aspect-square rounded-xl overflow-hidden relative group"
-              onClick={() => setSelectedPhoto(photo)}
-            >
-              <img 
-                src={photo} 
-                alt={`Photo ${index + 1}`} 
-                className="w-full h-full object-cover transition-transform group-hover:scale-105"
+          <TabsContent value="photos">
+            <div className="grid grid-cols-3 gap-2">
+              {photos.map((photo, index) => (
+                <button 
+                  key={index} 
+                  className="aspect-square rounded-lg overflow-hidden relative group"
+                  onClick={() => setSelectedPhoto(photo)}
+                >
+                  <img 
+                    src={photo} 
+                    alt={`Photo ${index + 1}`} 
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                </button>
+              ))}
+              
+              <button
+                onClick={() => galleryUploadRef.current?.click()}
+                className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+              >
+                <Plus className="h-5 w-5 text-cyan-400" />
+                <span className="text-[10px] text-cyan-300">Upload</span>
+              </button>
+              <input
+                ref={galleryUploadRef}
+                type="file"
+                accept="image/*"
+                multiple
+                capture="environment"
+                onChange={handleGalleryUpload}
+                className="hidden"
+                data-testid="gallery-upload-input"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            </button>
-          ))}
-        </div>
-        {photos.length > 5 && (
-          <p className="text-xs text-muted-foreground text-center mt-2">+{photos.length - 5} more</p>
-        )}
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="tagged">
+            <div className="text-center py-8 text-gray-500 text-sm">
+              No tagged photos yet
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="favorites">
+            <div className="text-center py-8 text-gray-500 text-sm">
+              No favorites yet
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     );
   };
 
-  const QuickLinksSection = ({ isMobile = false }: { isMobile?: boolean }) => (
-    <div className={`space-y-2 ${isMobile ? '' : 'pt-4 mt-4 border-t border-[hsl(225,10%,18%)]'}`} style={{ margin: isMobile ? '0 4px' : 0 }}>
+  const AboutMeCard = () => {
+    const fields = [
+      { label: 'Occupation', value: userProfile?.occupation, color: 'text-cyan-300' },
+      { label: 'Languages', value: userProfile?.languages?.join(', '), color: 'text-cyan-300' },
+      { label: 'Music', value: userProfile?.favoriteMusic, color: 'text-cyan-300' },
+      { label: 'Interests', value: userProfile?.interests?.join(', '), color: 'text-cyan-300' },
+      { label: 'Looking for', value: userProfile?.lookingFor?.join(', '), color: 'text-cyan-300' },
+      { label: 'Here for', value: profileModes.length > 0 ? profileModes.join(', ') : null, color: 'text-cyan-300' },
+      { label: 'Cities visited', value: userProfile?.citiesTraveled?.join(', '), color: 'text-cyan-300' },
+      { label: 'Likes', value: userProfile?.funFact, color: 'text-cyan-300' },
+      { label: 'Dislikes', value: userProfile?.dislikes, color: 'text-cyan-300' },
+    ].filter(f => f.value);
+    
+    return (
+      <div 
+        data-testid="profile-about-card"
+        className="ps5-card p-4"
+        style={{ margin: '0 8px' }}
+      >
+        <h3 className="font-semibold text-white mb-4">About Me Card</h3>
+        
+        <div className="space-y-3">
+          {fields.map((field, i) => (
+            <div key={i} className="flex items-start gap-3">
+              <span className="text-gray-400 text-sm w-24 flex-shrink-0">{field.label}</span>
+              <span className={`${field.color} text-sm`}>{field.value}</span>
+            </div>
+          ))}
+          
+          {userProfile?.bio && (
+            <p className="text-gray-300 text-sm leading-relaxed pt-2 border-t border-white/10 mt-4">
+              {userProfile.bio}
+            </p>
+          )}
+          
+          {userProfile?.relationshipStatus && (
+            <div className="pt-3 border-t border-white/10">
+              <div className="flex items-start gap-3">
+                <span className="text-gray-400 text-sm w-24 flex-shrink-0">Relationship Status</span>
+                <span className="text-cyan-300 text-sm">{userProfile.relationshipStatus}</span>
+              </div>
+            </div>
+          )}
+          
+          <div className="flex items-center justify-between pt-3 border-t border-white/10">
+            <span className="text-gray-400 text-sm">Boundaries</span>
+            <Switch checked={false} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const StatsMiniCard = () => (
+    <div 
+      data-testid="profile-stats-card"
+      className="ps5-card p-4"
+      style={{ margin: '0 8px' }}
+    >
+      <h3 className="font-semibold text-white mb-4">Stats Mini Card</h3>
+      <div className="flex justify-around text-center">
+        <div>
+          <p className="text-2xl font-bold text-white">12</p>
+          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Check-ins</p>
+        </div>
+        <div>
+          <p className="text-2xl font-bold text-white">5</p>
+          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Matches</p>
+        </div>
+        <div>
+          <p className="text-2xl font-bold text-white">28</p>
+          <p className="text-[10px] text-gray-400 uppercase tracking-wider">Reactions</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  const QuickLinksSection = () => (
+    <div className="space-y-2" style={{ margin: '0 8px' }}>
       <button 
         onClick={() => setLocation('/recently-met')} 
         className="ps5-btn-secondary press-scale w-full text-purple-400 text-sm"
@@ -701,7 +618,7 @@ export default function Profile() {
       <div className="text-center pt-2">
         <button 
           onClick={() => setLocation('/settings')} 
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1.5"
+          className="text-sm text-gray-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
         >
           <Settings className="h-3.5 w-3.5" /> Account Settings
         </button>
@@ -710,44 +627,27 @@ export default function Profile() {
   );
 
   return (
-    <div className="profile-page animate-fade-in px-4 py-4 lg:px-8">
+    <div className="profile-page animate-fade-in px-2 py-4 lg:px-6 max-w-3xl mx-auto">
       
-      {/* MOBILE LAYOUT - Single column stacked */}
-      <div className="lg:hidden space-y-4">
-        <ModesCard />
-        <IdentityCard isMobile={true} />
-        <CurrentlyAtCard />
+      <CurrentlyAtBanner />
+      
+      <div className="space-y-4">
+        <IdentityCard />
+        
+        <ModesRow />
+        
         <TonightsLookCard />
-        <GalleryCard />
-        <AboutCard />
-        <InterestsCard />
-        <QuickLinksSection isMobile={true} />
-      </div>
-
-      {/* DESKTOP LAYOUT - Two column grid */}
-      <div className="hidden lg:block">
-        <div className="profile-grid">
-          {/* LEFT COLUMN - Profile Sidebar (Sticky Identity Card) */}
-          <div className="profile-sidebar">
-            <div className="sticky top-24 space-y-4">
-              <IdentityCard isMobile={false} />
-              <QuickLinksSection isMobile={false} />
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN - Activity Cards Stack */}
-          <div className="profile-main space-y-4">
-            <CurrentlyAtCard />
-            <ModesCard />
-            <TonightsLookCard />
-            <AboutCard />
-            <InterestsCard />
-            <GalleryCard />
-          </div>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <PhotoGalleryCard />
+          <AboutMeCard />
         </div>
+        
+        <StatsMiniCard />
+        
+        <QuickLinksSection />
       </div>
 
-      {/* Photo Lightbox */}
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
         <DialogContent className="max-w-3xl p-0 bg-black/95 border-0">
           <button 
@@ -766,7 +666,6 @@ export default function Profile() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Profile Modal */}
       <ProfileEditModal 
         show={showEditModal} 
         onClose={() => setShowEditModal(false)} 
@@ -775,7 +674,6 @@ export default function Profile() {
         onSuccess={handleEditSuccess} 
       />
 
-      {/* Story Viewer Overlay */}
       {showStoryViewer && enrichedStories.length > 0 && (
         <StoryViewerOverlay
           stories={enrichedStories}
@@ -785,7 +683,6 @@ export default function Profile() {
         />
       )}
 
-      {/* Peek Preview */}
       {peekStory && (
         <StoryPeekPreview story={peekStory} position={peekPosition} />
       )}
