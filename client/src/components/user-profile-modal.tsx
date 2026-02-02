@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Briefcase, Calendar, Ban, Flag, AlertTriangle, Clock, ExternalLink } from "lucide-react";
+import { MapPin, Briefcase, Calendar, Ban, Flag, AlertTriangle, Clock, ExternalLink, MessageCircle, User as UserIcon } from "lucide-react";
 import type { User, CheckIn, Venue } from "@shared/schema";
 
 function formatCountdown(expiryTime: Date): string {
@@ -328,6 +328,31 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
 
             {!isOwnProfile && (
               <>
+                {/* Action CTAs */}
+                <div className="border-t pt-4 flex gap-2">
+                  <Button
+                    className="flex-1 bg-primary hover:bg-primary/90 text-white"
+                    onClick={() => {
+                      onClose();
+                      setLocation(`/chat/${userId}`);
+                    }}
+                  >
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                    Message
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      onClose();
+                      setLocation(`/user/${userId}`);
+                    }}
+                  >
+                    <UserIcon className="h-4 w-4 mr-2" />
+                    View Profile
+                  </Button>
+                </div>
+                
                 {showReportForm ? (
                   <div className="border-t pt-4 space-y-3">
                     <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500">

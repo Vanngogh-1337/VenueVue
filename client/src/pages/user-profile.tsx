@@ -40,12 +40,13 @@ export default function UserProfile() {
     enabled: userId > 0,
   });
 
-  const { data: blockedUsers } = useQuery({
+  const { data: blockedUsersData } = useQuery({
     queryKey: ['/api/user/blocked'],
     queryFn: () => fetch('/api/user/blocked', { credentials: 'include' }).then(r => r.json()),
   });
 
-  const isUserBlocked = blockedUsers?.some((u: any) => u.blockedUserId === userId);
+  const blockedUsers = Array.isArray(blockedUsersData) ? blockedUsersData : [];
+  const isUserBlocked = blockedUsers.some((u: any) => u.blockedUserId === userId);
 
   const handleBlock = async () => {
     try {
@@ -267,6 +268,7 @@ export default function UserProfile() {
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex flex-col gap-3">
             <Button 
               className="w-full bg-primary hover:bg-primary/90 text-white"
+              onClick={() => setLocation(`/chat/${userId}`)}
             >
               <MessageCircle className="h-4 w-4 mr-2" /> Send Message
             </Button>
