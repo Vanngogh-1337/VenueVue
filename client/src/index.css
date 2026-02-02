@@ -627,7 +627,7 @@
    ============================================ */
 
 .header-spacer {
-  height: 72px;
+  height: 64px;
   padding-top: env(safe-area-inset-top, 0);
 }
 
@@ -636,7 +636,7 @@
     height: 72px;
   }
   .header-spacer.with-nav {
-    height: 124px;
+    height: 120px;
   }
 }
 
