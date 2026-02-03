@@ -272,24 +272,54 @@ export default function Following() {
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {recentlyMet.slice(0, 8).map((person: any) => (
-                  <button
-                    key={person.id}
-                    data-testid={`view-profile-btn-${person.id}`}
-                    onClick={() => setLocation(`/u/${person.id}`)}
-                    className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
-                  >
-                    <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2">
-                      {person.profilePictureUrl ? (
-                        <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        <span className="text-lg font-bold text-white/80">{person.username?.charAt(0).toUpperCase()}</span>
+                {recentlyMet.slice(0, 8).map((person: any) => {
+                  const user = person.user || person;
+                  const displayName = user.displayName || user.username;
+                  return (
+                    <button
+                      key={person.id}
+                      data-testid={`view-profile-btn-${user.id || person.id}`}
+                      onClick={() => setLocation(`/u/${user.id || person.id}`)}
+                      className="ps5-card p-4 text-left hover:scale-[1.02] transition-transform"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-14 h-14 flex-shrink-0 rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center overflow-hidden">
+                          {user.profilePictureUrl ? (
+                            <img src={user.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            <span className="text-lg font-bold text-white/80">{(user.username || 'U')?.charAt(0).toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{displayName}</p>
+                          {user.displayName && user.username && (
+                            <p className="text-xs text-[var(--text-muted)] truncate">@{user.username}</p>
+                          )}
+                          {user.city && (
+                            <p className="text-xs text-[var(--text-muted)] truncate flex items-center gap-1 mt-0.5">
+                              <MapPin className="h-3 w-3" />
+                              {user.city}
+                            </p>
+                          )}
+                          {user.occupation && (
+                            <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">{user.occupation}</p>
+                          )}
+                        </div>
+                      </div>
+                      {user.bio && (
+                        <p className="text-xs text-[var(--text-muted)] mt-2 line-clamp-2">{user.bio}</p>
                       )}
-                    </div>
-                    <p className="text-sm font-medium truncate">{person.username}</p>
-                    <p className="text-xs text-gray-500 truncate">{person.venueName}</p>
-                  </button>
-                ))}
+                      {person.venue?.name && (
+                        <div className="mt-2 pt-2 border-t border-[var(--border-soft)]">
+                          <p className="text-xs text-cyan-400 truncate flex items-center gap-1">
+                            <Building2 className="h-3 w-3" />
+                            Met at {person.venue.name}
+                          </p>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </section>

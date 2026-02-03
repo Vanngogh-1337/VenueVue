@@ -3390,7 +3390,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const venue = await storage.getVenue(entry.venueId);
         return {
           ...entry,
-          user: user ? { id: user.id, username: user.username, profilePictureUrl: user.profilePictureUrl } : null,
+          user: user ? { 
+            id: user.id, 
+            username: user.username, 
+            displayName: user.displayName,
+            profilePictureUrl: user.profilePictureUrl,
+            bio: user.bio,
+            city: user.city,
+            interests: user.interests,
+            occupation: user.occupation
+          } : null,
           venue: venue ? { id: venue.id, name: venue.name } : null,
         };
       }));
