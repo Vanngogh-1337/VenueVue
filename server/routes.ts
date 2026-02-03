@@ -92,7 +92,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { 
         username, 
-        password, 
+        password,
+        email,
         userType,
         venueName,
         venueDescription,
@@ -105,6 +106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Sanitize input strings
       const sanitizedUsername = sanitizeInput(username);
       const sanitizedPassword = sanitizeInput(password);
+      const sanitizedEmail = sanitizeInput(email);
       const sanitizedVenueName = sanitizeInput(venueName);
       const sanitizedVenueDescription = sanitizeInput(venueDescription);
       const sanitizedVenueAddress = sanitizeInput(venueAddress);
@@ -116,6 +118,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ 
           success: false, 
           message: 'Username and password are required' 
+        });
+      }
+      
+      // Validate email field is required
+      if (!requiredField(sanitizedEmail)) {
+        console.log('Missing email');
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Email is required' 
+        });
+      }
+      
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(sanitizedEmail)) {
+        console.log('Invalid email format:', sanitizedEmail);
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Invalid email format' 
         });
       }
       
@@ -145,6 +166,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const newUser = await storage.createUser({
           username: sanitizedUsername,
           password: sanitizedPassword,
+          email: sanitizedEmail,
           userType: userType || 'user',
           venueName: userType === 'venue' ? sanitizedVenueName : undefined,
           venueDescription: userType === 'venue' ? sanitizedVenueDescription : undefined,
@@ -273,6 +295,146 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: 'Logged out successfully' 
       });
     });
+  });
+
+  // Password Reset Rate Limiting (in-memory, per IP, max 5 requests per minute)
+  const passwordResetRateLimit: Map<string, { count: number; resetTime: number }> = new Map();
+  
+  const checkPasswordResetRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const limit = passwordResetRateLimit.get(ip);
+    
+    if (!limit || now > limit.resetTime) {
+      passwordResetRateLimit.set(ip, { count: 1, resetTime: now + 60000 });
+      return true;
+    }
+    
+    if (limit.count >= 5) {
+      return false;
+    }
+    
+    limit.count++;
+    return true;
+  };
+
+  // Password Reset Request
+  app.post('/api/auth/request-password-reset', async (req, res) => {
+    try {
+      const ip = req.ip || req.connection.remoteAddress || 'unknown';
+      
+      if (!checkPasswordResetRateLimit(ip)) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many requests. Please try again later.'
+        });
+      }
+      
+      const { email } = req.body;
+      const sanitizedEmail = sanitizeInput(email);
+      
+      if (!requiredField(sanitizedEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email/username is required'
+        });
+      }
+      
+      const user = await storage.getUserByUsername(sanitizedEmail);
+      
+      if (user) {
+        const crypto = await import('crypto');
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+        
+        await storage.createPasswordResetToken(user.id, tokenHash, expiresAt);
+        
+        if (process.env.NODE_ENV !== 'production') {
+          console.log(`[DEV] Password reset URL: /reset-password?token=${rawToken}`);
+        }
+      }
+      
+      return res.json({
+        success: true,
+        message: 'If an account exists with that email/username, you will receive reset instructions.'
+      });
+    } catch (error) {
+      console.error('Password reset request error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to process password reset request'
+      });
+    }
+  });
+
+  // Password Reset Execution
+  app.post('/api/auth/reset-password', async (req, res) => {
+    try {
+      const ip = req.ip || req.connection.remoteAddress || 'unknown';
+      
+      if (!checkPasswordResetRateLimit(ip)) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many requests. Please try again later.'
+        });
+      }
+      
+      const { token, newPassword } = req.body;
+      
+      if (!token || !newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'Token and new password are required'
+        });
+      }
+      
+      if (newPassword.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 8 characters'
+        });
+      }
+      
+      const crypto = await import('crypto');
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      
+      const resetToken = await storage.getPasswordResetTokenByHash(tokenHash);
+      
+      if (!resetToken) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid or expired reset token'
+        });
+      }
+      
+      if (resetToken.expiresAt < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Reset token has expired'
+        });
+      }
+      
+      if (resetToken.usedAt) {
+        return res.status(400).json({
+          success: false,
+          message: 'Reset token has already been used'
+        });
+      }
+      
+      await storage.updateUserPassword(resetToken.userId, newPassword);
+      await storage.markPasswordResetTokenUsed(resetToken.id);
+      
+      return res.json({
+        success: true,
+        message: 'Password has been reset successfully'
+      });
+    } catch (error) {
+      console.error('Password reset error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to reset password'
+      });
+    }
   });
   
   app.delete('/api/user/account', requireAuth, async (req: AuthRequest, res) => {
@@ -3631,6 +3793,239 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating service request:', error);
       res.status(500).json({ message: 'Failed to update service request' });
+    }
+  });
+
+  // =====================================================================
+  // VENUE TEAM MEMBERS ROUTES
+  // =====================================================================
+
+  // GET /api/venues/:venueId/members - List all members of a venue
+  app.get('/api/venues/:venueId/members', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+
+      // Check access: admin, venue owner, or venue manager
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      const canAccess = isAdmin || 
+        venue.ownerId === userId || 
+        await storage.canManageVenue(userId, venueId, 'manager');
+
+      if (!canAccess) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      const members = await storage.getVenueMembers(venueId);
+      
+      // Enrich with user info
+      const enrichedMembers = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return {
+            ...member,
+            user: user ? {
+              id: user.id,
+              username: user.username,
+              displayName: user.displayName,
+              profilePictureUrl: user.profilePictureUrl,
+            } : null
+          };
+        })
+      );
+
+      res.json(enrichedMembers);
+    } catch (error) {
+      console.error('Error fetching venue members:', error);
+      res.status(500).json({ message: 'Failed to fetch venue members' });
+    }
+  });
+
+  // POST /api/venues/:venueId/members/invite - Invite a user to the venue team
+  app.post('/api/venues/:venueId/members/invite', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      const { emailOrUsername, role } = req.body;
+
+      if (!emailOrUsername || !role) {
+        return res.status(400).json({ message: 'emailOrUsername and role are required' });
+      }
+
+      if (!['owner', 'manager', 'staff'].includes(role)) {
+        return res.status(400).json({ message: 'Invalid role. Must be owner, manager, or staff' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Permission check: admin can do anything, owner can invite any role, manager can only invite staff
+      const isOwner = venue.ownerId === userId || await storage.canManageVenue(userId, venueId, 'owner');
+      const isManager = await storage.canManageVenue(userId, venueId, 'manager');
+
+      if (!isAdmin && !isOwner && !isManager) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+
+      // Managers can only invite staff
+      if (!isAdmin && !isOwner && isManager && role !== 'staff') {
+        return res.status(403).json({ message: 'Managers can only invite staff members' });
+      }
+
+      // Find user by username
+      const targetUser = await storage.getUserByUsername(emailOrUsername);
+      if (!targetUser) {
+        return res.status(400).json({ message: 'User not found' });
+      }
+
+      // Check if already a member
+      const existingMember = await storage.getVenueMember(venueId, targetUser.id);
+      if (existingMember) {
+        return res.status(400).json({ message: 'User is already a team member' });
+      }
+
+      const member = await storage.createVenueMember({
+        venueId,
+        userId: targetUser.id,
+        role,
+        status: 'active',
+        invitedByUserId: userId,
+      });
+
+      res.status(201).json({
+        ...member,
+        user: {
+          id: targetUser.id,
+          username: targetUser.username,
+          displayName: targetUser.displayName,
+          profilePictureUrl: targetUser.profilePictureUrl,
+        }
+      });
+    } catch (error) {
+      console.error('Error inviting venue member:', error);
+      res.status(500).json({ message: 'Failed to invite member' });
+    }
+  });
+
+  // PATCH /api/venues/:venueId/members/:id - Update a member's role or status
+  app.patch('/api/venues/:venueId/members/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.id);
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      const { role, status } = req.body;
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Only admin or owner can update members
+      const isOwner = venue.ownerId === userId || await storage.canManageVenue(userId, venueId, 'owner');
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Only admins and owners can update members' });
+      }
+
+      const member = await storage.getVenueMemberById(memberId);
+      if (!member || member.venueId !== venueId) {
+        return res.status(404).json({ message: 'Member not found' });
+      }
+
+      // Validate role if provided
+      if (role && !['owner', 'manager', 'staff'].includes(role)) {
+        return res.status(400).json({ message: 'Invalid role' });
+      }
+
+      // Validate status if provided
+      if (status && !['active', 'invited', 'disabled'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid status' });
+      }
+
+      // Prevent owners from demoting themselves if they're the only owner
+      if (member.role === 'owner' && role && role !== 'owner') {
+        const allMembers = await storage.getVenueMembers(venueId);
+        const ownerCount = allMembers.filter(m => m.role === 'owner' && m.status === 'active').length;
+        if (ownerCount <= 1) {
+          return res.status(400).json({ message: 'Cannot demote the only owner' });
+        }
+      }
+
+      const updateData: any = {};
+      if (role) updateData.role = role;
+      if (status) updateData.status = status;
+
+      const updated = await storage.updateVenueMember(memberId, updateData);
+      if (!updated) {
+        return res.status(500).json({ message: 'Failed to update member' });
+      }
+
+      const memberUser = await storage.getUser(updated.userId);
+      res.json({
+        ...updated,
+        user: memberUser ? {
+          id: memberUser.id,
+          username: memberUser.username,
+          displayName: memberUser.displayName,
+          profilePictureUrl: memberUser.profilePictureUrl,
+        } : null
+      });
+    } catch (error) {
+      console.error('Error updating venue member:', error);
+      res.status(500).json({ message: 'Failed to update member' });
+    }
+  });
+
+  // DELETE /api/venues/:venueId/members/:id - Remove a member from the team
+  app.delete('/api/venues/:venueId/members/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.id);
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Only admin or owner can delete members
+      const isOwner = venue.ownerId === userId || await storage.canManageVenue(userId, venueId, 'owner');
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Only admins and owners can remove members' });
+      }
+
+      const member = await storage.getVenueMemberById(memberId);
+      if (!member || member.venueId !== venueId) {
+        return res.status(404).json({ message: 'Member not found' });
+      }
+
+      // Cannot delete the last owner
+      if (member.role === 'owner') {
+        const allMembers = await storage.getVenueMembers(venueId);
+        const ownerCount = allMembers.filter(m => m.role === 'owner' && m.status === 'active').length;
+        if (ownerCount <= 1) {
+          return res.status(400).json({ message: 'Cannot remove the last owner' });
+        }
+      }
+
+      const deleted = await storage.deleteVenueMember(memberId);
+      if (!deleted) {
+        return res.status(500).json({ message: 'Failed to remove member' });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting venue member:', error);
+      res.status(500).json({ message: 'Failed to remove member' });
     }
   });
   

@@ -1,0 +1,141 @@
+ADD THESE REQUIREMENTS TO THE EXISTING 3-PHASE PROMPT (DO NOT REMOVE ANYTHING ALREADY SPECIFIED). THESE ARE NEW NON-NEGOTIABLE EXTENSIONS.
+
+============================================================
+GLOBAL REQUIREMENTS (APPLY TO ALL PHASES)
+============================================================
+
+G1) REGISTRATION REQUIREMENTS (EMAIL REQUIRED / NO VALIDATION)
+- Registration MUST require an email address.
+- Do NOT implement email verification (no “confirm email” flow).
+- Validation rules:
+  - email: required, valid email format
+  - username: required
+  - password: required (min length + basic strength)
+- Backend must reject missing email with 400 + clear error message.
+- Frontend must show inline validation error under the email field.
+- Add `data-testid`:
+  - register-email-input
+  - register-username-input
+  - register-password-input
+  - register-submit
+
+G2) THE INBOX (MESSAGES) UI IS UNDER-CONFIGURED — UPGRADE IT TO MATCH OUR PREMIUM UI SYSTEM
+- Messages UI must visually match the profile/admin “premium floating card” design:
+  - 2-column layout on desktop:
+    Left: conversation list + search + filter pills (All / Unread / Requests)
+    Right: active conversation panel
+  - On mobile: stacked navigation (list -> thread) with smooth transitions
+- Add “Message Requests” as a first-class tab inside Messages (as previously required), BUT ALSO make it visually consistent:
+  - Requests list uses the same cards, badges, and neon accents
+  - Accept/Decline buttons are inline with action dropdowns
+- Conversation list items must show:
+  - avatar, displayName, last message snippet, time, unread badge, small “muted” icon if muted
+- Thread view must include:
+  - sticky header with user card (avatar/name + Follow/Following state)
+  - message bubbles aligned left/right
+  - composer bar with attachments placeholder (even if disabled)
+- Add strict `data-testid`:
+  - inbox-container
+  - inbox-list
+  - inbox-thread
+  - inbox-request-tab
+  - inbox-convo-row-<id>
+  - inbox-send-input
+  - inbox-send-button
+
+G3) USER PHOTO GALLERY — MUST SUPPORT DELETE
+Problem: cannot delete media from user picture gallery.
+Implement complete delete flow:
+
+Backend:
+- If user media is stored as a list/table, add DELETE endpoint:
+  DELETE /api/users/me/media/:mediaId
+  - must verify ownership
+  - remove DB record and (if using file storage) delete object OR mark as deleted in dev
+- If user media is only a list embedded in profile JSON, refactor to a proper table:
+  user_media:
+    id, userId, url, type, createdAt
+- Add response consistency: return updated media array.
+
+Frontend:
+- In the Photo Gallery card:
+  - each photo tile has a “⋯” menu on hover/tap
+  - actions: Delete, Set as Profile Photo (optional), Move to Favorites (optional)
+  - Delete requires confirm modal
+- Add `data-testid`:
+  - user-gallery-card
+  - user-media-tile-<id>
+  - user-media-delete-<id>
+  - user-media-confirm-delete
+
+Acceptance gate:
+- Playwright: upload/add sample user media, delete it, tile disappears, refresh persists.
+
+G4) EXPLORE PAGE NEEDS “EVENTS” SECTION (SEEDED RECURRING WEEKLY)
+- DO NOT change the existing Explore layout dramatically (home page is locked). You may ADD a new section below/after existing blocks.
+- Add an “Events Near Me” section:
+  - horizontal carousel of event cards (same premium floating style)
+  - each card shows: event name, venue name, day/time, small badge (Weekly), and cover image
+  - CTA: “View” and “Add to Calendar” (calendar can be stubbed)
+- Seed 3–5 recurring weekly sample events tied to the venues you already have (e.g., Cafe Milano, Pulse Nightclub, The Blue Lounge, Neon Lounge, etc.):
+  - “Thursday Jazz Night” (Cafe Milano)
+  - “Friday Neon Party” (Neon Lounge)
+  - “Sunday Brunch & Beats” (The Blue Lounge)
+  - “Weekly Open Mic” (Layali Co-working / or another venue)
+- Backend:
+  - Add table `venue_events`:
+    id, venueId, title, description, startTime (timestamp), durationMinutes, recurrenceRule (string, e.g. RRULE weekly), isActive, createdAt
+  - Add endpoints:
+    GET /api/events?city=...&near=...  (simple MVP; can return all for now)
+    GET /api/venues/:venueId/events
+    POST/PATCH/DELETE for admin/venue owner
+- Frontend:
+  - Explore page calls /api/events and renders the section.
+- Add `data-testid`:
+  - explore-events-section
+  - explore-event-card-<id>
+
+Acceptance gate:
+- Playwright: Explore page shows Events section with at least 3 cards and correct venue names.
+
+G5) LIGHT/DARK MODE IS BROKEN — FIX THEME TO APPLY TO ENTIRE APP
+- Implement a SINGLE source of truth theme system:
+  - Use a `ThemeProvider` with persistent storage (localStorage key: `venuevue-theme`)
+  - Apply theme class to the root `<html>` or `<body>` (e.g., `class="dark"` / `class="light"`)
+  - Ensure ALL pages and components respond correctly (Profile, Admin, Venue Ops, Messages, Stories).
+- Requirements:
+  - Toggle exists in top-right (already present) and MUST update the entire app instantly.
+  - Must persist across refresh.
+  - Must not partially theme only some panels.
+- Tailwind configuration:
+  - Ensure `darkMode: "class"` is set.
+  - Ensure CSS variables (if used) swap correctly for both themes.
+- Add `data-testid`:
+  - theme-toggle
+  - theme-root (applied to body/html via attribute or class check)
+
+Acceptance gate:
+- Playwright:
+  1) Toggle to light → verify html/body has light class (or dark removed)
+  2) Navigate across pages → verify consistent theme
+  3) Refresh → theme persists
+
+============================================================
+WHERE THESE EXTENSIONS SHOULD LAND IN THE 3 PHASES
+============================================================
+
+- Add G1 (registration email required) into PHASE 1 (Account Lifecycle).
+- Add G2 (Inbox UI upgrade) into PHASE 2 (Social Interactions / Messaging).
+- Add G3 (User gallery delete) into PHASE 2 (Content + Social).
+- Add G4 (Explore Events) into PHASE 3 (Flow + Venue Ops + Admin completeness) OR earlier if easiest, but do not break Explore layout.
+- Add G5 (Light/Dark fix) as a GLOBAL refactor, but enforce validation gates at end of PHASE 3.
+
+FINAL NOTE
+- Update the “Validator” admin page to include checks for:
+  - Registration requires email (true/false)
+  - Theme toggles apply globally (true/false)
+  - Events section exists on Explore (true/false)
+  - User media delete endpoints exist and work (true/false)
+  - Inbox UI has required panels + testids (true/false)
+
+DO NOT COMPLETE ANY PHASE UNTIL ALL NEW ACCEPTANCE GATES (PLUS ORIGINAL ONES) PASS.

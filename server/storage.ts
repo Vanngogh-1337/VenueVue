@@ -23,7 +23,10 @@ import {
   waitlistEntries, type WaitlistEntry, type InsertWaitlistEntry,
   venueOrders, type VenueOrder, type InsertVenueOrder,
   serviceRequests, type ServiceRequest, type InsertServiceRequest,
-  messageRequests, type MessageRequest, type InsertMessageRequest
+  messageRequests, type MessageRequest, type InsertMessageRequest,
+  passwordResetTokens, type PasswordResetToken, type InsertPasswordResetToken,
+  venueMembers, type VenueMember, type InsertVenueMember, type UpdateVenueMember,
+  type VenueMemberRoleType, hasVenueRole
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -220,6 +223,23 @@ export interface IStorage {
   getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined>;
   updateMessageRequestStatus(id: number, status: 'pending' | 'accepted' | 'declined'): Promise<MessageRequest | undefined>;
   hasAcceptedMessageRequest(userId1: number, userId2: number): Promise<boolean>;
+  
+  // Password Reset Token operations
+  createPasswordResetToken(userId: number, tokenHash: string, expiresAt: Date): Promise<PasswordResetToken>;
+  getPasswordResetTokenByHash(tokenHash: string): Promise<PasswordResetToken | undefined>;
+  markPasswordResetTokenUsed(id: number): Promise<PasswordResetToken | undefined>;
+  cleanupExpiredTokens(): Promise<void>;
+  updateUserPassword(userId: number, newPassword: string): Promise<User | undefined>;
+  
+  // Venue Member operations
+  getVenueMembers(venueId: number): Promise<VenueMember[]>;
+  getVenueMember(venueId: number, userId: number): Promise<VenueMember | undefined>;
+  getVenueMemberById(id: number): Promise<VenueMember | undefined>;
+  createVenueMember(data: InsertVenueMember): Promise<VenueMember>;
+  updateVenueMember(id: number, data: UpdateVenueMember): Promise<VenueMember | undefined>;
+  deleteVenueMember(id: number): Promise<boolean>;
+  canManageVenue(userId: number, venueId: number, minRole: VenueMemberRoleType): Promise<boolean>;
+  getVenueMembersByUserId(userId: number): Promise<VenueMember[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -402,6 +422,7 @@ export class MemStorage implements IStorage {
   
   async createUser(insertUser: InsertUser & { 
     userType?: string;
+    email?: string;
     venueName?: string;
     venueDescription?: string;
     venueType?: string;
@@ -416,6 +437,7 @@ export class MemStorage implements IStorage {
       id,
       username: insertUser.username,
       password: insertUser.password,
+      email: insertUser.email || null,
       displayName: null,
       handle: null,
       userType: insertUser.userType || 'user',
@@ -1768,6 +1790,7 @@ export class DatabaseStorage implements IStorage {
 
   async createUser(insertUser: InsertUser & {
     userType?: string;
+    email?: string;
     venueName?: string;
     venueDescription?: string;
     venueType?: string;
@@ -1778,6 +1801,7 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db.insert(users).values({
       username: insertUser.username,
       password: insertUser.password,
+      email: insertUser.email || null,
       userType: insertUser.userType || 'user',
       venueName: insertUser.venueName || null,
       venueDescription: insertUser.venueDescription || null,
@@ -2889,6 +2913,99 @@ export class DatabaseStorage implements IStorage {
       )
     });
     return !!request;
+  }
+
+  // Password Reset Token operations
+  async createPasswordResetToken(userId: number, tokenHash: string, expiresAt: Date): Promise<PasswordResetToken> {
+    const [created] = await db.insert(passwordResetTokens).values({
+      userId,
+      tokenHash,
+      expiresAt
+    }).returning();
+    return created;
+  }
+
+  async getPasswordResetTokenByHash(tokenHash: string): Promise<PasswordResetToken | undefined> {
+    return db.query.passwordResetTokens.findFirst({
+      where: eq(passwordResetTokens.tokenHash, tokenHash)
+    });
+  }
+
+  async markPasswordResetTokenUsed(id: number): Promise<PasswordResetToken | undefined> {
+    const [updated] = await db.update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(passwordResetTokens.id, id))
+      .returning();
+    return updated;
+  }
+
+  async cleanupExpiredTokens(): Promise<void> {
+    await db.delete(passwordResetTokens)
+      .where(lt(passwordResetTokens.expiresAt, new Date()));
+  }
+
+  async updateUserPassword(userId: number, newPassword: string): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set({ password: newPassword })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
+  }
+
+  // Venue Member operations
+  async getVenueMembers(venueId: number): Promise<VenueMember[]> {
+    return db.query.venueMembers.findMany({
+      where: eq(venueMembers.venueId, venueId),
+      orderBy: [desc(venueMembers.createdAt)]
+    });
+  }
+
+  async getVenueMember(venueId: number, userId: number): Promise<VenueMember | undefined> {
+    return db.query.venueMembers.findFirst({
+      where: and(
+        eq(venueMembers.venueId, venueId),
+        eq(venueMembers.userId, userId)
+      )
+    });
+  }
+
+  async getVenueMemberById(id: number): Promise<VenueMember | undefined> {
+    return db.query.venueMembers.findFirst({
+      where: eq(venueMembers.id, id)
+    });
+  }
+
+  async createVenueMember(data: InsertVenueMember): Promise<VenueMember> {
+    const [created] = await db.insert(venueMembers).values(data).returning();
+    return created;
+  }
+
+  async updateVenueMember(id: number, data: UpdateVenueMember): Promise<VenueMember | undefined> {
+    const [updated] = await db.update(venueMembers)
+      .set(data)
+      .where(eq(venueMembers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVenueMember(id: number): Promise<boolean> {
+    const result = await db.delete(venueMembers)
+      .where(eq(venueMembers.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async canManageVenue(userId: number, venueId: number, minRole: VenueMemberRoleType): Promise<boolean> {
+    const member = await this.getVenueMember(venueId, userId);
+    if (!member || member.status !== 'active') return false;
+    return hasVenueRole(member.role as VenueMemberRoleType, minRole);
+  }
+
+  async getVenueMembersByUserId(userId: number): Promise<VenueMember[]> {
+    return db.query.venueMembers.findMany({
+      where: eq(venueMembers.userId, userId),
+      orderBy: [desc(venueMembers.createdAt)]
+    });
   }
 }
 

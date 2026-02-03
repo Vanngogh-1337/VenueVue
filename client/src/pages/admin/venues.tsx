@@ -49,7 +49,31 @@ import {
   Loader2,
   ExternalLink,
   Settings,
+  UserPlus,
+  MoreVertical,
+  Trash2,
+  Edit,
+  Shield,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import { Venue } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
@@ -63,6 +87,24 @@ interface PaginatedResponse<T> {
     total: number;
     totalPages: number;
   };
+}
+
+interface VenueMemberUser {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+}
+
+interface VenueMemberWithUser {
+  id: number;
+  venueId: number;
+  userId: number;
+  role: string;
+  status: string;
+  createdAt: string;
+  invitedByUserId: number | null;
+  user: VenueMemberUser | null;
 }
 
 interface SavedView {
@@ -92,6 +134,11 @@ export default function AdminVenues() {
 
   const [editDescription, setEditDescription] = useState("");
   const [editVenueType, setEditVenueType] = useState("");
+  
+  // Team tab state
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteUsername, setInviteUsername] = useState("");
+  const [inviteRole, setInviteRole] = useState<string>("staff");
 
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
@@ -176,6 +223,104 @@ export default function AdminVenues() {
     if (!selectedVenue) return;
     setSelectedVenue({ ...selectedVenue, [field]: checked } as Venue);
     updateCapabilitiesMutation.mutate({ [field]: checked });
+  };
+
+  // Team members query
+  const { data: venueMembers = [], isLoading: isMembersLoading } = useQuery<VenueMemberWithUser[]>({
+    queryKey: ['/api/venues', selectedVenue?.id, 'members'],
+    queryFn: async () => {
+      if (!selectedVenue) return [];
+      const res = await fetch(`/api/venues/${selectedVenue.id}/members`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch members');
+      return res.json();
+    },
+    enabled: !!selectedVenue && drawerOpen,
+  });
+
+  // Invite member mutation
+  const inviteMemberMutation = useMutation({
+    mutationFn: async (data: { emailOrUsername: string; role: string }) => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/venues/${selectedVenue.id}/members/invite`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
+      toast({ title: "Member invited", description: "Team member has been added" });
+      setInviteModalOpen(false);
+      setInviteUsername("");
+      setInviteRole("staff");
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to invite member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Update member mutation
+  const updateMemberMutation = useMutation({
+    mutationFn: async ({ memberId, data }: { memberId: number; data: { role?: string; status?: string } }) => {
+      if (!selectedVenue) return;
+      return apiRequest('PATCH', `/api/venues/${selectedVenue.id}/members/${memberId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
+      toast({ title: "Member updated", description: "Team member has been updated" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to update member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Delete member mutation
+  const deleteMemberMutation = useMutation({
+    mutationFn: async (memberId: number) => {
+      if (!selectedVenue) return;
+      return apiRequest('DELETE', `/api/venues/${selectedVenue.id}/members/${memberId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
+      toast({ title: "Member removed", description: "Team member has been removed" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to remove member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleInviteMember = () => {
+    if (!inviteUsername.trim()) {
+      toast({ title: "Error", description: "Please enter a username", variant: "destructive" });
+      return;
+    }
+    inviteMemberMutation.mutate({ emailOrUsername: inviteUsername, role: inviteRole });
+  };
+
+  const getRoleBadgeColor = (role: string) => {
+    switch (role) {
+      case 'owner': return 'bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)]';
+      case 'manager': return 'bg-[var(--vv-neon-cyan)]/20 text-[var(--vv-neon-cyan)]';
+      case 'staff': return 'bg-[var(--vv-neon-violet)]/20 text-[var(--vv-neon-violet)]';
+      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+    }
+  };
+
+  const getStatusBadgeColor = (status: string) => {
+    switch (status) {
+      case 'active': return 'bg-green-500/20 text-green-400';
+      case 'invited': return 'bg-yellow-500/20 text-yellow-400';
+      case 'disabled': return 'bg-red-500/20 text-red-400';
+      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+    }
   };
 
   return (
@@ -376,6 +521,13 @@ export default function AdminVenues() {
                   <TabsTrigger value="controls" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
                     Controls
                   </TabsTrigger>
+                  <TabsTrigger 
+                    value="team" 
+                    className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]"
+                    data-testid="venue-team-tab"
+                  >
+                    Team
+                  </TabsTrigger>
                 </TabsList>
 
                 <ScrollArea className="h-[calc(100vh-14rem)]">
@@ -510,6 +662,202 @@ export default function AdminVenues() {
                       <ExternalLink className="h-4 w-4 mr-2" />
                       Open Venue Ops
                     </Button>
+                  </TabsContent>
+
+                  <TabsContent value="team" className="p-6 space-y-4 mt-0" data-testid="admin-venue-team-tab">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+                        <span className="font-medium text-[var(--vv-text)]">Team Members</span>
+                      </div>
+                      <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
+                        <DialogTrigger asChild>
+                          <Button 
+                            size="sm" 
+                            className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                          >
+                            <UserPlus className="h-4 w-4 mr-2" />
+                            Invite Member
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                          <DialogHeader>
+                            <DialogTitle className="text-[var(--vv-text)]">Invite Team Member</DialogTitle>
+                          </DialogHeader>
+                          <div className="space-y-4 pt-4">
+                            <div className="space-y-2">
+                              <Label className="text-[var(--vv-muted)]">Username</Label>
+                              <Input
+                                data-testid="invite-user-input"
+                                placeholder="Enter username..."
+                                value={inviteUsername}
+                                onChange={(e) => setInviteUsername(e.target.value)}
+                                className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[var(--vv-muted)]">Role</Label>
+                              <Select 
+                                value={inviteRole} 
+                                onValueChange={setInviteRole}
+                                data-testid="invite-role-select"
+                              >
+                                <SelectTrigger 
+                                  className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                                  data-testid="invite-role-select"
+                                >
+                                  <SelectValue placeholder="Select role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="owner">Owner</SelectItem>
+                                  <SelectItem value="manager">Manager</SelectItem>
+                                  <SelectItem value="staff">Staff</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <Button
+                              data-testid="invite-submit"
+                              className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                              onClick={handleInviteMember}
+                              disabled={inviteMemberMutation.isPending}
+                            >
+                              {inviteMemberMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <UserPlus className="h-4 w-4 mr-2" />
+                              )}
+                              Invite Member
+                            </Button>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+
+                    {isMembersLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--vv-neon-cyan)]" />
+                      </div>
+                    ) : venueMembers.length === 0 ? (
+                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>No team members yet</p>
+                        <p className="text-sm">Invite members to manage this venue</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {venueMembers.map((member) => (
+                          <div
+                            key={member.id}
+                            data-testid={`member-row-${member.id}`}
+                            className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                          >
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={member.user?.profilePictureUrl || undefined} />
+                                <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                  {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <div className="font-medium text-[var(--vv-text)]">
+                                  {member.user?.displayName || member.user?.username || 'Unknown'}
+                                </div>
+                                <div className="text-xs text-[var(--vv-muted)]">
+                                  @{member.user?.username}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge className={cn("text-xs capitalize", getRoleBadgeColor(member.role))}>
+                                {member.role}
+                              </Badge>
+                              <Badge className={cn("text-xs capitalize", getStatusBadgeColor(member.status))}>
+                                {member.status}
+                              </Badge>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-8 w-8"
+                                    data-testid={`member-actions-${member.id}`}
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                  <DropdownMenuItem
+                                    className="text-[var(--vv-text)]"
+                                    onClick={() => updateMemberMutation.mutate({ 
+                                      memberId: member.id, 
+                                      data: { role: 'owner' } 
+                                    })}
+                                    disabled={member.role === 'owner'}
+                                  >
+                                    <Shield className="h-4 w-4 mr-2" />
+                                    Make Owner
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-[var(--vv-text)]"
+                                    onClick={() => updateMemberMutation.mutate({ 
+                                      memberId: member.id, 
+                                      data: { role: 'manager' } 
+                                    })}
+                                    disabled={member.role === 'manager'}
+                                  >
+                                    <Edit className="h-4 w-4 mr-2" />
+                                    Make Manager
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-[var(--vv-text)]"
+                                    onClick={() => updateMemberMutation.mutate({ 
+                                      memberId: member.id, 
+                                      data: { role: 'staff' } 
+                                    })}
+                                    disabled={member.role === 'staff'}
+                                  >
+                                    <Users className="h-4 w-4 mr-2" />
+                                    Make Staff
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                  {member.status === 'active' ? (
+                                    <DropdownMenuItem
+                                      className="text-yellow-400"
+                                      onClick={() => updateMemberMutation.mutate({ 
+                                        memberId: member.id, 
+                                        data: { status: 'disabled' } 
+                                      })}
+                                    >
+                                      <AlertCircle className="h-4 w-4 mr-2" />
+                                      Disable
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      className="text-green-400"
+                                      onClick={() => updateMemberMutation.mutate({ 
+                                        memberId: member.id, 
+                                        data: { status: 'active' } 
+                                      })}
+                                    >
+                                      <CheckCircle className="h-4 w-4 mr-2" />
+                                      Enable
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                  <DropdownMenuItem
+                                    className="text-red-400"
+                                    onClick={() => deleteMemberMutation.mutate(member.id)}
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Remove
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </TabsContent>
                 </ScrollArea>
               </Tabs>

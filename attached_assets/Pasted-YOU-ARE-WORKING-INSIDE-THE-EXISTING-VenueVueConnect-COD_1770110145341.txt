@@ -1,0 +1,249 @@
+YOU ARE WORKING INSIDE THE EXISTING VenueVueConnect CODEBASE (see repository files). 
+GOAL: fix UNDER-CONFIGURED AREAS WITHOUT BREAKING THE “HOME/EXPLORE” PAGE OR THE NEW PROFILE/ADMIN DESIGNS WE JUST LOCKED IN.
+
+NON-NEGOTIABLE RULES
+1) DO NOT modify the Explore/Home page layout/components except to add missing Follow buttons where required.
+2) Use the proven UI formula we “cracked”: floating cards, neon edge glow, soft gradients, clear spacing, premium depth, consistent typography, consistent hover/focus states, and clean tabs.
+3) Every new interactive element MUST have `data-testid` so Playwright can verify it.
+4) DO NOT mark a phase “done” until ALL acceptance gates pass (below). No fake passing.
+
+IMPLEMENT IN 3 PHASES. Each phase must end with hard validation gates that cannot be misread.
+
+============================================================
+PHASE 1 — ACCOUNT LIFECYCLE + VENUE TEAM RBAC (FOUNDATIONAL)
+============================================================
+
+A) PASSWORD RESET (Users + Venue Owners)
+We currently have no password reset. Implement a complete flow:
+
+Backend:
+1) Add DB table `password_reset_tokens`:
+   - id (pk)
+   - userId (fk -> users.id)
+   - tokenHash (string)
+   - expiresAt (timestamp)
+   - usedAt (timestamp nullable)
+   - createdAt
+2) Add endpoints:
+   POST /api/auth/request-password-reset  { email }
+     - If email exists, create token, store hash, expiresAt = now + 30 min
+     - Return 200 always (avoid account enumeration)
+     - In dev: log reset URL to server console: /reset-password?token=RAW_TOKEN
+   POST /api/auth/reset-password  { token, newPassword }
+     - Validate token hash exists, not expired, not used
+     - Set new password hash on user
+     - Mark token usedAt
+3) Add rate-limit (simple in-memory per IP/email in dev, or minimal throttling logic).
+
+Frontend:
+1) Add “Forgot password?” link on login screen.
+2) Create page `/forgot-password`:
+   - email input + submit + success state “If an account exists…”
+3) Create page `/reset-password?token=...`:
+   - new password + confirm password
+   - strong validations + error states
+4) Add testids:
+   - forgot-email-input, forgot-submit
+   - reset-password-input, reset-confirm-input, reset-submit
+
+B) VENUE MANAGEMENT TEAM (Multi-user venue control)
+We must add employees/owners to a venue management team.
+
+Backend:
+1) Add table `venue_members`:
+   - id (pk)
+   - venueId (fk venues.id)
+   - userId (fk users.id)
+   - role ENUM: 'owner' | 'manager' | 'staff'
+   - status ENUM: 'active' | 'invited' | 'disabled'
+   - createdAt
+   - invitedByUserId
+2) Add endpoints:
+   GET  /api/venues/:venueId/members          (admin OR venue owner/manager)
+   POST /api/venues/:venueId/members/invite  (admin OR venue owner/manager)
+        body: { emailOrUsername, role }
+        - create membership row status=invited (or active if already user exists)
+        - if user doesn’t exist yet, store placeholder invite w/ email (optional simplest: require existing users for now)
+   PATCH /api/venues/:venueId/members/:id    (admin OR owner) set role/status
+   DELETE /api/venues/:venueId/members/:id   (admin OR owner) remove
+3) Permission logic:
+   - Admin can manage all venues.
+   - Venue Owner can manage members (invite/edit/remove).
+   - Manager can invite staff but cannot modify owner.
+   - Staff has read-only ops permissions (configurable later).
+4) Add helper `canManageVenue(userId, venueId, minRole)`.
+
+Frontend:
+1) On Admin -> Venues -> (Select venue) add a “Team” subtab:
+   - Member list table: avatar, name, role badge, status, last active (optional), actions dropdown
+   - Invite modal: search user by username/email (simple) + role select + invite button
+2) Also expose minimal “Venue Team” panel inside Venue Ops if user is owner/manager.
+3) Testids:
+   - venue-team-tab, invite-user-input, invite-role-select, invite-submit
+   - member-row-<id>, member-actions-<id>
+
+Acceptance Gates (PHASE 1):
+- Typecheck passes: `npm run typecheck` (or equivalent)
+- API contract checks:
+  - request-password-reset returns 200 even for unknown emails
+  - reset-password rejects invalid/expired token
+  - venue members endpoints enforce RBAC correctly
+- Playwright E2E:
+  1) Can open /forgot-password, submit email, see success message
+  2) Can open /reset-password with a dev token (seeded), set password, login works
+  3) As admin: invite a manager to venue, see member appear in list
+  4) As manager: cannot promote self to owner (expect 403)
+All must be verified with strict assertions and `data-testid`.
+
+============================================================
+PHASE 2 — STORIES FIX + SOCIAL INTERACTIONS (FOLLOW + MESSAGE REQUESTS)
+============================================================
+
+A) STORIES: identity + timer correctness + viewer interaction
+Fix the issues:
+1) Ensure stories never show `user#123` when displayName exists.
+   - Server: enrich story objects with `authorDisplayName = displayName ?? username`
+   - Client: always show `authorDisplayName`
+2) Fix 24h countdown:
+   - Always compute: `timeLeft = max(0, expiresAt - now)`
+   - Display format rules:
+     - if >= 1h: “Xh Ym left”
+     - if < 1h: “Xm left”
+     - never negative, never “backwards”
+3) Story timer/progress bar MUST display and animate during viewing.
+4) Viewing interaction MUST be “Activity Card / Peek & Pop” style:
+   - Story thumbnails open a floating viewer card centered, not full-page image
+   - Viewer has:
+     - top progress segments
+     - header (avatar + name + venue tag + time left)
+     - close button
+     - bottom quick reactions row (3–5) + reply input (optional)
+   - Implement long-press preview:
+     - On mouse down / touch start: open viewer in “preview” state (dim bg, paused timer)
+     - On release: either close or continue depending on threshold
+   - Add `data-testid` for story bubble and viewer elements.
+
+B) FOLLOW SURFACES: Follow must exist everywhere it belongs
+Add a Follow button (stateful) in:
+1) User card modal (people results, story headers, venue “who’s here” cards)
+2) Profile header for non-self profiles
+3) Following page lists
+Rules:
+- If already following → show “Following” with dropdown: Unfollow, Mute, Block
+- If private profile (future) → show “Request” / “Requested”
+Use existing `follows` table. Add missing endpoints if not present:
+- POST /api/follow/:userId
+- DELETE /api/follow/:userId
+- GET /api/following, GET /api/followers (pagination-ready)
+
+C) DIRECT MESSAGES: message requests for non-friends
+Current DM failures must become “Message Request”:
+1) If user tries to DM someone not eligible by rules, create message request:
+   - POST /api/message-requests { toUserId, firstMessageText }
+2) Recipient sees “Message Requests” inbox with accept/decline
+   - PATCH /api/message-requests/:id accept/decline
+3) If accepted, conversation opens and normal DMs are allowed.
+4) UI:
+   - Messages page has tabs: Conversations | Requests
+   - In profile modal: button “Message” becomes:
+     - If allowed -> opens chat
+     - Else -> opens “Send request” composer
+Add strict testids.
+
+Acceptance Gates (PHASE 2):
+- Stories page shows correct author name (displayName preferred)
+- Countdown never negative; verified by unit tests for format function
+- Viewer shows progress bar segments and timer advances (Playwright waits for width change)
+- Follow button present in at least 5 required surfaces (assert via testids)
+- Message request flow:
+  - User A sends request to B → B sees request → accepts → chat works
+No phase completion until these pass.
+
+============================================================
+PHASE 3 — VENUE OPS “REAL WORLD” + ADMIN BOARD COMPLETION (HEAVY LIFT)
+============================================================
+
+A) VENUE OPS: become a real “restaurant ops / service ops” cockpit
+Current Venue Ops must:
+1) Never land on “Venue not found” without recovery.
+   - If no venueId:
+     - show venue selector modal with searchable list + “Use my current check-in venue”
+     - If user is currently checked-in, default to that venue automatically
+2) Support venue services toggles that are venue-specific:
+   - reservationsEnabled
+   - waitlistEnabled
+   - orderingEnabled
+   - serviceRequestsEnabled (table-side requests)
+   - pickupEnabled (optional)
+   - deliveryEnabled (optional)
+These toggles live in Venue Ops -> Settings tab and are stored per venue.
+
+3) Build an “Ops Submenu” inside Venue Ops with tabs:
+   - Overview
+   - Seating/Reservations
+   - Orders
+   - Requests (Call staff / water / check / complaint / accessibility)
+   - Staff (if owner/manager)
+UI: Must match the premium floating card system.
+
+Seating/Reservations requirements:
+- Reservation list with status: pending/confirmed/seated/completed/no-show/cancelled
+- Quick actions dropdown: confirm, seat, mark complete, cancel
+- Waitlist:
+  - add party size + name + phone(optional) + notes
+  - assign to table
+- Tables:
+  - basic table map list (no complex drag map yet):
+    tableNumber, capacity, status (free/occupied/reserved)
+  - “Seat party” action
+
+Orders requirements:
+- Simple menu categories + items (MVP)
+- Create order linked to table/reservation/user
+- Status: placed/preparing/ready/served/closed
+- Admin/venue staff can update status
+
+Requests requirements:
+- Create service request from user (front end future)
+- Venue Ops staff sees queue with SLA timer + resolve button
+
+B) ADMIN: finish all sidebar pages (no dead ends)
+Your admin dashboard looks great but some pages aren’t wired (Venue Dashboard, etc).
+Implement:
+- Users: list + filter + detail drawer + actions (ban, mute, verify, reset password link generation dev-only)
+- Venues: list + filters + detail drawer with tabs (Overview/Profile/Media/Controls/Team)
+- Content: stories moderation + media moderation
+- Reports: user reports + venue reports with queue actions
+- Audit: immutable logs of admin actions (create table `admin_audit_log`)
+- System: health metrics (db latency mock ok), error logs mock ok
+- Validator: add a “Config Validator” page that runs checks:
+   * do all admin sidebar routes exist
+   * do venue ops tabs exist
+   * do stories show authorDisplayName
+   * do follow buttons appear in required components
+   * do password reset routes exist
+Show results as green/red list with testids.
+
+C) Re-validate earlier configurations (prevent regressions)
+- Add Playwright “regression suite” that:
+  - Loads Explore page and confirms it is unchanged (presence of key headings/cards)
+  - Loads Profile page and confirms required sections exist
+  - Loads Admin overview and confirms sidebar routes exist and navigate
+  - Loads Venue Ops and confirms venue selector works
+
+Acceptance Gates (PHASE 3):
+- Venue Ops loads without a venueId and offers selection recovery
+- Venue Ops can toggle services and persist to DB
+- Admin sidebar: every item routes to a real page with content (no placeholders)
+- Admin can add venue team members and venue owners can access Venue Ops staff tab
+- Validator page shows all checks green after successful config
+- Full Playwright suite passes
+
+DELIVERABLES
+1) Code changes (db schema + migrations + server routes + client UI)
+2) New tests (unit + Playwright)
+3) Add/Update documentation in AI_REVIEW_DOCUMENT.md with:
+   - endpoints list
+   - RBAC rules
+   - testids map
+DO NOT stop early. If something fails, fix it until gates pass.

@@ -22,6 +22,8 @@ import VenueDashboard from "@/pages/venue-dashboard";
 import VenueOps from "@/pages/venue-ops";
 import Settings from "@/pages/settings";
 import Following from "@/pages/following";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
 import ProtectedRoute from "@/components/protected-route";
 import AdminLayout from "@/components/admin/admin-layout";
 import AdminOverview from "@/pages/admin/overview";
@@ -38,6 +40,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       
       {/* Protected Routes */}
       <Route path="/venues">

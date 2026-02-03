@@ -21,9 +21,11 @@ export default function Home() {
   const [registrationType, setRegistrationType] = useState<RegistrationType>('selection');
   const [registerForm, setRegisterForm] = useState({ 
     username: '', 
+    email: '',
     password: '', 
     confirmPassword: '' 
   });
+  const [registerErrors, setRegisterErrors] = useState<{username?: string; email?: string; password?: string}>({});
   const [venueRegisterForm, setVenueRegisterForm] = useState({
     venueName: '',
     venueDescription: '',
@@ -32,9 +34,11 @@ export default function Home() {
     venueCity: '',
     venueImageUrl: '',
     username: '',
+    email: '',
     password: '',
     confirmPassword: ''
   });
+  const [venueRegisterErrors, setVenueRegisterErrors] = useState<{username?: string; email?: string; password?: string}>({});
   const [venueImageFile, setVenueImageFile] = useState<File | null>(null);
   const [venueImagePreview, setVenueImagePreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -187,33 +191,38 @@ export default function Home() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Clear previous errors
+    setRegisterErrors({});
+    const errors: {username?: string; email?: string; password?: string} = {};
+    
     const sanitizedUsername = registerForm.username.trim();
     if (!sanitizedUsername) {
-      toast({
-        title: "Invalid Username",
-        description: "Please enter a valid username",
-        variant: "destructive",
-      });
-      return;
+      errors.username = "Username is required";
+    }
+    
+    // Validate email
+    const sanitizedEmail = registerForm.email.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!sanitizedEmail) {
+      errors.email = "Email is required";
+    } else if (!emailRegex.test(sanitizedEmail)) {
+      errors.email = "Invalid email format";
+    }
+    
+    // Validate password length (min 8 characters)
+    if (!registerForm.password) {
+      errors.password = "Password is required";
+    } else if (registerForm.password.length < 8) {
+      errors.password = "Password must be at least 8 characters";
     }
     
     // Validate password match
     if (registerForm.password !== registerForm.confirmPassword) {
-      toast({
-        title: "Passwords Don't Match",
-        description: "Please make sure your passwords match",
-        variant: "destructive",
-      });
-      return;
+      errors.password = "Passwords don't match";
     }
     
-    // Validate password length
-    if (registerForm.password.length < 6) {
-      toast({
-        title: "Password Too Short",
-        description: "Password must be at least 6 characters long",
-        variant: "destructive",
-      });
+    if (Object.keys(errors).length > 0) {
+      setRegisterErrors(errors);
       return;
     }
     
@@ -246,6 +255,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           username: sanitizedUsername,
+          email: sanitizedEmail,
           password: registerForm.password,
         })
       });
@@ -266,7 +276,7 @@ export default function Home() {
       // Auto login the user
       await login(sanitizedUsername, registerForm.password);
       // Reset the register form
-      setRegisterForm({ username: '', password: '', confirmPassword: '' });
+      setRegisterForm({ username: '', email: '', password: '', confirmPassword: '' });
       
       // Switch to login tab - using a better method
       const loginTab = document.querySelector('[value="login"]');
@@ -289,32 +299,47 @@ export default function Home() {
   const handleVenueRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate password match
-    if (venueRegisterForm.password !== venueRegisterForm.confirmPassword) {
-      toast({
-        title: "Passwords Don't Match",
-        description: "Please make sure your passwords match",
-        variant: "destructive",
-      });
-      return;
-    }
+    // Clear previous errors
+    setVenueRegisterErrors({});
+    const errors: {username?: string; email?: string; password?: string} = {};
     
-    // Validate password length
-    if (venueRegisterForm.password.length < 6) {
-      toast({
-        title: "Password Too Short",
-        description: "Password must be at least 6 characters long",
-        variant: "destructive",
-      });
-      return;
-    }
-
     // Sanitize all form fields
     const sanitizedVenueName = venueRegisterForm.venueName.trim();
     const sanitizedVenueDescription = venueRegisterForm.venueDescription.trim();
     const sanitizedVenueAddress = venueRegisterForm.venueAddress.trim();
     const sanitizedVenueCity = venueRegisterForm.venueCity.trim();
     const sanitizedUsername = venueRegisterForm.username.trim();
+    const sanitizedEmail = venueRegisterForm.email.trim();
+
+    // Validate username
+    if (!sanitizedUsername) {
+      errors.username = "Username is required";
+    }
+    
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!sanitizedEmail) {
+      errors.email = "Email is required";
+    } else if (!emailRegex.test(sanitizedEmail)) {
+      errors.email = "Invalid email format";
+    }
+    
+    // Validate password length (min 8 characters)
+    if (!venueRegisterForm.password) {
+      errors.password = "Password is required";
+    } else if (venueRegisterForm.password.length < 8) {
+      errors.password = "Password must be at least 8 characters";
+    }
+    
+    // Validate password match
+    if (venueRegisterForm.password !== venueRegisterForm.confirmPassword) {
+      errors.password = "Passwords don't match";
+    }
+    
+    if (Object.keys(errors).length > 0) {
+      setVenueRegisterErrors(errors);
+      return;
+    }
 
     // Validate venue fields
     if (!sanitizedVenueName || !sanitizedVenueDescription || 
@@ -323,15 +348,6 @@ export default function Home() {
       toast({
         title: "Missing Fields",
         description: "Please fill in all venue information",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!sanitizedUsername) {
-      toast({
-        title: "Invalid Username",
-        description: "Please enter a valid username",
         variant: "destructive",
       });
       return;
@@ -356,6 +372,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           username: sanitizedUsername,
+          email: sanitizedEmail,
           password: venueRegisterForm.password,
           userType: 'venue',
           venueName: sanitizedVenueName,
@@ -392,6 +409,7 @@ export default function Home() {
         venueCity: '',
         venueImageUrl: '',
         username: '',
+        email: '',
         password: '',
         confirmPassword: ''
       });
@@ -475,6 +493,11 @@ export default function Home() {
                     </>
                   )}
                 </button>
+                <div className="text-center mt-3">
+                  <a href="/forgot-password" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
+                    Forgot password?
+                  </a>
+                </div>
               </form>
               <div className="mt-4">
                 <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
@@ -523,7 +546,28 @@ export default function Home() {
                       value={registerForm.username}
                       onChange={handleRegisterChange}
                       className="ps5-input"
+                      data-testid="register-username-input"
                     />
+                    {registerErrors.username && (
+                      <p className="text-sm text-red-500">{registerErrors.username}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="register-email">Email</Label>
+                    <input
+                      id="register-email"
+                      name="email"
+                      type="email"
+                      required
+                      placeholder="Enter your email"
+                      value={registerForm.email}
+                      onChange={handleRegisterChange}
+                      className="ps5-input"
+                      data-testid="register-email-input"
+                    />
+                    {registerErrors.email && (
+                      <p className="text-sm text-red-500">{registerErrors.email}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="register-password">Password</Label>
@@ -532,11 +576,15 @@ export default function Home() {
                       name="password"
                       type="password"
                       required
-                      placeholder="Choose a password"
+                      placeholder="Choose a password (min 8 characters)"
                       value={registerForm.password}
                       onChange={handleRegisterChange}
                       className="ps5-input"
+                      data-testid="register-password-input"
                     />
+                    {registerErrors.password && (
+                      <p className="text-sm text-red-500">{registerErrors.password}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="confirm-password">Confirm Password</Label>
@@ -555,6 +603,7 @@ export default function Home() {
                     type="submit"
                     className="ps5-btn-primary press-scale w-full"
                     disabled={isRegisterLoading}
+                    data-testid="register-submit"
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create User Account"}
                   </button>
@@ -709,7 +758,29 @@ export default function Home() {
                       value={venueRegisterForm.username}
                       onChange={handleVenueRegisterChange}
                       className="ps5-input"
+                      data-testid="register-username-input"
                     />
+                    {venueRegisterErrors.username && (
+                      <p className="text-sm text-red-500">{venueRegisterErrors.username}</p>
+                    )}
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="venue-email">Email</Label>
+                    <input
+                      id="venue-email"
+                      name="email"
+                      type="email"
+                      required
+                      placeholder="Enter your email"
+                      value={venueRegisterForm.email}
+                      onChange={handleVenueRegisterChange}
+                      className="ps5-input"
+                      data-testid="register-email-input"
+                    />
+                    {venueRegisterErrors.email && (
+                      <p className="text-sm text-red-500">{venueRegisterErrors.email}</p>
+                    )}
                   </div>
                   
                   <div className="space-y-2">
@@ -719,11 +790,15 @@ export default function Home() {
                       name="password"
                       type="password"
                       required
-                      placeholder="Choose a password"
+                      placeholder="Choose a password (min 8 characters)"
                       value={venueRegisterForm.password}
                       onChange={handleVenueRegisterChange}
                       className="ps5-input"
+                      data-testid="register-password-input"
                     />
+                    {venueRegisterErrors.password && (
+                      <p className="text-sm text-red-500">{venueRegisterErrors.password}</p>
+                    )}
                   </div>
                   
                   <div className="space-y-2">
@@ -744,6 +819,7 @@ export default function Home() {
                     type="submit"
                     className="ps5-btn-primary press-scale w-full"
                     disabled={isRegisterLoading}
+                    data-testid="register-submit"
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create Venue Account"}
                   </button>

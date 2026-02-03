@@ -124,6 +124,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  email: text("email"), // User's email address (required for registration)
   displayName: text("display_name"), // User's display name (can differ from username)
   handle: text("handle"), // Handle for /u/:handle routing (optional)
   userType: text("user_type").default("user"), // 'user' or 'venue'
@@ -164,11 +165,15 @@ export const users = pgTable("users", {
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  email: true,
+}).extend({
+  email: z.string().email("Invalid email format"),
 });
 
 export const insertVenueUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  email: true,
   userType: true,
   venueName: true,
   venueDescription: true,
@@ -176,6 +181,8 @@ export const insertVenueUserSchema = createInsertSchema(users).pick({
   venueAddress: true,
   venueCity: true,
   venueImageUrl: true,
+}).extend({
+  email: z.string().email("Invalid email format"),
 });
 
 export const updateUserProfileSchema = createInsertSchema(users).pick({
@@ -719,3 +726,79 @@ export const insertServiceRequestSchema = createInsertSchema(serviceRequests).om
 
 export type InsertServiceRequest = z.infer<typeof insertServiceRequestSchema>;
 export type ServiceRequest = typeof serviceRequests.$inferSelect;
+
+// =====================================================================
+// VENUE TEAM RBAC SYSTEM
+// =====================================================================
+// Role hierarchy: owner > manager > staff
+export const VenueMemberRole = {
+  OWNER: 'owner',
+  MANAGER: 'manager',
+  STAFF: 'staff',
+} as const;
+
+export type VenueMemberRoleType = typeof VenueMemberRole[keyof typeof VenueMemberRole];
+
+export const VenueMemberStatus = {
+  ACTIVE: 'active',
+  INVITED: 'invited',
+  DISABLED: 'disabled',
+} as const;
+
+export type VenueMemberStatusType = typeof VenueMemberStatus[keyof typeof VenueMemberStatus];
+
+// Role hierarchy for permission checks
+const VENUE_ROLE_HIERARCHY: Record<VenueMemberRoleType, number> = {
+  [VenueMemberRole.OWNER]: 3,
+  [VenueMemberRole.MANAGER]: 2,
+  [VenueMemberRole.STAFF]: 1,
+};
+
+export function hasVenueRole(userRole: VenueMemberRoleType | null | undefined, minRole: VenueMemberRoleType): boolean {
+  if (!userRole) return false;
+  return VENUE_ROLE_HIERARCHY[userRole] >= VENUE_ROLE_HIERARCHY[minRole];
+}
+
+// Venue Members Table
+export const venueMembers = pgTable("venue_members", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  userId: integer("user_id").notNull(),
+  role: text("role").notNull().default("staff"), // 'owner', 'manager', 'staff'
+  status: text("status").notNull().default("active"), // 'active', 'invited', 'disabled'
+  createdAt: timestamp("created_at").defaultNow(),
+  invitedByUserId: integer("invited_by_user_id"),
+});
+
+export const insertVenueMemberSchema = createInsertSchema(venueMembers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateVenueMemberSchema = createInsertSchema(venueMembers).pick({
+  role: true,
+  status: true,
+}).partial();
+
+export type InsertVenueMember = z.infer<typeof insertVenueMemberSchema>;
+export type UpdateVenueMember = z.infer<typeof updateVenueMemberSchema>;
+export type VenueMember = typeof venueMembers.$inferSelect;
+
+// Password Reset Tokens Table
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPasswordResetTokenSchema = createInsertSchema(passwordResetTokens).omit({
+  id: true,
+  createdAt: true,
+  usedAt: true,
+});
+
+export type InsertPasswordResetToken = z.infer<typeof insertPasswordResetTokenSchema>;
+export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;

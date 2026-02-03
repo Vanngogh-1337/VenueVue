@@ -34,11 +34,52 @@ import {
   Circle,
   Square,
   ShieldX,
-  Building2
+  Building2,
+  MoreVertical,
+  Shield,
+  ExternalLink,
+  Loader2
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest } from "@shared/schema";
 
 type ModuleType = "seating" | "reservations" | "waitlist" | "orders" | "requests" | "settings";
+
+interface VenueMemberUser {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+}
+
+interface VenueMemberWithUser {
+  id: number;
+  venueId: number;
+  userId: number;
+  role: string;
+  status: string;
+  createdAt: string;
+  invitedByUserId: number | null;
+  user: VenueMemberUser | null;
+}
 
 interface VenueOpsModule {
   id: ModuleType;
@@ -144,6 +185,11 @@ export default function VenueOps() {
     tableNumber: "",
     capacity: 4,
   });
+
+  // Team management state
+  const [showTeamInvite, setShowTeamInvite] = useState(false);
+  const [teamInviteUsername, setTeamInviteUsername] = useState("");
+  const [teamInviteRole, setTeamInviteRole] = useState<string>("staff");
 
   const { data: venues, isLoading: venuesLoading } = useQuery({
     queryKey: ["/api/venues"],
@@ -382,6 +428,115 @@ export default function VenueOps() {
       toast({ title: "Error", description: "Failed to update request", variant: "destructive" });
     },
   });
+
+  // Team members query
+  const { data: venueMembers = [], isLoading: membersLoading } = useQuery<VenueMemberWithUser[]>({
+    queryKey: ['/api/venues', venueId, 'members'],
+    queryFn: async () => {
+      if (!venueId) return [];
+      const res = await fetch(`/api/venues/${venueId}/members`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch members');
+      return res.json();
+    },
+    enabled: !!venueId && hasAccess,
+  });
+
+  // Check if current user is owner/manager
+  const userVenueRole = useMemo(() => {
+    if (!user || !venue) return null;
+    if (user.isAdmin) return 'owner';
+    if (venue.ownerId === user.id) return 'owner';
+    const member = venueMembers.find(m => m.userId === user.id);
+    return member?.role || null;
+  }, [user, venue, venueMembers]);
+
+  const canManageTeam = userVenueRole === 'owner' || userVenueRole === 'manager';
+
+  // Team invite mutation
+  const inviteTeamMemberMutation = useMutation({
+    mutationFn: async (data: { emailOrUsername: string; role: string }) => {
+      if (!venueId) return;
+      return apiRequest('POST', `/api/venues/${venueId}/members/invite`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', venueId, 'members'] });
+      toast({ title: "Member Invited", description: "Team member has been added" });
+      setShowTeamInvite(false);
+      setTeamInviteUsername("");
+      setTeamInviteRole("staff");
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to invite member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Update team member mutation
+  const updateTeamMemberMutation = useMutation({
+    mutationFn: async ({ memberId, data }: { memberId: number; data: { role?: string; status?: string } }) => {
+      if (!venueId) return;
+      return apiRequest('PATCH', `/api/venues/${venueId}/members/${memberId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', venueId, 'members'] });
+      toast({ title: "Member Updated", description: "Team member has been updated" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to update member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Delete team member mutation
+  const deleteTeamMemberMutation = useMutation({
+    mutationFn: async (memberId: number) => {
+      if (!venueId) return;
+      return apiRequest('DELETE', `/api/venues/${venueId}/members/${memberId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', venueId, 'members'] });
+      toast({ title: "Member Removed", description: "Team member has been removed" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to remove member", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleTeamInvite = () => {
+    if (!teamInviteUsername.trim()) {
+      toast({ title: "Error", description: "Please enter a username", variant: "destructive" });
+      return;
+    }
+    inviteTeamMemberMutation.mutate({ emailOrUsername: teamInviteUsername, role: teamInviteRole });
+  };
+
+  const getTeamRoleBadgeColor = (role: string) => {
+    switch (role) {
+      case 'owner': return 'bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)]';
+      case 'manager': return 'bg-[var(--vv-neon-cyan)]/20 text-[var(--vv-neon-cyan)]';
+      case 'staff': return 'bg-[var(--vv-neon-violet)]/20 text-[var(--vv-neon-violet)]';
+      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+    }
+  };
+
+  const getTeamStatusBadgeColor = (status: string) => {
+    switch (status) {
+      case 'active': return 'bg-green-500/20 text-green-400';
+      case 'invited': return 'bg-yellow-500/20 text-yellow-400';
+      case 'disabled': return 'bg-red-500/20 text-red-400';
+      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+    }
+  };
 
   const filteredVenues = useMemo(() => {
     if (!venues) return [];
@@ -1115,6 +1270,210 @@ export default function VenueOps() {
           <Edit3 className="h-4 w-4 mr-2" /> Edit Rules (Coming Soon)
         </Button>
       </div>
+
+      {/* Team Management Panel - Only visible to owners/managers */}
+      {canManageTeam && (
+        <div className="vv-card p-6" data-testid="venue-ops-team-panel">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" style={{ color: "var(--vv-neon-cyan)" }} />
+              <h4 className="font-medium" style={{ color: "var(--vv-text)" }}>Team Members</h4>
+            </div>
+            <Button onClick={() => setShowTeamInvite(true)} variant="outline" size="sm">
+              <UserPlus className="h-4 w-4 mr-2" /> Invite
+            </Button>
+          </div>
+
+          {membersLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" style={{ color: "var(--vv-neon-cyan)" }} />
+            </div>
+          ) : venueMembers.length === 0 ? (
+            <div className="text-center py-8" style={{ color: "var(--vv-muted)" }}>
+              <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No team members yet</p>
+              <p className="text-sm">Invite members to manage this venue</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {venueMembers.map((member) => (
+                <div
+                  key={member.id}
+                  data-testid={`team-member-row-${member.id}`}
+                  className="flex items-center justify-between p-3 rounded-lg"
+                  style={{ background: "rgba(255, 255, 255, 0.05)" }}
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={member.user?.profilePictureUrl || undefined} />
+                      <AvatarFallback style={{ background: "var(--vv-stroke)", color: "var(--vv-text)" }}>
+                        {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium" style={{ color: "var(--vv-text)" }}>
+                        {member.user?.displayName || member.user?.username || 'Unknown'}
+                      </div>
+                      <div className="text-xs" style={{ color: "var(--vv-muted)" }}>
+                        @{member.user?.username}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge className={`text-xs capitalize ${getTeamRoleBadgeColor(member.role)}`}>
+                      {member.role}
+                    </Badge>
+                    <Badge className={`text-xs capitalize ${getTeamStatusBadgeColor(member.status)}`}>
+                      {member.status}
+                    </Badge>
+                    {userVenueRole === 'owner' && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            data-testid={`team-member-actions-${member.id}`}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+                          <DropdownMenuItem
+                            style={{ color: "var(--vv-text)" }}
+                            onClick={() => updateTeamMemberMutation.mutate({ 
+                              memberId: member.id, 
+                              data: { role: 'owner' } 
+                            })}
+                            disabled={member.role === 'owner'}
+                          >
+                            <Shield className="h-4 w-4 mr-2" />
+                            Make Owner
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            style={{ color: "var(--vv-text)" }}
+                            onClick={() => updateTeamMemberMutation.mutate({ 
+                              memberId: member.id, 
+                              data: { role: 'manager' } 
+                            })}
+                            disabled={member.role === 'manager'}
+                          >
+                            <Edit3 className="h-4 w-4 mr-2" />
+                            Make Manager
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            style={{ color: "var(--vv-text)" }}
+                            onClick={() => updateTeamMemberMutation.mutate({ 
+                              memberId: member.id, 
+                              data: { role: 'staff' } 
+                            })}
+                            disabled={member.role === 'staff'}
+                          >
+                            <Users className="h-4 w-4 mr-2" />
+                            Make Staff
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator style={{ background: "var(--vv-stroke)" }} />
+                          {member.status === 'active' ? (
+                            <DropdownMenuItem
+                              className="text-yellow-400"
+                              onClick={() => updateTeamMemberMutation.mutate({ 
+                                memberId: member.id, 
+                                data: { status: 'disabled' } 
+                              })}
+                            >
+                              <AlertCircle className="h-4 w-4 mr-2" />
+                              Disable
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              className="text-green-400"
+                              onClick={() => updateTeamMemberMutation.mutate({ 
+                                memberId: member.id, 
+                                data: { status: 'active' } 
+                              })}
+                            >
+                              <Check className="h-4 w-4 mr-2" />
+                              Enable
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator style={{ background: "var(--vv-stroke)" }} />
+                          <DropdownMenuItem
+                            className="text-rose-400"
+                            onClick={() => deleteTeamMemberMutation.mutate(member.id)}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {user?.isAdmin && (
+            <Button
+              variant="outline"
+              className="w-full mt-4"
+              onClick={() => setLocation(`/admin/venues?venueId=${venueId}`)}
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              Full Team Management (Admin)
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Dialog open={showTeamInvite} onOpenChange={setShowTeamInvite}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+          <DialogHeader>
+            <DialogTitle style={{ color: "var(--vv-text)" }}>Invite Team Member</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label style={{ color: "var(--vv-muted)" }}>Username</Label>
+              <Input
+                data-testid="venue-ops-invite-user-input"
+                value={teamInviteUsername}
+                onChange={(e) => setTeamInviteUsername(e.target.value)}
+                placeholder="Enter username..."
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label style={{ color: "var(--vv-muted)" }}>Role</Label>
+              <Select 
+                value={teamInviteRole} 
+                onValueChange={setTeamInviteRole}
+              >
+                <SelectTrigger className="mt-1" data-testid="venue-ops-invite-role-select">
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {userVenueRole === 'owner' && <SelectItem value="owner">Owner</SelectItem>}
+                  {userVenueRole === 'owner' && <SelectItem value="manager">Manager</SelectItem>}
+                  <SelectItem value="staff">Staff</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              onClick={handleTeamInvite}
+              disabled={!teamInviteUsername || inviteTeamMemberMutation.isPending}
+              className="w-full"
+              data-testid="venue-ops-invite-submit"
+            >
+              {inviteTeamMemberMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4 mr-2" />
+              )}
+              Invite Member
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showAddTable} onOpenChange={setShowAddTable}>
         <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
