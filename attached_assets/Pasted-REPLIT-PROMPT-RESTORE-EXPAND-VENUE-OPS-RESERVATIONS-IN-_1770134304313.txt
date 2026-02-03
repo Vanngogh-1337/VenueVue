@@ -1,0 +1,293 @@
+REPLIT PROMPT — RESTORE + EXPAND VENUE OPS (RESERVATIONS + IN-DEPTH VENUE MANAGEMENT)
+DO NOT TOUCH / REFACTOR EXPLORE/HOME. LOCK IT. DO NOT CHANGE GLOBAL THEME TOKENS OR THE NEW PROFILE UI.
+THIS TASK IS VENUE OPS + VENUE MANAGEMENT ONLY.
+
+Context / Problem:
+Venue Ops + reservations/seat/order/request controls “fell between the cracks.” We need to restore control, add missing pages behind settings, and make Venue Ops a real operational console usable by venue owners + staff, with admin oversight. Must scale to thousands of users/venues (medium-tier app), role-based access, audit logs, and feature toggles per venue type (bar/club/cafe/restaurant/etc).
+
+Core Goal:
+Implement a complete Venue Management + Venue Ops system that includes:
+- Reservations (create/edit/cancel/confirm/no-show/waitlist)
+- Seating / tables (floor plan lite + assign seats + turn status)
+- Service requests (call staff, bill request, water, security, “help”)
+- Ordering (minimal v1: item requests + notes + status; NOT full ecommerce)
+- Staff management (owner can add/remove staff to venue team; roles/permissions)
+- Venue profile editing (media add/remove, business hours, services toggles, check-in code/QR)
+- Events management (weekly recurring sample events + scheduling controls)
+- Admin can moderate/delete venue media and view owner linkage + transfer ownership
+
+Design Language (Non-negotiable):
+Use our proven VenueVue “floating cards / PS5 Activity Cards + Pixel OS” formula:
+- Frosted glass panels, neon border glow, cards float (not edge-to-edge).
+- Selected state: slightly larger + brighter border/glow.
+- Sheets/panels slide in as floating overlays; do not open raw images in browser.
+- Everything must visually match existing app and NOT degrade current working screens.
+
+PHASED BUILD (HARD ACCEPTANCE GATES; NO FALSE PASS)
+You must implement each phase completely and verify with deterministic checks. If any gate fails, STOP and report what failed.
+
+────────────────────────────────────────────────────────
+PHASE 1 — DATA MODEL + RBAC + OWNER LINKAGE (BACKEND FIRST)
+1) Add/verify these DB models (adapt to existing ORM: Prisma/Drizzle/SQL):
+- VenueTeamMember:
+  - id, venueId, userId, role (OWNER | MANAGER | STAFF), status (ACTIVE | INVITED | REMOVED)
+  - permissions JSON (optional override)
+  - createdAt, updatedAt
+- VenueServiceToggle:
+  - venueId
+  - reservationsEnabled
+  - seatingEnabled
+  - orderingEnabled
+  - serviceRequestsEnabled
+  - eventsEnabled
+  - beaconingInVenueEnabled
+  - modeToggleInVenueEnabled
+  - (future) deliveryEnabled, rideshareIntegrationEnabled
+- Reservation:
+  - id, venueId, createdByUserId (nullable if staff created)
+  - guestName, guestUserId (nullable), partySize
+  - datetimeStart, datetimeEnd (or duration)
+  - status: REQUESTED | CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW | WAITLISTED
+  - notes, contactPhone/email (optional), source (USER | STAFF | ADMIN)
+  - tableId (nullable), assignedByUserId (nullable)
+  - createdAt, updatedAt
+- Table:
+  - id, venueId, label (e.g., “T1”), capacity, area (optional), x,y coords (optional)
+  - status: AVAILABLE | HELD | SEATED | DIRTY | OUT_OF_SERVICE
+- ServiceRequest:
+  - id, venueId, userId (nullable), tableId (nullable)
+  - type: CALL_STAFF | BILL | WATER | SECURITY | ASSISTANCE | CUSTOM
+  - message, status: OPEN | ACKED | IN_PROGRESS | RESOLVED | DISMISSED
+  - createdAt, updatedAt, resolvedByUserId
+- OrderTicket (v1 “request-based ordering”):
+  - id, venueId, userId (nullable), tableId (nullable)
+  - items JSON [{name, qty, notes}]
+  - status: OPEN | ACCEPTED | PREPARING | READY | DELIVERED | CANCELLED
+  - createdAt, updatedAt
+- VenueEvent:
+  - id, venueId, title, description
+  - startAt, endAt, recurrenceRule (weekly) (optional)
+  - status: ACTIVE | CANCELLED
+  - createdAt, updatedAt
+- AuditLog:
+  - id, actorUserId, actorRole, venueId (nullable)
+  - actionKey, entityType, entityId
+  - before JSON, after JSON
+  - createdAt, ip (optional)
+
+2) OWNER LINKAGE MUST BE EXPLICIT:
+- Each venue must have a single canonical owner.
+- Enforce via VenueTeamMember role=OWNER OR venue.ownerUserId.
+- Add admin ability to see/transfer venue ownership.
+
+3) RBAC Middleware:
+- Add a centralized permission function:
+  canManageVenue(userId, venueId) based on team membership role
+  - OWNER: all
+  - MANAGER: all operational + profile edits
+  - STAFF: ops only (reservations/seating/requests/orders) but not billing/ownership
+  - ADMIN: override
+- Protect all endpoints.
+
+PHASE 1 ACCEPTANCE GATES:
+- Seed creates:
+  - 5 venues each with an OWNER + 2 STAFF
+  - 20 reservations across 2 venues
+  - 10 service requests
+  - 10 order tickets
+  - weekly recurring events for each venue (at least 1)
+- Add a `/dev/venueOpsSmokeState?venueId=...` endpoint that returns counts and owner linkage.
+- Verify: owner is visible + staff membership lists return correctly.
+
+────────────────────────────────────────────────────────
+PHASE 2 — API ENDPOINTS (NO UI YET; MUST WORK VIA CURL/CLIENT)
+Implement REST endpoints (or your existing pattern) with strict validation + friendly errors:
+
+VENUE TEAM:
+- POST /venues/:venueId/team/invite  (owner/manager) {email OR userId, role}
+- POST /venues/:venueId/team/:memberId/remove
+- GET  /venues/:venueId/team
+- POST /venues/:venueId/transfer-ownership {newOwnerUserId}
+
+RESERVATIONS:
+- GET  /venues/:venueId/reservations?from&to&status
+- POST /venues/:venueId/reservations
+- PATCH /venues/:venueId/reservations/:id  (status changes, table assignment, notes)
+- POST /venues/:venueId/reservations/:id/checkin (-> SEATED)
+- POST /venues/:venueId/reservations/:id/complete (-> COMPLETED)
+
+SEATING/TABLES:
+- GET  /venues/:venueId/tables
+- POST /venues/:venueId/tables
+- PATCH /venues/:venueId/tables/:id (status/capacity/label)
+- POST /venues/:venueId/tables/:id/assignReservation {reservationId}
+
+SERVICE REQUESTS:
+- GET  /venues/:venueId/requests?status
+- POST /venues/:venueId/requests
+- PATCH /venues/:venueId/requests/:id (ACK/IN_PROGRESS/RESOLVED)
+
+ORDER TICKETS (v1):
+- GET  /venues/:venueId/orders?status
+- POST /venues/:venueId/orders
+- PATCH /venues/:venueId/orders/:id (status)
+
+EVENTS:
+- GET  /venues/:venueId/events
+- POST /venues/:venueId/events
+- PATCH /venues/:venueId/events/:id
+- POST /venues/:venueId/events/:id/cancel
+
+TOGGLES:
+- GET  /venues/:venueId/settings/toggles
+- PATCH /venues/:venueId/settings/toggles
+
+MEDIA (CRITICAL):
+- POST   /venues/:venueId/media (upload)
+- DELETE /venues/:venueId/media/:mediaId
+Admin must also be able to delete venue media from admin console.
+
+ERROR HANDLING:
+- Never return raw stack traces to UI.
+- Return typed errors: {code, message, fieldErrors?}
+- Ensure “wrong password” style UX for auth endpoints too, but this task focuses on venue ops.
+
+PHASE 2 ACCEPTANCE GATES:
+- Create an automated script `npm run venueops:smoke` that:
+  1) seeds DB
+  2) logs in as owner
+  3) invites staff, verifies team list
+  4) creates reservation -> confirms -> assigns table -> seats -> completes
+  5) creates service request -> resolves
+  6) creates order -> progresses statuses
+  7) uploads + deletes venue media
+  8) verifies audit logs created for each action
+- Script must fail on any mismatch (counts/status).
+
+────────────────────────────────────────────────────────
+PHASE 3 — VENUE OPS UI (FLOATING CONTROL CENTER; ROLE-AWARE)
+Implement a new Venue Ops experience that is NOT an empty “Venue not found” page.
+
+A) Routing + Selection Fix
+- Venue Ops must always have a valid venue context:
+  - If user belongs to multiple venues: show a floating “Select Venue” card with search.
+  - Persist selected venue in local storage (web) and user profile preference (optional).
+  - If venueId in URL is invalid -> show “Select another venue” overlay, not dead end.
+- Ensure top nav “Venue Ops” works from anywhere and lands correctly.
+
+B) Layout (inspired by ADUC + Tenable + PS5 cards)
+Main layout:
+- Left sidebar (Venue Ops):
+  - Overview
+  - Reservations
+  - Seating
+  - Orders
+  - Requests
+  - Events
+  - Team
+  - Settings
+  - Media
+  - Audit
+- Center workspace uses floating panels:
+  - Top “Venue Identity Card” (name, status, owner badge, quick actions)
+  - Below: tab-specific cards with lists and a right-side detail inspector panel.
+
+C) Reservations UI (Full control)
+- List view with filters (today/this week/custom), status chips, search.
+- Detail inspector shows:
+  - guest, party size, time, notes, source, status timeline
+  - assign table dropdown
+  - status transitions buttons (Confirm, Seat, Complete, No-show, Cancel)
+  - waitlist convert -> confirmed
+- Quick-create reservation button (staff can create walk-ins).
+- All actions write to AuditLog and visually show a small “Saved ✓” toast.
+
+D) Seating UI
+- Table list / grid cards:
+  - each table card shows capacity + status
+  - actions: mark dirty/available/out-of-service
+  - “Assign Reservation” dropdown
+- Optional mini “floor plan” later, but do table status now.
+
+E) Orders UI (v1 tickets)
+- Ticket queue columns (OPEN/ACCEPTED/PREPARING/READY/DELIVERED)
+- Drag-drop optional; otherwise status button transitions.
+- Each ticket shows table + notes.
+
+F) Requests UI (service requests)
+- Queue list with priority indicators.
+- ACK / Resolve flows.
+- “Create custom request type” in venue settings (optional).
+
+G) Events UI
+- Add/edit events.
+- Recurrence (weekly) toggles.
+- Populate explore “Events” section from these events (seeded).
+
+H) Team UI (CRITICAL MISSING FEATURE)
+- Owner can add/remove staff and set roles.
+- Staff list with last active, permissions summary.
+- Invitation workflow:
+  - If email not existing user -> create pending invite record.
+  - If user exists -> attach to team.
+
+I) Settings + Toggles UI
+- Toggle features per venue:
+  - reservationsEnabled, seatingEnabled, orderingEnabled, requestsEnabled, eventsEnabled
+  - beaconingInVenueEnabled, modeToggleInVenueEnabled
+- These toggles must also affect the “In-Venue” submenu:
+  - If beaconing toggle enabled -> show quick live beacon switch
+  - Mode toggles appear in-venue too, not only profile page.
+
+J) Media UI (Owner + Admin)
+- Upload venue media
+- Delete venue media
+- Set primary image
+- Must work for both owner and admin
+- If delete succeeds, confirm removed from venue page + explore cards.
+
+PHASE 3 ACCEPTANCE GATES (UI + STATE)
+- Playwright E2E tests:
+  - owner can navigate through all sidebar pages and perform one successful action each:
+    Reservations: create+confirm
+    Seating: mark table status
+    Orders: create+accept
+    Requests: resolve
+    Events: create weekly event
+    Team: add staff
+    Settings: toggle reservations on/off
+    Media: upload+delete
+  - staff cannot access Team ownership settings (must see “insufficient permissions” toast)
+  - admin can delete venue media and transfer owner
+
+────────────────────────────────────────────────────────
+PHASE 4 — ADMIN INTEGRATION (MODERATION + OWNER LINKAGE + DELETION)
+Admin dashboard enhancements (do not change existing layout, only add missing pages/actions):
+- Admin -> Venues:
+  - Show Owner user linked (clickable)
+  - Transfer ownership tool
+  - “Manage Media” panel with delete buttons (hard delete + soft delete option)
+- Admin -> Content:
+  - Unified media browser with filters (user media, venue media, story media)
+  - Delete action removes across app.
+- Admin -> Audit:
+  - View audit trail for venue actions
+
+PHASE 4 ACCEPTANCE GATES:
+- Admin can:
+  - search venue -> see owner -> transfer owner -> verify RBAC updates immediately
+  - delete venue media -> verify removed from venue page + explore + ops media tab
+  - export audit logs for last 24h
+
+────────────────────────────────────────────────────────
+FINAL DELIVERABLES
+- Fully functional Venue Ops with reservations/seating/orders/requests/events/team/settings/media/audit.
+- RBAC + owner linkage fully implemented.
+- Seed data + smoke scripts + Playwright E2E.
+- No regressions to Explore/Home + Profile UI.
+- No raw code errors shown in UI.
+
+ABSOLUTE RULES:
+- DO NOT “fake pass” any phase. If a feature is not wired end-to-end (UI -> API -> DB -> UI), mark it failed.
+- Use data-testid consistently for all new controls.
+- Keep style consistent with VenueVue neon glass theme and floating card depth.

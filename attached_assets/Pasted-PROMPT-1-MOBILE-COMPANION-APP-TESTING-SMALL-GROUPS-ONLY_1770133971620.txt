@@ -1,0 +1,175 @@
+PROMPT 1 — MOBILE COMPANION APP (TESTING / SMALL GROUPS ONLY)
+BEGIN BUILD NOW. DO NOT CLAIM DONE UNTIL ALL PHASE GATES PASS.
+
+Context:
+We already have a working VenueVue web app (dark neon / frosted-glass “floating cards” design language, PS5 Activity Cards + Pixel OS feel). The homepage is “locked” — DO NOT change or refactor existing Explore/Home layout or styles. This task is to build a MOBILE companion app that runs alongside the current web app, using the SAME backend + data + auth concepts, for internal testing and small groups (NOT public launch).
+
+Hard Requirements:
+- Mobile app must match the proven VenueVue “floating card” UI formula:
+  - Cards do not touch screen edges; floating depth; soft glow borders; neon gradient accents; subtle glass blur panels.
+  - Image-as-card (not image-in-white-box) with bottom gradient overlay for legible text.
+  - Selected state: slightly larger + brighter border/glow (PS5 Activity Card focus state).
+- Must be compatible with: iOS + Android testing distribution.
+- Must not break existing web build. Prefer additive architecture: shared packages + new mobile app folder.
+- Use Google Maps (NOT Leaflet) for Map views on mobile.
+- Must support the “live signaling” concept:
+  - Mode toggles (Dating/Business/Academic/Social) + Beaconing (on/off + intensity) must be quickly reachable in-venue and easy to change without friction.
+
+Tech Choice (do this unless impossible):
+- Use React Native + Expo (fast iteration + internal distribution).
+- Create a monorepo structure so we can share:
+  - UI tokens (colors, blur, radii, shadows)
+  - Types (User, Venue, Story, Message, FollowRequest, Role)
+  - API client (fetch wrapper + typed endpoints)
+  - Validation schemas (zod)
+- Keep web app intact. Create /apps/mobile and /packages/shared.
+
+PHASE 0 — DISCOVERY + BACKEND CONTRACT (NO UI CHANGES)
+Tasks:
+1) Inspect existing repo structure:
+   - Identify web framework (Vite/Next/etc), API endpoints, auth method (cookies/JWT), DB layer, file storage, story logic.
+2) Create /packages/shared:
+   - /packages/shared/types (TypeScript interfaces)
+   - /packages/shared/schemas (zod)
+   - /packages/shared/api (typed client; baseUrl env)
+3) Define “Mobile Minimal Viable Feature Set (MMVFS)” for testing:
+   - Auth (login/register)
+   - Explore (venue feed / trending / events preview)
+   - Map (Google Maps overlay, pins, venue sheet)
+   - Stories (“Tonight’s Look” + venue-tagged stories)
+   - Messaging (inbox + message requests + conversation)
+   - Profile (new profile UI parity)
+   - Venue (venue page + check-in)
+   - Venue Ops (basic staff actions + reservations/order requests) — minimal v1 (expanded later)
+4) Add feature flags compatible across web/mobile:
+   - enableNewProfileUI (already exists)
+   - enableGoogleMaps
+   - enableStoryReactions
+   - enableVenueOpsV1
+   - enableMessageRequests
+5) Add “seed data” fixture and dev accounts:
+   - user: demo_user / password
+   - venue owner: demo_owner / password
+   - staff: demo_staff / password
+   - admin: demo_admin / password
+
+PHASE 0 ACCEPTANCE GATES:
+- `pnpm -r typecheck` passes (or npm/yarn equivalent).
+- Shared package builds with no circular deps.
+- API client can hit /health (add if missing).
+- Document API endpoints in /docs/api-contract.md (auto-generated table).
+
+PHASE 1 — MOBILE APP SCAFFOLD + DESIGN SYSTEM PARITY
+Tasks:
+1) Create Expo app at /apps/mobile:
+   - expo-router (recommended) OR react-navigation
+   - Typescript enabled
+2) Add a shared “Design Tokens” module:
+   - colors: background, card, border neon, accent cyan/pink/purple
+   - spacing: 8/12/16/20
+   - radius: 16/20/24
+   - blur: frosted glass effect (iOS blur + Android fallback)
+   - glow shadow tokens
+3) Implement base components to match web feel:
+   - <GlassCard />, <NeonBorder />, <FloatingSheet />, <ActivityCardCarousel />
+   - <PeekPreview /> interaction (long-press):
+     - On long press, open a floating preview card (NOT fullscreen browser image).
+     - Preview dims background, shows progress bar + close + quick react.
+4) Navigation structure:
+   - Bottom nav: Explore, Map, Stories, Messages, Profile
+   - Optional hidden: Admin, Venue Ops (only for roles)
+5) Auth:
+   - Shared API client; token storage using SecureStore (Expo)
+   - Registration requires email + verification step placeholder (flow supports future email OTP)
+6) Build “UI parity baseline screens” (static first):
+   - ExploreScreen: carousel cards
+   - ProfileScreen: matches the final profile concept
+   - StoryViewer: Activity Card style floating viewer
+   - Messages: inbox layout matching web style (no raw error dumps)
+   - Map: Google map view with floating venue sheet
+
+PHASE 1 ACCEPTANCE GATES:
+- App runs on iOS + Android simulator/dev build (Expo).
+- No console red screens on load.
+- Visual parity checks:
+  - Every major surface uses floating cards (no edge-to-edge flat sections unless intentional).
+  - Story viewer is a floating “Activity Card” overlay with progress bar.
+- Add screenshot tests for 5 screens (store in /apps/mobile/__screenshots__).
+
+PHASE 2 — FUNCTIONAL PARITY (AUTH + STORIES + MESSAGING + PROFILES)
+Tasks:
+1) Stories:
+   - Ensure story metadata uses real username, not user#123.
+   - 24h countdown correct direction (time remaining decreases).
+   - Add:
+     - Hold-to-pause (press and hold)
+     - Swipe to next/prev story
+     - Emoji reactions + quick reply message
+     - Progress timer bar visible + accurate
+2) Profile routing:
+   - From ANY user bubble (story, explore, followers list):
+     - mini profile card shows populated about + stats
+     - “View Profile” navigates to /profile/:userId
+3) Follow system:
+   - Add follow/unfollow
+   - Add follow-request system (pending approvals)
+   - Profile metrics: followers, following, venues followed
+4) Likes / logging venues:
+   - Like/Follow venue
+   - Show in user profile: “Venues I Like” or “Saved Venues”
+5) Messaging:
+   - Inbox matches UI style
+   - Message requests queue works
+   - No raw server errors shown to users (“Wrong password”, “Message failed. Try again.”)
+6) Maps:
+   - Replace any Leaflet usage for mobile with Google Maps SDK.
+   - Add venue pin clustering later (optional), but must have:
+     - user location
+     - tap pin -> floating venue card
+7) Venue Ops (mobile entry):
+   - If user is staff/owner:
+     - “In Venue” menu includes quick toggles:
+       - Mode toggles
+       - Beaconing toggles (convenient, no friction)
+     - Basic “Reservations / Requests” list view (expanded later)
+
+PHASE 2 ACCEPTANCE GATES:
+- Add a “mobile-smoke-test” script that:
+  - logs in demo_user
+  - opens explore
+  - opens a story, holds to pause, reacts
+  - opens a user profile from story bubble
+  - sends a message (or enqueues request)
+  - opens map, taps venue pin
+- If a step fails, build must NOT claim completion.
+
+PHASE 3 — INTERNAL DISTRIBUTION (SMALL GROUP TEST)
+Tasks:
+1) Setup EAS build (Expo Application Services) for internal:
+   - iOS TestFlight internal
+   - Android internal testing track
+2) Build profiles:
+   - dev / preview
+3) Add app config:
+   - env vars for API baseUrl
+   - feature flags defaults
+4) Minimal “Admin” + “Venue Ops” gating:
+   - only show for roles
+5) Add crash logging (Sentry or equivalent) for testers (optional but recommended)
+
+PHASE 3 ACCEPTANCE GATES:
+- Produce installable builds for iOS + Android (internal).
+- Provide a tester onboarding doc: /docs/mobile-testing.md
+- Confirm role-based views appear only when appropriate.
+
+DELIVERABLES:
+- /apps/mobile fully functional baseline
+- /packages/shared shared types/api/schemas
+- /docs/mobile-testing.md
+- /docs/api-contract.md
+- Scripts: typecheck, lint, mobile-smoke-test
+
+NON-NEGOTIABLE:
+- Do NOT modify the web homepage layout.
+- Do NOT declare done unless all phase gates pass.
+- When errors occur, show user-friendly messages (no raw code stack in UI).

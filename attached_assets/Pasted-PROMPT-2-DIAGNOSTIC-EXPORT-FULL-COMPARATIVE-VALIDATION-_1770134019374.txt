@@ -1,0 +1,204 @@
+PROMPT 2 — DIAGNOSTIC EXPORT + FULL COMPARATIVE VALIDATION (FOR CHATGPT REVIEW)
+BEGIN BUILD NOW. DO NOT CLAIM DONE UNTIL ALL PHASE GATES PASS.
+
+Goal:
+We keep revisiting areas that “look done” but are actually under-configured or broken. We need a deterministic diagnostic + export system that:
+1) Runs an extensive scenario-based validation across all roles:
+   - Standard User
+   - Venue Owner
+   - Venue Staff
+   - Admin
+2) Compares current implementation vs “Vision Requirements”
+3) Outputs an export bundle (ZIP) containing:
+   - report.md (human-readable)
+   - report.json (structured)
+   - screenshots (before/after states)
+   - Playwright traces (web)
+   - API logs + key payload samples (sanitized)
+   - DB schema snapshot + seed snapshot summary
+4) Makes it impossible for “tests to pass” unless the feature truly works.
+   - No shallow “element exists” checks only.
+   - Must include multi-step flows + state verification + backend confirmation.
+
+Create/Enhance a dedicated validator module:
+- We already have a “Validator” item in Admin sidebar. Expand it into a real test runner UI + CLI.
+
+FOUNDATIONAL BUG/REQ LIST (MUST BE COVERED BY TESTS):
+Auth / Accounts
+- Password reset missing (user + venue).
+- Registration requires email but no validation (needs at least placeholder flow + test coverage).
+- Login shows raw code errors (must show “wrong password” / “account not found”).
+
+Users / Social
+- User search broken; cannot find profiles.
+- “View Profile” button missing in multiple contexts.
+- Mini profile card shows empty about/stats when opened from bubbles.
+- Cannot land on another user’s full profile from story/bubble.
+- Follow button missing from places it belongs.
+- Follower system needs pending/unapproved followers config.
+- Profile metrics missing: followers / following / venues followed.
+- Messaging: request system broken, no requests populating.
+
+Stories
+- Timer issues: countdown backwards earlier; ensure correct.
+- Cannot hold/pause, cannot react with emoji/messages.
+- Story management: username mismatch (shows user#123).
+- Stories open as raw image in browser on desktop (should be overlay viewer).
+
+Venues
+- Cannot add/remove media to venue profiles as admin or owner.
+- Need ability to identify which account is venue owner.
+- Need “like/log venues” so saved venues appear in profile.
+- Explore page needs Events section with seeded weekly recurring events.
+- Venue Ops page: must expand to reservations/seating/orders/requests system, with feature toggles per venue.
+
+Maps
+- Must be Google Maps overlay (not Leaflet).
+- Must support future expansion (delivery/orders + possible Uber integration later).
+
+UI / Theme
+- Light/Dark mode broken (toggle doesn’t correctly adjust typography/contrast).
+- Explore search bar glitch: text overlaps magnifying glass.
+- Trending bubble not visible; neon pink too harsh -> adjust.
+
+Admin / Moderation
+- Content moderation incomplete:
+  - Admin cannot delete user/venue media.
+  - Missing owner linkage view.
+  - Need deeper moderation tools + audit trail.
+
+WHAT TO BUILD — “VALIDATION HARNESS”
+A) Add “Scenario Runner” framework (web):
+- Use Playwright for E2E flows with real interactions + API confirmations.
+- Add a strict assertion helper that:
+  - Verifies UI state (DOM)
+  - Verifies server state (API response)
+  - Verifies DB state where possible (or via admin endpoints)
+- Record evidence:
+  - screenshot at each step
+  - trace + console logs
+  - network logs (key endpoints)
+
+B) Add “Vision Checklist Comparator”
+- Create /docs/vision-requirements.json (single source of truth):
+  - Each requirement has:
+    - id
+    - description
+    - role(s)
+    - expected UI location(s)
+    - expected API(s)
+    - required evidence
+- The validator must generate a “coverage map”:
+  - requirement -> tests executed -> pass/fail -> evidence links
+
+C) Add “Export Bundle Generator”
+- Output to: /exports/venuevue-diagnostic-YYYYMMDD-HHMM.zip
+- Include:
+  1) report.md
+  2) report.json
+  3) /screenshots
+  4) /traces
+  5) /logs
+  6) /schema (db schema dump or prisma schema + migrations list)
+  7) /seed-summary (counts: users, venues, stories, media, followers, show sample IDs)
+
+D) Add a “Validator UI” inside Admin -> Validator
+- Controls:
+  - Run All
+  - Run by Role (User/Owner/Staff/Admin)
+  - Run by Module (Auth, Stories, Messaging, Profiles, Venues, Maps, Admin Moderation, UI Theme)
+  - Export latest bundle button
+- Show last run:
+  - overall pass %
+  - broken modules
+  - top 10 failing requirements
+  - direct link to open report.md in-app
+
+PHASED EXECUTION (HARD GATES)
+PHASE 1 — REQUIREMENTS + TEST DATA + HOOKS
+1) Create deterministic seed dataset:
+   - At least 10 venues in 2 cities
+   - Each venue has: media, events (weekly recurring), staff list, owner link
+   - At least 30 users:
+     - some following others
+     - some pending follow requests
+     - some story posts
+     - some message request threads
+2) Add helper endpoints only in dev/test:
+   - /test/reset-db
+   - /test/seed
+   - /test/get-state?entity=...
+3) Add stable selectors:
+   - data-testid on every critical component
+   - Never rely on fragile CSS selectors
+
+PHASE 1 ACCEPTANCE GATE:
+- One command resets and seeds reliably:
+  - `npm run test:seed`
+- After seeding, counts match expected.
+
+PHASE 2 — ROLE-BASED SCENARIO TESTS (DEEP, NOT SHALLOW)
+Implement scenario suites with “cannot false pass” rules:
+- Each scenario must include:
+  1) action
+  2) UI assertion
+  3) API assertion
+  4) state assertion (via admin/test endpoint)
+Examples (must implement many, not a few):
+USER:
+- Register -> verify email placeholder state -> login -> wrong password message
+- Search user -> open mini card -> open full profile -> follow request -> verify pending
+- View story -> hold to pause -> react -> verify reaction stored -> quick reply -> verify message request created
+- Like venue -> verify it appears in profile “venues followed”
+VENUE OWNER:
+- Add staff to venue management team -> staff can access Venue Ops
+- Add venue media -> delete venue media -> verify removed everywhere
+VENUE STAFF:
+- Open Venue Ops -> seat/reservation queue -> create request -> mark completed -> verify audit log
+ADMIN:
+- Delete user media -> verify removed from gallery + stories + caches
+- See venue owner link -> transfer ownership -> verify permissions update
+- Moderation queue actions -> audit log entry created
+UI THEME:
+- Toggle dark/light -> verify text contrast changes (computed styles) not just background
+- Search bar glitch: input text must not overlap icon (check bounding boxes)
+
+PHASE 2 ACCEPTANCE GATES:
+- Minimum scenario counts:
+  - User: 25 scenarios
+  - Venue Owner: 20 scenarios
+  - Venue Staff: 15 scenarios
+  - Admin: 25 scenarios
+- Must include screenshots + traces for every failed scenario automatically.
+- If ANY required scenario fails, overall run is FAIL.
+
+PHASE 3 — EXPORT + REPORT QUALITY
+1) Generate report.md with:
+   - Executive summary
+   - Pass/fail by module
+   - Pass/fail by role
+   - Top failing requirements (with links to evidence)
+   - “Regression suspects” section: what recently changed
+2) Generate report.json with:
+   - machine readable requirement coverage
+3) Zip everything.
+
+PHASE 3 ACCEPTANCE GATES:
+- Export zip is created and downloadable from app UI.
+- report.md includes direct file paths to screenshots/traces.
+- Validator UI shows last run summary and can re-run subsets.
+
+NON-NEGOTIABLE:
+- No “Done” claims unless:
+  - ALL phases pass
+  - Scenario minimum counts implemented
+  - Export bundle generated
+  - Evidence attached for failures
+- If something is missing, explicitly mark as NOT IMPLEMENTED and fail that requirement.
+
+DELIVERABLES:
+- /validator (test harness + UI)
+- /docs/vision-requirements.json
+- /exports diagnostic bundle generator
+- Playwright E2E suite with strict multi-assert rules
+- Seed + reset scripts
