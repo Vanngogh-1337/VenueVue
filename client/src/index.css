@@ -3,49 +3,65 @@
 @tailwind utilities;
 
 /* ============================================
-   PS5 × PIXEL OS DESIGN SYSTEM
-   Dark mode first, layered charcoal surfaces
+   VENUEVUE UNIFIED DESIGN SYSTEM
+   "Floating Premium Neon-Glass" — PS5 × Pixel OS
+   SINGLE SOURCE OF TRUTH FOR ALL TOKENS
    ============================================ */
 
+/* ===== DARK THEME (DEFAULT) ===== */
 :root {
-  /* Light mode fallback - softened contrast */
-  --background: 220 14% 96%;
-  --foreground: 220 9% 20%;
-  --muted: 220 12% 91%;
-  --muted-foreground: 220 8% 46%;
-  --popover: 220 14% 98%;
-  --popover-foreground: 220 9% 20%;
-  --card: 220 14% 98%;
-  --card-foreground: 220 9% 20%;
-  --border: 220 12% 88%;
-  --input: 220 12% 88%;
-  --primary: 217 91% 60%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 220 12% 91%;
-  --secondary-foreground: 220 9% 20%;
-  --accent: 220 12% 91%;
-  --accent-foreground: 220 9% 20%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 0 0% 100%;
-  --ring: 217 91% 60%;
-  --radius: 1rem;
+  /* Immersive Backdrop */
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.12), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.10), transparent 55%),
+            linear-gradient(180deg, #070A12 0%, #05070F 100%);
+  --app-bg-solid: #070A12;
 
-  /* PS5 Surface Elevations - Light */
-  --surface-base: 220 14% 96%;
-  --surface-elevated: 220 14% 98%;
-  --surface-overlay: 220 14% 100%;
+  /* Glass Surfaces (3-tier depth) */
+  --surface-1: rgba(16, 20, 32, 0.62);
+  --surface-2: rgba(18, 24, 38, 0.78);
+  --surface-3: rgba(22, 30, 46, 0.88);
 
-  /* Accent colors */
-  --accent-blue: 217 91% 60%;
-  --accent-cyan: 187 92% 49%;
-  --accent-purple: 263 70% 58%;
-  --accent-pink: 330 81% 60%;
-  --accent-green: 142 71% 45%;
-  --accent-orange: 25 95% 53%;
-}
+  /* Text Hierarchy */
+  --text-1: rgba(255,255,255,0.92);
+  --text-2: rgba(255,255,255,0.72);
+  --text-muted: rgba(255,255,255,0.52);
 
-.dark {
-  /* PS5-inspired dark surfaces - NO pure black */
+  /* Borders */
+  --border-soft: rgba(255,255,255,0.10);
+  --border-strong: rgba(120,190,255,0.22);
+
+  /* Neon Glow Effects */
+  --glow-cyan: 0 0 0 1px rgba(70,210,255,0.30), 0 0 18px rgba(70,210,255,0.20);
+  --glow-magenta: 0 0 0 1px rgba(255,70,200,0.28), 0 0 18px rgba(255,70,200,0.18);
+  --glow-purple: 0 0 0 1px rgba(168,85,247,0.28), 0 0 18px rgba(168,85,247,0.18);
+
+  /* Shadows */
+  --shadow-soft: 0 14px 60px rgba(0,0,0,0.45);
+  --shadow-lift: 0 18px 70px rgba(0,0,0,0.55);
+  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03);
+
+  /* Radii (Floating Card Formula) */
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Blur */
+  --blur: 14px;
+  --blur-heavy: 24px;
+
+  /* Grain texture opacity */
+  --grain-opacity: 0.018;
+
+  /* Focus Ring (Accessibility) */
+  --focus-ring: 0 0 0 3px rgba(70,210,255,0.35);
+
+  /* Neon Accent Colors */
+  --neon-cyan: #2DE2E6;
+  --neon-magenta: #FF2DAA;
+  --neon-purple: #7A5CFF;
+  --neon-blue: #3B82F6;
+
+  /* === Shadcn Compatibility Layer === */
   --background: 225 15% 8%;
   --foreground: 220 14% 92%;
   --muted: 225 12% 14%;
@@ -56,7 +72,7 @@
   --card-foreground: 220 14% 92%;
   --border: 225 10% 18%;
   --input: 225 10% 18%;
-  --primary: 217 91% 60%;
+  --primary: 187 92% 49%;
   --primary-foreground: 0 0% 100%;
   --secondary: 225 12% 16%;
   --secondary-foreground: 220 14% 92%;
@@ -64,28 +80,21 @@
   --accent-foreground: 220 14% 92%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --ring: 217 91% 60%;
+  --ring: 187 92% 49%;
+  --radius: 1rem;
 
-  /* PS5 Surface Elevations - Dark (3 tiers) */
+  /* Surface Elevations (legacy compat) */
   --surface-base: 225 15% 8%;
   --surface-elevated: 225 14% 11%;
   --surface-overlay: 225 12% 15%;
 
-  /* Glow effects - Neon trim */
-  --glow-primary: 217 91% 60%;
-  --glow-cyan: 187 92% 49%;
-  
-  /* MEGA PROMPT v2 Neon Accents */
-  --accent-a: 187 100% 50%; /* cyan #00e5ff */
-  --accent-b: 270 91% 65%; /* violet #a855f7 */
-  --glow-a: 0 0 16px rgba(0, 229, 255, 0.30);
-  --glow-b: 0 0 16px rgba(168, 85, 247, 0.30);
-  --text-0: 0 0% 92%; /* rgba(255,255,255,0.92) */
-  --text-1: 0 0% 72%; /* rgba(255,255,255,0.72) */
-  --surface-1: 0 0% 100% / 0.04;
-  --surface-2: 0 0% 100% / 0.06;
-  --surface-3: 0 0% 100% / 0.09;
-  --radius-lg: 20px;
+  /* Accent colors */
+  --accent-cyan: 187 92% 49%;
+  --accent-purple: 263 70% 58%;
+  --accent-pink: 330 81% 60%;
+  --accent-green: 142 71% 45%;
+  --accent-orange: 25 95% 53%;
+  --accent-blue: 217 91% 60%;
 
   /* Mode colors - Pixel-style chips */
   --mode-party: 330 81% 60%;
@@ -99,39 +108,146 @@
   --mode-social: 187 92% 49%;
 }
 
+/* ===== LIGHT THEME ===== */
+.light, :root:not(.dark) {
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.10), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.08), transparent 55%),
+            linear-gradient(180deg, #F6F8FF 0%, #EDF2FF 100%);
+  --app-bg-solid: #F6F8FF;
+
+  /* Glass Surfaces - Light */
+  --surface-1: rgba(255,255,255,0.64);
+  --surface-2: rgba(255,255,255,0.76);
+  --surface-3: rgba(255,255,255,0.88);
+
+  /* Text Hierarchy - Light */
+  --text-1: rgba(10,15,25,0.92);
+  --text-2: rgba(10,15,25,0.72);
+  --text-muted: rgba(10,15,25,0.52);
+
+  /* Borders - Light */
+  --border-soft: rgba(10,15,25,0.10);
+  --border-strong: rgba(30,90,200,0.18);
+
+  /* Shadows - Light */
+  --shadow-soft: 0 14px 60px rgba(0,0,0,0.12);
+  --shadow-lift: 0 18px 70px rgba(0,0,0,0.18);
+  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.04);
+
+  /* Neon Accent Colors - Slightly muted for light */
+  --neon-cyan: #0891b2;
+  --neon-magenta: #db2777;
+  --neon-purple: #7c3aed;
+
+  /* Grain */
+  --grain-opacity: 0.008;
+
+  /* Shadcn Light Mode */
+  --background: 220 14% 96%;
+  --foreground: 220 9% 20%;
+  --muted: 220 12% 91%;
+  --muted-foreground: 220 8% 46%;
+  --popover: 220 14% 98%;
+  --popover-foreground: 220 9% 20%;
+  --card: 220 14% 98%;
+  --card-foreground: 220 9% 20%;
+  --border: 220 12% 88%;
+  --input: 220 12% 88%;
+  --primary: 187 80% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 12% 91%;
+  --secondary-foreground: 220 9% 20%;
+  --accent: 220 12% 91%;
+  --accent-foreground: 220 9% 20%;
+
+  /* Surface Elevations - Light */
+  --surface-base: 220 14% 96%;
+  --surface-elevated: 220 14% 98%;
+  --surface-overlay: 220 14% 100%;
+}
+
+/* Dark theme override */
+.dark {
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.12), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.10), transparent 55%),
+            linear-gradient(180deg, #070A12 0%, #05070F 100%);
+  --app-bg-solid: #070A12;
+  --surface-1: rgba(16, 20, 32, 0.62);
+  --surface-2: rgba(18, 24, 38, 0.78);
+  --surface-3: rgba(22, 30, 46, 0.88);
+  --text-1: rgba(255,255,255,0.92);
+  --text-2: rgba(255,255,255,0.72);
+  --text-muted: rgba(255,255,255,0.52);
+  --border-soft: rgba(255,255,255,0.10);
+  --border-strong: rgba(120,190,255,0.22);
+  --shadow-soft: 0 14px 60px rgba(0,0,0,0.45);
+  --shadow-lift: 0 18px 70px rgba(0,0,0,0.55);
+  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03);
+  --neon-cyan: #2DE2E6;
+  --neon-magenta: #FF2DAA;
+  --neon-purple: #7A5CFF;
+  --grain-opacity: 0.018;
+  --background: 225 15% 8%;
+  --foreground: 220 14% 92%;
+  --muted: 225 12% 14%;
+  --muted-foreground: 220 10% 58%;
+  --popover: 225 14% 11%;
+  --popover-foreground: 220 14% 92%;
+  --card: 225 14% 11%;
+  --card-foreground: 220 14% 92%;
+  --border: 225 10% 18%;
+  --input: 225 10% 18%;
+  --primary: 187 92% 49%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 225 12% 16%;
+  --secondary-foreground: 220 14% 92%;
+  --surface-base: 225 15% 8%;
+  --surface-elevated: 225 14% 11%;
+  --surface-overlay: 225 12% 15%;
+}
+
 @layer base {
   * {
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
 
   body {
     @apply font-sans antialiased;
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background: var(--app-bg);
+    background-color: var(--app-bg-solid);
+    color: var(--text-1);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
   }
+
+  /* Global focus ring for accessibility */
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* Text color utilities using tokens */
+  .text-primary-token { color: var(--text-1); }
+  .text-secondary-token { color: var(--text-2); }
+  .text-muted-token { color: var(--text-muted); }
 }
 
 /* ============================================
-   SUBTLE BACKGROUND TEXTURE
-   Noise grain + gradient wash (PS5 vibe)
+   IMMERSIVE BACKDROP
+   Cosmic gradient + subtle grain texture
    ============================================ */
 
 .ps5-background {
   position: relative;
-  background: hsl(var(--background));
+  background: var(--app-bg);
+  background-color: var(--app-bg-solid);
 }
 
-.dark .ps5-background {
-  background: linear-gradient(
-    135deg,
-    hsl(225 15% 8%) 0%,
-    hsl(225 15% 10%) 50%,
-    hsl(225 15% 8%) 100%
-  );
-}
-
+/* Grain texture overlay */
 .ps5-background::before {
   content: '';
   position: fixed;
@@ -141,14 +257,11 @@
   bottom: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0;
+  opacity: var(--grain-opacity);
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
 }
 
-.dark .ps5-background::before {
-  opacity: 0.015;
-}
-
+/* Subtle vignette effect */
 .ps5-background::after {
   content: '';
   position: fixed;
@@ -158,15 +271,12 @@
   bottom: 0;
   pointer-events: none;
   z-index: 0;
-  /* MEGA PROMPT v2 - Cyan/Violet neon gradient overlay */
-  background: 
-    radial-gradient(1200px 800px at 20% 0%, rgba(0, 229, 255, 0.08), transparent 50%),
-    radial-gradient(1200px 800px at 80% 20%, rgba(168, 85, 247, 0.06), transparent 55%);
-  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.15) 100%);
+  opacity: 0.5;
 }
 
 .dark .ps5-background::after {
-  opacity: 0.18;
+  opacity: 0.7;
 }
 
 /* ============================================
@@ -198,74 +308,56 @@
 }
 
 /* ============================================
-   PS5 CARDS - Rounded, soft shadows, glass blur
+   PS5 CARDS - Unified with design tokens
    ============================================ */
 
 .ps5-card {
   @apply relative overflow-hidden transition-all duration-300 ease-out;
-  background: hsl(var(--surface-elevated));
-  border-radius: 1.25rem;
-  border: 1px solid hsl(var(--border) / 0.5);
+  background: var(--surface-1);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
 }
 
 .ps5-card-elevated {
   @apply ps5-card;
-  background: hsl(var(--surface-overlay));
-  box-shadow: 
-    0 4px 24px -4px hsla(225, 15%, 0%, 0.25),
-    0 0 0 1px hsla(225, 10%, 100%, 0.03);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-soft);
 }
 
 .ps5-card-glass {
   @apply ps5-card;
-  background: hsla(var(--surface-overlay), 0.7);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid hsla(var(--border), 0.3);
+  background: var(--surface-1);
+  backdrop-filter: blur(var(--blur-heavy));
+  -webkit-backdrop-filter: blur(var(--blur-heavy));
 }
 
 .ps5-card:hover {
   transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Focus state for accessibility */
+.ps5-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), var(--shadow-card);
 }
 
 /* ============================================
-   VENUEVUE DESIGN TOKENS (CENTRALIZED)
-   PS5 Activity Cards + Pixel OS Hybrid
+   UNIFIED FLOATING CARD SYSTEM
+   Uses centralized design tokens
    ============================================ */
-
-:root {
-  /* Light theme VenueVue tokens */
-  --vv-bg: #f5f7fa;
-  --vv-card: rgba(255, 255, 255, 0.85);
-  --vv-stroke: rgba(0, 0, 0, 0.10);
-  --vv-text: rgba(0, 0, 0, 0.87);
-  --vv-muted: rgba(0, 0, 0, 0.55);
-  --vv-radius-xl: 24px;
-  --vv-blur: 18px;
-  --vv-neon-cyan: #0891b2;
-  --vv-neon-magenta: #db2777;
-  --vv-neon-purple: #7c3aed;
-}
-
-.dark {
-  /* Dark theme VenueVue tokens */
-  --vv-bg: #070A10;
-  --vv-card: rgba(18, 24, 38, 0.55);
-  --vv-stroke: rgba(255, 255, 255, 0.10);
-  --vv-text: rgba(255, 255, 255, 0.92);
-  --vv-muted: rgba(255, 255, 255, 0.65);
-  --vv-neon-cyan: #2DE2E6;
-  --vv-neon-magenta: #FF2DAA;
-  --vv-neon-purple: #7A5CFF;
-}
 
 .vv-card {
   @apply relative overflow-hidden transition-all duration-300 ease-out;
-  background: var(--vv-card);
-  backdrop-filter: blur(var(--vv-blur));
-  -webkit-backdrop-filter: blur(var(--vv-blur));
-  border-radius: var(--vv-radius-xl);
-  border: 1px solid var(--vv-stroke);
+  background: var(--surface-2);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
 }
 
 .vv-card::before {
@@ -274,30 +366,35 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(90deg, var(--vv-neon-cyan), var(--vv-neon-magenta), var(--vv-neon-purple));
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-purple));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.35;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.vv-card:hover::before {
+  opacity: 0.45;
+}
+
+.vv-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
 }
 
 .vv-card-glow {
-  box-shadow: 
-    0 4px 24px -4px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.03);
+  box-shadow: var(--shadow-card);
+}
+
+.vv-card-glow::before {
+  opacity: 0.35;
 }
 
 .vv-card-glow:hover::before {
   opacity: 0.70;
   filter: drop-shadow(0 0 16px rgba(122, 92, 255, 0.25));
-}
-
-.vv-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 
-    0 8px 32px -4px hsla(225, 15%, 0%, 0.35),
-    0 0 0 1px hsla(217, 91%, 60%, 0.1);
 }
 
 /* ============================================
