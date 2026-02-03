@@ -180,56 +180,6 @@ export default function Following() {
             )}
           </section>
 
-          {/* Recently Met Section */}
-          <section className="ps5-card-elevated p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-title flex items-center gap-2">
-                <Clock className="h-5 w-5 text-purple-400" />
-                Recently Met
-              </h3>
-              <button 
-                onClick={() => setLocation('/recently-met')}
-                className="text-sm text-cyan-400 hover:text-cyan-300"
-              >
-                View all
-              </button>
-            </div>
-            
-            {recentlyMetLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {[...Array(4)].map((_, i) => (
-                  <Skeleton key={i} className="h-24 rounded-xl" />
-                ))}
-              </div>
-            ) : recentlyMet.length === 0 ? (
-              <div className="text-center py-8">
-                <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                <p className="text-caption">No recent encounters</p>
-                <p className="text-xs text-gray-500 mt-1">Check into a venue to meet people</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {recentlyMet.slice(0, 8).map((person: any) => (
-                  <button
-                    key={person.id}
-                    onClick={() => setLocation(`/u/${person.id}`)}
-                    className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
-                  >
-                    <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2">
-                      {person.profilePictureUrl ? (
-                        <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        <span className="text-lg font-bold text-white/80">{person.username?.charAt(0).toUpperCase()}</span>
-                      )}
-                    </div>
-                    <p className="text-sm font-medium truncate">{person.username}</p>
-                    <p className="text-xs text-gray-500 truncate">{person.venueName}</p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
           {/* Following Section */}
           <section className="ps5-card-elevated p-5">
             <div className="flex items-center justify-between mb-4">
@@ -286,6 +236,56 @@ export default function Following() {
                       <UserMinus className="h-3 w-3 text-red-400" />
                     </Button>
                   </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Recently Met Section */}
+          <section className="ps5-card-elevated p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-title flex items-center gap-2">
+                <Clock className="h-5 w-5 text-purple-400" />
+                Recently Met
+              </h3>
+              <button 
+                onClick={() => setLocation('/recently-met')}
+                className="text-sm text-cyan-400 hover:text-cyan-300"
+              >
+                View all
+              </button>
+            </div>
+            
+            {recentlyMetLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <Skeleton key={i} className="h-24 rounded-xl" />
+                ))}
+              </div>
+            ) : recentlyMet.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                <p className="text-caption">No recent encounters</p>
+                <p className="text-xs text-gray-500 mt-1">Check into a venue to meet people</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {recentlyMet.slice(0, 8).map((person: any) => (
+                  <button
+                    key={person.id}
+                    onClick={() => setLocation(`/u/${person.id}`)}
+                    className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
+                  >
+                    <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center mb-2">
+                      {person.profilePictureUrl ? (
+                        <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                      ) : (
+                        <span className="text-lg font-bold text-white/80">{person.username?.charAt(0).toUpperCase()}</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-medium truncate">{person.username}</p>
+                    <p className="text-xs text-gray-500 truncate">{person.venueName}</p>
+                  </button>
                 ))}
               </div>
             )}
