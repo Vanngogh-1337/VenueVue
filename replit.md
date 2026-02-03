@@ -18,7 +18,7 @@ Key features include:
 - **Advanced Social Dynamics**: Includes a mutual matching dating mode, a follow system, and "Recently Met" tracking. Messaging supports complex permissions based on matching, venue presence, or mutual follows.
 - **Content Sharing**: "Tonight's Look Stories" are 24-hour expiring photo stories with captions, similar to Instagram stories. A photo gallery with upload and camera capture capabilities is also integrated.
 - **Events & Reservations**: Venues can host events with RSVP functionality, and users can make table/spot reservations.
-- **Mapping**: An interactive map (Leaflet-based) displays venues with pins and pop-ups, auto-centering on the user's location.
+- **Mapping**: An interactive map (Google Maps-based, with fallback for missing API key) displays venues with pins and popup cards, auto-centering on the user's location with geolocation permission handling.
 - **Admin & Venue Management**: A robust admin console (v2) provides role-based access control (RBAC) with routes for managing users, venues, content moderation, reports, and system health. Venue owners have a dedicated dashboard with analytics and operational modules (Seating, Reservations, Waitlist, Orders, Requests, Settings) that are capability-gated.
 - **Monetization**: Integrated Stripe for payments, supporting boosts, story packs, and venue subscriptions.
 - **System Design Choices**: The platform employs server-side pagination, filtering, and sorting for scalable APIs. Input fields have whitespace sanitization. PS5 Activity Cards design system is applied consistently across user profiles and story viewing. CSS design tokens are centralized for consistent styling.
@@ -42,15 +42,40 @@ Key features include:
 - **Global Theme System**: ThemeProvider with localStorage persistence (`venuevue-theme`), Tailwind `darkMode: "class"`, CSS variables for light/dark modes
 - **Admin Validator**: 8 comprehensive checks (registration email, theme config, events API, media delete, inbox panels, password reset, venue team, stories displayName)
 
+### Phase 4 - Admin Moderation (Social Media Grade)
+- **Media Tables**: Added `userMedia` and `venueMedia` tables with moderationStatus (clean/flagged/removed), soft delete (deletedAt), and createdByRole tracking
+- **Admin Audit Log**: Immutable `adminAuditLog` table with actorAdminId, actionType, targetType, targetId, and metadataJson for all admin mutations
+- **Admin Users Drawer**: Added Media tab (upload/delete/restore/flag) and Linked Venues tab (shows owned/managed venues)
+- **Admin Venues Drawer**: Enhanced Owners & Team tab with owner badge display, Media tab with upload/delete/restore/flag/set-cover
+- **Moderation Hub**: New `/admin/moderation` page with unified queue (user_media + venue_media + stories), filter tabs (All/Flagged/Recent/Removed), and action drawer
+
+### Phase 5 - Social + Maps + Discovery
+- **Google Maps Integration**: Replaced Leaflet with @react-google-maps/api, shows fallback panel if VITE_GOOGLE_MAPS_API_KEY missing, venue markers with popup cards
+- **Enhanced Story Viewer**: Hold-to-pause timer, emoji reactions (🔥😍😂😮👏) via `/api/stories/:id/react`, reply/message-request flow
+- **Public Profile Route**: `/u/:userId` with follow/message buttons, View Profile buttons across app (stories, venue guests, search results)
+- **User Search/Discovery**: New `/search` page with People/Venues/Events tabs, API endpoints for `/api/search/users|venues|events`
+- **Follower Approval**: Added `followerApprovalRequired` user setting, pending/approved follow status, Follow Requests in settings
+- **Venue Likes**: New `venueLikes` table, heart toggle on venue cards, Liked Venues section on user profile
+- **UI Fixes**: Search bar padding fixed (pl-10), trending badges changed to electric cyan (#00FFFF) with pulse animation
+
 ## Key Test IDs (for E2E Testing)
 - **Password Reset**: `forgot-email-input`, `forgot-submit`, `reset-password-input`, `reset-confirm-input`, `reset-submit`
 - **Registration**: `register-email-input`, `register-username-input`, `register-password-input`, `register-submit`
 - **Venue Team**: `venue-team-tab`, `invite-user-input`, `invite-role-select`, `invite-submit`, `member-row-{id}`
 - **Inbox**: `inbox-container`, `inbox-list`, `inbox-thread`, `inbox-convo-row-{id}`, `inbox-send-input`, `inbox-send-button`
-- **Stories**: `story-viewer`, `story-progress-bar`, `story-timer`, `story-thumbnail-{id}`
+- **Stories**: `story-viewer`, `story-progress-bar`, `story-timer`, `story-thumbnail-{id}`, `story-hold-area`, `story-paused-pill`, `story-reaction-emoji-*`, `story-reply-input`, `story-author-name`
 - **Events**: `explore-events-section`, `explore-event-card-{id}`
 - **Theme**: `theme-toggle`, `theme-root` (on html element)
 - **Validator**: `validator-run-all`, `validator-check-{name}`
+- **Admin Users Drawer**: `admin-user-media-tab`, `admin-user-venues-tab`, `admin-user-media-tile-{id}`
+- **Admin Venues Drawer**: `venue-owner-badge`, `venue-add-member-btn`, `venue-member-row-{id}`, `admin-venue-media-tab`, `admin-venue-media-tile-{id}`
+- **Moderation Hub**: `admin-moderation-page`, `moderation-queue-list`, `moderation-row-{id}`, `moderation-drawer`, `moderation-remove-btn`, `moderation-restore-btn`, `moderation-flag-btn`
+- **Map**: `map-root`, `map-google-container`, `map-unavailable-panel`, `map-venue-marker-{id}`, `map-venue-card`, `map-geo-permission-banner`
+- **Public Profile**: `public-profile-page`, `profile-follow-btn`, `profile-message-btn`, `view-profile-btn-{userId}`
+- **Search**: `search-input`, `search-user-row-{id}`, `search-venue-row-{id}`, `search-event-row-{id}`, `explore-search-input`, `explore-search-icon`
+- **Follower Approval**: `follower-approval-toggle`, `follow-request-row-{id}`, `follow-request-accept-{id}`, `follow-request-decline-{id}`
+- **Profile Metrics**: `profile-metrics-followers`, `profile-metrics-following`, `profile-metrics-venues`, `profile-liked-venues`, `liked-venue-card-{id}`
+- **Venue Likes**: `venue-like-btn`, `trending-badge`
 
 ## Test Credentials
 - Admin: username `timmy`, password `13qeadzc@#WESDXC`
@@ -58,10 +83,10 @@ Key features include:
 ## External Dependencies
 - **Frontend Framework**: React
 - **Styling**: Tailwind CSS, shadcn/ui components
-- **Mapping**: Leaflet with OpenStreetMap tiles, react-leaflet
+- **Mapping**: Google Maps via @react-google-maps/api (requires VITE_GOOGLE_MAPS_API_KEY)
 - **Backend**: Node.js, Express
 - **State Management**: TanStack Query
 - **Routing**: Wouter
 - **Database**: PostgreSQL with Drizzle ORM
 - **Payments**: Stripe (via stripe-replit-sync)
-- **Image Upload**: Multer (for story image uploads)
+- **Image Upload**: Multer (for story and media uploads)
