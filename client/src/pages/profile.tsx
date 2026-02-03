@@ -97,6 +97,12 @@ export default function Profile() {
 
   const userProfile = authData?.user;
 
+  const { data: followCountsData } = useQuery<{ success: boolean; followers: number; following: number }>({
+    queryKey: ['/api/follow/counts'],
+    enabled: !!userProfile?.id,
+  });
+  const followCounts = followCountsData;
+
   const { data: userStories = [] } = useQuery<Story[]>({
     queryKey: ['/api/stories', { userId: userProfile?.id }],
     queryFn: () => getStories({ userId: userProfile?.id }),
@@ -297,19 +303,19 @@ export default function Profile() {
               </div>
             </div>
             
-            {/* Stats mini row */}
+            {/* Profile Metrics Row */}
             <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
-              <div>
-                <p className="text-lg font-bold text-foreground">12</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Check-ins</p>
+              <div data-testid="profile-metrics-followers">
+                <p className="text-lg font-bold text-foreground">{followCounts?.followers ?? 0}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Followers</p>
               </div>
-              <div>
-                <p className="text-lg font-bold text-foreground">5</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Matches</p>
+              <div data-testid="profile-metrics-following">
+                <p className="text-lg font-bold text-foreground">{followCounts?.following ?? 0}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Following</p>
               </div>
-              <div>
-                <p className="text-lg font-bold text-foreground">28</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Reactions</p>
+              <div data-testid="profile-metrics-venues">
+                <p className="text-lg font-bold text-foreground">0</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Venues</p>
               </div>
             </div>
             
@@ -390,6 +396,9 @@ export default function Profile() {
             setSelectedPhoto={setSelectedPhoto}
             toast={toast}
           />
+          
+          {/* (6) LikedVenuesCard */}
+          <LikedVenuesCard />
         </div>
       </div>
 
@@ -848,6 +857,88 @@ function AboutMeCard({
           >
             {item}
           </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LikedVenuesCard() {
+  const [_, setLocation] = useLocation();
+  
+  const { data: likedVenuesData, isLoading } = useQuery<{ success: boolean; venues: any[] }>({
+    queryKey: ['/api/users/me/liked-venues'],
+  });
+  
+  const likedVenues = likedVenuesData?.venues || [];
+  
+  if (isLoading) {
+    return (
+      <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+        <div className="flex items-center gap-2 mb-4">
+          <Heart className="h-5 w-5 text-red-500" />
+          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  
+  if (likedVenues.length === 0) {
+    return (
+      <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+        <div className="flex items-center gap-2 mb-4">
+          <Heart className="h-5 w-5 text-red-500" />
+          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+        </div>
+        <p className="text-sm text-muted-foreground text-center py-6">
+          No liked venues yet. Tap the heart on venue cards to save your favorites!
+        </p>
+      </div>
+    );
+  }
+  
+  return (
+    <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <Heart className="h-5 w-5 text-red-500 fill-red-500" />
+          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
+            {likedVenues.length}
+          </Badge>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {likedVenues.map((venue) => (
+          <button
+            key={venue.id}
+            data-testid={`liked-venue-card-${venue.id}`}
+            onClick={() => setLocation(`/venue/${venue.id}`)}
+            className="relative rounded-xl overflow-hidden h-24 group"
+          >
+            {venue.imageUrl ? (
+              <img 
+                src={venue.imageUrl} 
+                alt={venue.name} 
+                className="w-full h-full object-cover transition-transform group-hover:scale-105"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+            <div className="absolute bottom-2 left-2 right-2">
+              <p className="text-xs font-medium text-white truncate">{venue.name}</p>
+              {venue.category && (
+                <p className="text-[10px] text-white/70">{venue.category}</p>
+              )}
+            </div>
+          </button>
         ))}
       </div>
     </div>

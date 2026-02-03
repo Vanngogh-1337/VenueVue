@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { deleteAccount } from "@/lib/api";
+import { deleteAccount, updateUserProfile } from "@/lib/api";
+import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +24,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { User as UserType } from "@shared/schema";
+
+interface FollowRequest {
+  id: number;
+  followerId: number;
+  createdAt: string;
+  user: {
+    id: number;
+    username: string;
+    displayName: string | null;
+    profilePictureUrl: string | null;
+  };
+}
 
 export default function Settings() {
   const [, setLocation] = useLocation();
@@ -34,6 +49,55 @@ export default function Settings() {
   });
 
   const userProfile = authData?.user;
+
+  const { data: followRequestsData } = useQuery<{ success: boolean; requests: FollowRequest[] }>({
+    queryKey: ['/api/follow/requests'],
+    enabled: !!userProfile,
+  });
+
+  const followRequests = followRequestsData?.requests || [];
+
+  const updateApprovalMutation = useMutation({
+    mutationFn: (followerApprovalRequired: boolean) => updateUserProfile({ followerApprovalRequired }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: "Settings Updated",
+        description: "Your follower approval settings have been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update settings.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleFollowRequest = useMutation({
+    mutationFn: async ({ followId, action }: { followId: number; action: 'accept' | 'decline' }) => {
+      const res = await apiRequest('PATCH', `/api/follow/requests/${followId}`, { action });
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/counts'] });
+      toast({
+        title: variables.action === 'accept' ? "Request Accepted" : "Request Declined",
+        description: variables.action === 'accept' 
+          ? "You have a new follower!" 
+          : "Follow request declined.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to process follow request.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const deleteAccountMutation = useMutation({
     mutationFn: (password: string) => deleteAccount(password),
@@ -101,6 +165,18 @@ export default function Settings() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
+                <p className="text-sm font-medium text-white">Require Approval for New Followers</p>
+                <p className="text-xs text-gray-400">New followers will need your approval before they can follow you</p>
+              </div>
+              <Switch 
+                data-testid="follower-approval-toggle"
+                checked={userProfile?.followerApprovalRequired || false}
+                onCheckedChange={(checked) => updateApprovalMutation.mutate(checked)}
+                disabled={updateApprovalMutation.isPending}
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
                 <p className="text-sm font-medium text-white">Ghost Mode</p>
                 <p className="text-xs text-gray-400">Hide your presence from other users</p>
               </div>
@@ -114,6 +190,68 @@ export default function Settings() {
               <span className="text-sm text-cyan-400 capitalize">{userProfile?.profileVisibility || 'public'}</span>
             </div>
           </div>
+        </div>
+
+        {/* Follow Requests */}
+        <div className="ps5-card-elevated p-5">
+          <h3 className="text-title flex items-center gap-2 mb-4">
+            <UserPlus className="h-5 w-5 text-cyan-400" />
+            Follow Requests
+            {followRequests.length > 0 && (
+              <span className="bg-cyan-500 text-white text-xs px-2 py-0.5 rounded-full ml-2">
+                {followRequests.length}
+              </span>
+            )}
+          </h3>
+          {followRequests.length === 0 ? (
+            <p className="text-sm text-gray-400">No pending follow requests</p>
+          ) : (
+            <div className="space-y-3">
+              {followRequests.map((request) => (
+                <div 
+                  key={request.id}
+                  data-testid={`follow-request-row-${request.id}`}
+                  className="flex items-center justify-between p-3 bg-white/5 rounded-lg"
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={request.user.profilePictureUrl || undefined} />
+                      <AvatarFallback className="bg-cyan-600 text-white">
+                        {(request.user.displayName || request.user.username).charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="text-sm font-medium text-white">
+                        {request.user.displayName || request.user.username}
+                      </p>
+                      <p className="text-xs text-gray-400">@{request.user.username}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      data-testid={`follow-request-accept-${request.id}`}
+                      size="sm"
+                      className="bg-cyan-600 hover:bg-cyan-700 text-white"
+                      onClick={() => handleFollowRequest.mutate({ followId: request.id, action: 'accept' })}
+                      disabled={handleFollowRequest.isPending}
+                    >
+                      <Check className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      data-testid={`follow-request-decline-${request.id}`}
+                      size="sm"
+                      variant="outline"
+                      className="border-red-500/50 text-red-400 hover:bg-red-500/20"
+                      onClick={() => handleFollowRequest.mutate({ followId: request.id, action: 'decline' })}
+                      disabled={handleFollowRequest.isPending}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Security Settings */}

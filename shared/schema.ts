@@ -153,6 +153,7 @@ export const users = pgTable("users", {
   // Privacy settings
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
+  followerApprovalRequired: boolean("follower_approval_required").default(false),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -204,6 +205,7 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   dislikes: true,
   funFact: true,
   relationshipStatus: true,
+  followerApprovalRequired: true,
 }).partial();
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -575,7 +577,7 @@ export const follows = pgTable("follows", {
   id: serial("id").primaryKey(),
   followerId: integer("follower_id").notNull(),
   followingId: integer("following_id").notNull(),
-  status: text("status").notNull().default("following"), // 'following', 'requested', 'blocked'
+  status: text("status").notNull().default("approved"), // 'pending', 'approved'
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -936,3 +938,21 @@ export const insertStoryReplySchema = createInsertSchema(storyReplies).omit({
 
 export type InsertStoryReply = z.infer<typeof insertStoryReplySchema>;
 export type StoryReply = typeof storyReplies.$inferSelect;
+
+// =====================================================================
+// VENUE LIKES TABLE - For saving/liking venues
+// =====================================================================
+export const venueLikes = pgTable("venue_likes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  venueId: integer("venue_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVenueLikeSchema = createInsertSchema(venueLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVenueLike = z.infer<typeof insertVenueLikeSchema>;
+export type VenueLike = typeof venueLikes.$inferSelect;

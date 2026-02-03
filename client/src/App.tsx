@@ -35,6 +35,7 @@ import AdminAudit from "@/pages/admin/audit";
 import AdminSystem from "@/pages/admin/system";
 import AdminValidator from "@/pages/admin/validator";
 import AdminSettings from "@/pages/admin/settings";
+import AdminModeration from "@/pages/admin/moderation";
 import SearchPage from "@/pages/search";
 
 function Router() {
@@ -175,6 +176,12 @@ function Router() {
       <Route path="/admin/settings">
         <AdminLayout>
           <AdminSettings />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/moderation">
+        <AdminLayout>
+          <AdminModeration />
         </AdminLayout>
       </Route>
 

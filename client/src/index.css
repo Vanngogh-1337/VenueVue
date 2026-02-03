@@ -1052,10 +1052,23 @@
 }
 
 .trending-badge {
-  @apply inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full;
-  background: linear-gradient(135deg, hsla(330, 81%, 60%, 0.2), hsla(25, 95%, 53%, 0.2));
-  color: hsl(330, 81%, 65%);
-  border: 1px solid hsla(330, 81%, 60%, 0.3);
+  @apply inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full;
+  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.15), hsla(35, 100%, 50%, 0.15));
+  color: hsl(187, 100%, 40%);
+  border: 1px solid hsla(187, 100%, 50%, 0.4);
+  animation: pulse-subtle 2s ease-in-out infinite;
+}
+
+.dark .trending-badge {
+  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.2), hsla(35, 100%, 50%, 0.2));
+  color: hsl(187, 100%, 55%);
+  border: 1px solid hsla(187, 100%, 50%, 0.5);
+  box-shadow: 0 0 12px hsla(187, 100%, 50%, 0.3);
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
 }
 
 /* ============================================

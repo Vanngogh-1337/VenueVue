@@ -1,6 +1,8 @@
-import { Users, QrCode } from "lucide-react";
+import { Users, QrCode, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Venue } from "@shared/schema";
 
 type VenueWithActiveCount = Venue & { activeUserCount?: number };
@@ -8,10 +10,37 @@ type VenueWithActiveCount = Venue & { activeUserCount?: number };
 interface VenueCardProps {
   venue: VenueWithActiveCount;
   showActiveCount?: boolean;
+  showLikeButton?: boolean;
 }
 
-export default function VenueCard({ venue, showActiveCount = false }: VenueCardProps) {
+export default function VenueCard({ venue, showActiveCount = false, showLikeButton = true }: VenueCardProps) {
   const [_, setLocation] = useLocation();
+  
+  const { data: likeStatus } = useQuery<{ success: boolean; liked: boolean }>({
+    queryKey: ['/api/venues', venue.id, 'like'],
+    enabled: showLikeButton,
+  });
+  
+  const likeMutation = useMutation({
+    mutationFn: async () => {
+      if (likeStatus?.liked) {
+        await apiRequest('DELETE', `/api/venues/${venue.id}/like`);
+      } else {
+        await apiRequest('POST', `/api/venues/${venue.id}/like`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', venue.id, 'like'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me/liked-venues'] });
+    },
+  });
+  
+  const handleLikeClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    likeMutation.mutate();
+  };
+  
+  const isLiked = likeStatus?.liked ?? false;
 
   const viewVenueUsers = () => {
     setLocation(`/venue/${venue.id}`);
@@ -44,7 +73,7 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
         
         {/* Active users badge - prominent */}
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-          <div className="trending-badge bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
+          <div data-testid="trending-badge" className="trending-badge bg-gradient-to-r from-cyan-500 to-amber-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
             <Users className="h-4 w-4 mr-1" />
             <span>{displayUserCount}</span>
           </div>
@@ -55,6 +84,22 @@ export default function VenueCard({ venue, showActiveCount = false }: VenueCardP
             </div>
           )}
         </div>
+        
+        {/* Like/Save button */}
+        {showLikeButton && (
+          <button
+            data-testid="venue-like-btn"
+            onClick={handleLikeClick}
+            disabled={likeMutation.isPending}
+            className={`absolute top-4 left-4 w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-lg ${
+              isLiked 
+                ? 'bg-red-500 text-white hover:bg-red-600' 
+                : 'bg-black/50 backdrop-blur-sm text-white hover:bg-black/70'
+            }`}
+          >
+            <Heart className={`h-5 w-5 ${isLiked ? 'fill-current' : ''}`} />
+          </button>
+        )}
         
         {/* Venue name overlay */}
         <div className="absolute bottom-4 left-4 right-4">

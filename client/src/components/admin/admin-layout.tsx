@@ -83,6 +83,7 @@ const navItems: NavItem[] = [
   { path: "/admin", label: "Overview", icon: <LayoutDashboard className="h-5 w-5" />, testId: "admin-nav-overview" },
   { path: "/admin/users", label: "Users", icon: <Users className="h-5 w-5" />, testId: "admin-nav-users" },
   { path: "/admin/venues", label: "Venues", icon: <Building2 className="h-5 w-5" />, testId: "admin-nav-venues" },
+  { path: "/admin/moderation", label: "Moderation", icon: <ShieldCheck className="h-5 w-5" />, testId: "admin-nav-moderation" },
   { path: "/admin/content", label: "Content", icon: <Image className="h-5 w-5" />, testId: "admin-nav-content" },
   { path: "/admin/reports", label: "Reports", icon: <Flag className="h-5 w-5" />, testId: "admin-nav-reports" },
   { path: "/admin/audit", label: "Audit", icon: <FileText className="h-5 w-5" />, testId: "admin-nav-audit" },

@@ -2811,6 +2811,178 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Admin moderation queue - unified content moderation
+  app.get('/api/admin/moderation/queue', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const filter = (req.query.filter as string) || 'all';
+      const type = (req.query.type as string) || '';
+      const dateRange = (req.query.dateRange as string) || '';
+      
+      const allContent: any[] = [];
+      
+      // Get all users for enrichment
+      const allUsers = await storage.getAllUsers();
+      const userMap = new Map(allUsers.map(u => [u.id, u]));
+      
+      // Get all venues for enrichment
+      const allVenues = await storage.getVenues();
+      const venueMap = new Map(allVenues.map(v => [v.id, v]));
+      
+      // Fetch user_media
+      if (!type || type === 'user_media') {
+        for (const user of allUsers) {
+          const media = await storage.getUserMediaWithModeration(user.id);
+          for (const m of media) {
+            allContent.push({
+              id: `user_media_${m.id}`,
+              rawId: m.id,
+              contentType: 'user_media',
+              thumbnailUrl: m.url,
+              ownerId: m.userId,
+              ownerDisplayName: user.displayName || user.username,
+              venueId: null,
+              venueName: null,
+              status: m.moderationStatus,
+              createdAt: m.createdAt,
+              deletedAt: m.deletedAt,
+            });
+          }
+        }
+      }
+      
+      // Fetch venue_media
+      if (!type || type === 'venue_media') {
+        for (const venue of allVenues) {
+          const media = await storage.getVenueMediaWithModeration(venue.id);
+          for (const m of media) {
+            const owner = m.createdByUserId ? userMap.get(m.createdByUserId) : null;
+            allContent.push({
+              id: `venue_media_${m.id}`,
+              rawId: m.id,
+              contentType: 'venue_media',
+              thumbnailUrl: m.url,
+              ownerId: m.createdByUserId || venue.ownerId,
+              ownerDisplayName: owner?.displayName || owner?.username || 'Venue Owner',
+              venueId: venue.id,
+              venueName: venue.name,
+              status: m.moderationStatus,
+              createdAt: m.createdAt,
+              deletedAt: m.deletedAt,
+            });
+          }
+        }
+      }
+      
+      // Fetch stories
+      if (!type || type === 'story') {
+        const stories = await storage.getActiveStories();
+        for (const s of stories) {
+          const owner = userMap.get(s.userId);
+          const venue = s.venueId ? venueMap.get(s.venueId) : null;
+          allContent.push({
+            id: `story_${s.id}`,
+            rawId: s.id,
+            contentType: 'story',
+            thumbnailUrl: s.imageUrl,
+            ownerId: s.userId,
+            ownerDisplayName: owner?.displayName || owner?.username || 'Unknown',
+            venueId: s.venueId,
+            venueName: venue?.name || null,
+            status: 'clean', // Stories don't have moderation status yet
+            createdAt: s.createdAt,
+            deletedAt: null,
+            caption: s.caption,
+            expiresAt: s.expiresAt,
+          });
+        }
+      }
+      
+      // Apply filters
+      let filtered = allContent;
+      
+      if (filter === 'flagged') {
+        filtered = filtered.filter(c => c.status === 'flagged');
+      } else if (filter === 'removed') {
+        filtered = filtered.filter(c => c.status === 'removed' || c.deletedAt);
+      } else if (filter === 'recent') {
+        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        filtered = filtered.filter(c => c.createdAt && new Date(c.createdAt) > oneDayAgo);
+      }
+      
+      // Sort by createdAt desc
+      filtered.sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA;
+      });
+      
+      res.json(filtered);
+    } catch (error) {
+      console.error('Error fetching moderation queue:', error);
+      res.status(500).json({ message: 'Failed to fetch moderation queue' });
+    }
+  });
+  
+  // Admin moderation actions
+  app.post('/api/admin/moderation/:contentType/:id/action', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { contentType, id } = req.params;
+      const { action, note } = req.body;
+      const adminId = req.user!.id;
+      const mediaId = parseInt(id);
+      
+      if (isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid content ID' });
+      }
+      
+      let result = null;
+      
+      if (contentType === 'user_media') {
+        if (action === 'remove') {
+          result = await storage.softDeleteUserMedia(mediaId, adminId);
+        } else if (action === 'restore') {
+          result = await storage.restoreUserMedia(mediaId, adminId);
+        } else if (action === 'flag') {
+          result = await storage.flagUserMedia(mediaId, adminId);
+        }
+      } else if (contentType === 'venue_media') {
+        if (action === 'remove') {
+          result = await storage.softDeleteVenueMedia(mediaId, adminId);
+        } else if (action === 'restore') {
+          result = await storage.restoreVenueMedia(mediaId, adminId);
+        } else if (action === 'flag') {
+          result = await storage.flagVenueMedia(mediaId, adminId);
+        }
+      } else if (contentType === 'story') {
+        if (action === 'remove') {
+          const deleted = await storage.deleteStory(mediaId);
+          result = deleted ? { id: mediaId } : null;
+        }
+      }
+      
+      // Log the action to audit log
+      if (result && note) {
+        await storage.createAuditLog({
+          actorAdminId: adminId,
+          actorRole: req.user!.isAdmin ? 'super_admin' : 'moderator',
+          actionType: `${contentType.toUpperCase()}_${action.toUpperCase()}`,
+          targetType: contentType,
+          targetId: id,
+          metadataJson: JSON.stringify({ note, action }),
+        });
+      }
+      
+      if (!result) {
+        return res.status(404).json({ message: 'Content not found or action failed' });
+      }
+      
+      res.json({ success: true, result });
+    } catch (error) {
+      console.error('Error performing moderation action:', error);
+      res.status(500).json({ message: 'Failed to perform moderation action' });
+    }
+  });
+  
   // Admin messages moderation routes
   app.get('/api/admin/messages', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -3253,18 +3425,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      // Check if already following
-      const isAlreadyFollowing = await storage.isFollowing(req.user.id, targetUserId);
-      if (isAlreadyFollowing) {
-        return res.status(400).json({ message: 'Already following this user' });
+      // Check if already following or has pending request
+      const existingFollow = await storage.getFollowStatus(req.user.id, targetUserId);
+      if (existingFollow) {
+        if (existingFollow.status === 'approved') {
+          return res.status(400).json({ message: 'Already following this user' });
+        } else if (existingFollow.status === 'pending') {
+          return res.status(400).json({ message: 'Follow request already pending' });
+        }
       }
 
-      const follow = await storage.followUser(req.user.id, targetUserId);
+      // Determine follow status based on target user's approval requirement
+      const followStatus = targetUser.followerApprovalRequired ? 'pending' : 'approved';
+      const follow = await storage.followUser(req.user.id, targetUserId, followStatus);
 
-      res.json({ success: true, follow });
+      res.json({ 
+        success: true, 
+        follow,
+        status: followStatus,
+        message: followStatus === 'pending' ? 'Follow request sent' : 'Now following'
+      });
     } catch (error) {
       console.error('Error following user:', error);
       res.status(500).json({ message: 'Failed to follow user' });
+    }
+  });
+
+  // Get pending follow requests for current user
+  app.get('/api/follow/requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const pendingRequests = await storage.getPendingFollowRequests(req.user.id);
+      
+      const formattedRequests = pendingRequests.map(({ follow, user }) => ({
+        id: follow.id,
+        followerId: follow.followerId,
+        createdAt: follow.createdAt,
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          profilePictureUrl: user.profilePictureUrl
+        }
+      }));
+
+      res.json({ success: true, requests: formattedRequests });
+    } catch (error) {
+      console.error('Error fetching follow requests:', error);
+      res.status(500).json({ message: 'Failed to fetch follow requests' });
+    }
+  });
+
+  // Accept or decline a follow request
+  app.patch('/api/follow/requests/:followId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const followId = parseInt(req.params.followId);
+      if (isNaN(followId)) {
+        return res.status(400).json({ message: 'Invalid follow request ID' });
+      }
+
+      const { action } = req.body;
+      if (!action || !['accept', 'decline'].includes(action)) {
+        return res.status(400).json({ message: 'Action must be "accept" or "decline"' });
+      }
+
+      // Get the follow request
+      const follow = await storage.getFollowById(followId);
+      if (!follow) {
+        return res.status(404).json({ message: 'Follow request not found' });
+      }
+
+      // Verify this request is for the current user
+      if (follow.followingId !== req.user.id) {
+        return res.status(403).json({ message: 'Not authorized to manage this follow request' });
+      }
+
+      // Verify it's still pending
+      if (follow.status !== 'pending') {
+        return res.status(400).json({ message: 'This request has already been processed' });
+      }
+
+      if (action === 'accept') {
+        const updated = await storage.updateFollowStatus(followId, 'approved');
+        res.json({ success: true, message: 'Follow request accepted', follow: updated });
+      } else {
+        await storage.deleteFollow(followId);
+        res.json({ success: true, message: 'Follow request declined' });
+      }
+    } catch (error) {
+      console.error('Error processing follow request:', error);
+      res.status(500).json({ message: 'Failed to process follow request' });
     }
   });
 
@@ -3292,6 +3549,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error unfollowing user:', error);
       res.status(500).json({ message: 'Failed to unfollow user' });
+    }
+  });
+
+  // Get follow counts for current user
+  app.get('/api/follow/counts', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const counts = await storage.getFollowCounts(req.user.id);
+      res.json({ success: true, followers: counts.followers, following: counts.following });
+    } catch (error) {
+      console.error('Error fetching follow counts:', error);
+      res.status(500).json({ message: 'Failed to fetch follow counts' });
     }
   });
 
@@ -5356,6 +5628,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error searching events:', error);
       res.status(500).json({ message: 'Failed to search events' });
+    }
+  });
+  
+  // =====================================================================
+  // VENUE LIKES ROUTES
+  // =====================================================================
+  
+  // Like a venue
+  app.post('/api/venues/:venueId/like', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ success: false, message: 'Venue not found' });
+      }
+      
+      const like = await storage.likeVenue(userId, venueId);
+      res.json({ success: true, liked: true, like });
+    } catch (error) {
+      console.error('Error liking venue:', error);
+      res.status(500).json({ success: false, message: 'Failed to like venue' });
+    }
+  });
+  
+  // Unlike a venue
+  app.delete('/api/venues/:venueId/like', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const removed = await storage.unlikeVenue(userId, venueId);
+      res.json({ success: true, liked: false, removed });
+    } catch (error) {
+      console.error('Error unliking venue:', error);
+      res.status(500).json({ success: false, message: 'Failed to unlike venue' });
+    }
+  });
+  
+  // Get user's liked venues
+  app.get('/api/users/me/liked-venues', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const likedVenues = await storage.getVenueLikes(userId);
+      res.json({ success: true, venues: likedVenues });
+    } catch (error) {
+      console.error('Error fetching liked venues:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch liked venues' });
+    }
+  });
+  
+  // Check if a venue is liked by the current user
+  app.get('/api/venues/:venueId/like', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const isLiked = await storage.isVenueLiked(userId, venueId);
+      res.json({ success: true, liked: isLiked });
+    } catch (error) {
+      console.error('Error checking venue like status:', error);
+      res.status(500).json({ success: false, message: 'Failed to check like status' });
     }
   });
   

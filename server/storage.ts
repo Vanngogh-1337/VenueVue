@@ -32,7 +32,8 @@ import {
   venueMedia, type VenueMedia, type InsertVenueMedia,
   adminAuditLog, type AdminAuditLog, type InsertAdminAuditLog,
   storyReactions, type StoryReaction, type InsertStoryReaction,
-  storyReplies, type StoryReply, type InsertStoryReply
+  storyReplies, type StoryReply, type InsertStoryReply,
+  venueLikes, type VenueLike, type InsertVenueLike
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -163,12 +164,17 @@ export interface IStorage {
   cleanupExpiredRecentlyMet(): Promise<void>;
   
   // Follow operations
-  followUser(followerId: number, followingId: number): Promise<Follow>;
+  followUser(followerId: number, followingId: number, status?: 'pending' | 'approved'): Promise<Follow>;
   unfollowUser(followerId: number, followingId: number): Promise<void>;
   getFollowers(userId: number): Promise<User[]>;
   getFollowing(userId: number): Promise<User[]>;
   isFollowing(followerId: number, followingId: number): Promise<boolean>;
   getFollowCounts(userId: number): Promise<{followers: number, following: number}>;
+  getPendingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]>;
+  getFollowById(id: number): Promise<Follow | undefined>;
+  updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined>;
+  deleteFollow(id: number): Promise<boolean>;
+  getFollowStatus(followerId: number, followingId: number): Promise<Follow | undefined>;
   
   // Admin extended operations
   getAllUsers(): Promise<User[]>;
@@ -285,6 +291,13 @@ export interface IStorage {
   createVenueEvent(event: InsertVenueEvent): Promise<VenueEvent>;
   updateVenueEvent(id: number, event: Partial<InsertVenueEvent>): Promise<VenueEvent | undefined>;
   deleteVenueEvent(id: number): Promise<boolean>;
+  
+  // Venue Likes operations
+  likeVenue(userId: number, venueId: number): Promise<VenueLike>;
+  unlikeVenue(userId: number, venueId: number): Promise<boolean>;
+  getVenueLikes(userId: number): Promise<Venue[]>;
+  isVenueLiked(userId: number, venueId: number): Promise<boolean>;
+  getVenueLikeCount(venueId: number): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -1353,7 +1366,7 @@ export class MemStorage implements IStorage {
   }
 
   // Follow methods
-  async followUser(followerId: number, followingId: number): Promise<Follow> {
+  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {
     const id = this.followId++;
     const now = new Date();
 
@@ -1361,7 +1374,7 @@ export class MemStorage implements IStorage {
       id,
       followerId,
       followingId,
-      status: 'following',
+      status,
       createdAt: now
     };
 
@@ -1381,7 +1394,7 @@ export class MemStorage implements IStorage {
 
   async getFollowers(userId: number): Promise<User[]> {
     const followerIds = Array.from(this.followsMap.values())
-      .filter(f => f.followingId === userId && f.status === 'following')
+      .filter(f => f.followingId === userId && f.status === 'approved')
       .map(f => f.followerId);
 
     return followerIds
@@ -1391,7 +1404,7 @@ export class MemStorage implements IStorage {
 
   async getFollowing(userId: number): Promise<User[]> {
     const followingIds = Array.from(this.followsMap.values())
-      .filter(f => f.followerId === userId && f.status === 'following')
+      .filter(f => f.followerId === userId && f.status === 'approved')
       .map(f => f.followingId);
 
     return followingIds
@@ -1401,20 +1414,55 @@ export class MemStorage implements IStorage {
 
   async isFollowing(followerId: number, followingId: number): Promise<boolean> {
     return Array.from(this.followsMap.values()).some(
-      f => f.followerId === followerId && f.followingId === followingId && f.status === 'following'
+      f => f.followerId === followerId && f.followingId === followingId && f.status === 'approved'
     );
   }
 
   async getFollowCounts(userId: number): Promise<{followers: number, following: number}> {
     const followers = Array.from(this.followsMap.values()).filter(
-      f => f.followingId === userId && f.status === 'following'
+      f => f.followingId === userId && f.status === 'approved'
     ).length;
 
     const following = Array.from(this.followsMap.values()).filter(
-      f => f.followerId === userId && f.status === 'following'
+      f => f.followerId === userId && f.status === 'approved'
     ).length;
 
     return { followers, following };
+  }
+
+  async getPendingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]> {
+    const pendingFollows = Array.from(this.followsMap.values())
+      .filter(f => f.followingId === userId && f.status === 'pending');
+    
+    return pendingFollows
+      .map(follow => {
+        const user = this.users.get(follow.followerId);
+        return user ? { follow, user } : null;
+      })
+      .filter((item): item is {follow: Follow; user: User} => item !== null);
+  }
+
+  async getFollowById(id: number): Promise<Follow | undefined> {
+    return this.followsMap.get(id);
+  }
+
+  async updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined> {
+    const follow = this.followsMap.get(id);
+    if (!follow) return undefined;
+    
+    const updatedFollow = { ...follow, status };
+    this.followsMap.set(id, updatedFollow);
+    return updatedFollow;
+  }
+
+  async deleteFollow(id: number): Promise<boolean> {
+    return this.followsMap.delete(id);
+  }
+
+  async getFollowStatus(followerId: number, followingId: number): Promise<Follow | undefined> {
+    return Array.from(this.followsMap.values()).find(
+      f => f.followerId === followerId && f.followingId === followingId
+    );
   }
   
   // Report methods
@@ -2537,11 +2585,11 @@ export class DatabaseStorage implements IStorage {
     return !!result;
   }
 
-  async followUser(followerId: number, followingId: number): Promise<Follow> {
+  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {
     const [follow] = await db.insert(follows).values({
       followerId,
       followingId,
-      status: 'following'
+      status
     }).returning();
     return follow;
   }
@@ -2557,7 +2605,7 @@ export class DatabaseStorage implements IStorage {
     const followersList = await db.query.follows.findMany({
       where: and(
         eq(follows.followingId, userId),
-        eq(follows.status, 'following')
+        eq(follows.status, 'approved')
       )
     });
 
@@ -2577,7 +2625,7 @@ export class DatabaseStorage implements IStorage {
     const followingList = await db.query.follows.findMany({
       where: and(
         eq(follows.followerId, userId),
-        eq(follows.status, 'following')
+        eq(follows.status, 'approved')
       )
     });
 
@@ -2598,7 +2646,7 @@ export class DatabaseStorage implements IStorage {
       where: and(
         eq(follows.followerId, followerId),
         eq(follows.followingId, followingId),
-        eq(follows.status, 'following')
+        eq(follows.status, 'approved')
       )
     });
     return !!result;
@@ -2608,14 +2656,14 @@ export class DatabaseStorage implements IStorage {
     const followersList = await db.query.follows.findMany({
       where: and(
         eq(follows.followingId, userId),
-        eq(follows.status, 'following')
+        eq(follows.status, 'approved')
       )
     });
 
     const followingList = await db.query.follows.findMany({
       where: and(
         eq(follows.followerId, userId),
-        eq(follows.status, 'following')
+        eq(follows.status, 'approved')
       )
     });
 
@@ -2623,6 +2671,54 @@ export class DatabaseStorage implements IStorage {
       followers: followersList.length,
       following: followingList.length
     };
+  }
+
+  async getPendingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]> {
+    const pendingFollows = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followingId, userId),
+        eq(follows.status, 'pending')
+      )
+    });
+    
+    const results: {follow: Follow; user: User}[] = [];
+    for (const follow of pendingFollows) {
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, follow.followerId)
+      });
+      if (user) {
+        results.push({ follow, user });
+      }
+    }
+    return results;
+  }
+
+  async getFollowById(id: number): Promise<Follow | undefined> {
+    return db.query.follows.findFirst({
+      where: eq(follows.id, id)
+    });
+  }
+
+  async updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined> {
+    const [updated] = await db.update(follows)
+      .set({ status })
+      .where(eq(follows.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFollow(id: number): Promise<boolean> {
+    const result = await db.delete(follows).where(eq(follows.id, id));
+    return true;
+  }
+
+  async getFollowStatus(followerId: number, followingId: number): Promise<Follow | undefined> {
+    return db.query.follows.findFirst({
+      where: and(
+        eq(follows.followerId, followerId),
+        eq(follows.followingId, followingId)
+      )
+    });
   }
 
   async createReport(insertReport: InsertReport): Promise<Report> {
@@ -3487,6 +3583,55 @@ export class DatabaseStorage implements IStorage {
     }
     
     console.log('Successfully seeded default venue events');
+  }
+  
+  // Venue Likes operations
+  async likeVenue(userId: number, venueId: number): Promise<VenueLike> {
+    const existing = await db.select().from(venueLikes)
+      .where(and(eq(venueLikes.userId, userId), eq(venueLikes.venueId, venueId)))
+      .limit(1);
+    
+    if (existing.length > 0) {
+      return existing[0];
+    }
+    
+    const [newLike] = await db.insert(venueLikes).values({ userId, venueId }).returning();
+    return newLike;
+  }
+  
+  async unlikeVenue(userId: number, venueId: number): Promise<boolean> {
+    const result = await db.delete(venueLikes)
+      .where(and(eq(venueLikes.userId, userId), eq(venueLikes.venueId, venueId)))
+      .returning();
+    return result.length > 0;
+  }
+  
+  async getVenueLikes(userId: number): Promise<Venue[]> {
+    const likes = await db.select().from(venueLikes)
+      .where(eq(venueLikes.userId, userId))
+      .orderBy(desc(venueLikes.createdAt));
+    
+    const likedVenues: Venue[] = [];
+    for (const like of likes) {
+      const venue = await this.getVenue(like.venueId);
+      if (venue) {
+        likedVenues.push(venue);
+      }
+    }
+    return likedVenues;
+  }
+  
+  async isVenueLiked(userId: number, venueId: number): Promise<boolean> {
+    const result = await db.select().from(venueLikes)
+      .where(and(eq(venueLikes.userId, userId), eq(venueLikes.venueId, venueId)))
+      .limit(1);
+    return result.length > 0;
+  }
+  
+  async getVenueLikeCount(venueId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` }).from(venueLikes)
+      .where(eq(venueLikes.venueId, venueId));
+    return Number(result[0]?.count || 0);
   }
 }
 

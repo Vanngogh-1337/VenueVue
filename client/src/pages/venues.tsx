@@ -154,17 +154,18 @@ export default function Venues() {
         <div className="space-y-4">
           <div className="flex gap-2">
             <div className="relative flex-1">
+              <Search 
+                data-testid="explore-search-icon"
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" 
+              />
               <Input
                 data-testid="explore-search-input"
                 placeholder="Search venues, locations, cities..."
-                className="ps5-input pl-12"
+                className="ps5-input pl-10"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
               />
-              <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
-                <Search className="text-gray-400 dark:text-gray-500 h-5 w-5" />
-              </div>
             </div>
             <Button
               className="ps5-btn-secondary press-scale"
@@ -285,7 +286,7 @@ export default function Venues() {
             {trendingVenues.slice(0, 3).map((venue) => (
               <div key={venue.id} className="relative">
                 <div className="absolute -top-2 -right-2 z-10">
-                  <div className="trending-badge">
+                  <div className="trending-badge" data-testid="trending-badge">
                     <Flame className="h-3 w-3" />
                     Trending
                   </div>
@@ -493,7 +494,7 @@ export default function Venues() {
               >
                 {venue.isTrending && !trendingVenues.slice(0, 3).find(v => v.id === venue.id) && (
                   <div className="absolute -top-2 -right-2 z-10">
-                    <div className="trending-badge">
+                    <div className="trending-badge" data-testid="trending-badge">
                       <Flame className="h-3 w-3" />
                       Hot
                     </div>
