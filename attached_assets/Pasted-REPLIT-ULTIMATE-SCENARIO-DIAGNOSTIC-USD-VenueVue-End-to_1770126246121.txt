@@ -1,0 +1,319 @@
+REPLIT “ULTIMATE SCENARIO DIAGNOSTIC” (USD) — VenueVue End-to-End Validation Battery
+DO NOT CHANGE APP BEHAVIOR OR UI IN THIS TASK. THIS TASK IS DIAGNOSTIC + INSTRUMENTATION ONLY.
+Goal: Run exhaustive scenario tests as 4 roles (User, Venue Owner, Venue Staff, Admin), log PASS/FAIL with evidence, and export findings in a structured format that ChatGPT can use to write corrective prompts.
+
+========================================================
+0) OUTPUT FORMAT (NON-NEGOTIABLE)
+========================================================
+Replit must generate a single file: `DIAGNOSTIC_REPORT.md` plus `diagnostic.json`.
+
+A) `diagnostic.json` schema (must follow exactly):
+{
+  "meta": {
+    "appName": "VenueVue",
+    "buildId": "<git short hash or timestamp>",
+    "environment": "replit",
+    "date": "YYYY-MM-DD",
+    "rolesTested": ["user","venue_owner","venue_staff","admin"],
+    "baseUrl": "<deployed url>",
+    "seededAccounts": {
+      "users": [{"username":"...", "email":"...", "password":"..."}],
+      "venueOwners": [{"username":"...", "email":"...", "password":"...", "venueId":"..."}],
+      "venueStaff": [{"username":"...", "email":"...", "password":"...", "venueId":"..."}],
+      "admins": [{"username":"...", "email":"...", "password":"..."}]
+    }
+  },
+  "results": [
+    {
+      "id": "USR-AUTH-01",
+      "role": "user",
+      "area": "auth",
+      "scenario": "User registers with email required; no email verification required",
+      "steps": ["..."],
+      "expected": ["..."],
+      "actual": ["..."],
+      "status": "PASS|FAIL|PARTIAL",
+      "evidence": {
+        "screenshots": ["./evidence/USR-AUTH-01.png"],
+        "consoleLogs": ["..."],
+        "network": [{"method":"POST","url":"/api/...","status":200}],
+        "db": [{"query":"select ...","resultSummary":"..."}]
+      },
+      "severity": "P0|P1|P2|P3",
+      "rootCauseHypothesis": "short technical guess",
+      "recommendation": "what to fix or add"
+    }
+  ]
+}
+
+B) `DIAGNOSTIC_REPORT.md` must be human-readable, grouped by role and area with:
+- Summary score: PASS count / FAIL count / PARTIAL count
+- “Top P0 blockers” list (max 10)
+- Links to evidence files
+
+C) EVIDENCE folder:
+Create `/evidence` with screenshot files named exactly by scenario id.
+- Save at least 1 screenshot per FAIL scenario.
+- Capture browser console logs and network failures (status >=400).
+- If possible, include DB summaries (counts, affected rows) but do NOT leak secrets.
+
+========================================================
+1) TEST HARNESS REQUIREMENTS (MANDATORY)
+========================================================
+Implement a deterministic test harness:
+- Use Playwright E2E where possible.
+- Add a “Diagnostic Mode” runner:
+  `npm run diagnostic`
+  which:
+  1) seeds test accounts + venues + events + media
+  2) runs scenario suite
+  3) exports json + md + evidence screenshots
+- All assertions must use stable selectors:
+  Every key element MUST be located by `data-testid`.
+  If a required testid is missing, mark scenario FAIL with reason: “MISSING_TESTID”.
+
+========================================================
+2) SEEDED ENTITIES REQUIRED FOR TESTS
+========================================================
+Seed the following (do not rely on manual clicking):
+A) Users:
+- userA (normal user)
+- userB (normal user)
+- userC (normal user with follower approval required)
+B) Venues:
+- venue1: Cafe Milano (restaurant)
+- venue2: Neon Lounge (bar)
+- venue3: Urban Kids Academy (school)
+C) Venue members:
+- venueOwner1 owns venue1
+- venueStaff1 staff on venue1
+D) Admin:
+- admin1
+E) Events:
+- 3 recurring weekly events tied to venues (RRULE or weekly schedule)
+F) Media:
+- 3 user gallery photos for userA
+- 3 venue media (cover + interior + gallery) for venue1
+G) Stories:
+- userA posts a story tagged at venue1 with expiresAt=now+24h
+- userB posts a story tagged at venue2
+
+========================================================
+3) SCENARIO LIBRARY (EXTENSIVE) — RUN ALL
+========================================================
+Each scenario has:
+- ID
+- role
+- area
+- steps
+- expected outcomes
+- evidence captured on fail
+- severity:
+  P0 = core product unusable
+  P1 = major feature broken
+  P2 = important but workaround exists
+  P3 = polish
+
+--------------------------------------------------------
+ROLE 1: USER SCENARIOS (USR-*)
+--------------------------------------------------------
+
+AUTH & ACCOUNT
+USR-AUTH-01 (P0) Register requires email; no email verification
+USR-AUTH-02 (P0) Login works, session persists after refresh
+USR-AUTH-03 (P1) Logout clears session
+USR-AUTH-04 (P0) Password reset request returns success for existing/non-existing email (no enumeration)
+USR-AUTH-05 (P0) Password reset token works; user can login with new password
+USR-AUTH-06 (P1) Theme preference persists across refresh (light/dark)
+
+DISCOVERY & SEARCH
+USR-SEARCH-01 (P0) Explore search routes to /search and query populates correctly
+USR-SEARCH-02 (P0) Search People returns userB by name/username
+USR-SEARCH-03 (P0) Search results include View Profile button -> /u/:id opens
+USR-SEARCH-04 (P1) Search Venues returns Cafe Milano
+USR-SEARCH-05 (P1) Search Events returns weekly event
+USR-SEARCH-06 (P2) Explore search input does not overlap icon (visual regression check)
+
+PROFILE (SELF)
+USR-PROFILE-01 (P0) /profile renders required sections: header, toggles, tonight’s look, gallery, about
+USR-PROFILE-02 (P1) Edit “About me” fields persist (occupation, languages, interests, relationship status)
+USR-PROFILE-03 (P0) Upload profile photo from device picker (no URL upload)
+USR-PROFILE-04 (P0) Upload gallery photo from device picker; tile appears
+USR-PROFILE-05 (P1) Delete gallery photo; tile disappears; refresh persists
+USR-PROFILE-06 (P1) Liked venues section exists (even empty)
+
+PROFILE (OTHER USERS)
+USR-VIEW-01 (P0) Open userB mini card from venue bubble; about fields show (not empty)
+USR-VIEW-02 (P0) Click View Profile from mini card -> /u/:id
+USR-VIEW-03 (P0) Public profile has Follow + Message buttons
+USR-VIEW-04 (P1) Public profile displays follower metrics: followers/following/venues followed
+
+FOLLOW SYSTEM
+USR-FOLLOW-01 (P0) Follow userB; state persists after refresh
+USR-FOLLOW-02 (P0) Unfollow userB; state persists
+USR-FOLLOW-03 (P1) userC has approval required; follow request becomes pending
+USR-FOLLOW-04 (P1) Following page /following shows People and Venues tabs correctly (no reroute to Explore)
+USR-FOLLOW-05 (P1) Following metrics update correctly (approved only)
+
+VENUE LIKE / LOG
+USR-VENLIKE-01 (P1) Like/Save a venue; button state changes
+USR-VENLIKE-02 (P1) Liked venue appears on profile “Liked Venues”
+USR-VENLIKE-03 (P2) Unlike venue removes from profile after refresh
+
+CHECK-IN / VENUE PRESENCE
+USR-CHECKIN-01 (P0) View venue page shows “Who’s here” user grid with avatars
+USR-CHECKIN-02 (P0) UserA check-in to venue1 appears in venue1 “Who’s here”
+USR-CHECKIN-03 (P1) Beacon toggles appear in venue submenu; can change quickly without leaving venue page
+USR-CHECKIN-04 (P2) Changing beacon mode updates mini-card “Here for” display
+
+MAPS
+USR-MAP-01 (P0) /map uses Google Maps container; no Leaflet container exists
+USR-MAP-02 (P1) Map centers on user location or fallback city
+USR-MAP-03 (P1) Clicking marker opens floating venue card preview
+
+STORIES
+USR-STORY-01 (P0) Story thumbnails open floating story viewer (not raw image page)
+USR-STORY-02 (P0) Story header shows correct authorDisplayName (not user#)
+USR-STORY-03 (P1) Countdown/time-left is correct (no negative/backwards)
+USR-STORY-04 (P1) Hold-to-pause works (progress stops while holding)
+USR-STORY-05 (P1) Reactions send and show confirmation/counter
+USR-STORY-06 (P1) Reply to story sends message OR creates message request depending on friendship
+
+MESSAGING (USER)
+USR-DM-01 (P0) UserA can DM UserB and messages persist in thread after refresh
+USR-DM-02 (P0) UserA cannot DM UserC (approval required) -> message request created
+USR-DM-03 (P0) Requests tab shows pending request for recipient
+USR-DM-04 (P1) Emoji reactions exist in in-venue chat (if enabled)
+USR-DM-05 (P2) Chat list UI matches premium style (2-column desktop, stacked mobile)
+
+RESERVATIONS (USER -> VENUE)
+USR-RES-01 (P1) User requests reservation for venue1; confirmation visible in UI
+USR-RES-02 (P1) User sees reservation status updated (pending/confirmed)
+
+ERROR / SAFETY / UX
+USR-UX-01 (P0) No blank white-space crash occurs when user inputs whitespace in key forms
+USR-UX-02 (P1) Trending badge is visible and readable on dark and light mode
+USR-UX-03 (P2) Dark mode toggles also adjust text colors and contrast properly
+
+--------------------------------------------------------
+ROLE 2: VENUE OWNER SCENARIOS (OWN-*)
+--------------------------------------------------------
+
+VENUE ACCOUNT + OWNERSHIP
+OWN-ACCT-01 (P0) Venue owner login lands on venue dashboard access
+OWN-ACCT-02 (P0) Venue drawer/admin shows owner account link correctly (email/displayName)
+OWN-TEAM-01 (P0) Owner can invite staff/manager to venue team
+OWN-TEAM-02 (P1) Staff can login and sees correct role permissions
+
+VENUE PROFILE / MEDIA
+OWN-MEDIA-01 (P0) Owner uploads venue interior photo from device picker
+OWN-MEDIA-02 (P0) Owner deletes venue media; refresh persists
+OWN-MEDIA-03 (P1) Owner cannot delete user media (permission denied)
+
+VENUE OPS
+OWN-OPS-01 (P0) Owner can open /venue-ops with venue selector and load venue
+OWN-OPS-02 (P1) Owner toggles venue services (reservations/orders/requests) and persists
+OWN-OPS-03 (P1) Owner sees reservations list and can confirm/seat
+
+VENUE EVENTS
+OWN-EVENT-01 (P1) Owner can create weekly recurring event for their venue
+OWN-EVENT-02 (P1) Event appears on Explore Events section
+
+VENUE CHAT
+OWN-CHAT-01 (P1) Venue chat shows correct account name (not user#)
+OWN-CHAT-02 (P1) Owner can message staff in ops context (if supported)
+
+--------------------------------------------------------
+ROLE 3: VENUE STAFF SCENARIOS (STF-*)
+--------------------------------------------------------
+
+ACCESS + PERMISSIONS
+STF-ACCESS-01 (P0) Staff can login and access Venue Ops but limited settings
+STF-ACCESS-02 (P1) Staff cannot change owner roles (permission blocked)
+
+OPS WORKFLOWS
+STF-SEAT-01 (P1) Staff seats a party and updates table status
+STF-RES-01 (P1) Staff confirms a reservation
+STF-ORD-01 (P1) Staff views orders queue and marks as served
+STF-REQ-01 (P1) Staff sees service requests queue, acknowledges, resolves
+
+--------------------------------------------------------
+ROLE 4: ADMIN SCENARIOS (ADM-*)
+--------------------------------------------------------
+
+ADMIN NAV & ROUTES
+ADM-NAV-01 (P0) Every admin sidebar item routes to a real page (no dead ends)
+ADM-VAL-01 (P0) Admin Validator page runs checks and shows pass/fail list
+
+USERS ADMIN
+ADM-USR-01 (P0) Admin can open user drawer and see Profile/Media/Moderation/Linked Venues tabs
+ADM-USR-02 (P0) Admin deletes user media; refresh persists
+ADM-USR-03 (P1) Admin restores deleted user media; refresh persists
+ADM-USR-04 (P1) Admin can set profile photo from gallery
+ADM-USR-05 (P1) Admin can reset user password (dev token link) OR generate reset token for test
+
+VENUES ADMIN
+ADM-VEN-01 (P0) Admin venue drawer shows Owners & Team with owner badge + email
+ADM-VEN-02 (P0) Admin can add/remove venue team members
+ADM-VEN-03 (P0) Admin deletes venue media; refresh persists
+ADM-VEN-04 (P1) Admin can create venue events
+ADM-VEN-05 (P1) Admin can hide/unhide venue
+
+MODERATION HUB
+ADM-MOD-01 (P0) Moderation queue loads and shows recent uploads
+ADM-MOD-02 (P0) Admin removes a story from moderation hub; it disappears for normal users
+ADM-MOD-03 (P1) Admin restores removed story
+ADM-MOD-04 (P1) Admin flags content and it appears in flagged queue
+ADM-MOD-05 (P1) Admin actions write to audit log
+
+AUDIT & SYSTEM
+ADM-AUD-01 (P0) Audit log shows entries for media deletes/restores
+ADM-SYS-01 (P1) System page feature flags toggle and affect UI availability
+
+SECURITY / RBAC
+ADM-RBAC-01 (P0) Non-admin cannot access /admin/* (403)
+ADM-RBAC-02 (P0) Venue staff cannot access admin pages (403)
+ADM-RBAC-03 (P0) Venue owner cannot delete user media (403)
+
+========================================================
+4) EXECUTION RULES (IMPORTANT)
+========================================================
+
+A) For each scenario:
+- Automate via Playwright where possible.
+- If not possible (e.g., Google Maps key missing), mark PARTIAL but provide the blocking reason.
+
+B) When a scenario FAILS:
+- take screenshot
+- capture console logs
+- capture network calls (status code + url)
+- provide a plausible root cause and recommended fix.
+
+C) Severity assignment:
+- P0: blocks core usage, breaks trust, or prevents navigation
+- P1: major feature broken but app still usable
+- P2: important UX / discoverability issue
+- P3: polish
+
+D) At end, create:
+- “Top 10 P0 blockers” with scenario IDs + one-line cause guess
+- “Most likely shared root causes” (e.g., missing profile route helper, missing centralized theme tokens, partial story author plumbing)
+- “Suggested next corrective prompt themes” (3–5 bullet categories)
+
+========================================================
+5) HOW TO RUN + EXPORT
+========================================================
+- Add scripts:
+  - `npm run seed:test`
+  - `npm run diagnostic`
+- `npm run diagnostic` must generate:
+  - `DIAGNOSTIC_REPORT.md`
+  - `diagnostic.json`
+  - `/evidence/*.png`
+- After generation, print:
+  - absolute path locations
+  - brief summary counts
+  - top 10 blockers list
+
+IMPORTANT: Do NOT attempt to fix issues in this run. Only diagnose, instrument, and report.
+END OF PROMPT.
