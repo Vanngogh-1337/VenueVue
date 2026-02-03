@@ -1003,3 +1003,175 @@ export const updateAdminSettingsSchema = z.object({
 });
 
 export type UpdateAdminSettings = z.infer<typeof updateAdminSettingsSchema>;
+
+// =====================================================================
+// VENUE OPS V2 DATA MODEL - Complete Venue Operations System
+// =====================================================================
+
+// VenueTeamMember Table - Team members with permissions for venue operations
+export const venueTeamMembers = pgTable("venue_team_members", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  userId: integer("user_id").notNull(),
+  role: text("role").notNull().default("staff"), // 'owner' | 'manager' | 'staff'
+  status: text("status").notNull().default("active"), // 'active' | 'invited' | 'disabled'
+  permissions: text("permissions"), // JSON string, nullable
+  invitedByUserId: integer("invited_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueTeamMemberSchema = createInsertSchema(venueTeamMembers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueTeamMember = z.infer<typeof insertVenueTeamMemberSchema>;
+export type VenueTeamMember = typeof venueTeamMembers.$inferSelect;
+
+// VenueServiceToggle Table - Feature toggles per venue
+export const venueServiceToggles = pgTable("venue_service_toggles", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull().unique(),
+  reservationsEnabled: boolean("reservations_enabled").default(true),
+  seatingEnabled: boolean("seating_enabled").default(true),
+  orderingEnabled: boolean("ordering_enabled").default(true),
+  serviceRequestsEnabled: boolean("service_requests_enabled").default(true),
+  eventsEnabled: boolean("events_enabled").default(true),
+  beaconingInVenueEnabled: boolean("beaconing_in_venue_enabled").default(true),
+  modeToggleInVenueEnabled: boolean("mode_toggle_in_venue_enabled").default(true),
+  deliveryEnabled: boolean("delivery_enabled").default(false),
+  rideshareIntegrationEnabled: boolean("rideshare_integration_enabled").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueServiceToggleSchema = createInsertSchema(venueServiceToggles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueServiceToggle = z.infer<typeof insertVenueServiceToggleSchema>;
+export type VenueServiceToggle = typeof venueServiceToggles.$inferSelect;
+
+// OpsReservation Table - Full reservation management for Venue Ops
+export const opsReservations = pgTable("ops_reservations", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  createdByUserId: integer("created_by_user_id"), // nullable - for staff-created
+  guestName: text("guest_name").notNull(),
+  guestUserId: integer("guest_user_id"), // nullable
+  partySize: integer("party_size").notNull(),
+  datetimeStart: timestamp("datetime_start").notNull(),
+  datetimeEnd: timestamp("datetime_end").notNull(),
+  status: text("status").notNull().default("requested"), // 'requested' | 'confirmed' | 'seated' | 'completed' | 'cancelled' | 'no_show' | 'waitlisted'
+  notes: text("notes"),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  source: text("source").notNull().default("user"), // 'user' | 'staff' | 'admin'
+  tableId: integer("table_id"),
+  assignedByUserId: integer("assigned_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpsReservationSchema = createInsertSchema(opsReservations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOpsReservation = z.infer<typeof insertOpsReservationSchema>;
+export type OpsReservation = typeof opsReservations.$inferSelect;
+
+// OpsTable Table - Floor plan tables with positioning
+export const opsTables = pgTable("ops_tables", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  label: text("label").notNull(), // e.g., "T1"
+  capacity: integer("capacity").notNull(),
+  area: text("area"), // nullable
+  xCoord: integer("x_coord"), // nullable for floor plan
+  yCoord: integer("y_coord"), // nullable for floor plan
+  status: text("status").notNull().default("available"), // 'available' | 'held' | 'seated' | 'dirty' | 'out_of_service'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpsTableSchema = createInsertSchema(opsTables).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOpsTable = z.infer<typeof insertOpsTableSchema>;
+export type OpsTable = typeof opsTables.$inferSelect;
+
+// OpsServiceRequest Table - Service request with full status tracking
+export const opsServiceRequests = pgTable("ops_service_requests", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  userId: integer("user_id"), // nullable
+  tableId: integer("table_id"), // nullable
+  type: text("type").notNull(), // 'call_staff' | 'bill' | 'water' | 'security' | 'assistance' | 'custom'
+  message: text("message"), // nullable
+  status: text("status").notNull().default("open"), // 'open' | 'acked' | 'in_progress' | 'resolved' | 'dismissed'
+  resolvedByUserId: integer("resolved_by_user_id"), // nullable
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpsServiceRequestSchema = createInsertSchema(opsServiceRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOpsServiceRequest = z.infer<typeof insertOpsServiceRequestSchema>;
+export type OpsServiceRequest = typeof opsServiceRequests.$inferSelect;
+
+// OrderTicket Table - Order management
+export const orderTickets = pgTable("order_tickets", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  userId: integer("user_id"), // nullable
+  tableId: integer("table_id"), // nullable
+  items: text("items").notNull(), // JSON string [{name, qty, notes}]
+  status: text("status").notNull().default("open"), // 'open' | 'accepted' | 'preparing' | 'ready' | 'delivered' | 'cancelled'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderTicketSchema = createInsertSchema(orderTickets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOrderTicket = z.infer<typeof insertOrderTicketSchema>;
+export type OrderTicket = typeof orderTickets.$inferSelect;
+
+// OpsVenueEvent Table - Events with recurrence support
+export const opsVenueEvents = pgTable("ops_venue_events", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  startAt: timestamp("start_at").notNull(),
+  endAt: timestamp("end_at").notNull(),
+  recurrenceRule: text("recurrence_rule"), // nullable - for weekly
+  status: text("status").notNull().default("active"), // 'active' | 'cancelled'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpsVenueEventSchema = createInsertSchema(opsVenueEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOpsVenueEvent = z.infer<typeof insertOpsVenueEventSchema>;
+export type OpsVenueEvent = typeof opsVenueEvents.$inferSelect;

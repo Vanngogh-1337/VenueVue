@@ -1,0 +1,53 @@
+{
+  "name": "@venuevue/shared",
+  "version": "1.0.0",
+  "description": "Shared types, schemas, and utilities for VenueVue web and mobile apps",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./types": {
+      "import": "./types/index.ts",
+      "require": "./types/index.ts",
+      "types": "./types/index.ts"
+    },
+    "./schemas": {
+      "import": "./schemas/index.ts",
+      "require": "./schemas/index.ts",
+      "types": "./schemas/index.ts"
+    },
+    "./api": {
+      "import": "./api/client.ts",
+      "require": "./api/client.ts",
+      "types": "./api/client.ts"
+    },
+    "./constants": {
+      "import": "./constants/index.ts",
+      "require": "./constants/index.ts",
+      "types": "./constants/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "files": [
+    "dist",
+    "types",
+    "schemas",
+    "api",
+    "constants"
+  ],
+  "license": "MIT"
+}

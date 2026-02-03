@@ -1,0 +1,541 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "lastUpdated": "2026-02-03",
+    "totalRequirements": 55,
+    "modules": ["Auth", "Stories", "Messaging", "Profiles", "Venues", "VenueOps", "Maps", "Admin", "UI"]
+  },
+  "requirements": [
+    {
+      "id": "AUTH-001",
+      "module": "Auth",
+      "description": "User registration with email validation and unique username check",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/register", "[data-testid='register-form']"],
+      "expectedAPIs": ["POST /api/users"],
+      "priority": "critical"
+    },
+    {
+      "id": "AUTH-002",
+      "module": "Auth",
+      "description": "User login with session management and error handling",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/login", "[data-testid='login-form']"],
+      "expectedAPIs": ["POST /api/auth/login", "GET /api/auth/user"],
+      "priority": "critical"
+    },
+    {
+      "id": "AUTH-003",
+      "module": "Auth",
+      "description": "Logout clears session and redirects to login",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='logout-button']"],
+      "expectedAPIs": ["GET /api/auth/logout"],
+      "priority": "high"
+    },
+    {
+      "id": "AUTH-004",
+      "module": "Auth",
+      "description": "Password reset flow with email token and expiration",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/forgot-password", "/reset-password"],
+      "expectedAPIs": ["POST /api/auth/request-password-reset", "POST /api/auth/reset-password"],
+      "priority": "high"
+    },
+    {
+      "id": "AUTH-005",
+      "module": "Auth",
+      "description": "Protected routes redirect unauthenticated users to login",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/venues", "/profile", "/admin"],
+      "expectedAPIs": ["GET /api/auth/user"],
+      "priority": "critical"
+    },
+    {
+      "id": "AUTH-006",
+      "module": "Auth",
+      "description": "Venue owner registration creates both user and venue entries atomically",
+      "roles": ["venue_owner"],
+      "expectedUILocations": ["/register", "[data-testid='venue-registration']"],
+      "expectedAPIs": ["POST /api/users"],
+      "priority": "critical"
+    },
+    {
+      "id": "PROF-001",
+      "module": "Profiles",
+      "description": "View own profile with all fields populated",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/profile", "[data-testid='profile-page']"],
+      "expectedAPIs": ["GET /api/auth/user", "GET /api/user/profile"],
+      "priority": "critical"
+    },
+    {
+      "id": "PROF-002",
+      "module": "Profiles",
+      "description": "Edit profile with bio, interests, photo gallery",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/profile", "[data-testid='edit-profile-modal']"],
+      "expectedAPIs": ["PATCH /api/user/profile"],
+      "priority": "high"
+    },
+    {
+      "id": "PROF-003",
+      "module": "Profiles",
+      "description": "Profile picture upload with image validation",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["[data-testid='profile-picture-upload']"],
+      "expectedAPIs": ["POST /api/upload"],
+      "priority": "high"
+    },
+    {
+      "id": "PROF-004",
+      "module": "Profiles",
+      "description": "View other user profiles via /u/:handle or modal",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/u/:handle", "[data-testid='user-profile-modal']"],
+      "expectedAPIs": ["GET /api/users/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "PROF-005",
+      "module": "Profiles",
+      "description": "Privacy settings (ghost mode, follower approval) save correctly",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/settings", "[data-testid='privacy-settings']"],
+      "expectedAPIs": ["PATCH /api/user/privacy"],
+      "priority": "medium"
+    },
+    {
+      "id": "PROF-006",
+      "module": "Profiles",
+      "description": "Follow/unfollow users updates follower counts",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='follow-button']"],
+      "expectedAPIs": ["POST /api/follows", "DELETE /api/follows/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "PROF-007",
+      "module": "Profiles",
+      "description": "Pending follow requests can be approved or declined",
+      "roles": ["user"],
+      "expectedUILocations": ["/following", "[data-testid='pending-requests']"],
+      "expectedAPIs": ["GET /api/follows/pending", "PATCH /api/follows/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "PROF-008",
+      "module": "Profiles",
+      "description": "Block user prevents visibility and messaging",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='block-user-button']"],
+      "expectedAPIs": ["POST /api/blocked-users", "DELETE /api/blocked-users/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "PROF-009",
+      "module": "Profiles",
+      "description": "Dating mode toggle enables/disables dating features",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='dating-mode-toggle']"],
+      "expectedAPIs": ["PATCH /api/user/dating-mode"],
+      "priority": "medium"
+    },
+    {
+      "id": "PROF-010",
+      "module": "Profiles",
+      "description": "Account deletion requires password confirmation",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/settings", "[data-testid='delete-account']"],
+      "expectedAPIs": ["DELETE /api/user/account"],
+      "priority": "high"
+    },
+    {
+      "id": "STORY-001",
+      "module": "Stories",
+      "description": "Post a story with image and optional caption",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["/stories", "[data-testid='story-upload']"],
+      "expectedAPIs": ["POST /api/stories", "POST /api/upload"],
+      "priority": "high"
+    },
+    {
+      "id": "STORY-002",
+      "module": "Stories",
+      "description": "View stories carousel on home page",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/", "[data-testid='stories-carousel']"],
+      "expectedAPIs": ["GET /api/stories"],
+      "priority": "high"
+    },
+    {
+      "id": "STORY-003",
+      "module": "Stories",
+      "description": "Stories expire after 24 hours automatically",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": [],
+      "expectedAPIs": ["GET /api/stories"],
+      "priority": "medium"
+    },
+    {
+      "id": "STORY-004",
+      "module": "Stories",
+      "description": "React to stories with emoji reactions",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='story-viewer']", "[data-testid='story-reaction']"],
+      "expectedAPIs": ["POST /api/stories/:id/reactions"],
+      "priority": "medium"
+    },
+    {
+      "id": "STORY-005",
+      "module": "Stories",
+      "description": "Reply to stories opens DM thread",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='story-reply']"],
+      "expectedAPIs": ["POST /api/stories/:id/reply"],
+      "priority": "medium"
+    },
+    {
+      "id": "STORY-006",
+      "module": "Stories",
+      "description": "Delete own stories removes them immediately",
+      "roles": ["user", "venue_owner"],
+      "expectedUILocations": ["[data-testid='story-delete']"],
+      "expectedAPIs": ["DELETE /api/stories/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "MSG-001",
+      "module": "Messaging",
+      "description": "Send direct message to followed users",
+      "roles": ["user"],
+      "expectedUILocations": ["/inbox", "[data-testid='dm-composer']"],
+      "expectedAPIs": ["POST /api/dm"],
+      "priority": "high"
+    },
+    {
+      "id": "MSG-002",
+      "module": "Messaging",
+      "description": "Message requests for non-mutual connections",
+      "roles": ["user"],
+      "expectedUILocations": ["/inbox", "[data-testid='message-requests']"],
+      "expectedAPIs": ["POST /api/message-requests", "GET /api/message-requests"],
+      "priority": "medium"
+    },
+    {
+      "id": "MSG-003",
+      "module": "Messaging",
+      "description": "Accept or decline message requests",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='message-request-action']"],
+      "expectedAPIs": ["PATCH /api/message-requests/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "MSG-004",
+      "module": "Messaging",
+      "description": "Venue chat for checked-in users",
+      "roles": ["user", "venue_owner", "venue_staff"],
+      "expectedUILocations": ["/venue/:id/chat", "[data-testid='venue-chat']"],
+      "expectedAPIs": ["GET /api/venues/:id/messages", "POST /api/venues/:id/messages"],
+      "priority": "high"
+    },
+    {
+      "id": "MSG-005",
+      "module": "Messaging",
+      "description": "Unread message count displayed in navigation",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='inbox-badge']", "[data-testid='nav-inbox']"],
+      "expectedAPIs": ["GET /api/dm/unread"],
+      "priority": "medium"
+    },
+    {
+      "id": "MSG-006",
+      "module": "Messaging",
+      "description": "Message reactions (emoji) toggle on/off",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='message-reaction']"],
+      "expectedAPIs": ["PATCH /api/messages/:id/reactions"],
+      "priority": "low"
+    },
+    {
+      "id": "VENUE-001",
+      "module": "Venues",
+      "description": "List all venues with hotness score and live check-ins",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/venues", "[data-testid='venue-list']"],
+      "expectedAPIs": ["GET /api/venues"],
+      "priority": "critical"
+    },
+    {
+      "id": "VENUE-002",
+      "module": "Venues",
+      "description": "View venue details with events, check-ins, amenities",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/venues/:id", "[data-testid='venue-detail']"],
+      "expectedAPIs": ["GET /api/venues/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "VENUE-003",
+      "module": "Venues",
+      "description": "Check in to venue with status and mode selection",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='check-in-modal']"],
+      "expectedAPIs": ["POST /api/checkins"],
+      "priority": "critical"
+    },
+    {
+      "id": "VENUE-004",
+      "module": "Venues",
+      "description": "Check out from venue updates active user count",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='check-out-button']"],
+      "expectedAPIs": ["DELETE /api/checkins/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "VENUE-005",
+      "module": "Venues",
+      "description": "QR code check-in validates venue code",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='qr-scanner']"],
+      "expectedAPIs": ["GET /api/venues/code/:code"],
+      "priority": "medium"
+    },
+    {
+      "id": "VENUE-006",
+      "module": "Venues",
+      "description": "Like/save venues updates saved venues list",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='like-venue']"],
+      "expectedAPIs": ["POST /api/venues/:id/like", "DELETE /api/venues/:id/like"],
+      "priority": "medium"
+    },
+    {
+      "id": "VENUE-007",
+      "module": "Venues",
+      "description": "Create reservation at venue with date/time/party size",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='reservation-modal']"],
+      "expectedAPIs": ["POST /api/reservations"],
+      "priority": "high"
+    },
+    {
+      "id": "VENUE-008",
+      "module": "Venues",
+      "description": "View venue events and RSVP",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='venue-events']"],
+      "expectedAPIs": ["GET /api/venues/:id/events", "POST /api/rsvps"],
+      "priority": "medium"
+    },
+    {
+      "id": "OPS-001",
+      "module": "VenueOps",
+      "description": "Venue owner accesses Venue Ops dashboard",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["/venue-ops", "[data-testid='venue-ops-dashboard']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/config"],
+      "priority": "critical"
+    },
+    {
+      "id": "OPS-002",
+      "module": "VenueOps",
+      "description": "Manage reservations (confirm, cancel, mark seated)",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["[data-testid='ops-reservations']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/reservations", "PATCH /api/venue-ops/reservations/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "OPS-003",
+      "module": "VenueOps",
+      "description": "Manage waitlist entries (add, seat, remove)",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["[data-testid='ops-waitlist']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/waitlist", "POST /api/venue-ops/:venueId/waitlist"],
+      "priority": "high"
+    },
+    {
+      "id": "OPS-004",
+      "module": "VenueOps",
+      "description": "Table management with visual floor plan",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["[data-testid='ops-tables']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/tables", "PATCH /api/venue-ops/tables/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "OPS-005",
+      "module": "VenueOps",
+      "description": "Service requests handled by staff in real-time",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["[data-testid='ops-service-requests']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/service-requests", "PATCH /api/venue-ops/service-requests/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "OPS-006",
+      "module": "VenueOps",
+      "description": "Order management (view orders, update status)",
+      "roles": ["venue_owner", "venue_staff"],
+      "expectedUILocations": ["[data-testid='ops-orders']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/orders", "PATCH /api/venue-ops/orders/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "OPS-007",
+      "module": "VenueOps",
+      "description": "Venue event creation and management",
+      "roles": ["venue_owner"],
+      "expectedUILocations": ["[data-testid='ops-events']"],
+      "expectedAPIs": ["POST /api/venue-ops/:venueId/events", "PATCH /api/venue-ops/events/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "OPS-008",
+      "module": "VenueOps",
+      "description": "Team member management (invite, assign roles)",
+      "roles": ["venue_owner"],
+      "expectedUILocations": ["[data-testid='ops-team']"],
+      "expectedAPIs": ["GET /api/venue-ops/:venueId/team", "POST /api/venue-ops/:venueId/team"],
+      "priority": "medium"
+    },
+    {
+      "id": "MAP-001",
+      "module": "Maps",
+      "description": "Map view displays venues with markers",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["/map", "[data-testid='venue-map']"],
+      "expectedAPIs": ["GET /api/venues"],
+      "priority": "high"
+    },
+    {
+      "id": "MAP-002",
+      "module": "Maps",
+      "description": "Filter venues by type, city, or hotness",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='map-filters']"],
+      "expectedAPIs": ["GET /api/venues?city=&type="],
+      "priority": "medium"
+    },
+    {
+      "id": "MAP-003",
+      "module": "Maps",
+      "description": "Clicking marker opens venue quick view",
+      "roles": ["user"],
+      "expectedUILocations": ["[data-testid='map-marker']", "[data-testid='venue-quickview']"],
+      "expectedAPIs": ["GET /api/venues/:id"],
+      "priority": "medium"
+    },
+    {
+      "id": "ADMIN-001",
+      "module": "Admin",
+      "description": "Admin dashboard shows system overview metrics",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin", "[data-testid='admin-overview']"],
+      "expectedAPIs": ["GET /api/admin/stats"],
+      "priority": "critical"
+    },
+    {
+      "id": "ADMIN-002",
+      "module": "Admin",
+      "description": "User management (view, edit, ban, toggle admin)",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/users", "[data-testid='admin-users']"],
+      "expectedAPIs": ["GET /api/admin/users", "PATCH /api/admin/users/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "ADMIN-003",
+      "module": "Admin",
+      "description": "Venue management (create, edit, delete venues)",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/venues", "[data-testid='admin-venues']"],
+      "expectedAPIs": ["GET /api/venues", "POST /api/admin/venues", "DELETE /api/admin/venues/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "ADMIN-004",
+      "module": "Admin",
+      "description": "Content moderation (reports, flagged content)",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/moderation", "[data-testid='admin-moderation']"],
+      "expectedAPIs": ["GET /api/admin/reports", "PATCH /api/admin/reports/:id"],
+      "priority": "high"
+    },
+    {
+      "id": "ADMIN-005",
+      "module": "Admin",
+      "description": "Audit log displays all admin actions",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/audit", "[data-testid='admin-audit']"],
+      "expectedAPIs": ["GET /api/admin/audit-logs"],
+      "priority": "medium"
+    },
+    {
+      "id": "ADMIN-006",
+      "module": "Admin",
+      "description": "Feature flags can be toggled on/off",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/system", "[data-testid='feature-flags']"],
+      "expectedAPIs": ["GET /api/admin/feature-flags", "PATCH /api/admin/feature-flags/:key"],
+      "priority": "medium"
+    },
+    {
+      "id": "ADMIN-007",
+      "module": "Admin",
+      "description": "Validator page runs diagnostic checks",
+      "roles": ["admin"],
+      "expectedUILocations": ["/admin/validator", "[data-testid='admin-validator-page']"],
+      "expectedAPIs": ["GET /api/admin/validator"],
+      "priority": "high"
+    },
+    {
+      "id": "UI-001",
+      "module": "UI",
+      "description": "Dark mode toggle persists across sessions",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='theme-toggle']"],
+      "expectedAPIs": [],
+      "priority": "medium"
+    },
+    {
+      "id": "UI-002",
+      "module": "UI",
+      "description": "Toast notifications display for user actions",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='toaster']"],
+      "expectedAPIs": [],
+      "priority": "medium"
+    },
+    {
+      "id": "UI-003",
+      "module": "UI",
+      "description": "Mobile navigation works correctly on small screens",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='mobile-nav']", "[data-testid='bottom-nav']"],
+      "expectedAPIs": [],
+      "priority": "high"
+    },
+    {
+      "id": "UI-004",
+      "module": "UI",
+      "description": "Loading skeletons display during data fetch",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='skeleton']"],
+      "expectedAPIs": [],
+      "priority": "low"
+    },
+    {
+      "id": "UI-005",
+      "module": "UI",
+      "description": "Error states show meaningful messages",
+      "roles": ["user", "venue_owner", "venue_staff", "admin"],
+      "expectedUILocations": ["[data-testid='error-message']"],
+      "expectedAPIs": [],
+      "priority": "medium"
+    }
+  ]
+}

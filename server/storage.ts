@@ -34,7 +34,14 @@ import {
   storyReactions, type StoryReaction, type InsertStoryReaction,
   storyReplies, type StoryReply, type InsertStoryReply,
   venueLikes, type VenueLike, type InsertVenueLike,
-  adminSettings, type AdminSetting, AdminSettingsDefaults
+  adminSettings, type AdminSetting, AdminSettingsDefaults,
+  venueTeamMembers, type VenueTeamMember, type InsertVenueTeamMember,
+  venueServiceToggles, type VenueServiceToggle, type InsertVenueServiceToggle,
+  opsReservations, type OpsReservation, type InsertOpsReservation,
+  opsTables, type OpsTable, type InsertOpsTable,
+  opsServiceRequests, type OpsServiceRequest, type InsertOpsServiceRequest,
+  orderTickets, type OrderTicket, type InsertOrderTicket,
+  opsVenueEvents, type OpsVenueEvent, type InsertOpsVenueEvent
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -309,6 +316,50 @@ export interface IStorage {
   clearAllPasswordResetTokens(): Promise<number>;
   getStoriesCount(): Promise<number>;
   getMatchesCount(): Promise<number>;
+  
+  // Venue Ops V2 - Team Members operations
+  getVenueTeamMembers(venueId: number): Promise<VenueTeamMember[]>;
+  getVenueTeamMember(venueId: number, userId: number): Promise<VenueTeamMember | undefined>;
+  getVenueTeamMemberById(id: number): Promise<VenueTeamMember | undefined>;
+  createVenueTeamMember(data: InsertVenueTeamMember): Promise<VenueTeamMember>;
+  updateVenueTeamMember(id: number, data: Partial<InsertVenueTeamMember>): Promise<VenueTeamMember | undefined>;
+  deleteVenueTeamMember(id: number): Promise<boolean>;
+  
+  // Venue Ops V2 - Service Toggles operations
+  getVenueServiceToggles(venueId: number): Promise<VenueServiceToggle | undefined>;
+  createVenueServiceToggles(data: InsertVenueServiceToggle): Promise<VenueServiceToggle>;
+  updateVenueServiceToggles(venueId: number, data: Partial<InsertVenueServiceToggle>): Promise<VenueServiceToggle | undefined>;
+  
+  // Venue Ops V2 - Ops Reservations operations
+  getOpsReservations(venueId: number, filters?: { status?: string; dateFrom?: Date; dateTo?: Date }): Promise<OpsReservation[]>;
+  getOpsReservation(id: number): Promise<OpsReservation | undefined>;
+  createOpsReservation(data: InsertOpsReservation): Promise<OpsReservation>;
+  updateOpsReservation(id: number, data: Partial<OpsReservation>): Promise<OpsReservation | undefined>;
+  
+  // Venue Ops V2 - Ops Tables operations
+  getOpsTables(venueId: number): Promise<OpsTable[]>;
+  getOpsTable(id: number): Promise<OpsTable | undefined>;
+  createOpsTable(data: InsertOpsTable): Promise<OpsTable>;
+  updateOpsTable(id: number, data: Partial<InsertOpsTable>): Promise<OpsTable | undefined>;
+  deleteOpsTable(id: number): Promise<boolean>;
+  
+  // Venue Ops V2 - Ops Service Requests operations
+  getOpsServiceRequests(venueId: number, filters?: { status?: string }): Promise<OpsServiceRequest[]>;
+  getOpsServiceRequest(id: number): Promise<OpsServiceRequest | undefined>;
+  createOpsServiceRequest(data: InsertOpsServiceRequest): Promise<OpsServiceRequest>;
+  updateOpsServiceRequest(id: number, data: Partial<OpsServiceRequest>): Promise<OpsServiceRequest | undefined>;
+  
+  // Venue Ops V2 - Order Tickets operations
+  getOrderTickets(venueId: number, filters?: { status?: string }): Promise<OrderTicket[]>;
+  getOrderTicket(id: number): Promise<OrderTicket | undefined>;
+  createOrderTicket(data: InsertOrderTicket): Promise<OrderTicket>;
+  updateOrderTicket(id: number, data: Partial<OrderTicket>): Promise<OrderTicket | undefined>;
+  
+  // Venue Ops V2 - Ops Venue Events operations
+  getOpsVenueEvents(venueId: number): Promise<OpsVenueEvent[]>;
+  getOpsVenueEvent(id: number): Promise<OpsVenueEvent | undefined>;
+  createOpsVenueEvent(data: InsertOpsVenueEvent): Promise<OpsVenueEvent>;
+  updateOpsVenueEvent(id: number, data: Partial<OpsVenueEvent>): Promise<OpsVenueEvent | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -3755,6 +3806,234 @@ export class DatabaseStorage implements IStorage {
   async getMatchesCount(): Promise<number> {
     const result = await db.select({ count: sql<number>`count(*)` }).from(matches);
     return Number(result[0]?.count || 0);
+  }
+  
+  // Venue Ops V2 - Team Members operations
+  async getVenueTeamMembers(venueId: number): Promise<VenueTeamMember[]> {
+    return db.select().from(venueTeamMembers)
+      .where(eq(venueTeamMembers.venueId, venueId))
+      .orderBy(asc(venueTeamMembers.createdAt));
+  }
+  
+  async getVenueTeamMember(venueId: number, userId: number): Promise<VenueTeamMember | undefined> {
+    const [member] = await db.select().from(venueTeamMembers)
+      .where(and(eq(venueTeamMembers.venueId, venueId), eq(venueTeamMembers.userId, userId)))
+      .limit(1);
+    return member;
+  }
+  
+  async getVenueTeamMemberById(id: number): Promise<VenueTeamMember | undefined> {
+    const [member] = await db.select().from(venueTeamMembers)
+      .where(eq(venueTeamMembers.id, id))
+      .limit(1);
+    return member;
+  }
+  
+  async createVenueTeamMember(data: InsertVenueTeamMember): Promise<VenueTeamMember> {
+    const [created] = await db.insert(venueTeamMembers).values(data).returning();
+    return created;
+  }
+  
+  async updateVenueTeamMember(id: number, data: Partial<InsertVenueTeamMember>): Promise<VenueTeamMember | undefined> {
+    const [updated] = await db.update(venueTeamMembers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(venueTeamMembers.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteVenueTeamMember(id: number): Promise<boolean> {
+    const result = await db.delete(venueTeamMembers)
+      .where(eq(venueTeamMembers.id, id))
+      .returning();
+    return result.length > 0;
+  }
+  
+  // Venue Ops V2 - Service Toggles operations
+  async getVenueServiceToggles(venueId: number): Promise<VenueServiceToggle | undefined> {
+    const [toggles] = await db.select().from(venueServiceToggles)
+      .where(eq(venueServiceToggles.venueId, venueId))
+      .limit(1);
+    return toggles;
+  }
+  
+  async createVenueServiceToggles(data: InsertVenueServiceToggle): Promise<VenueServiceToggle> {
+    const [created] = await db.insert(venueServiceToggles).values(data).returning();
+    return created;
+  }
+  
+  async updateVenueServiceToggles(venueId: number, data: Partial<InsertVenueServiceToggle>): Promise<VenueServiceToggle | undefined> {
+    const [updated] = await db.update(venueServiceToggles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(venueServiceToggles.venueId, venueId))
+      .returning();
+    return updated;
+  }
+  
+  // Venue Ops V2 - Ops Reservations operations
+  async getOpsReservations(venueId: number, filters?: { status?: string; dateFrom?: Date; dateTo?: Date }): Promise<OpsReservation[]> {
+    let conditions = [eq(opsReservations.venueId, venueId)];
+    
+    if (filters?.status) {
+      conditions.push(eq(opsReservations.status, filters.status));
+    }
+    if (filters?.dateFrom) {
+      conditions.push(gt(opsReservations.datetimeStart, filters.dateFrom));
+    }
+    if (filters?.dateTo) {
+      conditions.push(lt(opsReservations.datetimeStart, filters.dateTo));
+    }
+    
+    return db.select().from(opsReservations)
+      .where(and(...conditions))
+      .orderBy(asc(opsReservations.datetimeStart));
+  }
+  
+  async getOpsReservation(id: number): Promise<OpsReservation | undefined> {
+    const [reservation] = await db.select().from(opsReservations)
+      .where(eq(opsReservations.id, id))
+      .limit(1);
+    return reservation;
+  }
+  
+  async createOpsReservation(data: InsertOpsReservation): Promise<OpsReservation> {
+    const [created] = await db.insert(opsReservations).values(data).returning();
+    return created;
+  }
+  
+  async updateOpsReservation(id: number, data: Partial<OpsReservation>): Promise<OpsReservation | undefined> {
+    const [updated] = await db.update(opsReservations)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opsReservations.id, id))
+      .returning();
+    return updated;
+  }
+  
+  // Venue Ops V2 - Ops Tables operations
+  async getOpsTables(venueId: number): Promise<OpsTable[]> {
+    return db.select().from(opsTables)
+      .where(eq(opsTables.venueId, venueId))
+      .orderBy(asc(opsTables.label));
+  }
+  
+  async getOpsTable(id: number): Promise<OpsTable | undefined> {
+    const [table] = await db.select().from(opsTables)
+      .where(eq(opsTables.id, id))
+      .limit(1);
+    return table;
+  }
+  
+  async createOpsTable(data: InsertOpsTable): Promise<OpsTable> {
+    const [created] = await db.insert(opsTables).values(data).returning();
+    return created;
+  }
+  
+  async updateOpsTable(id: number, data: Partial<InsertOpsTable>): Promise<OpsTable | undefined> {
+    const [updated] = await db.update(opsTables)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opsTables.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteOpsTable(id: number): Promise<boolean> {
+    const result = await db.delete(opsTables)
+      .where(eq(opsTables.id, id))
+      .returning();
+    return result.length > 0;
+  }
+  
+  // Venue Ops V2 - Ops Service Requests operations
+  async getOpsServiceRequests(venueId: number, filters?: { status?: string }): Promise<OpsServiceRequest[]> {
+    let conditions = [eq(opsServiceRequests.venueId, venueId)];
+    
+    if (filters?.status) {
+      conditions.push(eq(opsServiceRequests.status, filters.status));
+    }
+    
+    return db.select().from(opsServiceRequests)
+      .where(and(...conditions))
+      .orderBy(desc(opsServiceRequests.createdAt));
+  }
+  
+  async getOpsServiceRequest(id: number): Promise<OpsServiceRequest | undefined> {
+    const [request] = await db.select().from(opsServiceRequests)
+      .where(eq(opsServiceRequests.id, id))
+      .limit(1);
+    return request;
+  }
+  
+  async createOpsServiceRequest(data: InsertOpsServiceRequest): Promise<OpsServiceRequest> {
+    const [created] = await db.insert(opsServiceRequests).values(data).returning();
+    return created;
+  }
+  
+  async updateOpsServiceRequest(id: number, data: Partial<OpsServiceRequest>): Promise<OpsServiceRequest | undefined> {
+    const [updated] = await db.update(opsServiceRequests)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opsServiceRequests.id, id))
+      .returning();
+    return updated;
+  }
+  
+  // Venue Ops V2 - Order Tickets operations
+  async getOrderTickets(venueId: number, filters?: { status?: string }): Promise<OrderTicket[]> {
+    let conditions = [eq(orderTickets.venueId, venueId)];
+    
+    if (filters?.status) {
+      conditions.push(eq(orderTickets.status, filters.status));
+    }
+    
+    return db.select().from(orderTickets)
+      .where(and(...conditions))
+      .orderBy(desc(orderTickets.createdAt));
+  }
+  
+  async getOrderTicket(id: number): Promise<OrderTicket | undefined> {
+    const [ticket] = await db.select().from(orderTickets)
+      .where(eq(orderTickets.id, id))
+      .limit(1);
+    return ticket;
+  }
+  
+  async createOrderTicket(data: InsertOrderTicket): Promise<OrderTicket> {
+    const [created] = await db.insert(orderTickets).values(data).returning();
+    return created;
+  }
+  
+  async updateOrderTicket(id: number, data: Partial<OrderTicket>): Promise<OrderTicket | undefined> {
+    const [updated] = await db.update(orderTickets)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(orderTickets.id, id))
+      .returning();
+    return updated;
+  }
+  
+  // Venue Ops V2 - Ops Venue Events operations
+  async getOpsVenueEvents(venueId: number): Promise<OpsVenueEvent[]> {
+    return db.select().from(opsVenueEvents)
+      .where(eq(opsVenueEvents.venueId, venueId))
+      .orderBy(asc(opsVenueEvents.startAt));
+  }
+  
+  async getOpsVenueEvent(id: number): Promise<OpsVenueEvent | undefined> {
+    const [event] = await db.select().from(opsVenueEvents)
+      .where(eq(opsVenueEvents.id, id))
+      .limit(1);
+    return event;
+  }
+  
+  async createOpsVenueEvent(data: InsertOpsVenueEvent): Promise<OpsVenueEvent> {
+    const [created] = await db.insert(opsVenueEvents).values(data).returning();
+    return created;
+  }
+  
+  async updateOpsVenueEvent(id: number, data: Partial<OpsVenueEvent>): Promise<OpsVenueEvent | undefined> {
+    const [updated] = await db.update(opsVenueEvents)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opsVenueEvents.id, id))
+      .returning();
+    return updated;
   }
 }
 

@@ -5955,5 +5955,1097 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // =====================================================================
+  // VENUE OPS V2 API ENDPOINTS
+  // =====================================================================
+  
+  // Role hierarchy for venue team RBAC
+  const VENUE_ROLE_HIERARCHY: Record<string, number> = {
+    owner: 3,
+    manager: 2,
+    staff: 1,
+  };
+  
+  // Helper function for venue access control
+  async function requireVenueAccess(
+    req: AuthRequest,
+    res: Response,
+    venueId: number,
+    minRole: 'staff' | 'manager' | 'owner' = 'staff'
+  ): Promise<{ role: string; isAdmin: boolean } | null> {
+    try {
+      const userId = req.user?.id;
+      const isAdmin = req.user?.isAdmin ?? false;
+      
+      if (!userId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return null;
+      }
+      
+      // Admins have full access
+      if (isAdmin) {
+        return { role: 'admin', isAdmin: true };
+      }
+      
+      // Check venue exists
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        res.status(404).json({ success: false, message: 'Venue not found' });
+        return null;
+      }
+      
+      // Check if user is venue owner
+      if (venue.ownerId === userId) {
+        return { role: 'owner', isAdmin: false };
+      }
+      
+      // Check team membership
+      const teamMember = await storage.getVenueTeamMember(venueId, userId);
+      if (!teamMember || teamMember.status !== 'active') {
+        res.status(403).json({ success: false, message: 'Access denied: Not a team member' });
+        return null;
+      }
+      
+      // Check role hierarchy
+      const userRoleLevel = VENUE_ROLE_HIERARCHY[teamMember.role] ?? 0;
+      const requiredRoleLevel = VENUE_ROLE_HIERARCHY[minRole] ?? 1;
+      
+      if (userRoleLevel < requiredRoleLevel) {
+        res.status(403).json({ success: false, message: `Access denied: Requires ${minRole} role or higher` });
+        return null;
+      }
+      
+      return { role: teamMember.role, isAdmin: false };
+    } catch (error) {
+      console.error('Error checking venue access:', error);
+      res.status(500).json({ success: false, message: 'Failed to verify venue access' });
+      return null;
+    }
+  }
+  
+  // =====================================================================
+  // VENUE TEAM ENDPOINTS
+  // =====================================================================
+  
+  // List team members
+  app.get('/api/venues/:venueId/team', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const members = await storage.getVenueTeamMembers(venueId);
+      
+      // Enrich with user data
+      const enrichedMembers = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return {
+            ...member,
+            user: user ? { id: user.id, username: user.username, displayName: user.displayName, profilePictureUrl: user.profilePictureUrl } : null,
+          };
+        })
+      );
+      
+      res.json({ success: true, members: enrichedMembers });
+    } catch (error) {
+      console.error('Error listing team members:', error);
+      res.status(500).json({ success: false, message: 'Failed to list team members' });
+    }
+  });
+  
+  // Invite new team member
+  app.post('/api/venues/:venueId/team/invite', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const { userId, role } = req.body;
+      
+      if (!userId || !role) {
+        return res.status(400).json({ success: false, message: 'userId and role are required' });
+      }
+      
+      if (!['staff', 'manager'].includes(role)) {
+        return res.status(400).json({ success: false, message: 'Role must be staff or manager' });
+      }
+      
+      // Only owner/admin can invite managers
+      if (role === 'manager' && access.role !== 'owner' && !access.isAdmin) {
+        return res.status(403).json({ success: false, message: 'Only owners can invite managers' });
+      }
+      
+      // Check if user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      
+      // Check if already a member
+      const existing = await storage.getVenueTeamMember(venueId, userId);
+      if (existing) {
+        return res.status(409).json({ success: false, message: 'User is already a team member' });
+      }
+      
+      const member = await storage.createVenueTeamMember({
+        venueId,
+        userId,
+        role,
+        status: 'invited',
+        invitedByUserId: req.user!.id,
+      });
+      
+      res.json({ success: true, member });
+    } catch (error) {
+      console.error('Error inviting team member:', error);
+      res.status(500).json({ success: false, message: 'Failed to invite team member' });
+    }
+  });
+  
+  // Update team member role/status
+  app.patch('/api/venues/:venueId/team/:memberId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.memberId);
+      
+      if (isNaN(venueId) || isNaN(memberId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or member ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const member = await storage.getVenueTeamMemberById(memberId);
+      if (!member || member.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Team member not found' });
+      }
+      
+      const { role, status } = req.body;
+      const updates: any = {};
+      
+      if (role) {
+        // Only owner/admin can change roles to/from manager
+        if ((role === 'manager' || member.role === 'manager') && access.role !== 'owner' && !access.isAdmin) {
+          return res.status(403).json({ success: false, message: 'Only owners can modify manager roles' });
+        }
+        // Cannot promote to owner
+        if (role === 'owner') {
+          return res.status(400).json({ success: false, message: 'Use transfer-ownership endpoint to change owner' });
+        }
+        updates.role = role;
+      }
+      
+      if (status && ['active', 'disabled'].includes(status)) {
+        updates.status = status;
+      }
+      
+      const updated = await storage.updateVenueTeamMember(memberId, updates);
+      res.json({ success: true, member: updated });
+    } catch (error) {
+      console.error('Error updating team member:', error);
+      res.status(500).json({ success: false, message: 'Failed to update team member' });
+    }
+  });
+  
+  // Remove team member
+  app.delete('/api/venues/:venueId/team/:memberId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.memberId);
+      
+      if (isNaN(venueId) || isNaN(memberId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or member ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'owner');
+      if (!access) return;
+      
+      const member = await storage.getVenueTeamMemberById(memberId);
+      if (!member || member.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Team member not found' });
+      }
+      
+      // Cannot remove owner
+      if (member.role === 'owner') {
+        return res.status(400).json({ success: false, message: 'Cannot remove owner. Use transfer-ownership instead.' });
+      }
+      
+      await storage.deleteVenueTeamMember(memberId);
+      res.json({ success: true, message: 'Team member removed' });
+    } catch (error) {
+      console.error('Error removing team member:', error);
+      res.status(500).json({ success: false, message: 'Failed to remove team member' });
+    }
+  });
+  
+  // Transfer ownership
+  app.post('/api/venues/:venueId/transfer-ownership', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'owner');
+      if (!access) return;
+      
+      const { newOwnerId } = req.body;
+      if (!newOwnerId) {
+        return res.status(400).json({ success: false, message: 'newOwnerId is required' });
+      }
+      
+      const newOwner = await storage.getUser(newOwnerId);
+      if (!newOwner) {
+        return res.status(404).json({ success: false, message: 'New owner user not found' });
+      }
+      
+      // Update venue owner
+      const venue = await storage.updateVenue(venueId, { ownerId: newOwnerId });
+      
+      // Update team member roles
+      const currentOwnerMember = await storage.getVenueTeamMember(venueId, req.user!.id);
+      if (currentOwnerMember) {
+        await storage.updateVenueTeamMember(currentOwnerMember.id, { role: 'manager' });
+      }
+      
+      // Check if new owner is already a team member
+      const newOwnerMember = await storage.getVenueTeamMember(venueId, newOwnerId);
+      if (newOwnerMember) {
+        await storage.updateVenueTeamMember(newOwnerMember.id, { role: 'owner', status: 'active' });
+      } else {
+        await storage.createVenueTeamMember({
+          venueId,
+          userId: newOwnerId,
+          role: 'owner',
+          status: 'active',
+          invitedByUserId: req.user!.id,
+        });
+      }
+      
+      res.json({ success: true, message: 'Ownership transferred successfully', venue });
+    } catch (error) {
+      console.error('Error transferring ownership:', error);
+      res.status(500).json({ success: false, message: 'Failed to transfer ownership' });
+    }
+  });
+  
+  // =====================================================================
+  // OPS RESERVATIONS ENDPOINTS
+  // =====================================================================
+  
+  // List reservations with filters
+  app.get('/api/venues/:venueId/ops/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const { status, dateFrom, dateTo } = req.query;
+      const filters: { status?: string; dateFrom?: Date; dateTo?: Date } = {};
+      
+      if (status && typeof status === 'string') filters.status = status;
+      if (dateFrom && typeof dateFrom === 'string') filters.dateFrom = new Date(dateFrom);
+      if (dateTo && typeof dateTo === 'string') filters.dateTo = new Date(dateTo);
+      
+      const reservations = await storage.getOpsReservations(venueId, filters);
+      res.json({ success: true, reservations });
+    } catch (error) {
+      console.error('Error listing reservations:', error);
+      res.status(500).json({ success: false, message: 'Failed to list reservations' });
+    }
+  });
+  
+  // Create reservation
+  app.post('/api/venues/:venueId/ops/reservations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const { guestName, partySize, datetimeStart, datetimeEnd, notes, contactPhone, contactEmail, tableId, guestUserId } = req.body;
+      
+      if (!guestName || !partySize || !datetimeStart || !datetimeEnd) {
+        return res.status(400).json({ success: false, message: 'guestName, partySize, datetimeStart, and datetimeEnd are required' });
+      }
+      
+      const reservation = await storage.createOpsReservation({
+        venueId,
+        guestName: sanitizeInput(guestName),
+        partySize,
+        datetimeStart: new Date(datetimeStart),
+        datetimeEnd: new Date(datetimeEnd),
+        notes: sanitizeInput(notes),
+        contactPhone: sanitizeInput(contactPhone),
+        contactEmail: sanitizeInput(contactEmail),
+        tableId: tableId || null,
+        guestUserId: guestUserId || null,
+        createdByUserId: req.user!.id,
+        source: 'staff',
+        status: 'confirmed',
+      });
+      
+      res.json({ success: true, reservation });
+    } catch (error) {
+      console.error('Error creating reservation:', error);
+      res.status(500).json({ success: false, message: 'Failed to create reservation' });
+    }
+  });
+  
+  // Get single reservation
+  app.get('/api/venues/:venueId/ops/reservations/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or reservation ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const reservation = await storage.getOpsReservation(id);
+      if (!reservation || reservation.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Reservation not found' });
+      }
+      
+      res.json({ success: true, reservation });
+    } catch (error) {
+      console.error('Error getting reservation:', error);
+      res.status(500).json({ success: false, message: 'Failed to get reservation' });
+    }
+  });
+  
+  // Update reservation
+  app.patch('/api/venues/:venueId/ops/reservations/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or reservation ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const reservation = await storage.getOpsReservation(id);
+      if (!reservation || reservation.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Reservation not found' });
+      }
+      
+      const { status, notes, tableId, partySize } = req.body;
+      const updates: any = {};
+      
+      if (status) updates.status = status;
+      if (notes !== undefined) updates.notes = sanitizeInput(notes);
+      if (tableId !== undefined) {
+        updates.tableId = tableId;
+        updates.assignedByUserId = req.user!.id;
+      }
+      if (partySize) updates.partySize = partySize;
+      
+      const updated = await storage.updateOpsReservation(id, updates);
+      res.json({ success: true, reservation: updated });
+    } catch (error) {
+      console.error('Error updating reservation:', error);
+      res.status(500).json({ success: false, message: 'Failed to update reservation' });
+    }
+  });
+  
+  // Check-in reservation (mark as seated)
+  app.post('/api/venues/:venueId/ops/reservations/:id/checkin', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or reservation ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const reservation = await storage.getOpsReservation(id);
+      if (!reservation || reservation.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Reservation not found' });
+      }
+      
+      const updated = await storage.updateOpsReservation(id, { status: 'seated' });
+      res.json({ success: true, reservation: updated });
+    } catch (error) {
+      console.error('Error checking in reservation:', error);
+      res.status(500).json({ success: false, message: 'Failed to check in reservation' });
+    }
+  });
+  
+  // Complete reservation
+  app.post('/api/venues/:venueId/ops/reservations/:id/complete', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or reservation ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const reservation = await storage.getOpsReservation(id);
+      if (!reservation || reservation.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Reservation not found' });
+      }
+      
+      const updated = await storage.updateOpsReservation(id, { status: 'completed' });
+      res.json({ success: true, reservation: updated });
+    } catch (error) {
+      console.error('Error completing reservation:', error);
+      res.status(500).json({ success: false, message: 'Failed to complete reservation' });
+    }
+  });
+  
+  // =====================================================================
+  // OPS TABLES ENDPOINTS
+  // =====================================================================
+  
+  // List tables
+  app.get('/api/venues/:venueId/ops/tables', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const tables = await storage.getOpsTables(venueId);
+      res.json({ success: true, tables });
+    } catch (error) {
+      console.error('Error listing tables:', error);
+      res.status(500).json({ success: false, message: 'Failed to list tables' });
+    }
+  });
+  
+  // Create table
+  app.post('/api/venues/:venueId/ops/tables', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const { label, capacity, area, xCoord, yCoord, status } = req.body;
+      
+      if (!label || !capacity) {
+        return res.status(400).json({ success: false, message: 'label and capacity are required' });
+      }
+      
+      const table = await storage.createOpsTable({
+        venueId,
+        label: sanitizeInput(label),
+        capacity,
+        area: sanitizeInput(area),
+        xCoord,
+        yCoord,
+        status: status || 'available',
+      });
+      
+      res.json({ success: true, table });
+    } catch (error) {
+      console.error('Error creating table:', error);
+      res.status(500).json({ success: false, message: 'Failed to create table' });
+    }
+  });
+  
+  // Update table
+  app.patch('/api/venues/:venueId/ops/tables/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or table ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const table = await storage.getOpsTable(id);
+      if (!table || table.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Table not found' });
+      }
+      
+      const { label, capacity, area, xCoord, yCoord, status } = req.body;
+      const updates: any = {};
+      
+      if (label) updates.label = sanitizeInput(label);
+      if (capacity) updates.capacity = capacity;
+      if (area !== undefined) updates.area = sanitizeInput(area);
+      if (xCoord !== undefined) updates.xCoord = xCoord;
+      if (yCoord !== undefined) updates.yCoord = yCoord;
+      if (status) updates.status = status;
+      
+      const updated = await storage.updateOpsTable(id, updates);
+      res.json({ success: true, table: updated });
+    } catch (error) {
+      console.error('Error updating table:', error);
+      res.status(500).json({ success: false, message: 'Failed to update table' });
+    }
+  });
+  
+  // Delete table
+  app.delete('/api/venues/:venueId/ops/tables/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or table ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const table = await storage.getOpsTable(id);
+      if (!table || table.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Table not found' });
+      }
+      
+      await storage.deleteOpsTable(id);
+      res.json({ success: true, message: 'Table deleted' });
+    } catch (error) {
+      console.error('Error deleting table:', error);
+      res.status(500).json({ success: false, message: 'Failed to delete table' });
+    }
+  });
+  
+  // Assign reservation to table
+  app.post('/api/venues/:venueId/ops/tables/:id/assign', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const tableId = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(tableId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or table ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const { reservationId } = req.body;
+      if (!reservationId) {
+        return res.status(400).json({ success: false, message: 'reservationId is required' });
+      }
+      
+      const table = await storage.getOpsTable(tableId);
+      if (!table || table.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Table not found' });
+      }
+      
+      const reservation = await storage.getOpsReservation(reservationId);
+      if (!reservation || reservation.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Reservation not found' });
+      }
+      
+      await storage.updateOpsReservation(reservationId, { tableId, assignedByUserId: req.user!.id });
+      await storage.updateOpsTable(tableId, { status: 'held' });
+      
+      res.json({ success: true, message: 'Reservation assigned to table' });
+    } catch (error) {
+      console.error('Error assigning reservation to table:', error);
+      res.status(500).json({ success: false, message: 'Failed to assign reservation to table' });
+    }
+  });
+  
+  // =====================================================================
+  // OPS SERVICE REQUESTS ENDPOINTS
+  // =====================================================================
+  
+  // List service requests
+  app.get('/api/venues/:venueId/ops/requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const { status } = req.query;
+      const filters = status && typeof status === 'string' ? { status } : undefined;
+      
+      const requests = await storage.getOpsServiceRequests(venueId, filters);
+      res.json({ success: true, requests });
+    } catch (error) {
+      console.error('Error listing service requests:', error);
+      res.status(500).json({ success: false, message: 'Failed to list service requests' });
+    }
+  });
+  
+  // Create service request
+  app.post('/api/venues/:venueId/ops/requests', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      // Allow any authenticated user to create service requests
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ success: false, message: 'Venue not found' });
+      }
+      
+      const { type, message, tableId } = req.body;
+      
+      if (!type) {
+        return res.status(400).json({ success: false, message: 'type is required' });
+      }
+      
+      const request = await storage.createOpsServiceRequest({
+        venueId,
+        type: sanitizeInput(type),
+        message: sanitizeInput(message),
+        tableId: tableId || null,
+        userId: req.user!.id,
+        status: 'open',
+      });
+      
+      res.json({ success: true, request });
+    } catch (error) {
+      console.error('Error creating service request:', error);
+      res.status(500).json({ success: false, message: 'Failed to create service request' });
+    }
+  });
+  
+  // Update service request (ack/resolve)
+  app.patch('/api/venues/:venueId/ops/requests/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or request ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const request = await storage.getOpsServiceRequest(id);
+      if (!request || request.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Service request not found' });
+      }
+      
+      const { status } = req.body;
+      const updates: any = {};
+      
+      if (status && ['acked', 'in_progress', 'resolved', 'dismissed'].includes(status)) {
+        updates.status = status;
+        if (status === 'resolved' || status === 'dismissed') {
+          updates.resolvedByUserId = req.user!.id;
+        }
+      }
+      
+      const updated = await storage.updateOpsServiceRequest(id, updates);
+      res.json({ success: true, request: updated });
+    } catch (error) {
+      console.error('Error updating service request:', error);
+      res.status(500).json({ success: false, message: 'Failed to update service request' });
+    }
+  });
+  
+  // =====================================================================
+  // ORDER TICKETS ENDPOINTS
+  // =====================================================================
+  
+  // List order tickets
+  app.get('/api/venues/:venueId/ops/orders', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const { status } = req.query;
+      const filters = status && typeof status === 'string' ? { status } : undefined;
+      
+      const orders = await storage.getOrderTickets(venueId, filters);
+      res.json({ success: true, orders });
+    } catch (error) {
+      console.error('Error listing orders:', error);
+      res.status(500).json({ success: false, message: 'Failed to list orders' });
+    }
+  });
+  
+  // Create order
+  app.post('/api/venues/:venueId/ops/orders', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      // Allow any authenticated user to create orders
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ success: false, message: 'Venue not found' });
+      }
+      
+      const { items, tableId } = req.body;
+      
+      if (!items) {
+        return res.status(400).json({ success: false, message: 'items is required' });
+      }
+      
+      const order = await storage.createOrderTicket({
+        venueId,
+        items: typeof items === 'string' ? items : JSON.stringify(items),
+        tableId: tableId || null,
+        userId: req.user!.id,
+        status: 'open',
+      });
+      
+      res.json({ success: true, order });
+    } catch (error) {
+      console.error('Error creating order:', error);
+      res.status(500).json({ success: false, message: 'Failed to create order' });
+    }
+  });
+  
+  // Update order status
+  app.patch('/api/venues/:venueId/ops/orders/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or order ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const order = await storage.getOrderTicket(id);
+      if (!order || order.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Order not found' });
+      }
+      
+      const { status } = req.body;
+      
+      if (status && ['accepted', 'preparing', 'ready', 'delivered', 'cancelled'].includes(status)) {
+        const updated = await storage.updateOrderTicket(id, { status });
+        res.json({ success: true, order: updated });
+      } else {
+        res.status(400).json({ success: false, message: 'Invalid status' });
+      }
+    } catch (error) {
+      console.error('Error updating order:', error);
+      res.status(500).json({ success: false, message: 'Failed to update order' });
+    }
+  });
+  
+  // =====================================================================
+  // OPS VENUE EVENTS ENDPOINTS
+  // =====================================================================
+  
+  // List events
+  app.get('/api/venues/:venueId/ops/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      const events = await storage.getOpsVenueEvents(venueId);
+      res.json({ success: true, events });
+    } catch (error) {
+      console.error('Error listing events:', error);
+      res.status(500).json({ success: false, message: 'Failed to list events' });
+    }
+  });
+  
+  // Create event
+  app.post('/api/venues/:venueId/ops/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const { title, description, startAt, endAt, recurrenceRule } = req.body;
+      
+      if (!title || !description || !startAt || !endAt) {
+        return res.status(400).json({ success: false, message: 'title, description, startAt, and endAt are required' });
+      }
+      
+      const event = await storage.createOpsVenueEvent({
+        venueId,
+        title: sanitizeInput(title),
+        description: sanitizeInput(description),
+        startAt: new Date(startAt),
+        endAt: new Date(endAt),
+        recurrenceRule: sanitizeInput(recurrenceRule),
+        status: 'active',
+      });
+      
+      res.json({ success: true, event });
+    } catch (error) {
+      console.error('Error creating event:', error);
+      res.status(500).json({ success: false, message: 'Failed to create event' });
+    }
+  });
+  
+  // Update event
+  app.patch('/api/venues/:venueId/ops/events/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or event ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const event = await storage.getOpsVenueEvent(id);
+      if (!event || event.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Event not found' });
+      }
+      
+      const { title, description, startAt, endAt, recurrenceRule, status } = req.body;
+      const updates: any = {};
+      
+      if (title) updates.title = sanitizeInput(title);
+      if (description) updates.description = sanitizeInput(description);
+      if (startAt) updates.startAt = new Date(startAt);
+      if (endAt) updates.endAt = new Date(endAt);
+      if (recurrenceRule !== undefined) updates.recurrenceRule = sanitizeInput(recurrenceRule);
+      if (status) updates.status = status;
+      
+      const updated = await storage.updateOpsVenueEvent(id, updates);
+      res.json({ success: true, event: updated });
+    } catch (error) {
+      console.error('Error updating event:', error);
+      res.status(500).json({ success: false, message: 'Failed to update event' });
+    }
+  });
+  
+  // Cancel event
+  app.post('/api/venues/:venueId/ops/events/:id/cancel', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(venueId) || isNaN(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue or event ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      const event = await storage.getOpsVenueEvent(id);
+      if (!event || event.venueId !== venueId) {
+        return res.status(404).json({ success: false, message: 'Event not found' });
+      }
+      
+      const updated = await storage.updateOpsVenueEvent(id, { status: 'cancelled' });
+      res.json({ success: true, event: updated });
+    } catch (error) {
+      console.error('Error cancelling event:', error);
+      res.status(500).json({ success: false, message: 'Failed to cancel event' });
+    }
+  });
+  
+  // =====================================================================
+  // VENUE SERVICE TOGGLES ENDPOINTS
+  // =====================================================================
+  
+  // Get venue toggles
+  app.get('/api/venues/:venueId/settings/toggles', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'staff');
+      if (!access) return;
+      
+      let toggles = await storage.getVenueServiceToggles(venueId);
+      
+      // Create default toggles if not exist
+      if (!toggles) {
+        toggles = await storage.createVenueServiceToggles({ venueId });
+      }
+      
+      res.json({ success: true, toggles });
+    } catch (error) {
+      console.error('Error getting toggles:', error);
+      res.status(500).json({ success: false, message: 'Failed to get toggles' });
+    }
+  });
+  
+  // Update venue toggles
+  app.patch('/api/venues/:venueId/settings/toggles', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ success: false, message: 'Invalid venue ID' });
+      }
+      
+      const access = await requireVenueAccess(req, res, venueId, 'manager');
+      if (!access) return;
+      
+      let toggles = await storage.getVenueServiceToggles(venueId);
+      
+      // Create default toggles if not exist
+      if (!toggles) {
+        toggles = await storage.createVenueServiceToggles({ venueId });
+      }
+      
+      const allowedKeys = [
+        'reservationsEnabled', 'seatingEnabled', 'orderingEnabled', 
+        'serviceRequestsEnabled', 'eventsEnabled', 'beaconingInVenueEnabled',
+        'modeToggleInVenueEnabled', 'deliveryEnabled', 'rideshareIntegrationEnabled'
+      ];
+      
+      const updates: any = {};
+      for (const key of allowedKeys) {
+        if (req.body[key] !== undefined && typeof req.body[key] === 'boolean') {
+          updates[key] = req.body[key];
+        }
+      }
+      
+      const updated = await storage.updateVenueServiceToggles(venueId, updates);
+      res.json({ success: true, toggles: updated });
+    } catch (error) {
+      console.error('Error updating toggles:', error);
+      res.status(500).json({ success: false, message: 'Failed to update toggles' });
+    }
+  });
+  
+  // =====================================================================
+  // TEST HELPER ENDPOINTS - Development Only
+  // =====================================================================
+  if (process.env.NODE_ENV !== 'production') {
+    // Test health endpoint
+    app.get('/test/health', (req, res) => {
+      res.json({
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+        environment: process.env.NODE_ENV || 'development',
+        uptime: process.uptime(),
+      });
+    });
+
+    // Reset database (dangerous - dev only)
+    app.post('/test/reset-db', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+      try {
+        const { clearTestData } = await import('../scripts/seed-test-data');
+        const result = await clearTestData();
+        res.json({
+          success: true,
+          message: 'Test data cleared',
+          cleared: result.cleared,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('Reset DB error:', error);
+        res.status(500).json({
+          success: false,
+          message: 'Failed to reset database',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    });
+
+    // Seed test data
+    app.post('/test/seed', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+      try {
+        const { seedTestData } = await import('../scripts/seed-test-data');
+        const result = await seedTestData();
+        res.json({
+          success: true,
+          message: 'Test data seeded successfully',
+          created: result,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('Seed error:', error);
+        res.status(500).json({
+          success: false,
+          message: 'Failed to seed test data',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    });
+
+    // Get test data state
+    app.get('/test/state', requireAuth, async (req: AuthRequest, res) => {
+      try {
+        const entity = req.query.entity as string;
+        
+        if (!entity || !['users', 'venues', 'reservations', 'stories'].includes(entity)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid entity. Use: users, venues, reservations, or stories',
+          });
+        }
+        
+        const { getTestDataState } = await import('../scripts/seed-test-data');
+        const state = await getTestDataState(entity);
+        
+        res.json({
+          success: true,
+          entity,
+          ...state,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('Get state error:', error);
+        res.status(500).json({
+          success: false,
+          message: 'Failed to get test data state',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    });
+
+    console.log('[DEV] Test helper endpoints registered: /test/health, /test/reset-db, /test/seed, /test/state');
+  }
+  
   return httpServer;
 }
