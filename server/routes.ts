@@ -2940,6 +2940,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to delete story' });
     }
   });
+
+  // Story reaction endpoint
+  app.post('/api/stories/:storyId/react', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ message: 'Invalid story ID' });
+      }
+
+      const { emoji } = req.body;
+      if (!emoji) {
+        return res.status(400).json({ message: 'Emoji is required' });
+      }
+
+      const reaction = await storage.createStoryReaction({
+        storyId,
+        userId: req.user.id,
+        emoji
+      });
+
+      res.json({ success: true, reaction });
+    } catch (error) {
+      console.error('Error creating story reaction:', error);
+      res.status(500).json({ message: 'Failed to create reaction' });
+    }
+  });
+
+  // Get story reaction counts
+  app.get('/api/stories/:storyId/reactions', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ message: 'Invalid story ID' });
+      }
+
+      const counts = await storage.getStoryReactionCounts(storyId);
+      res.json(counts);
+    } catch (error) {
+      console.error('Error fetching story reactions:', error);
+      res.status(500).json({ message: 'Failed to fetch reactions' });
+    }
+  });
+
+  // Story reply endpoint
+  app.post('/api/stories/:storyId/reply', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ message: 'Invalid story ID' });
+      }
+
+      const { text } = req.body;
+      if (!text || !text.trim()) {
+        return res.status(400).json({ message: 'Reply text is required' });
+      }
+
+      // Get the story to find the author
+      const story = await storage.getStory(storyId);
+      if (!story) {
+        return res.status(404).json({ message: 'Story not found' });
+      }
+
+      const toUserId = story.userId;
+      const fromUserId = req.user.id;
+
+      // Check if they are friends/following each other
+      const isFollowing = await storage.isFollowing(fromUserId, toUserId);
+      const isFollowedBy = await storage.isFollowing(toUserId, fromUserId);
+      const areFriends = isFollowing && isFollowedBy;
+
+      // Create the story reply
+      const reply = await storage.createStoryReply({
+        storyId,
+        fromUserId,
+        toUserId,
+        text: sanitizeInput(text.trim())
+      });
+
+      let messageType = 'direct';
+
+      // If not friends, create a message request instead of direct message
+      if (!areFriends) {
+        const existingRequest = await storage.getMessageRequestBetweenUsers(fromUserId, toUserId);
+        if (!existingRequest) {
+          await storage.createMessageRequest({
+            fromUserId,
+            toUserId,
+            status: 'pending'
+          });
+        }
+        messageType = 'request';
+      } else {
+        // If friends, also create a direct message
+        await storage.createDirectMessage({
+          fromUserId,
+          toUserId,
+          content: `📸 Reply to your story: ${text.trim()}`
+        });
+      }
+
+      res.json({ 
+        success: true, 
+        reply,
+        messageType 
+      });
+    } catch (error) {
+      console.error('Error creating story reply:', error);
+      res.status(500).json({ message: 'Failed to create reply' });
+    }
+  });
   
   // Notification routes
   app.get('/api/notifications', requireAuth, async (req: AuthRequest, res) => {
@@ -4619,6 +4737,403 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error seeding venue events:', error);
       res.status(500).json({ message: 'Failed to seed events' });
+    }
+  });
+
+  // =====================================================================
+  // AUDIT LOG HELPER FUNCTION
+  // =====================================================================
+  const writeAuditLog = async (
+    adminId: number,
+    adminRole: string,
+    actionType: string,
+    targetType: string,
+    targetId: string | number,
+    metadata?: Record<string, any>
+  ) => {
+    try {
+      await storage.createAuditLog({
+        actorAdminId: adminId,
+        actorRole: adminRole,
+        actionType,
+        targetType,
+        targetId: String(targetId),
+        metadataJson: metadata ? JSON.stringify(metadata) : null,
+      });
+    } catch (error) {
+      console.error('Failed to write audit log:', error);
+    }
+  };
+
+  // =====================================================================
+  // USER MEDIA MODERATION ENDPOINTS (Admin only)
+  // =====================================================================
+
+  // GET /api/admin/users/:userId/media - Get all user media including soft-deleted
+  app.get('/api/admin/users/:userId/media', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const media = await storage.getUserMediaWithModeration(userId);
+      res.json(media);
+    } catch (error) {
+      console.error('Error fetching user media:', error);
+      res.status(500).json({ message: 'Failed to fetch user media' });
+    }
+  });
+
+  // POST /api/admin/users/:userId/media - Admin upload media on behalf of user
+  app.post('/api/admin/users/:userId/media', requireAuth, requireAdmin, upload.single('file'), async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const adminId = req.user!.id;
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+
+      const url = `/uploads/${req.file.filename}`;
+      const media = await storage.createUserMedia({
+        userId,
+        url,
+        storageKey: req.file.filename,
+        type: 'image',
+        createdByRole: 'admin',
+        moderationStatus: 'clean',
+      });
+
+      await writeAuditLog(adminId, 'admin', 'USER_MEDIA_UPLOAD', 'user_media', media.id, {
+        userId,
+        filename: req.file.filename,
+      });
+
+      res.status(201).json(media);
+    } catch (error) {
+      console.error('Error uploading user media:', error);
+      res.status(500).json({ message: 'Failed to upload media' });
+    }
+  });
+
+  // PATCH /api/admin/users/:userId/media/:mediaId - Admin actions on user media
+  app.patch('/api/admin/users/:userId/media/:mediaId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const mediaId = parseInt(req.params.mediaId);
+      const adminId = req.user!.id;
+      const { action } = req.body;
+
+      if (isNaN(userId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid user ID or media ID' });
+      }
+
+      if (!['delete', 'restore', 'flag', 'set-profile'].includes(action)) {
+        return res.status(400).json({ message: 'Invalid action. Must be delete, restore, flag, or set-profile' });
+      }
+
+      let result;
+      switch (action) {
+        case 'delete':
+          result = await storage.softDeleteUserMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'USER_MEDIA_DELETE', 'user_media', mediaId, { userId });
+          break;
+        case 'restore':
+          result = await storage.restoreUserMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'USER_MEDIA_RESTORE', 'user_media', mediaId, { userId });
+          break;
+        case 'flag':
+          result = await storage.flagUserMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'USER_MEDIA_FLAG', 'user_media', mediaId, { userId });
+          break;
+        case 'set-profile':
+          result = await storage.updateUserProfile(userId, { profilePictureUrl: (await storage.getUserMediaWithModeration(userId)).find(m => m.id === mediaId)?.url });
+          await writeAuditLog(adminId, 'admin', 'USER_MEDIA_SET_PROFILE', 'user_media', mediaId, { userId });
+          break;
+      }
+
+      if (!result) {
+        return res.status(404).json({ message: 'Media not found or action failed' });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Error updating user media:', error);
+      res.status(500).json({ message: 'Failed to update media' });
+    }
+  });
+
+  // DELETE /api/admin/users/:userId/media/:mediaId - Soft delete user media
+  app.delete('/api/admin/users/:userId/media/:mediaId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const mediaId = parseInt(req.params.mediaId);
+      const adminId = req.user!.id;
+
+      if (isNaN(userId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid user ID or media ID' });
+      }
+
+      const result = await storage.softDeleteUserMedia(mediaId, adminId);
+      
+      if (!result) {
+        return res.status(404).json({ message: 'Media not found' });
+      }
+
+      await writeAuditLog(adminId, 'admin', 'USER_MEDIA_DELETE', 'user_media', mediaId, { userId });
+
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting user media:', error);
+      res.status(500).json({ message: 'Failed to delete media' });
+    }
+  });
+
+  // =====================================================================
+  // VENUE MEDIA ENDPOINTS
+  // =====================================================================
+
+  // GET /api/venues/:venueId/media - Public: return active (non-deleted) media
+  app.get('/api/venues/:venueId/media', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      const media = await storage.getVenueMedia(venueId);
+      res.json(media);
+    } catch (error) {
+      console.error('Error fetching venue media:', error);
+      res.status(500).json({ message: 'Failed to fetch venue media' });
+    }
+  });
+
+  // GET /api/admin/venues/:venueId/media - Admin: return all including soft-deleted
+  app.get('/api/admin/venues/:venueId/media', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      const media = await storage.getVenueMediaWithModeration(venueId);
+      res.json(media);
+    } catch (error) {
+      console.error('Error fetching venue media:', error);
+      res.status(500).json({ message: 'Failed to fetch venue media' });
+    }
+  });
+
+  // POST /api/venues/:venueId/media - Upload venue media (admin or venue owner/manager)
+  app.post('/api/venues/:venueId/media', requireAuth, upload.single('file'), async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Check permissions - admin or venue owner/manager
+      const isOwner = venue.ownerId === userId;
+      const canManage = await storage.canManageVenue(userId, venueId, 'manager');
+      
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ message: 'Only admins and venue managers can upload media' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+
+      const url = `/uploads/${req.file.filename}`;
+      const mediaType = req.body.type || 'gallery';
+      
+      const media = await storage.createVenueMedia({
+        venueId,
+        url,
+        storageKey: req.file.filename,
+        type: mediaType,
+        createdByUserId: userId,
+        createdByRole: isAdmin ? 'admin' : 'venue_owner',
+        moderationStatus: 'clean',
+      });
+
+      res.status(201).json(media);
+    } catch (error) {
+      console.error('Error uploading venue media:', error);
+      res.status(500).json({ message: 'Failed to upload media' });
+    }
+  });
+
+  // PATCH /api/admin/venues/:venueId/media/:mediaId - Admin actions on venue media
+  app.patch('/api/admin/venues/:venueId/media/:mediaId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const mediaId = parseInt(req.params.mediaId);
+      const adminId = req.user!.id;
+      const { action } = req.body;
+
+      if (isNaN(venueId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid venue ID or media ID' });
+      }
+
+      if (!['delete', 'restore', 'flag', 'set-cover'].includes(action)) {
+        return res.status(400).json({ message: 'Invalid action. Must be delete, restore, flag, or set-cover' });
+      }
+
+      let result;
+      switch (action) {
+        case 'delete':
+          result = await storage.softDeleteVenueMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'VENUE_MEDIA_DELETE', 'venue_media', mediaId, { venueId });
+          break;
+        case 'restore':
+          result = await storage.restoreVenueMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'VENUE_MEDIA_RESTORE', 'venue_media', mediaId, { venueId });
+          break;
+        case 'flag':
+          result = await storage.flagVenueMedia(mediaId, adminId);
+          await writeAuditLog(adminId, 'admin', 'VENUE_MEDIA_FLAG', 'venue_media', mediaId, { venueId });
+          break;
+        case 'set-cover':
+          const allMedia = await storage.getVenueMediaWithModeration(venueId);
+          const targetMedia = allMedia.find(m => m.id === mediaId);
+          if (targetMedia) {
+            await storage.updateVenue(venueId, { imageUrl: targetMedia.url });
+            result = targetMedia;
+          }
+          await writeAuditLog(adminId, 'admin', 'VENUE_MEDIA_SET_COVER', 'venue_media', mediaId, { venueId });
+          break;
+      }
+
+      if (!result) {
+        return res.status(404).json({ message: 'Media not found or action failed' });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Error updating venue media:', error);
+      res.status(500).json({ message: 'Failed to update media' });
+    }
+  });
+
+  // DELETE /api/admin/venues/:venueId/media/:mediaId - Soft delete venue media
+  app.delete('/api/admin/venues/:venueId/media/:mediaId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const mediaId = parseInt(req.params.mediaId);
+      const adminId = req.user!.id;
+
+      if (isNaN(venueId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid venue ID or media ID' });
+      }
+
+      const result = await storage.softDeleteVenueMedia(mediaId, adminId);
+      
+      if (!result) {
+        return res.status(404).json({ message: 'Media not found' });
+      }
+
+      await writeAuditLog(adminId, 'admin', 'VENUE_MEDIA_DELETE', 'venue_media', mediaId, { venueId });
+
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting venue media:', error);
+      res.status(500).json({ message: 'Failed to delete media' });
+    }
+  });
+
+  // =====================================================================
+  // AUDIT LOG ENDPOINTS
+  // =====================================================================
+
+  // GET /api/admin/audit - Get paginated audit logs with filters
+  app.get('/api/admin/audit', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { actionType, targetType, actorAdminId, startDate, endDate, limit, offset } = req.query;
+      
+      const filters: {
+        actionType?: string;
+        targetType?: string;
+        actorAdminId?: number;
+        limit?: number;
+        offset?: number;
+      } = {};
+
+      if (actionType && typeof actionType === 'string') {
+        filters.actionType = actionType;
+      }
+      if (targetType && typeof targetType === 'string') {
+        filters.targetType = targetType;
+      }
+      if (actorAdminId && typeof actorAdminId === 'string') {
+        filters.actorAdminId = parseInt(actorAdminId);
+      }
+      if (limit && typeof limit === 'string') {
+        filters.limit = parseInt(limit);
+      }
+      if (offset && typeof offset === 'string') {
+        filters.offset = parseInt(offset);
+      }
+
+      const logs = await storage.getAuditLogs(filters);
+      
+      // Enrich with actor info
+      const enrichedLogs = await Promise.all(
+        logs.map(async (log) => {
+          const actor = await storage.getUser(log.actorAdminId);
+          return {
+            ...log,
+            actor: actor ? {
+              id: actor.id,
+              username: actor.username,
+              displayName: actor.displayName,
+            } : null,
+            metadata: log.metadataJson ? JSON.parse(log.metadataJson) : null,
+          };
+        })
+      );
+
+      res.json(enrichedLogs);
+    } catch (error) {
+      console.error('Error fetching audit logs:', error);
+      res.status(500).json({ message: 'Failed to fetch audit logs' });
     }
   });
   

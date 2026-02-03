@@ -28,7 +28,11 @@ import {
   passwordResetTokens, type PasswordResetToken, type InsertPasswordResetToken,
   venueMembers, type VenueMember, type InsertVenueMember, type UpdateVenueMember,
   type VenueMemberRoleType, hasVenueRole,
-  userMedia, type UserMedia, type InsertUserMedia
+  userMedia, type UserMedia, type InsertUserMedia,
+  venueMedia, type VenueMedia, type InsertVenueMedia,
+  adminAuditLog, type AdminAuditLog, type InsertAdminAuditLog,
+  storyReactions, type StoryReaction, type InsertStoryReaction,
+  storyReplies, type StoryReply, type InsertStoryReply
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -136,6 +140,15 @@ export interface IStorage {
   getStoriesByUser(userId: number): Promise<Story[]>;
   getActiveStories(): Promise<Story[]>;
   deleteStory(id: number): Promise<boolean>;
+  getStory(id: number): Promise<Story | undefined>;
+  
+  // Story reaction operations
+  createStoryReaction(reaction: InsertStoryReaction): Promise<StoryReaction>;
+  getStoryReactionCounts(storyId: number): Promise<Record<string, number>>;
+  
+  // Story reply operations
+  createStoryReply(reply: InsertStoryReply): Promise<StoryReply>;
+  getStoryReplies(storyId: number): Promise<StoryReply[]>;
   
   // Notification operations
   createNotification(notification: InsertNotification): Promise<Notification>;
@@ -246,8 +259,24 @@ export interface IStorage {
   
   // User Media operations
   getUserMedia(userId: number): Promise<UserMedia[]>;
+  getUserMediaWithModeration(userId: number): Promise<UserMedia[]>;
   createUserMedia(data: InsertUserMedia): Promise<UserMedia>;
   deleteUserMedia(id: number, userId: number): Promise<boolean>;
+  softDeleteUserMedia(id: number, adminId: number): Promise<UserMedia | undefined>;
+  restoreUserMedia(id: number, adminId: number): Promise<UserMedia | undefined>;
+  flagUserMedia(id: number, adminId: number): Promise<UserMedia | undefined>;
+  
+  // Venue Media operations
+  getVenueMedia(venueId: number): Promise<VenueMedia[]>;
+  getVenueMediaWithModeration(venueId: number): Promise<VenueMedia[]>;
+  createVenueMedia(data: InsertVenueMedia): Promise<VenueMedia>;
+  softDeleteVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined>;
+  restoreVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined>;
+  flagVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined>;
+  
+  // Admin Audit Log operations
+  createAuditLog(data: InsertAdminAuditLog): Promise<AdminAuditLog>;
+  getAuditLogs(filters?: { actorAdminId?: number; actionType?: string; targetType?: string; limit?: number; offset?: number }): Promise<AdminAuditLog[]>;
   
   // Venue Events operations
   getVenueEvents(filters?: { city?: string; venueId?: number }): Promise<VenueEvent[]>;
@@ -1506,6 +1535,60 @@ export class MemStorage implements IStorage {
     return this.storiesMap.delete(id);
   }
   
+  async getStory(id: number): Promise<Story | undefined> {
+    return this.storiesMap.get(id);
+  }
+  
+  // Story reaction methods (MemStorage - simplified)
+  private storyReactionsMap: Map<number, StoryReaction> = new Map();
+  private storyReactionId: number = 1;
+  
+  async createStoryReaction(insertReaction: InsertStoryReaction): Promise<StoryReaction> {
+    const id = this.storyReactionId++;
+    const reaction: StoryReaction = {
+      id,
+      storyId: insertReaction.storyId,
+      userId: insertReaction.userId,
+      emoji: insertReaction.emoji,
+      createdAt: new Date(),
+    };
+    this.storyReactionsMap.set(id, reaction);
+    return reaction;
+  }
+  
+  async getStoryReactionCounts(storyId: number): Promise<Record<string, number>> {
+    const reactions = Array.from(this.storyReactionsMap.values()).filter(r => r.storyId === storyId);
+    const counts: Record<string, number> = {};
+    reactions.forEach(r => {
+      counts[r.emoji] = (counts[r.emoji] || 0) + 1;
+    });
+    return counts;
+  }
+  
+  // Story reply methods (MemStorage - simplified)
+  private storyRepliesMap: Map<number, StoryReply> = new Map();
+  private storyReplyId: number = 1;
+  
+  async createStoryReply(insertReply: InsertStoryReply): Promise<StoryReply> {
+    const id = this.storyReplyId++;
+    const reply: StoryReply = {
+      id,
+      storyId: insertReply.storyId,
+      fromUserId: insertReply.fromUserId,
+      toUserId: insertReply.toUserId,
+      text: insertReply.text,
+      createdAt: new Date(),
+    };
+    this.storyRepliesMap.set(id, reply);
+    return reply;
+  }
+  
+  async getStoryReplies(storyId: number): Promise<StoryReply[]> {
+    return Array.from(this.storyRepliesMap.values())
+      .filter(r => r.storyId === storyId)
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+  }
+  
   // Notification methods
   async createNotification(insertNotification: InsertNotification): Promise<Notification> {
     const id = this.notificationId++;
@@ -1779,12 +1862,62 @@ export class MemStorage implements IStorage {
     return [];
   }
 
+  async getUserMediaWithModeration(userId: number): Promise<UserMedia[]> {
+    return [];
+  }
+
   async createUserMedia(data: InsertUserMedia): Promise<UserMedia> {
-    return { id: 1, userId: data.userId, url: data.url, type: data.type, createdAt: new Date() };
+    return { id: 1, userId: data.userId, url: data.url, type: data.type || 'image', storageKey: null, isProfilePhoto: false, isFeatured: false, createdAt: new Date(), deletedAt: null, createdByRole: 'user', moderationStatus: 'clean' };
   }
 
   async deleteUserMedia(id: number, userId: number): Promise<boolean> {
     return true;
+  }
+
+  async softDeleteUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    return undefined;
+  }
+
+  async restoreUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    return undefined;
+  }
+
+  async flagUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    return undefined;
+  }
+
+  // Venue Media operations (stubs - use DatabaseStorage in production)
+  async getVenueMedia(venueId: number): Promise<VenueMedia[]> {
+    return [];
+  }
+
+  async getVenueMediaWithModeration(venueId: number): Promise<VenueMedia[]> {
+    return [];
+  }
+
+  async createVenueMedia(data: InsertVenueMedia): Promise<VenueMedia> {
+    return { id: 1, venueId: data.venueId, url: data.url, type: data.type || 'gallery', storageKey: null, createdAt: new Date(), deletedAt: null, createdByUserId: null, createdByRole: 'venue_owner', moderationStatus: 'clean' };
+  }
+
+  async softDeleteVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    return undefined;
+  }
+
+  async restoreVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    return undefined;
+  }
+
+  async flagVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    return undefined;
+  }
+
+  // Admin Audit Log operations (stubs - use DatabaseStorage in production)
+  async createAuditLog(data: InsertAdminAuditLog): Promise<AdminAuditLog> {
+    return { id: 1, ...data, createdAt: new Date() };
+  }
+
+  async getAuditLogs(filters?: { actorAdminId?: number; actionType?: string; targetType?: string; limit?: number; offset?: number }): Promise<AdminAuditLog[]> {
+    return [];
   }
 }
 
@@ -2562,6 +2695,40 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
+  async getStory(id: number): Promise<Story | undefined> {
+    return db.query.stories.findFirst({
+      where: eq(stories.id, id)
+    });
+  }
+
+  async createStoryReaction(insertReaction: InsertStoryReaction): Promise<StoryReaction> {
+    const [reaction] = await db.insert(storyReactions).values(insertReaction).returning();
+    return reaction;
+  }
+
+  async getStoryReactionCounts(storyId: number): Promise<Record<string, number>> {
+    const reactions = await db.query.storyReactions.findMany({
+      where: eq(storyReactions.storyId, storyId)
+    });
+    const counts: Record<string, number> = {};
+    reactions.forEach(r => {
+      counts[r.emoji] = (counts[r.emoji] || 0) + 1;
+    });
+    return counts;
+  }
+
+  async createStoryReply(insertReply: InsertStoryReply): Promise<StoryReply> {
+    const [reply] = await db.insert(storyReplies).values(insertReply).returning();
+    return reply;
+  }
+
+  async getStoryReplies(storyId: number): Promise<StoryReply[]> {
+    return db.query.storyReplies.findMany({
+      where: eq(storyReplies.storyId, storyId),
+      orderBy: desc(storyReplies.createdAt)
+    });
+  }
+
   async createNotification(insertNotification: InsertNotification): Promise<Notification> {
     const [notification] = await db.insert(notifications).values(insertNotification).returning();
     return notification;
@@ -3058,6 +3225,13 @@ export class DatabaseStorage implements IStorage {
   // User Media operations
   async getUserMedia(userId: number): Promise<UserMedia[]> {
     return db.query.userMedia.findMany({
+      where: and(eq(userMedia.userId, userId), isNull(userMedia.deletedAt)),
+      orderBy: [desc(userMedia.createdAt)]
+    });
+  }
+
+  async getUserMediaWithModeration(userId: number): Promise<UserMedia[]> {
+    return db.query.userMedia.findMany({
       where: eq(userMedia.userId, userId),
       orderBy: [desc(userMedia.createdAt)]
     });
@@ -3073,6 +3247,104 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(userMedia.id, id), eq(userMedia.userId, userId)))
       .returning();
     return result.length > 0;
+  }
+
+  async softDeleteUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    const [updated] = await db.update(userMedia)
+      .set({ deletedAt: new Date(), moderationStatus: 'removed' })
+      .where(eq(userMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  async restoreUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    const [updated] = await db.update(userMedia)
+      .set({ deletedAt: null, moderationStatus: 'clean' })
+      .where(eq(userMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  async flagUserMedia(id: number, adminId: number): Promise<UserMedia | undefined> {
+    const [updated] = await db.update(userMedia)
+      .set({ moderationStatus: 'flagged' })
+      .where(eq(userMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Venue Media operations
+  async getVenueMedia(venueId: number): Promise<VenueMedia[]> {
+    return db.query.venueMedia.findMany({
+      where: and(eq(venueMedia.venueId, venueId), isNull(venueMedia.deletedAt)),
+      orderBy: [desc(venueMedia.createdAt)]
+    });
+  }
+
+  async getVenueMediaWithModeration(venueId: number): Promise<VenueMedia[]> {
+    return db.query.venueMedia.findMany({
+      where: eq(venueMedia.venueId, venueId),
+      orderBy: [desc(venueMedia.createdAt)]
+    });
+  }
+
+  async createVenueMedia(data: InsertVenueMedia): Promise<VenueMedia> {
+    const [created] = await db.insert(venueMedia).values(data).returning();
+    return created;
+  }
+
+  async softDeleteVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    const [updated] = await db.update(venueMedia)
+      .set({ deletedAt: new Date(), moderationStatus: 'removed' })
+      .where(eq(venueMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  async restoreVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    const [updated] = await db.update(venueMedia)
+      .set({ deletedAt: null, moderationStatus: 'clean' })
+      .where(eq(venueMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  async flagVenueMedia(id: number, adminId: number): Promise<VenueMedia | undefined> {
+    const [updated] = await db.update(venueMedia)
+      .set({ moderationStatus: 'flagged' })
+      .where(eq(venueMedia.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Admin Audit Log operations
+  async createAuditLog(data: InsertAdminAuditLog): Promise<AdminAuditLog> {
+    const [created] = await db.insert(adminAuditLog).values(data).returning();
+    return created;
+  }
+
+  async getAuditLogs(filters?: { actorAdminId?: number; actionType?: string; targetType?: string; limit?: number; offset?: number }): Promise<AdminAuditLog[]> {
+    const limit = filters?.limit || 50;
+    const offset = filters?.offset || 0;
+    
+    let query = db.select().from(adminAuditLog);
+    
+    const conditions: any[] = [];
+    if (filters?.actorAdminId) {
+      conditions.push(eq(adminAuditLog.actorAdminId, filters.actorAdminId));
+    }
+    if (filters?.actionType) {
+      conditions.push(eq(adminAuditLog.actionType, filters.actionType));
+    }
+    if (filters?.targetType) {
+      conditions.push(eq(adminAuditLog.targetType, filters.targetType));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as typeof query;
+    }
+    
+    return query.orderBy(desc(adminAuditLog.createdAt)).limit(limit).offset(offset);
   }
 
   // Venue Events operations

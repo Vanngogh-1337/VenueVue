@@ -1,0 +1,325 @@
+REPLIT PROMPT (ADMIN DASHBOARD EXPANSION v3) — “SOCIAL MEDIA GRADE” MODERATION + OWNER LINKING + FULL MEDIA CONTROL
+DO NOT REWRITE/REPLACE THE EXISTING ADMIN UI — EXTEND IT. DO NOT CHANGE EXPLORE/HOME. DO NOT BREAK PROFILE PAGE.
+
+ROLE
+You are a senior full-stack engineer + systems admin building a social-media-grade admin console for VenueVue. The Admin Console already exists and looks correct. The problem is UNDER-CONFIGURED capabilities: moderation, media deletion, and venue ownership linking are missing or unclear. This prompt is intentionally over-configured. Implement exactly.
+
+NON-NEGOTIABLES
+1) NO VISUAL REGRESSION:
+   - Keep the existing Admin dashboard look and layout. Only add missing controls, tabs, drawers, and routes.
+2) TRUE RBAC:
+   - Admin-only pages must be fully protected server-side (401/403).
+   - Admin actions must be audited (immutable log).
+3) MEDIA IS REAL:
+   - Admin must be able to VIEW, ADD, REMOVE media from both users and venues.
+   - Venue owners/managers must be able to add/remove venue media where permitted.
+4) OWNER LINK MUST BE VISIBLE:
+   - Every venue must show its owner account(s) and team membership.
+5) NO FAKE “PASS”:
+   - Add deterministic validations + Playwright tests that fail if deletion does not persist or owner linking does not display.
+
+=====================================================================
+PHASE 0 — CODEBASE INVENTORY + BASELINE TEST LOCKS (MANDATORY)
+=====================================================================
+A) Identify current tables/models:
+- users
+- venues
+- follows
+- stories
+- (any existing user media / venue imageUrl)
+- venue_members (if already added by previous prompt; if not, add it here)
+
+B) Add “PUBLIC LOCK” regression tests:
+- screenshot/DOM signature tests for Explore/Home and Profile page
+- ensure Admin additions cannot alter these pages
+
+C) Add admin route presence check:
+- route registry must contain: overview/users/venues/content/reports/audit/system/validator/settings
+
+STOP if Phase 0 is incomplete.
+
+=====================================================================
+PHASE 1 — DATA MODEL UPGRADES (MEDIA + OWNERSHIP + AUDIT)
+=====================================================================
+
+1) VENUE OWNERSHIP & TEAM (LINKING IS REQUIRED)
+We need to clearly see:
+- which user(s) own the venue
+- who is on the venue team (managers/staff)
+- which login account is the linked owner
+
+If venue_members table does not exist, implement it:
+
+Table: venue_members
+- id (pk)
+- venueId (fk venues.id)
+- userId (fk users.id)
+- role ENUM: owner | manager | staff
+- status ENUM: active | invited | disabled
+- createdAt
+- invitedByUserId
+
+Rules:
+- A venue MUST have >=1 owner.
+- Only owner/admin can transfer ownership.
+- Manager can edit venue profile/media, but cannot remove owners.
+
+2) USER MEDIA TABLE (REQUIRED FOR DELETE + AUDIT + MODERATION)
+Create a dedicated user_media table if absent:
+
+Table: user_media
+- id (pk)
+- userId (fk users.id)
+- storageKey (string)         // server-stored
+- url (string)                // public URL or served route
+- type ENUM: image | video
+- isProfilePhoto (boolean)
+- isFeatured (boolean)
+- createdAt
+- deletedAt (nullable)
+- createdByRole ENUM: user | admin | support
+- moderationStatus ENUM: clean | flagged | removed
+
+3) VENUE MEDIA TABLE (MULTIPLE IMAGES, NOT 1 URL)
+Create a dedicated venue_media table:
+
+Table: venue_media
+- id (pk)
+- venueId (fk venues.id)
+- storageKey
+- url
+- type ENUM: cover | interior | gallery | menu
+- createdAt
+- deletedAt
+- createdByUserId (nullable)
+- createdByRole ENUM: venue_owner | admin | support
+- moderationStatus ENUM: clean | flagged | removed
+
+4) STORIES TABLE MUST LINK AUTHOR PROPERLY
+Ensure stories reference:
+- authorUserId
+- optional venueId tag
+- expiresAt and createdAt are consistent
+- avoid user#123 by always returning authorDisplayName
+
+5) ADMIN AUDIT LOG (IMMUTABLE)
+Create admin_audit_log if absent:
+
+Table: admin_audit_log
+- id (pk)
+- actorAdminId (fk users.id)
+- actorRole (string)
+- actionType (string)          // e.g., USER_MEDIA_DELETE
+- targetType (string)          // user|venue|story|message|media
+- targetId (string)
+- metadataJson (json)          // include before/after, reason
+- createdAt
+
+Every admin mutation MUST create an audit log entry.
+
+PHASE 1 ACCEPTANCE GATES
+- Migrations apply cleanly
+- Seed includes:
+  - 2 venues, each with an owner
+  - at least 6 user_media entries
+  - at least 6 venue_media entries
+
+=====================================================================
+PHASE 2 — ADMIN MODERATION CENTER (SOCIAL MEDIA GRADE)
+=====================================================================
+
+We will implement a “Moderation Hub” and enhance existing Users/Venues drawers.
+
+ADMIN NAV ADDITIONS (extend nav, do not replace):
+- /admin/moderation (new)  — unified queue + global media browser
+- /admin/media (optional alias) OR include media inside moderation
+
+A) /admin/moderation — UNIFIED MODERATION QUEUE
+Layout: left saved views, center queue list, right drawer detail (PS5 Activity Card overlay).
+Saved views:
+- Flagged Media
+- Recent Uploads
+- Removed Content
+- Reports Queue
+- High Risk Users
+- High Risk Venues
+
+Queue item types:
+- user_media
+- venue_media
+- story
+- venue_story (if separate)
+- message_report (stub ok)
+
+Each queue row must show:
+- thumbnail
+- owner (displayName)
+- venue tag (if any)
+- type badge
+- status badge (clean/flagged/removed)
+- created time
+
+Queue actions (must work):
+- View
+- Remove (soft delete)  → sets deletedAt, moderationStatus=removed
+- Restore              → clears deletedAt, moderationStatus=clean
+- Flag                 → moderationStatus=flagged
+- Add note             → writes admin note + audit log
+- Ban user (shortcut)  → goes to user moderation tab
+- Hide venue (shortcut)→ sets venue hidden flag (add if missing)
+
+Add testids:
+- admin-moderation-page
+- moderation-queue-list
+- moderation-row-<id>
+- moderation-drawer
+- moderation-remove-btn
+- moderation-restore-btn
+
+B) USERS PAGE — ADD “MEDIA” + “MODERATION” + “LINKED VENUES” TABS
+In /admin/users drawer tabs, ensure these exist and are functional:
+
+1) MEDIA tab (CRITICAL)
+- Show profile photo + gallery grid
+- Each tile has actions:
+  - Delete (soft delete)  [must persist]
+  - Restore (if deleted)
+  - Set as profile photo
+  - Mark featured
+- Allow admin upload media ON BEHALF OF USER:
+  - Upload from device file picker (no URL upload)
+  - Store to server storage
+- Show moderation status badges
+
+2) LINKED VENUES tab (CRITICAL)
+- Show venues this user owns or manages:
+  - Owned Venues (role=owner)
+  - Managed Venues (role=manager/staff)
+- Each venue row links to /admin/venues and opens that venue drawer
+
+3) MODERATION tab
+- Quick controls:
+  - warn
+  - suspend duration
+  - ban/unban
+  - shadow-limit (optional)
+- Must write audit log.
+
+C) VENUES PAGE — ADD “OWNERS & TEAM” + “MEDIA” + “CONTENT” TABS
+In /admin/venues drawer tabs, ensure these exist and work:
+
+1) OWNERS & TEAM tab (CRITICAL)
+- Display:
+  - Primary owner (first owner role)
+  - All owners list
+  - Managers list
+  - Staff list
+- Actions:
+  - Add member (search user by email/username)
+  - Change role
+  - Remove member
+  - Transfer ownership (admin-only)
+- Must clearly show which USER ACCOUNT is linked as OWNER:
+  - Show owner avatar, displayName, email
+  - Show “Login Account Owner” badge
+- Add testids:
+  - venue-team-tab
+  - venue-owner-badge
+  - venue-add-member-btn
+  - venue-member-row-<id>
+
+2) MEDIA tab (CRITICAL)
+- Cover image
+- Interior images
+- Gallery images
+- Menu images (optional)
+Actions:
+- Upload (device picker, not URL)
+- Delete (soft delete)  [must persist]
+- Restore
+- Reorder (optional)
+- Set as cover
+- Must be available to:
+  - admin always
+  - venue_owner / manager only for their venue
+
+3) CONTENT tab (stories associated with venue)
+- Venue stories list (if supported)
+- Remove/restore story
+- See who posted it
+
+D) REPORTS PAGE — ACTIONABLE
+Reports must link to the affected entity and enable immediate action:
+- remove story/media
+- suspend user
+- hide venue
+- add note / close report
+
+PHASE 2 ACCEPTANCE GATES (NO EXCEPTIONS)
+- Admin can delete user media from Users drawer and it is removed after refresh.
+- Admin can delete venue media from Venues drawer and it is removed after refresh.
+- Owner linking is visible on Venue drawer “Owners & Team” tab and shows email/displayName.
+- Restore works for both user_media and venue_media.
+- Every mutation writes admin_audit_log.
+
+Playwright tests required:
+1) Delete user media:
+   - open /admin/users
+   - open first user drawer
+   - open MEDIA tab
+   - delete first tile
+   - refresh page
+   - assert tile count decreased
+2) Delete venue media:
+   - open /admin/venues
+   - open first venue drawer
+   - MEDIA tab
+   - delete interior image
+   - refresh
+   - assert removed
+3) Ownership visibility:
+   - venue drawer OWNERS & TEAM tab
+   - assert owner badge exists and includes displayName and email
+4) Audit logging:
+   - after delete, open /admin/audit and verify entry exists
+
+=====================================================================
+PHASE 3 — STORAGE + UPLOAD PIPELINE + SAFETY GUARDS (MAKE IT REAL)
+=====================================================================
+
+A) FILE UPLOAD MUST BE DEVICE-BASED (NO URL UPLOADS)
+- For user gallery and venue media:
+  - Use <input type="file"> and upload to server
+  - Store file in server storage directory (or service)
+  - Save storageKey and url in DB
+- Implement delete as:
+  - soft delete in DB
+  - optionally remove file from storage (dev ok either way)
+  - ensure UI hides deleted by default
+
+B) SAFE GUARDS
+- Enforce file type:
+  - images only for now (jpg/png/webp)
+  - max size limit (e.g., 10MB)
+- Return clear error toast on invalid upload.
+
+C) ADMIN SUPPORT TOOLS (OPTIONAL BUT RECOMMENDED)
+- “Fix profile media” action: re-index user_media for user
+- “Fix venue gallery” action: validate venue_media references
+- “Run integrity check”: ensures each venue has >=1 owner
+
+PHASE 3 ACCEPTANCE GATES
+- Upload via device works for user and venue
+- Delete persists
+- Restore persists
+- Integrity check passes on seeded data
+- No regressions on Explore/Profile pages (snapshot test passes)
+
+DEFINITION OF DONE
+- Admin can view/add/delete/restore user media and venue media.
+- Admin can see venue ownership clearly (owner account linked and labeled).
+- Venue owners/managers can manage their venue media where permitted.
+- Moderation hub exists with queue actions.
+- Audit log records every admin mutation.
+- Playwright suite passes with strict testids.
+END PROMPT.

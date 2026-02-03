@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { X, Heart, ThumbsUp, Laugh, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2 } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send } from "lucide-react";
 import { followUser, unfollowUser, getFollowStatus } from "@/lib/api";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import type { Story, User } from "@shared/schema";
 
 interface EnrichedStory extends Story {
@@ -31,6 +33,8 @@ function formatTimeLeft(expiresAt: Date | string): string {
   return `${minutes}m left`;
 }
 
+const REACTION_EMOJIS = ['🔥', '😍', '😂', '😮', '👏'];
+
 export default function StoryViewerOverlay({
   stories,
   initialIndex = 0,
@@ -42,7 +46,9 @@ export default function StoryViewerOverlay({
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [replyText, setReplyText] = useState('');
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
+  const progressRef = useRef(0);
   const STORY_DURATION = 5000;
 
   const currentStory = stories[currentIndex];
@@ -64,9 +70,57 @@ export default function StoryViewerOverlay({
       toast({
         title: followStatus?.isFollowing ? "Unfollowed" : "Following",
         description: followStatus?.isFollowing 
-          ? `You unfollowed ${currentStory?.username}`
-          : `You are now following ${currentStory?.username}`,
+          ? `You unfollowed ${currentStory?.authorDisplayName || currentStory?.username}`
+          : `You are now following ${currentStory?.authorDisplayName || currentStory?.username}`,
       });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const reactionMutation = useMutation({
+    mutationFn: async (emoji: string) => {
+      const response = await apiRequest('POST', `/api/stories/${currentStory?.id}/react`, { emoji });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Sent!",
+        description: "Your reaction has been sent",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: async (text: string) => {
+      const response = await apiRequest('POST', `/api/stories/${currentStory?.id}/reply`, { text });
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      setReplyText('');
+      if (data.messageType === 'request') {
+        toast({
+          title: "Message request sent",
+          description: "The story author will see your message in their requests",
+        });
+      } else {
+        toast({
+          title: "Reply sent!",
+          description: "Your reply has been delivered",
+        });
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -81,12 +135,15 @@ export default function StoryViewerOverlay({
     if (isPaused || !currentStory) return;
 
     const startTime = Date.now();
+    const startProgress = progressRef.current;
+    const remainingDuration = STORY_DURATION * (1 - startProgress / 100);
     
     progressInterval.current = setInterval(() => {
       const elapsed = Date.now() - startTime;
-      const newProgress = (elapsed / STORY_DURATION) * 100;
+      const newProgress = startProgress + (elapsed / remainingDuration) * (100 - startProgress);
       
       if (newProgress >= 100) {
+        progressRef.current = 0;
         if (currentIndex < stories.length - 1) {
           setCurrentIndex(prev => prev + 1);
           setProgress(0);
@@ -94,6 +151,7 @@ export default function StoryViewerOverlay({
           onClose();
         }
       } else {
+        progressRef.current = newProgress;
         setProgress(newProgress);
       }
     }, 50);
@@ -105,7 +163,21 @@ export default function StoryViewerOverlay({
     };
   }, [currentIndex, isPaused, stories.length, onClose, currentStory]);
 
+  useEffect(() => {
+    progressRef.current = 0;
+    setProgress(0);
+  }, [currentIndex]);
+
+  const handlePause = () => {
+    setIsPaused(true);
+  };
+
+  const handleResume = () => {
+    setIsPaused(false);
+  };
+
   const goToNext = () => {
+    progressRef.current = 0;
     if (currentIndex < stories.length - 1) {
       setCurrentIndex(prev => prev + 1);
       setProgress(0);
@@ -115,16 +187,35 @@ export default function StoryViewerOverlay({
   };
 
   const goToPrev = () => {
+    progressRef.current = 0;
     if (currentIndex > 0) {
       setCurrentIndex(prev => prev - 1);
       setProgress(0);
     }
   };
 
-  const handleReaction = (reaction: string) => {
+  const handleReaction = (emoji: string) => {
+    reactionMutation.mutate(emoji);
     if (onReaction && currentStory) {
-      onReaction(currentStory.id, reaction);
+      onReaction(currentStory.id, emoji);
     }
+  };
+
+  const handleReply = () => {
+    if (replyText.trim()) {
+      replyMutation.mutate(replyText.trim());
+    }
+  };
+
+  const handleReplyKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleReply();
+    }
+  };
+
+  const getAuthorDisplayName = () => {
+    return currentStory?.authorDisplayName || currentStory?.username || 'User';
   };
 
   if (!currentStory) return null;
@@ -135,24 +226,22 @@ export default function StoryViewerOverlay({
       className="fixed inset-0 z-50 flex items-center justify-center"
       onClick={onClose}
     >
-      {/* Blur background */}
       <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
       
-      {/* Story card container */}
       <div 
+        data-testid="story-hold-area"
         className="relative w-full max-w-md mx-4 aspect-[9/16] max-h-[85vh] rounded-3xl overflow-hidden"
         style={{
           background: 'hsl(225, 14%, 11%)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
         }}
         onClick={(e) => e.stopPropagation()}
-        onMouseDown={() => setIsPaused(true)}
-        onMouseUp={() => setIsPaused(false)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
+        onMouseDown={handlePause}
+        onMouseUp={handleResume}
+        onMouseLeave={handleResume}
+        onTouchStart={handlePause}
+        onTouchEnd={handleResume}
       >
-        {/* Progress bars */}
         <div data-testid="story-progress-bar" className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
           {stories.map((_, idx) => (
             <div
@@ -171,27 +260,38 @@ export default function StoryViewerOverlay({
           ))}
         </div>
 
-        {/* Header */}
+        {isPaused && (
+          <div 
+            data-testid="story-paused-pill"
+            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-sm border border-white/20"
+          >
+            <span className="text-white/90 text-sm font-medium">Paused</span>
+          </div>
+        )}
+
         <div className="absolute top-8 left-0 right-0 z-20 px-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-cyan-400/50">
-              {currentStory.userProfilePicture ? (
+              {currentStory.userProfilePicture || currentStory.authorProfilePictureUrl ? (
                 <img 
-                  src={currentStory.userProfilePicture} 
+                  src={currentStory.authorProfilePictureUrl || currentStory.userProfilePicture} 
                   alt="" 
                   className="w-full h-full object-cover" 
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center">
                   <span className="text-white text-sm font-bold">
-                    {currentStory.username?.charAt(0).toUpperCase() || 'U'}
+                    {getAuthorDisplayName().charAt(0).toUpperCase()}
                   </span>
                 </div>
               )}
             </div>
             <div>
-              <p className="text-white font-semibold text-sm flex items-center gap-2">
-                {currentStory.authorDisplayName || currentStory.username || 'User'}
+              <p 
+                data-testid="story-author-name"
+                className="text-white font-semibold text-sm flex items-center gap-2"
+              >
+                {getAuthorDisplayName()}
                 {!isOwnStory && storyUserId && (
                   <button
                     data-testid="story-follow-pill"
@@ -239,17 +339,14 @@ export default function StoryViewerOverlay({
           </button>
         </div>
 
-        {/* Story image */}
         <img
           src={currentStory.imageUrl}
           alt="Story"
           className="w-full h-full object-cover"
         />
 
-        {/* Gradient overlay for text */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
 
-        {/* Navigation areas */}
         <button
           onClick={goToPrev}
           className="absolute left-0 top-1/4 bottom-1/4 w-1/3 z-10"
@@ -261,7 +358,6 @@ export default function StoryViewerOverlay({
           style={{ background: 'transparent' }}
         />
 
-        {/* Navigation arrows (visible on hover) */}
         {currentIndex > 0 && (
           <button
             onClick={goToPrev}
@@ -279,45 +375,61 @@ export default function StoryViewerOverlay({
           </button>
         )}
 
-        {/* Caption */}
         {currentStory.caption && (
-          <div className="absolute bottom-24 left-4 right-4 z-20">
+          <div className="absolute bottom-36 left-4 right-4 z-20">
             <p className="text-white text-sm">{currentStory.caption}</p>
           </div>
         )}
 
-        {/* Reaction bar */}
-        <div className="absolute bottom-0 left-0 right-0 z-20 p-4">
-          <div className="flex items-center justify-center gap-4">
-            <button
-              data-testid="story-reaction-heart"
-              onClick={() => handleReaction('heart')}
-              className="w-12 h-12 rounded-full bg-white/10 hover:bg-pink-500/30 flex items-center justify-center transition-all hover:scale-110"
-            >
-              <Heart className="h-6 w-6 text-pink-400" />
-            </button>
-            <button
-              data-testid="story-reaction-like"
-              onClick={() => handleReaction('like')}
-              className="w-12 h-12 rounded-full bg-white/10 hover:bg-cyan-500/30 flex items-center justify-center transition-all hover:scale-110"
-            >
-              <ThumbsUp className="h-6 w-6 text-cyan-400" />
-            </button>
-            <button
-              data-testid="story-reaction-laugh"
-              onClick={() => handleReaction('laugh')}
-              className="w-12 h-12 rounded-full bg-white/10 hover:bg-yellow-500/30 flex items-center justify-center transition-all hover:scale-110"
-            >
-              <Laugh className="h-6 w-6 text-yellow-400" />
-            </button>
-            <button
-              data-testid="story-reaction-fire"
-              onClick={() => handleReaction('fire')}
-              className="w-12 h-12 rounded-full bg-white/10 hover:bg-orange-500/30 flex items-center justify-center transition-all hover:scale-110"
-            >
-              <span className="text-2xl">🔥</span>
-            </button>
+        <div className="absolute bottom-0 left-0 right-0 z-20 p-4 space-y-3">
+          <div className="flex items-center justify-center gap-3">
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                data-testid={`story-reaction-emoji-${emoji}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReaction(emoji);
+                }}
+                disabled={reactionMutation.isPending}
+                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+              >
+                <span className="text-xl">{emoji}</span>
+              </button>
+            ))}
           </div>
+
+          {!isOwnStory && (
+            <div className="flex items-center gap-2">
+              <Input
+                data-testid="story-reply-input"
+                type="text"
+                placeholder="Reply..."
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={handleReplyKeyDown}
+                onFocus={handlePause}
+                onBlur={handleResume}
+                className="flex-1 bg-white/10 border-white/20 text-white placeholder:text-white/50 rounded-full px-4"
+              />
+              <Button
+                data-testid="story-reply-send"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReply();
+                }}
+                disabled={!replyText.trim() || replyMutation.isPending}
+                className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50"
+              >
+                {replyMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -354,13 +466,12 @@ export function StoryPeekPreview({ story, position }: PeekPreviewProps) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         <div className="absolute bottom-2 left-2 right-2">
-          <p className="text-white text-xs font-medium truncate">{story.username}</p>
+          <p className="text-white text-xs font-medium truncate">{story.authorDisplayName || story.username}</p>
           {story.caption && (
             <p className="text-white/70 text-[10px] truncate">{story.caption}</p>
           )}
         </div>
       </div>
-      {/* Tooltip pointer */}
       <div
         className="absolute left-1/2 -translate-x-1/2 -bottom-2 w-4 h-4 rotate-45"
         style={{ background: 'hsl(225, 14%, 11%)' }}

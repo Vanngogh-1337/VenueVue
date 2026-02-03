@@ -831,15 +831,108 @@ export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export const userMedia = pgTable("user_media", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
+  storageKey: text("storage_key"), // for server-stored files
   url: text("url").notNull(),
-  type: text("type").notNull().default("gallery"), // 'photo', 'avatar', 'gallery'
+  type: text("type").notNull().default("image"), // 'image' | 'video'
+  isProfilePhoto: boolean("is_profile_photo").default(false),
+  isFeatured: boolean("is_featured").default(false),
   createdAt: timestamp("created_at").defaultNow(),
+  deletedAt: timestamp("deleted_at"), // for soft delete
+  createdByRole: text("created_by_role").notNull().default("user"), // 'user' | 'admin' | 'support'
+  moderationStatus: text("moderation_status").notNull().default("clean"), // 'clean' | 'flagged' | 'removed'
 });
 
 export const insertUserMediaSchema = createInsertSchema(userMedia).omit({
   id: true,
   createdAt: true,
+  deletedAt: true,
 });
 
 export type InsertUserMedia = z.infer<typeof insertUserMediaSchema>;
 export type UserMedia = typeof userMedia.$inferSelect;
+
+// =====================================================================
+// VENUE MEDIA TABLE - For venue photo/video management
+// =====================================================================
+export const venueMedia = pgTable("venue_media", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  storageKey: text("storage_key"), // for server-stored files
+  url: text("url").notNull(),
+  type: text("type").notNull().default("gallery"), // 'cover' | 'interior' | 'gallery' | 'menu'
+  createdAt: timestamp("created_at").defaultNow(),
+  deletedAt: timestamp("deleted_at"), // for soft delete
+  createdByUserId: integer("created_by_user_id"),
+  createdByRole: text("created_by_role").notNull().default("venue_owner"), // 'venue_owner' | 'admin' | 'support'
+  moderationStatus: text("moderation_status").notNull().default("clean"), // 'clean' | 'flagged' | 'removed'
+});
+
+export const insertVenueMediaSchema = createInsertSchema(venueMedia).omit({
+  id: true,
+  createdAt: true,
+  deletedAt: true,
+});
+
+export type InsertVenueMedia = z.infer<typeof insertVenueMediaSchema>;
+export type VenueMedia = typeof venueMedia.$inferSelect;
+
+// =====================================================================
+// ADMIN AUDIT LOG TABLE - Immutable log for admin actions
+// =====================================================================
+export const adminAuditLog = pgTable("admin_audit_log", {
+  id: serial("id").primaryKey(),
+  actorAdminId: integer("actor_admin_id").notNull(),
+  actorRole: text("actor_role").notNull(),
+  actionType: text("action_type").notNull(), // 'USER_MEDIA_DELETE', 'VENUE_MEDIA_DELETE', 'USER_BAN', etc.
+  targetType: text("target_type").notNull(), // 'user' | 'venue' | 'story' | 'message' | 'media'
+  targetId: text("target_id").notNull(),
+  metadataJson: text("metadata_json"), // JSON string for before/after, reason
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminAuditLogSchema = createInsertSchema(adminAuditLog).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAdminAuditLog = z.infer<typeof insertAdminAuditLogSchema>;
+export type AdminAuditLog = typeof adminAuditLog.$inferSelect;
+
+// =====================================================================
+// STORY REACTIONS TABLE - For emoji reactions on stories
+// =====================================================================
+export const storyReactions = pgTable("story_reactions", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull(),
+  userId: integer("user_id").notNull(),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStoryReactionSchema = createInsertSchema(storyReactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertStoryReaction = z.infer<typeof insertStoryReactionSchema>;
+export type StoryReaction = typeof storyReactions.$inferSelect;
+
+// =====================================================================
+// STORY REPLIES TABLE - For text replies on stories
+// =====================================================================
+export const storyReplies = pgTable("story_replies", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull(),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStoryReplySchema = createInsertSchema(storyReplies).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertStoryReply = z.infer<typeof insertStoryReplySchema>;
+export type StoryReply = typeof storyReplies.$inferSelect;

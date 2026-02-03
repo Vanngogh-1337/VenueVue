@@ -1,0 +1,330 @@
+REPLIT PROMPT — “SOCIAL + MAPS + DISCOVERY” HARD FIX PACK (NO FALSE PASS, VERY SPECIFIC)
+DO NOT BREAK HOME/EXPLORE LAYOUT OR THE NEW PROFILE/ADMIN DESIGNS. ONLY FIX/ADD WHAT IS SPECIFIED.
+
+CONTEXT
+We have a premium UI baseline, but core “social-location” flows are still failing:
+- Map is Leaflet, must be Google Maps overlay
+- Story interactions missing (pause/hold + reactions + reply)
+- Mini profile note card is empty (about fields not rendering)
+- You cannot land on another user’s profile (no /u/:id routing or View Profile button)
+- Venue like/log is missing and should appear on the user profile “Likes”
+- Search bar glitch (text overlaps magnifier)
+- User discovery/search not functional
+- View Profile button missing
+- Trending badge not visible / bad color choice
+- Story shows wrong author name (user#123) still in some places
+- Message request system broken (requests not populating)
+- Followers system needs pending/approval option
+- Profile metrics missing (followers/following/venues followed)
+- Dark mode toggle not balancing text colors in light mode (theme tokens incomplete)
+
+THIS PROMPT FIXES ALL OF THE ABOVE IN ONE COHESIVE PATCH WITH HARD VALIDATION.
+
+NON-NEGOTIABLES
+1) Add `data-testid` to all new elements and all key fixed surfaces.
+2) Add Playwright tests for each failure so it can’t false-pass.
+3) Do not claim completion until ALL tests pass.
+4) Do not replace UI style. Keep PS5 Activity Card + Pixel OS vibe: floating cards, glow edges, gradients, no edge-to-edge panels.
+
+====================================================================
+PHASE 1 — MAPS: REPLACE LEAFLET WITH GOOGLE MAPS OVERLAY
+====================================================================
+
+GOAL: `/map` must use Google Maps JS API. No Leaflet anywhere in the map page.
+
+IMPLEMENTATION REQUIREMENTS
+A) Install and use one supported library:
+- Preferred: `@vis.gl/react-google-maps` OR `@react-google-maps/api`
+Pick one and fully implement.
+
+B) API KEY handling:
+- Use env var: `VITE_GOOGLE_MAPS_API_KEY` (frontend)
+- Document it in README.
+- If missing key, show a premium “Map unavailable” panel with instructions.
+
+C) Features on map:
+1) Auto-detect user location (browser geolocation):
+   - If allowed, center map on user
+   - If blocked, fallback to city selection dropdown (profile city or default)
+2) Render venue markers (pins) with clustering (optional; at least make dense areas usable):
+   - marker label: venue name
+   - marker color indicates “hotness” (traffic)
+3) Clicking marker opens a floating “Activity Card” preview:
+   - venue cover image fills card
+   - live count badge “X here now”
+   - CTA: “View Venue” and “Check In”
+4) Add a “heat hint” overlay without heavy computation:
+   - represent hotness via marker glow or circle radius
+   - MUST be visually readable.
+
+DATA
+- Pull venues from existing backend list (or mock store).
+- Use each venue’s lat/lng (if missing, implement geocoding stub: store lat/lng once set at registration).
+
+TESTIDS
+- map-root
+- map-google-container
+- map-venue-marker-<venueId>
+- map-venue-card
+- map-geo-permission-banner (if denied)
+
+PLAYWRIGHT TESTS
+1) `Map uses Google container`:
+   - navigate /map
+   - assert `data-testid="map-google-container"` exists
+   - assert no Leaflet DOM (.leaflet-container) exists
+2) `Marker opens card`:
+   - click first marker
+   - assert venue card shows venue name + check-in button
+
+ACCEPTANCE GATE
+- All map tests pass and Leaflet is fully removed from map page.
+
+====================================================================
+PHASE 2 — STORIES + MINI PROFILE CARD + PROFILE ROUTING (CORE SOCIAL FIX)
+====================================================================
+
+A) STORY VIEWER MUST SUPPORT HOLD-TO-PAUSE + REACTIONS + REPLY
+Current: timer works but no pause and no reactions/messages.
+
+REQUIREMENTS
+1) Hold-to-pause behavior:
+   - On mouseDown/touchStart: pause progress timer
+   - On mouseUp/touchEnd: resume
+   - While paused: show “Paused” subtle pill
+   - Add `data-testid="story-paused-pill"`
+2) Emoji reactions:
+   - Display reaction row (🔥 😍 😂 😮 👏) bottom overlay
+   - Clicking sends reaction event to backend/store
+   - Reaction should show a small “sent” toast and increment a visible counter (per story, minimal)
+3) Reply to story:
+   - Text input “Reply…” and send button
+   - If recipient not friend:
+     - Create message request (thread status=request)
+     - Do not silently fail
+4) The story viewer must remain in “floating Activity Card” style (not open raw image page).
+5) Author identity MUST be consistent:
+   - Always show `displayName ?? username` (never user#123)
+   - Add `authorDisplayName` from API response to prevent UI gaps.
+
+DATA MODEL (if missing)
+- story_reactions: storyId, userId, emoji, createdAt
+- story_replies: storyId, fromUserId, toUserId, text, createdAt
+Store minimal for now.
+
+TESTIDS
+- story-bubble-<storyId>
+- story-viewer
+- story-hold-area
+- story-reaction-emoji-🔥 (etc)
+- story-reply-input
+- story-reply-send
+- story-author-name
+
+PLAYWRIGHT TESTS
+1) Hold pauses timer:
+   - open story viewer
+   - read progress width
+   - hold 1s
+   - assert progress width unchanged during hold
+2) Reaction increments:
+   - click 🔥
+   - assert counter increments or toast appears
+3) Reply creates request:
+   - send reply
+   - assert message request exists in receiver inbox
+
+B) MINI PROFILE CARD MUST SHOW REAL DATA (ABOUT + BEACON CONTEXT)
+Problem: mini info card pops but “about” empty.
+
+REQUIREMENTS
+1) Mini profile card must show:
+   - avatar, displayName
+   - relationship status pill
+   - top 3 interests
+   - “Here for” / beacon mode
+   - occupation (if business mode)
+   - languages (if academic mode)
+2) Must use the same selection logic:
+   - If beacon mode = business -> show occupation + networking tags
+   - If dating -> show personality + relationship status + interests
+   - If academic -> show school/major + languages
+3) Fix data plumbing:
+   - Ensure mini card queries the same user profile object that profile page uses
+   - If API returns partial user, add endpoint:
+     GET /api/users/:userId/public-profile
+4) Add `View Profile` button in mini card (CRITICAL):
+   - `data-testid="mini-view-profile-btn"`
+   - Must navigate to canonical route `/u/:userId`
+
+PLAYWRIGHT TESTS
+- clicking a user bubble opens mini card
+- assert about fields not empty (at least occupation OR interests show)
+- click View Profile -> lands on /u/:id and shows header name
+
+C) YOU MUST BE ABLE TO LAND ON ANOTHER USER PROFILE (ROUTING)
+Implement canonical profile route:
+- `/u/:userId` for public viewing
+- `/profile` for self
+
+Requirements:
+- Add “View Profile” button wherever user appears:
+  - venue “who’s here”
+  - story header
+  - following list
+  - search results
+  - mini card
+- Add Follow button and Message button on public profile header.
+- Add `data-testid="public-profile-page"`
+
+PLAYWRIGHT TESTS
+- from story viewer: click author -> view profile -> /u/:id
+- from venue who’s here: view profile -> /u/:id
+
+====================================================================
+PHASE 3 — DISCOVERY + FOLLOWING SYSTEM + VENUE LIKES + THEME FIX + UI GLITCHES
+====================================================================
+
+A) USER SEARCH / DISCOVERY MUST WORK
+Problem: users cannot search other profiles.
+
+Implement:
+- Global search with tabs: People / Venues / Events
+- Search page route: `/search`
+- Search box present in Explore should route to `/search?q=...` on enter
+
+Backend:
+- GET /api/search/users?q=
+- GET /api/search/venues?q=
+- GET /api/search/events?q=
+
+UI:
+- Results show user cards with:
+  - avatar, displayName, city
+  - Follow button
+  - View Profile button
+- `data-testid="search-page"`, `search-input`, `search-user-row-<id>`
+
+Playwright:
+- type “asmaa” (or seeded user), results show row, click view profile -> /u/:id
+
+B) FOLLOWERS NEED “PENDING/APPROVAL” CONFIG
+We need private/approval mode.
+
+Data:
+- follows table must include:
+  status: "pending" | "approved"
+  createdAt
+- User setting:
+  followerApprovalRequired: boolean
+
+Rules:
+- If approval required:
+  follow creates pending
+  user sees “Follow Requests” inbox (NOT DMs inbox)
+  approve/deny
+- Profile header metrics must count only approved followers.
+
+UI:
+- Profile metrics row like Instagram:
+  - Followers
+  - Following
+  - Venues Followed
+Add `data-testid="profile-metrics-followers"`, etc.
+
+Playwright:
+- toggle approval required
+- another user follows -> pending request appears
+- approve -> follower count increases
+
+C) LIKE/LOG VENUES (SAVED VENUES)
+Implement “Save/Like Venue”:
+- On venue page: “Save” button
+- On user profile: “Liked Venues” section in profile
+- On Explore: show “Saved Venues” quick row if user has any
+
+Data:
+- venue_likes table:
+  userId, venueId, createdAt
+- Endpoints:
+  POST /api/venues/:id/like
+  DELETE /api/venues/:id/like
+  GET /api/users/me/liked-venues
+
+Testids:
+- venue-like-btn
+- profile-liked-venues
+- liked-venue-card-<id>
+
+Playwright:
+- like venue
+- navigate profile
+- assert venue appears in Liked Venues
+
+D) EXPLORE SEARCH BAR GLITCH FIX (MAGNIFIER OVERLAP)
+Issue: typed text overlaps magnifier.
+
+Fix:
+- Use consistent padding-left on input (e.g., pl-10) and place icon absolutely.
+- Ensure icon is non-interactive (`pointer-events-none`) and the input has enough left padding.
+- Add test: input value visible and does not overlap icon (approx test by asserting input has padding class).
+
+Testids:
+- explore-search-input
+- explore-search-icon
+
+E) TRENDING BADGE VISIBILITY
+Problem: neon pink not readable.
+
+Fix:
+- Use “electric cyan” or “warm amber” with contrast, plus a subtle pulse in brightness NOT hue.
+- Add `data-testid="trending-badge"` and ensure it passes contrast.
+- Must be visible on dark backgrounds and light mode.
+
+F) MESSAGE REQUESTS BROKEN — MUST POPULATE
+Fix the message request pipeline:
+- When non-friend sends message:
+  - Create thread with status="request"
+  - Receiver sees request tab populated
+  - Accept moves it to active
+- Add explicit server logs for request creation in dev.
+- Add Playwright: create request -> receiver sees it -> accept -> message works.
+
+G) DARK/LIGHT MODE TOKEN FIX (TEXT COLORS)
+Problem: toggle changes some surfaces but text stays wrong.
+
+Fix:
+- Theme is root-driven (html/body class or data-theme).
+- Create a single token map:
+  --bg, --panel, --text, --muted, --border, --glow
+- Ensure in light mode:
+  - text becomes dark
+  - panels become light
+  - muted text readable
+- Verify all: Explore, Profile, Admin, Messages, Stories, Venue pages.
+
+Playwright:
+- toggle theme to light
+- assert `data-theme="light"` (or class)
+- assert key text element has correct computed class (use snapshots if needed)
+
+====================================================================
+FINAL HARD VALIDATION — MUST NOT FALSE PASS
+====================================================================
+
+1) Add Admin > Validator checks for:
+- Map uses Google and Leaflet absent
+- Stories pause works
+- Story reactions exist
+- Mini profile card includes about fields
+- /u/:id route works
+- Search returns people
+- Follow approval pending works
+- Venue like persists and appears on profile
+- Message requests populate
+- Theme toggles change text colors correctly
+
+2) Expand Playwright suite to cover ALL above items with strict `data-testid`.
+3) If any fails: STOP, FIX, RE-RUN. Do not claim “done”.
+
+END PROMPT.
