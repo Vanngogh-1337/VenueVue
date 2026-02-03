@@ -1169,6 +1169,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to upload photos' });
     }
   });
+
+  // User Media API endpoints
+  app.get('/api/users/me/media', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const media = await storage.getUserMedia(req.user.id);
+      res.json({ success: true, media });
+    } catch (error) {
+      console.error('Error getting user media:', error);
+      res.status(500).json({ message: 'Failed to get media' });
+    }
+  });
+
+  app.post('/api/users/me/media', requireAuth, upload.array('photos', 10), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ message: 'No photos uploaded' });
+      }
+      
+      const createdMedia = [];
+      for (const file of files) {
+        const url = `/uploads/${file.filename}`;
+        const mediaType = (req.body.type as string) || 'gallery';
+        const media = await storage.createUserMedia({
+          userId: req.user.id,
+          url,
+          type: mediaType
+        });
+        createdMedia.push(media);
+      }
+      
+      const allMedia = await storage.getUserMedia(req.user.id);
+      res.json({ success: true, media: allMedia, newMedia: createdMedia });
+    } catch (error) {
+      console.error('Error uploading media:', error);
+      res.status(500).json({ message: 'Failed to upload media' });
+    }
+  });
+
+  app.delete('/api/users/me/media/:mediaId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const mediaId = parseInt(req.params.mediaId, 10);
+      if (isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid media ID' });
+      }
+      
+      const deleted = await storage.deleteUserMedia(mediaId, req.user.id);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Media not found or not authorized' });
+      }
+      
+      const media = await storage.getUserMedia(req.user.id);
+      res.json({ success: true, media });
+    } catch (error) {
+      console.error('Error deleting media:', error);
+      res.status(500).json({ message: 'Failed to delete media' });
+    }
+  });
   
   app.post('/api/boost', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -2834,9 +2904,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const enrichedStories = await Promise.all(stories.map(async (story) => {
         const user = await storage.getUser(story.userId);
         const venue = story.venueId ? await storage.getVenue(story.venueId) : null;
+        const authorDisplayName = user ? (user.displayName ?? user.username) : 'Unknown';
         return {
           ...story,
-          user: user ? { id: user.id, username: user.username, profilePictureUrl: user.profilePictureUrl } : null,
+          authorDisplayName,
+          authorUsername: user?.username ?? 'unknown',
+          authorProfilePictureUrl: user?.profilePictureUrl ?? null,
+          user: user ? { id: user.id, username: user.username, displayName: user.displayName, profilePictureUrl: user.profilePictureUrl } : null,
           venue: venue ? { id: venue.id, name: venue.name } : null,
         };
       }));

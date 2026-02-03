@@ -18,8 +18,11 @@ import {
 import type { Story, User, Venue } from "@shared/schema";
 
 interface EnrichedStory extends Story {
-  user?: User;
+  user?: User & { displayName?: string };
   venue?: Venue;
+  authorDisplayName?: string;
+  authorUsername?: string;
+  authorProfilePictureUrl?: string | null;
 }
 
 export default function Stories() {
@@ -102,16 +105,13 @@ export default function Stories() {
     return `${minutes}m ago`;
   };
 
-  const formatTimeRemaining = (expiresAt: Date) => {
-    const now = new Date();
-    const diff = expiresAt.getTime() - now.getTime();
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${minutes}m`;
+  const formatTimeRemaining = (expiresAt: Date | string): string => {
+    const timeLeft = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+    if (timeLeft <= 0) return "Expired";
+    const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+    const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+    if (hours > 0) return `${hours}h ${minutes}m left`;
+    return `${minutes}m left`;
   };
 
   const handleStoryClick = (index: number) => {
@@ -341,79 +341,76 @@ export default function Stories() {
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-stagger">
-            {filteredStories.map((story, index) => (
-              <div
-                key={story.id}
-                className="animate-slide-up cursor-pointer group hover-glow"
-                style={{ animationDelay: `${index * 50}ms` }}
-                onClick={() => handleStoryClick(index)}
-              >
-                <div className="ps5-card overflow-hidden h-full">
-                  {/* Story Image */}
-                  <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                    <img
-                      src={story.imageUrl}
-                      alt={`${story.user?.username}'s story`}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
-                    />
-                    {/* Time remaining badge */}
-                    <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {formatTimeRemaining(new Date(story.expiresAt))}
+            {filteredStories.map((story, index) => {
+              const displayName = story.authorDisplayName || story.user?.displayName || story.user?.username || 'Unknown';
+              return (
+                <div
+                  key={story.id}
+                  data-testid={`story-thumbnail-${story.id}`}
+                  className="animate-slide-up cursor-pointer group hover-glow"
+                  style={{ animationDelay: `${index * 50}ms` }}
+                  onClick={() => handleStoryClick(index)}
+                >
+                  <div className="ps5-card overflow-hidden h-full">
+                    <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                      <img
+                        src={story.imageUrl}
+                        alt={`${displayName}'s story`}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                      />
+                      <div data-testid="story-timer" className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {formatTimeRemaining(story.expiresAt)}
+                      </div>
                     </div>
-                  </div>
-
-                  {/* Story Info */}
-                  <div className="p-4 space-y-3">
-                    {/* User info */}
-                    <div className="flex items-center gap-3">
-                      {story.user?.profilePictureUrl ? (
-                        <img
-                          src={story.user.profilePictureUrl}
-                          alt={story.user.username}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-primary/30"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold text-sm border-2 border-primary/30">
-                          {story.user?.username?.charAt(0) || '?'}
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center gap-3">
+                        {story.user?.profilePictureUrl ? (
+                          <img
+                            src={story.user.profilePictureUrl}
+                            alt={displayName}
+                            className="w-10 h-10 rounded-full object-cover border-2 border-primary/30"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold text-sm border-2 border-primary/30">
+                            {displayName.charAt(0) || '?'}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-gray-900 dark:text-white text-sm truncate">
+                            {displayName}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {formatTimeAgo(new Date(story.createdAt!))}
+                          </p>
+                        </div>
+                      </div>
+                      {story.venue && (
+                        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                          <MapPin className="h-4 w-4 flex-shrink-0" />
+                          <span className="truncate">{story.venue.name}</span>
                         </div>
                       )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900 dark:text-white text-sm truncate">
-                          {story.user?.username || 'Unknown'}
+                      {story.caption && (
+                        <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
+                          {story.caption}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {formatTimeAgo(new Date(story.createdAt!))}
-                        </p>
-                      </div>
+                      )}
                     </div>
-
-                    {/* Venue info */}
-                    {story.venue && (
-                      <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                        <MapPin className="h-4 w-4 flex-shrink-0" />
-                        <span className="truncate">{story.venue.name}</span>
-                      </div>
-                    )}
-
-                    {/* Caption preview */}
-                    {story.caption && (
-                      <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
-                        {story.caption}
-                      </p>
-                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
 
       {/* Story Viewer Modal - PS5 Style */}
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl">
-          {selectedStory && (
+        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl" data-testid="story-viewer">
+          {selectedStory && (() => {
+            const viewerDisplayName = selectedStory.authorDisplayName || selectedStory.user?.displayName || selectedStory.user?.username || 'User';
+            return (
             <div className="relative h-[85vh] max-h-[700px] flex flex-col bg-black">
               {/* Header with user info and close */}
               <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
@@ -425,21 +422,21 @@ export default function Stories() {
                     {selectedStory.user?.profilePictureUrl ? (
                       <img
                         src={selectedStory.user.profilePictureUrl}
-                        alt={selectedStory.user.username}
+                        alt={viewerDisplayName}
                         className="w-10 h-10 rounded-full object-cover ring-2 ring-cyan-400/50"
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-purple-500 flex items-center justify-center text-white font-bold uppercase ring-2 ring-cyan-400/50">
-                        {selectedStory.user?.username?.charAt(0) || '?'}
+                        {viewerDisplayName.charAt(0) || '?'}
                       </div>
                     )}
                     <div className="text-left">
                       <p className="text-white font-semibold text-sm">
-                        {selectedStory.user?.username || 'User'}
+                        {viewerDisplayName}
                       </p>
                       <div className="flex items-center gap-2 text-white/70 text-xs">
                         <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(new Date(selectedStory.createdAt!))}</span>
+                        <span data-testid="story-timer">{formatTimeRemaining(selectedStory.expiresAt)}</span>
                         {selectedStory.venue && (
                           <>
                             <span>•</span>
@@ -461,7 +458,7 @@ export default function Stories() {
                 </div>
 
                 {/* Animated Progress bar */}
-                <div className="mt-3 flex gap-1">
+                <div data-testid="story-progress-bar" className="mt-3 flex gap-1">
                   {filteredStories.map((_, idx) => (
                     <div
                       key={idx}
@@ -533,7 +530,8 @@ export default function Stories() {
                 }}
               />
             </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

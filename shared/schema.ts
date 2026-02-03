@@ -802,3 +802,22 @@ export const insertPasswordResetTokenSchema = createInsertSchema(passwordResetTo
 
 export type InsertPasswordResetToken = z.infer<typeof insertPasswordResetTokenSchema>;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
+
+// =====================================================================
+// USER MEDIA TABLE - For user photo gallery management
+// =====================================================================
+export const userMedia = pgTable("user_media", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  url: text("url").notNull(),
+  type: text("type").notNull().default("gallery"), // 'photo', 'avatar', 'gallery'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserMediaSchema = createInsertSchema(userMedia).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertUserMedia = z.infer<typeof insertUserMediaSchema>;
+export type UserMedia = typeof userMedia.$inferSelect;

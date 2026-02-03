@@ -20,7 +20,10 @@ import { queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import type { User as UserType, Story } from "@shared/schema";
+import type { User as UserType, Story, UserMedia } from "@shared/schema";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Trash2 } from "lucide-react";
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -562,6 +565,40 @@ function PhotoGalleryCard({
 }) {
   const galleryUploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const [deleteMediaId, setDeleteMediaId] = useState<number | null>(null);
+  const [optimisticallyDeleted, setOptimisticallyDeleted] = useState<number[]>([]);
+  
+  const { data: userMediaData } = useQuery<{ success: boolean; media: UserMedia[] }>({
+    queryKey: ['/api/users/me/media'],
+  });
+  
+  const userMediaList = userMediaData?.media || [];
+  
+  const deleteMutation = useMutation({
+    mutationFn: async (mediaId: number) => {
+      const res = await fetch(`/api/users/me/media/${mediaId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to delete media');
+      return res.json();
+    },
+    onMutate: (mediaId: number) => {
+      setOptimisticallyDeleted(prev => [...prev, mediaId]);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({ title: "Photo deleted", description: "The photo has been removed from your gallery" });
+    },
+    onError: (_, mediaId) => {
+      setOptimisticallyDeleted(prev => prev.filter(id => id !== mediaId));
+      toast({ title: "Delete failed", description: "Please try again", variant: "destructive" });
+    },
+    onSettled: () => {
+      setDeleteMediaId(null);
+    }
+  });
   
   const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -573,12 +610,13 @@ function PhotoGalleryCard({
     });
     
     try {
-      const res = await fetch('/api/user/photos', {
+      const res = await fetch('/api/users/me/media', {
         method: 'POST',
         body: formData,
         credentials: 'include'
       });
       if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
         queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
         toast({ title: "Photos uploaded!", description: "Your gallery has been updated" });
       }
@@ -589,17 +627,24 @@ function PhotoGalleryCard({
     if (cameraRef.current) cameraRef.current.value = '';
   };
   
-  const photos = userProfile?.photoGallery || [];
+  const handleConfirmDelete = () => {
+    if (deleteMediaId !== null) {
+      deleteMutation.mutate(deleteMediaId);
+    }
+  };
+  
+  const legacyPhotos = userProfile?.photoGallery || [];
+  const visibleMedia = userMediaList.filter(m => !optimisticallyDeleted.includes(m.id));
   
   return (
     <div 
-      data-testid="profile-photo-gallery"
+      data-testid="user-gallery-card"
       className="vv-card vv-card-glow p-4"
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <h3 className="font-semibold text-white">Photo Gallery</h3>
-          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">Gallery</Badge>
         </div>
         <button 
           onClick={() => galleryUploadRef.current?.click()}
@@ -618,7 +663,6 @@ function PhotoGalleryCard({
         
         <TabsContent value="photos">
           <div className="grid grid-cols-3 gap-2">
-            {/* Camera tile */}
             <button
               onClick={() => cameraRef.current?.click()}
               className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
@@ -635,9 +679,49 @@ function PhotoGalleryCard({
               className="hidden"
             />
             
-            {photos.slice(0, 5).map((photo, index) => (
+            {visibleMedia.slice(0, 5).map((media) => (
+              <div 
+                key={media.id}
+                data-testid={`user-media-tile-${media.id}`}
+                className="aspect-square rounded-lg overflow-hidden relative group"
+              >
+                <button 
+                  className="w-full h-full"
+                  onClick={() => setSelectedPhoto(media.url)}
+                >
+                  <img 
+                    src={media.url} 
+                    alt={`Photo ${media.id}`} 
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                </button>
+                
+                <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="w-7 h-7 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white transition-colors">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-gray-900 border-white/10">
+                      <DropdownMenuItem 
+                        data-testid={`user-media-delete-${media.id}`}
+                        onClick={() => setDeleteMediaId(media.id)}
+                        className="text-red-400 focus:text-red-300 focus:bg-red-900/20"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            ))}
+            
+            {legacyPhotos.filter((_, i) => i < Math.max(0, 5 - visibleMedia.length)).map((photo, index) => (
               <button 
-                key={index} 
+                key={`legacy-${index}`} 
                 className="aspect-square rounded-lg overflow-hidden relative group"
                 onClick={() => setSelectedPhoto(photo)}
               >
@@ -650,7 +734,6 @@ function PhotoGalleryCard({
               </button>
             ))}
             
-            {/* Upload tile */}
             <button
               onClick={() => galleryUploadRef.current?.click()}
               className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
@@ -682,6 +765,26 @@ function PhotoGalleryCard({
           </div>
         </TabsContent>
       </Tabs>
+      
+      <AlertDialog open={deleteMediaId !== null} onOpenChange={(open) => !open && setDeleteMediaId(null)}>
+        <AlertDialogContent data-testid="user-media-confirm-delete" className="bg-gray-900 border-white/10">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">Delete Photo</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-400">
+              Are you sure you want to delete this photo? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-white/10 text-white border-white/10 hover:bg-white/20">Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleConfirmDelete}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

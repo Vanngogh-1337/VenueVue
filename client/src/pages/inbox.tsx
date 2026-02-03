@@ -1,11 +1,28 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getConversations, getNotifications, markNotificationRead, getUnreadMessageCount, getMessageRequests, acceptMessageRequest, declineMessageRequest, blockUser, type MessageRequestWithUser } from "@/lib/api";
+import { 
+  getConversations, 
+  getNotifications, 
+  markNotificationRead, 
+  getUnreadMessageCount, 
+  getMessageRequests, 
+  acceptMessageRequest, 
+  declineMessageRequest, 
+  blockUser, 
+  getDirectMessages,
+  sendDirectMessage,
+  markMessagesAsRead,
+  getUserById,
+  followUser,
+  unfollowUser,
+  getFollowStatus,
+  type MessageRequestWithUser 
+} from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -21,11 +38,18 @@ import {
   Check,
   X,
   Ban,
-  MessageSquare
+  Search,
+  ArrowLeft,
+  Send,
+  Paperclip,
+  VolumeX,
+  MoreHorizontal,
+  UserPlus,
+  UserCheck
 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import type { Notification } from "@shared/schema";
-import { useState } from "react";
+import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
+import type { Notification, DirectMessage, User as UserType } from "@shared/schema";
+import { useState, useRef, useEffect, useMemo } from "react";
 
 interface Conversation {
   id: number;
@@ -35,7 +59,10 @@ interface Conversation {
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;
+  isMuted?: boolean;
 }
+
+type FilterType = "all" | "unread" | "requests";
 
 const notificationIcons: Record<string, React.ReactNode> = {
   message: <MessageCircle className="h-5 w-5 text-blue-500" />,
@@ -50,7 +77,13 @@ export default function InboxPage() {
   const { user } = useAuth();
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
-  const [activeMessageTab, setActiveMessageTab] = useState<"active" | "requests">("active");
+  const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [isMobileThreadView, setIsMobileThreadView] = useState(false);
+  const [message, setMessage] = useState("");
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const { data: conversations, isLoading: loadingConversations } = useQuery<Conversation[]>({
     queryKey: ['/api/conversations'],
@@ -70,6 +103,25 @@ export default function InboxPage() {
   const { data: messageRequests, isLoading: loadingRequests } = useQuery<MessageRequestWithUser[]>({
     queryKey: ['/api/message-requests'],
     queryFn: getMessageRequests,
+  });
+
+  const { data: threadMessages, isLoading: loadingMessages } = useQuery<DirectMessage[]>({
+    queryKey: ['/api/dm', selectedConversation?.otherUserId],
+    queryFn: () => getDirectMessages(selectedConversation!.otherUserId),
+    enabled: !!selectedConversation?.otherUserId,
+    refetchInterval: 3000,
+  });
+
+  const { data: otherUser } = useQuery<UserType>({
+    queryKey: ['/api/user', selectedConversation?.otherUserId],
+    queryFn: () => getUserById(selectedConversation!.otherUserId),
+    enabled: !!selectedConversation?.otherUserId,
+  });
+
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', selectedConversation?.otherUserId],
+    queryFn: () => getFollowStatus(selectedConversation!.otherUserId),
+    enabled: !!selectedConversation?.otherUserId,
   });
 
   const markReadMutation = useMutation({
@@ -139,6 +191,59 @@ export default function InboxPage() {
     },
   });
 
+  const sendMutation = useMutation({
+    mutationFn: (content: string) => sendDirectMessage(selectedConversation!.otherUserId, content),
+    onSuccess: (data: { messageRequest?: boolean; message?: string }) => {
+      setMessage("");
+      if (data.messageRequest) {
+        toast({
+          title: "Message request sent",
+          description: "The user will need to accept your request before you can chat.",
+        });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['/api/dm', selectedConversation?.otherUserId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+      }
+    },
+    onError: () => {
+      toast({
+        title: "Failed to send message",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const followMutation = useMutation({
+    mutationFn: (userId: number) => followUser(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', selectedConversation?.otherUserId] });
+      toast({ title: "Following", description: "You are now following this user." });
+    },
+  });
+
+  const unfollowMutation = useMutation({
+    mutationFn: (userId: number) => unfollowUser(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', selectedConversation?.otherUserId] });
+      toast({ title: "Unfollowed", description: "You have unfollowed this user." });
+    },
+  });
+
+  useEffect(() => {
+    if (selectedConversation?.otherUserId && user?.id) {
+      markMessagesAsRead(selectedConversation.otherUserId).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: ['/api/dm/unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+    }
+  }, [selectedConversation?.otherUserId, user?.id, threadMessages]);
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [threadMessages]);
+
   const handleNotificationClick = (notification: Notification) => {
     if (!notification.read) {
       markReadMutation.mutate(notification.id);
@@ -151,302 +256,548 @@ export default function InboxPage() {
     return formatDistanceToNow(date, { addSuffix: true });
   };
 
+  const formatMessageTime = (dateStr: string | Date | null | undefined) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    if (isToday(date)) {
+      return format(date, "h:mm a");
+    } else if (isYesterday(date)) {
+      return `Yesterday ${format(date, "h:mm a")}`;
+    } else {
+      return format(date, "MMM d, h:mm a");
+    }
+  };
+
+  const handleSend = () => {
+    const trimmed = message.trim();
+    if (!trimmed || !selectedConversation) return;
+    sendMutation.mutate(trimmed);
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleConversationSelect = (conversation: Conversation) => {
+    setSelectedConversation(conversation);
+    setIsMobileThreadView(true);
+  };
+
+  const handleBackToList = () => {
+    setIsMobileThreadView(false);
+    setSelectedConversation(null);
+  };
+
+  const handleFollowToggle = () => {
+    if (!selectedConversation) return;
+    if (followStatus?.isFollowing) {
+      unfollowMutation.mutate(selectedConversation.otherUserId);
+    } else {
+      followMutation.mutate(selectedConversation.otherUserId);
+    }
+  };
+
   const unreadMessageCount = unreadData?.count || 0;
   const pendingRequestsCount = messageRequests?.length || 0;
 
+  const filteredConversations = useMemo(() => {
+    let result = conversations || [];
+    
+    if (searchQuery) {
+      result = result.filter(c => 
+        c.otherUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    if (activeFilter === "unread") {
+      result = result.filter(c => c.unreadCount > 0);
+    }
+
+    return result;
+  }, [conversations, searchQuery, activeFilter]);
+
+  const groupMessagesByDate = (messages: DirectMessage[]) => {
+    const groups: { date: string; messages: DirectMessage[] }[] = [];
+    let currentDate = "";
+    
+    messages?.forEach((msg) => {
+      const msgDate = new Date(msg.createdAt || "");
+      let dateLabel = "";
+      
+      if (isToday(msgDate)) {
+        dateLabel = "Today";
+      } else if (isYesterday(msgDate)) {
+        dateLabel = "Yesterday";
+      } else {
+        dateLabel = format(msgDate, "MMMM d, yyyy");
+      }
+      
+      if (dateLabel !== currentDate) {
+        currentDate = dateLabel;
+        groups.push({ date: dateLabel, messages: [msg] });
+      } else {
+        groups[groups.length - 1].messages.push(msg);
+      }
+    });
+    
+    return groups;
+  };
+
   return (
-    <div className="animate-fade-in bg-[hsl(225,14%,11%)] rounded-2xl p-6">
-      <div className="flex items-center space-x-2 mb-6">
-        <InboxIcon className="text-primary h-6 w-6" />
-        <h2 className="text-headline text-[hsl(220,14%,92%)]">Inbox</h2>
-      </div>
-
-      <Tabs defaultValue="messages" className="w-full">
-        <TabsList className="w-full mb-4 bg-transparent space-x-2 h-auto p-0">
-          <TabsTrigger 
-            value="messages" 
-            className="flex-1 pixel-chip press-scale px-4 py-2 data-[state=active]:bg-[hsl(217,91%,55%)]/15 data-[state=active]:border-[hsl(217,91%,55%)]/50 data-[state=active]:text-[hsl(217,91%,60%)]"
+    <div 
+      data-testid="inbox-container"
+      className="animate-fade-in h-[calc(100vh-180px)] md:h-[calc(100vh-200px)]"
+    >
+      <div className="vv-card vv-card-glow h-full overflow-hidden">
+        <div className="flex h-full">
+          {/* Left Column - Conversation List */}
+          <div 
+            className={`w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-white/10 flex flex-col transition-transform duration-300 ease-out ${
+              isMobileThreadView ? '-translate-x-full md:translate-x-0 absolute md:relative' : 'translate-x-0'
+            }`}
           >
-            <MessageCircle className="h-4 w-4 mr-2" />
-            Messages
-            {(unreadMessageCount > 0 || pendingRequestsCount > 0) && (
-              <span className="ml-2 bg-red-500 text-white text-xs rounded-full h-5 min-w-5 flex items-center justify-center px-1">
-                {(unreadMessageCount + pendingRequestsCount) > 99 ? '99+' : (unreadMessageCount + pendingRequestsCount)}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger 
-            value="notifications" 
-            className="flex-1 pixel-chip press-scale px-4 py-2 data-[state=active]:bg-[hsl(217,91%,55%)]/15 data-[state=active]:border-[hsl(217,91%,55%)]/50 data-[state=active]:text-[hsl(217,91%,60%)]"
-          >
-            <Bell className="h-4 w-4 mr-2" />
-            Notifications
-            {notifications && notifications.filter(n => !n.read).length > 0 && (
-              <span className="ml-2 bg-red-500 text-white text-xs rounded-full h-5 min-w-5 flex items-center justify-center px-1">
-                {notifications.filter(n => !n.read).length > 99 ? '99+' : notifications.filter(n => !n.read).length}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="messages">
-          <div className="flex space-x-2 mb-4">
-            <Button
-              variant={activeMessageTab === "active" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveMessageTab("active")}
-              data-testid="inbox-tab-active"
-              className="flex-1"
-            >
-              <MessageSquare className="h-4 w-4 mr-2" />
-              Active
-              {unreadMessageCount > 0 && (
-                <span className="ml-2 bg-red-500 text-white text-xs rounded-full h-4 min-w-4 flex items-center justify-center px-1">
-                  {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
-                </span>
-              )}
-            </Button>
-            <Button
-              variant={activeMessageTab === "requests" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveMessageTab("requests")}
-              data-testid="inbox-tab-requests"
-              className="flex-1"
-            >
-              <MessageCircle className="h-4 w-4 mr-2" />
-              Requests
-              {pendingRequestsCount > 0 && (
-                <span className="ml-2 bg-yellow-500 text-black text-xs rounded-full h-4 min-w-4 flex items-center justify-center px-1">
-                  {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
-                </span>
-              )}
-            </Button>
-          </div>
-
-          <ScrollArea className="h-[500px]">
-            {activeMessageTab === "active" ? (
-              loadingConversations ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-center space-x-4 p-4 ps5-card">
-                      <Skeleton className="w-12 h-12 rounded-full" />
-                      <div className="flex-grow">
-                        <Skeleton className="h-5 w-32 mb-2" />
-                        <Skeleton className="h-4 w-48" />
-                      </div>
-                      <Skeleton className="h-4 w-16" />
-                    </div>
-                  ))}
+            {/* Header */}
+            <div className="p-4 border-b border-white/10">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] flex items-center justify-center">
+                  <InboxIcon className="h-5 w-5 text-white" />
                 </div>
-              ) : !conversations || conversations.length === 0 ? (
-                <div className="text-center py-12">
-                  <MessageCircle className="h-16 w-16 text-[hsl(225,14%,18%)] mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-[hsl(220,14%,92%)] mb-2">No conversations yet</h3>
-                  <p className="text-[hsl(220,10%,58%)]">
-                    Start chatting with your matches!
+                <div>
+                  <h1 className="text-lg font-bold text-white">Messages</h1>
+                  <p className="text-xs text-gray-400">
+                    {unreadMessageCount > 0 ? `${unreadMessageCount} unread` : 'All caught up'}
                   </p>
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  {conversations.map((conversation) => (
-                    <div
-                      key={conversation.id}
-                      onClick={() => setLocation(`/chat/${conversation.otherUserId}`)}
-                      className={`user-card hover-glow press-scale flex items-center space-x-4 p-4 cursor-pointer ${
-                        conversation.unreadCount > 0 ? 'bg-[hsl(217,91%,55%)]/10 border-[hsl(217,91%,55%)]/30' : ''
-                      }`}
-                    >
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center overflow-hidden bg-primary/10 dark:bg-primary/20">
-                        {conversation.otherProfilePicture ? (
-                          <img 
-                            src={conversation.otherProfilePicture} 
-                            alt={conversation.otherUsername}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="h-6 w-6 text-primary" />
-                        )}
-                      </div>
-                      <div className="flex-grow min-w-0">
-                        <div className="flex items-center justify-between">
-                          <h4 className={`font-semibold text-[hsl(220,14%,92%)] truncate ${
-                            conversation.unreadCount > 0 ? 'font-bold' : ''
-                          }`}>
-                            {conversation.otherUsername || `User #${conversation.otherUserId}`}
-                          </h4>
-                          <span className="text-xs text-[hsl(220,10%,58%)] flex-shrink-0 ml-2">
-                            {formatTime(conversation.lastMessageAt)}
-                          </span>
-                        </div>
-                        <p className={`text-sm truncate ${
-                          conversation.unreadCount > 0 
-                            ? 'text-[hsl(220,14%,92%)] font-medium' 
-                            : 'text-[hsl(220,10%,58%)]'
-                        }`}>
-                          {conversation.lastMessage}
-                        </p>
-                      </div>
-                      {conversation.unreadCount > 0 && (
-                        <span className="bg-primary text-white text-xs rounded-full h-5 min-w-5 flex items-center justify-center px-1.5 flex-shrink-0">
-                          {conversation.unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : (
-              loadingRequests ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-center space-x-4 p-4 ps5-card">
-                      <Skeleton className="w-12 h-12 rounded-full" />
-                      <div className="flex-grow">
-                        <Skeleton className="h-5 w-32 mb-2" />
-                        <Skeleton className="h-4 w-48" />
-                      </div>
-                      <Skeleton className="h-8 w-20" />
-                    </div>
-                  ))}
-                </div>
-              ) : !messageRequests || messageRequests.length === 0 ? (
-                <div className="text-center py-12">
-                  <MessageCircle className="h-16 w-16 text-[hsl(225,14%,18%)] mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-[hsl(220,14%,92%)] mb-2">No message requests</h3>
-                  <p className="text-[hsl(220,10%,58%)]">
-                    You're all caught up!
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {messageRequests.map((request) => (
-                    <div
-                      key={request.id}
-                      data-testid={`message-request-${request.id}`}
-                      className="user-card flex items-center space-x-4 p-4 bg-yellow-500/5 border-yellow-500/20"
-                    >
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center overflow-hidden bg-primary/10 dark:bg-primary/20">
-                        {request.fromProfilePicture ? (
-                          <img 
-                            src={request.fromProfilePicture} 
-                            alt={request.fromUsername}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="h-6 w-6 text-primary" />
-                        )}
-                      </div>
-                      <div className="flex-grow min-w-0">
-                        <h4 className="font-semibold text-[hsl(220,14%,92%)] truncate">
-                          {request.fromUsername}
-                        </h4>
-                        <p className="text-sm text-[hsl(220,10%,58%)]">
-                          Wants to message you • {formatTime(request.createdAt)}
-                        </p>
-                      </div>
-                      <div className="flex space-x-2 flex-shrink-0">
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => acceptRequestMutation.mutate(request.id)}
-                          disabled={acceptRequestMutation.isPending}
-                          data-testid="message-request-accept"
-                          className="bg-green-600 hover:bg-green-700"
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => declineRequestMutation.mutate(request.id)}
-                          disabled={declineRequestMutation.isPending}
-                          data-testid="message-request-decline"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => blockUserMutation.mutate({ requestId: request.id, userId: request.fromUserId })}
-                          disabled={blockUserMutation.isPending}
-                          title="Block user"
-                        >
-                          <Ban className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            )}
-          </ScrollArea>
-        </TabsContent>
+              </div>
 
-        <TabsContent value="notifications">
-          <ScrollArea className="h-[500px]">
-            {loadingNotifications ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-start space-x-4 p-4 ps5-card">
-                    <Skeleton className="w-10 h-10 rounded-full" />
-                    <div className="flex-grow">
-                      <Skeleton className="h-5 w-40 mb-2" />
-                      <Skeleton className="h-4 w-64 mb-1" />
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                  </div>
-                ))}
+              {/* Search Bar */}
+              <div className="relative mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                <Input
+                  placeholder="Search conversations..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                />
               </div>
-            ) : !notifications || notifications.length === 0 ? (
-              <div className="text-center py-12">
-                <Bell className="h-16 w-16 text-[hsl(225,14%,18%)] mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-[hsl(220,14%,92%)] mb-2">No notifications</h3>
-                <p className="text-[hsl(220,10%,58%)]">
-                  You're all caught up!
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {notifications.map((notification) => (
-                  <div
-                    key={notification.id}
-                    onClick={() => handleNotificationClick(notification)}
-                    className={`ps5-card hover-glow press-scale flex items-start space-x-4 p-4 cursor-pointer ${
-                      !notification.read 
-                        ? 'bg-[hsl(217,91%,55%)]/10 border-[hsl(217,91%,55%)]/30' 
-                        : ''
+
+              {/* Filter Pills */}
+              <div className="flex gap-2">
+                {[
+                  { id: "all" as FilterType, label: "All", count: conversations?.length || 0 },
+                  { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount },
+                  { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount },
+                ].map((filter) => (
+                  <button
+                    key={filter.id}
+                    onClick={() => setActiveFilter(filter.id)}
+                    data-testid={filter.id === "requests" ? "inbox-request-tab" : undefined}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all duration-200 flex items-center gap-1.5 ${
+                      activeFilter === filter.id
+                        ? 'bg-[var(--vv-neon-cyan)]/15 text-[var(--vv-neon-cyan)] border border-[var(--vv-neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
+                        : 'bg-white/5 text-gray-400 border border-white/10 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      !notification.read ? 'bg-[hsl(225,14%,15%)]' : 'bg-[hsl(225,14%,14%)]'
-                    }`}>
-                      {notificationIcons[notification.type] || <Bell className="h-5 w-5 text-[hsl(220,10%,58%)]" />}
-                    </div>
-                    <div className="flex-grow min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h4 className={`text-[hsl(220,14%,92%)] truncate ${
-                          !notification.read ? 'font-bold' : 'font-medium'
-                        }`}>
-                          {notification.title}
-                        </h4>
-                        {!notification.read && (
-                          <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-sm text-[hsl(220,10%,68%)] line-clamp-2">
-                        {notification.message}
-                      </p>
-                      <span className="text-xs text-[hsl(220,10%,58%)] mt-1 block">
-                        {formatTime(notification.createdAt)}
+                    {filter.label}
+                    {filter.count > 0 && (
+                      <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${
+                        activeFilter === filter.id 
+                          ? 'bg-[var(--vv-neon-cyan)]/30' 
+                          : filter.id === "requests" ? 'bg-yellow-500/30 text-yellow-300' : 'bg-white/10'
+                      }`}>
+                        {filter.count > 99 ? '99+' : filter.count}
                       </span>
-                    </div>
-                  </div>
+                    )}
+                  </button>
                 ))}
               </div>
+            </div>
+
+            {/* Conversation List */}
+            <ScrollArea className="flex-1" data-testid="inbox-list">
+              <div className="p-2">
+                {activeFilter === "requests" ? (
+                  loadingRequests ? (
+                    <div className="space-y-2 p-2">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+                          <Skeleton className="w-12 h-12 rounded-full" />
+                          <div className="flex-1">
+                            <Skeleton className="h-4 w-24 mb-2" />
+                            <Skeleton className="h-3 w-32" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : !messageRequests || messageRequests.length === 0 ? (
+                    <div className="text-center py-12 px-4">
+                      <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
+                        <MessageCircle className="h-8 w-8 text-gray-600" />
+                      </div>
+                      <h3 className="text-base font-medium text-white mb-1">No message requests</h3>
+                      <p className="text-sm text-gray-500">You're all caught up!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {messageRequests.map((request) => (
+                        <div
+                          key={request.id}
+                          data-testid={`message-request-${request.id}`}
+                          className="group p-3 rounded-xl bg-yellow-500/5 border border-yellow-500/20 hover:bg-yellow-500/10 transition-all duration-200"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full overflow-hidden bg-white/10 flex-shrink-0 ring-2 ring-yellow-500/30">
+                              {request.fromProfilePicture ? (
+                                <img 
+                                  src={request.fromProfilePicture} 
+                                  alt={request.fromUsername}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <User className="h-6 w-6 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-semibold text-white truncate">
+                                {request.fromUsername}
+                              </h4>
+                              <p className="text-xs text-gray-400">
+                                Wants to message you • {formatTime(request.createdAt)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex gap-2 mt-3">
+                            <Button
+                              size="sm"
+                              onClick={() => acceptRequestMutation.mutate(request.id)}
+                              disabled={acceptRequestMutation.isPending}
+                              data-testid="message-request-accept"
+                              className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              <Check className="h-3.5 w-3.5 mr-1" /> Accept
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => declineRequestMutation.mutate(request.id)}
+                              disabled={declineRequestMutation.isPending}
+                              data-testid="message-request-decline"
+                              className="flex-1 border-white/20 text-gray-300 hover:bg-white/10 text-xs"
+                            >
+                              <X className="h-3.5 w-3.5 mr-1" /> Decline
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => blockUserMutation.mutate({ requestId: request.id, userId: request.fromUserId })}
+                              disabled={blockUserMutation.isPending}
+                              title="Block user"
+                              className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  loadingConversations ? (
+                    <div className="space-y-2 p-2">
+                      {[1, 2, 3, 4].map((i) => (
+                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+                          <Skeleton className="w-12 h-12 rounded-full" />
+                          <div className="flex-1">
+                            <Skeleton className="h-4 w-24 mb-2" />
+                            <Skeleton className="h-3 w-40" />
+                          </div>
+                          <Skeleton className="h-3 w-12" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : !filteredConversations || filteredConversations.length === 0 ? (
+                    <div className="text-center py-12 px-4">
+                      <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
+                        <MessageCircle className="h-8 w-8 text-gray-600" />
+                      </div>
+                      <h3 className="text-base font-medium text-white mb-1">
+                        {searchQuery ? 'No results found' : 'No conversations yet'}
+                      </h3>
+                      <p className="text-sm text-gray-500">
+                        {searchQuery ? 'Try a different search term' : 'Start chatting with your connections!'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {filteredConversations.map((conversation) => (
+                        <button
+                          key={conversation.id}
+                          onClick={() => handleConversationSelect(conversation)}
+                          data-testid={`inbox-convo-row-${conversation.id}`}
+                          className={`w-full p-3 rounded-xl flex items-center gap-3 transition-all duration-200 text-left group ${
+                            selectedConversation?.id === conversation.id
+                              ? 'bg-[var(--vv-neon-cyan)]/10 border border-[var(--vv-neon-cyan)]/30'
+                              : conversation.unreadCount > 0
+                                ? 'bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10'
+                                : 'bg-transparent hover:bg-white/5 border border-transparent hover:border-white/10'
+                          } hover:shadow-[0_0_20px_rgba(45,226,230,0.1)]`}
+                        >
+                          <div className="relative">
+                            <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
+                              conversation.unreadCount > 0 ? 'ring-2 ring-[var(--vv-neon-cyan)]/50' : 'ring-1 ring-white/10'
+                            }`}>
+                              {conversation.otherProfilePicture ? (
+                                <img 
+                                  src={conversation.otherProfilePicture} 
+                                  alt={conversation.otherUsername}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                                  <User className="h-6 w-6 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                            {conversation.isMuted && (
+                              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center">
+                                <VolumeX className="h-3 w-3 text-gray-400" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-0.5">
+                              <h4 className={`text-sm truncate ${
+                                conversation.unreadCount > 0 ? 'font-bold text-white' : 'font-medium text-gray-200'
+                              }`}>
+                                {conversation.otherUsername || `User #${conversation.otherUserId}`}
+                              </h4>
+                              <span className="text-[10px] text-gray-500 flex-shrink-0 ml-2">
+                                {formatTime(conversation.lastMessageAt)}
+                              </span>
+                            </div>
+                            <p className={`text-xs truncate ${
+                              conversation.unreadCount > 0 ? 'text-gray-300' : 'text-gray-500'
+                            }`}>
+                              {conversation.lastMessage}
+                            </p>
+                          </div>
+                          {conversation.unreadCount > 0 && (
+                            <span className="flex-shrink-0 bg-[var(--vv-neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
+                              {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+            </ScrollArea>
+          </div>
+
+          {/* Right Column - Thread View */}
+          <div 
+            data-testid="inbox-thread"
+            className={`flex-1 flex flex-col bg-[var(--vv-bg)] transition-transform duration-300 ease-out ${
+              isMobileThreadView ? 'translate-x-0' : 'translate-x-full md:translate-x-0 absolute md:relative inset-0 md:inset-auto'
+            }`}
+          >
+            {selectedConversation ? (
+              <>
+                {/* Thread Header */}
+                <div className="sticky top-0 z-10 p-4 border-b border-white/10 bg-[rgba(18,24,38,0.95)] backdrop-blur-lg flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={handleBackToList}
+                      className="md:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 transition-colors"
+                    >
+                      <ArrowLeft className="h-5 w-5 text-white" />
+                    </button>
+                    <div 
+                      className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+                      onClick={() => setLocation(`/user/${selectedConversation.otherUserId}`)}
+                    >
+                      <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-white/10">
+                        {selectedConversation.otherProfilePicture ? (
+                          <img 
+                            src={selectedConversation.otherProfilePicture} 
+                            alt={selectedConversation.otherUsername}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                            <User className="h-5 w-5 text-gray-400" />
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-white text-sm">
+                          {selectedConversation.otherUsername || `User #${selectedConversation.otherUserId}`}
+                        </h3>
+                        <p className="text-xs text-gray-400">Tap to view profile</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleFollowToggle}
+                      disabled={followMutation.isPending || unfollowMutation.isPending}
+                      className={`text-xs border-white/20 ${
+                        followStatus?.isFollowing 
+                          ? 'bg-white/10 text-white' 
+                          : 'bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/40'
+                      }`}
+                    >
+                      {followStatus?.isFollowing ? (
+                        <>
+                          <UserCheck className="h-3.5 w-3.5 mr-1" /> Following
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="h-3.5 w-3.5 mr-1" /> Follow
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-gray-400 hover:text-white hover:bg-white/10"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Messages Area */}
+                <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
+                  {loadingMessages ? (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-center">
+                        <div className="w-8 h-8 border-2 border-[var(--vv-neon-cyan)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                        <p className="text-sm text-gray-500">Loading messages...</p>
+                      </div>
+                    </div>
+                  ) : !threadMessages || threadMessages.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full text-center">
+                      <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-4">
+                        <MessageCircle className="h-10 w-10 text-gray-600" />
+                      </div>
+                      <h3 className="text-lg font-medium text-white mb-1">No messages yet</h3>
+                      <p className="text-sm text-gray-500">Send the first message to start the conversation!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {groupMessagesByDate(threadMessages).map((group, groupIndex) => (
+                        <div key={groupIndex}>
+                          <div className="flex items-center justify-center mb-4">
+                            <span className="px-3 py-1 text-[10px] text-gray-500 bg-white/5 rounded-full">
+                              {group.date}
+                            </span>
+                          </div>
+                          <div className="space-y-3">
+                            {group.messages.map((msg) => {
+                              const isMe = msg.fromUserId === user?.id;
+                              return (
+                                <div
+                                  key={msg.id}
+                                  className={`flex items-end gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
+                                >
+                                  {!isMe && (
+                                    <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                                      {otherUser?.profilePictureUrl ? (
+                                        <img
+                                          src={otherUser.profilePictureUrl}
+                                          alt={otherUser.username || "User"}
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full bg-white/10 flex items-center justify-center">
+                                          <User className="h-3.5 w-3.5 text-gray-400" />
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                  <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[75%]`}>
+                                    <div
+                                      className={`rounded-2xl px-4 py-2.5 ${
+                                        isMe
+                                          ? 'bg-gradient-to-r from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] text-white rounded-br-md'
+                                          : 'bg-white/10 text-white rounded-bl-md'
+                                      }`}
+                                    >
+                                      <p className="text-sm leading-relaxed">{msg.content}</p>
+                                    </div>
+                                    <span className="text-[10px] text-gray-500 mt-1 px-1">
+                                      {formatMessageTime(msg.createdAt)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+
+                {/* Composer Bar */}
+                <div className="p-4 border-t border-white/10 bg-[rgba(18,24,38,0.95)] backdrop-blur-lg">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled
+                      className="text-gray-500 hover:text-gray-400 hover:bg-white/5"
+                      title="Attachments coming soon"
+                    >
+                      <Paperclip className="h-5 w-5" />
+                    </Button>
+                    <Input
+                      ref={inputRef}
+                      data-testid="inbox-send-input"
+                      placeholder="Type a message..."
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      onKeyPress={handleKeyPress}
+                      disabled={sendMutation.isPending}
+                      className="flex-1 bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                    />
+                    <Button
+                      data-testid="inbox-send-button"
+                      onClick={handleSend}
+                      disabled={!message.trim() || sendMutation.isPending}
+                      className="bg-gradient-to-r from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] hover:opacity-90 text-white"
+                    >
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="hidden md:flex flex-1 items-center justify-center">
+                <div className="text-center">
+                  <div className="w-24 h-24 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-6">
+                    <MessageCircle className="h-12 w-12 text-gray-600" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-white mb-2">Your Messages</h3>
+                  <p className="text-gray-500 max-w-xs mx-auto">
+                    Select a conversation from the list to start messaging
+                  </p>
+                </div>
+              </div>
             )}
-          </ScrollArea>
-        </TabsContent>
-      </Tabs>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

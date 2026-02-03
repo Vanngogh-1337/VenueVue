@@ -7,8 +7,20 @@ import { X, ChevronLeft, ChevronRight, MapPin, Clock, Plus, Sparkles } from "luc
 import type { Story, User, Venue } from "@shared/schema";
 
 interface EnrichedStory extends Story {
-  user?: User;
+  user?: User & { displayName?: string };
   venue?: Venue;
+  authorDisplayName?: string;
+  authorUsername?: string;
+  authorProfilePictureUrl?: string | null;
+}
+
+function formatTimeLeft(expiresAt: Date | string): string {
+  const timeLeft = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+  if (timeLeft <= 0) return "Expired";
+  const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+  if (hours > 0) return `${hours}h ${minutes}m left`;
+  return `${minutes}m left`;
 }
 
 interface StoriesCarouselProps {
@@ -128,39 +140,43 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
           </button>
         )}
 
-        {usersWithStories.map(({ userId, stories: userStories, user }) => (
-          <button
-            key={userId}
-            onClick={() => handleStoryClick(userId)}
-            className="flex-shrink-0 flex flex-col items-center gap-1 group"
-          >
-            <div className="relative">
-              <div className="w-16 h-16 rounded-full p-[3px] bg-gradient-to-tr from-pink-500 via-purple-500 to-orange-400">
-                <div className="w-full h-full rounded-full bg-white dark:bg-gray-900 p-[2px]">
-                  {user?.profilePictureUrl ? (
-                    <img
-                      src={user.profilePictureUrl}
-                      alt={user.username}
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full rounded-full bg-gradient-to-br from-primary/80 to-teal-500 flex items-center justify-center text-white font-bold text-lg uppercase">
-                      {user?.username?.charAt(0) || '?'}
-                    </div>
-                  )}
+        {usersWithStories.map(({ userId, stories: userStories, user, latestStory }) => {
+          const displayName = latestStory?.authorDisplayName || user?.displayName || user?.username || 'User';
+          return (
+            <button
+              key={userId}
+              data-testid={`story-thumbnail-${userId}`}
+              onClick={() => handleStoryClick(userId)}
+              className="flex-shrink-0 flex flex-col items-center gap-1 group"
+            >
+              <div className="relative">
+                <div className="w-16 h-16 rounded-full p-[3px] bg-gradient-to-tr from-pink-500 via-purple-500 to-orange-400">
+                  <div className="w-full h-full rounded-full bg-white dark:bg-gray-900 p-[2px]">
+                    {user?.profilePictureUrl ? (
+                      <img
+                        src={user.profilePictureUrl}
+                        alt={displayName}
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full rounded-full bg-gradient-to-br from-primary/80 to-teal-500 flex items-center justify-center text-white font-bold text-lg uppercase">
+                        {displayName.charAt(0) || '?'}
+                      </div>
+                    )}
+                  </div>
                 </div>
+                {userStories.length > 1 && (
+                  <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
+                    {userStories.length}
+                  </div>
+                )}
               </div>
-              {userStories.length > 1 && (
-                <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
-                  {userStories.length}
-                </div>
-              )}
-            </div>
-            <span className="text-xs text-gray-700 dark:text-gray-300 font-medium max-w-14 truncate">
-              {user?.username || 'User'}
-            </span>
-          </button>
-        ))}
+              <span className="text-xs text-gray-700 dark:text-gray-300 font-medium max-w-14 truncate">
+                {displayName}
+              </span>
+            </button>
+          );
+        })}
 
         {usersWithStories.length === 0 && !isCheckedIn && (
           <div className="flex items-center justify-center w-full py-4 text-gray-500 dark:text-gray-400">
@@ -171,8 +187,10 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
       </div>
 
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden" data-testid="story-viewer-overlay">
-          {selectedStory && (
+        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden" data-testid="story-viewer">
+          {selectedStory && (() => {
+            const storyDisplayName = selectedStory.authorDisplayName || selectedStory.user?.displayName || selectedStory.user?.username || 'User';
+            return (
             <div className="relative h-[80vh] flex flex-col">
               <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/60 to-transparent">
                 <div className="flex items-center justify-between">
@@ -180,21 +198,21 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                     {selectedStory.user?.profilePictureUrl ? (
                       <img
                         src={selectedStory.user.profilePictureUrl}
-                        alt={selectedStory.user.username}
+                        alt={storyDisplayName}
                         className="w-10 h-10 rounded-full object-cover border-2 border-white"
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold uppercase border-2 border-white">
-                        {selectedStory.user?.username?.charAt(0) || '?'}
+                        {storyDisplayName.charAt(0) || '?'}
                       </div>
                     )}
                     <div>
                       <p className="text-white font-semibold text-sm">
-                        {selectedStory.user?.username || 'User'}
+                        {storyDisplayName}
                       </p>
                       <div className="flex items-center gap-2 text-white/70 text-xs">
                         <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(new Date(selectedStory.createdAt!))}</span>
+                        <span data-testid="story-timer">{formatTimeLeft(selectedStory.expiresAt)}</span>
                         {selectedStory.venue && (
                           <>
                             <span>•</span>
@@ -215,7 +233,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                   </Button>
                 </div>
 
-                <div className="mt-3 flex gap-1">
+                <div data-testid="story-progress-bar" className="mt-3 flex gap-1">
                   {allStoriesFlat.map((_, idx) => (
                     <div
                       key={idx}
@@ -278,7 +296,8 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                 }}
               />
             </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </>

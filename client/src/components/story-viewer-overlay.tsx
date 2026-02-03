@@ -9,6 +9,9 @@ import type { Story, User } from "@shared/schema";
 interface EnrichedStory extends Story {
   username?: string;
   userProfilePicture?: string;
+  authorDisplayName?: string;
+  authorUsername?: string;
+  authorProfilePictureUrl?: string | null;
 }
 
 interface StoryViewerOverlayProps {
@@ -19,13 +22,12 @@ interface StoryViewerOverlayProps {
   onReaction?: (storyId: number, reaction: string) => void;
 }
 
-function formatTimeLeft(expiresAt: Date): string {
-  const now = new Date();
-  const diff = new Date(expiresAt).getTime() - now.getTime();
-  if (diff <= 0) return "Expired";
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  if (hours > 0) return `${hours}h left`;
-  const minutes = Math.floor(diff / (1000 * 60));
+function formatTimeLeft(expiresAt: Date | string): string {
+  const timeLeft = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+  if (timeLeft <= 0) return "Expired";
+  const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+  if (hours > 0) return `${hours}h ${minutes}m left`;
   return `${minutes}m left`;
 }
 
@@ -129,7 +131,7 @@ export default function StoryViewerOverlay({
 
   return (
     <div 
-      data-testid="story-viewer-overlay"
+      data-testid="story-viewer"
       className="fixed inset-0 z-50 flex items-center justify-center"
       onClick={onClose}
     >
@@ -151,7 +153,7 @@ export default function StoryViewerOverlay({
         onTouchEnd={() => setIsPaused(false)}
       >
         {/* Progress bars */}
-        <div className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
+        <div data-testid="story-progress-bar" className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
           {stories.map((_, idx) => (
             <div
               key={idx}
@@ -189,7 +191,7 @@ export default function StoryViewerOverlay({
             </div>
             <div>
               <p className="text-white font-semibold text-sm flex items-center gap-2">
-                {currentStory.username || 'User'}
+                {currentStory.authorDisplayName || currentStory.username || 'User'}
                 {!isOwnStory && storyUserId && (
                   <button
                     data-testid="story-follow-pill"
@@ -222,8 +224,8 @@ export default function StoryViewerOverlay({
               </p>
               <p className="text-white/60 text-xs flex items-center gap-2">
                 <span>Tonight's Look</span>
-                <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]">
-                  {formatTimeLeft(new Date(currentStory.expiresAt))}
+                <span data-testid="story-timer" className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]">
+                  {formatTimeLeft(currentStory.expiresAt)}
                 </span>
               </p>
             </div>
@@ -288,24 +290,28 @@ export default function StoryViewerOverlay({
         <div className="absolute bottom-0 left-0 right-0 z-20 p-4">
           <div className="flex items-center justify-center gap-4">
             <button
+              data-testid="story-reaction-heart"
               onClick={() => handleReaction('heart')}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-pink-500/30 flex items-center justify-center transition-all hover:scale-110"
             >
               <Heart className="h-6 w-6 text-pink-400" />
             </button>
             <button
+              data-testid="story-reaction-like"
               onClick={() => handleReaction('like')}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-cyan-500/30 flex items-center justify-center transition-all hover:scale-110"
             >
               <ThumbsUp className="h-6 w-6 text-cyan-400" />
             </button>
             <button
+              data-testid="story-reaction-laugh"
               onClick={() => handleReaction('laugh')}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-yellow-500/30 flex items-center justify-center transition-all hover:scale-110"
             >
               <Laugh className="h-6 w-6 text-yellow-400" />
             </button>
             <button
+              data-testid="story-reaction-fire"
               onClick={() => handleReaction('fire')}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-orange-500/30 flex items-center justify-center transition-all hover:scale-110"
             >
@@ -326,7 +332,7 @@ interface PeekPreviewProps {
 export function StoryPeekPreview({ story, position }: PeekPreviewProps) {
   return (
     <div
-      data-testid="story-peek-preview"
+      data-testid="story-preview-overlay"
       className="fixed z-[60] pointer-events-none"
       style={{
         left: position.x - 100,

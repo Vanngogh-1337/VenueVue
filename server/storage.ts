@@ -26,7 +26,8 @@ import {
   messageRequests, type MessageRequest, type InsertMessageRequest,
   passwordResetTokens, type PasswordResetToken, type InsertPasswordResetToken,
   venueMembers, type VenueMember, type InsertVenueMember, type UpdateVenueMember,
-  type VenueMemberRoleType, hasVenueRole
+  type VenueMemberRoleType, hasVenueRole,
+  userMedia, type UserMedia, type InsertUserMedia
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -240,6 +241,11 @@ export interface IStorage {
   deleteVenueMember(id: number): Promise<boolean>;
   canManageVenue(userId: number, venueId: number, minRole: VenueMemberRoleType): Promise<boolean>;
   getVenueMembersByUserId(userId: number): Promise<VenueMember[]>;
+  
+  // User Media operations
+  getUserMedia(userId: number): Promise<UserMedia[]>;
+  createUserMedia(data: InsertUserMedia): Promise<UserMedia>;
+  deleteUserMedia(id: number, userId: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -1746,6 +1752,19 @@ export class MemStorage implements IStorage {
              req.status === 'accepted'
     );
   }
+
+  // User Media operations (stubs - use DatabaseStorage in production)
+  async getUserMedia(userId: number): Promise<UserMedia[]> {
+    return [];
+  }
+
+  async createUserMedia(data: InsertUserMedia): Promise<UserMedia> {
+    return { id: 1, userId: data.userId, url: data.url, type: data.type, createdAt: new Date() };
+  }
+
+  async deleteUserMedia(id: number, userId: number): Promise<boolean> {
+    return true;
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3006,6 +3025,26 @@ export class DatabaseStorage implements IStorage {
       where: eq(venueMembers.userId, userId),
       orderBy: [desc(venueMembers.createdAt)]
     });
+  }
+
+  // User Media operations
+  async getUserMedia(userId: number): Promise<UserMedia[]> {
+    return db.query.userMedia.findMany({
+      where: eq(userMedia.userId, userId),
+      orderBy: [desc(userMedia.createdAt)]
+    });
+  }
+
+  async createUserMedia(data: InsertUserMedia): Promise<UserMedia> {
+    const [created] = await db.insert(userMedia).values(data).returning();
+    return created;
+  }
+
+  async deleteUserMedia(id: number, userId: number): Promise<boolean> {
+    const result = await db.delete(userMedia)
+      .where(and(eq(userMedia.id, id), eq(userMedia.userId, userId)))
+      .returning();
+    return result.length > 0;
   }
 }
 
