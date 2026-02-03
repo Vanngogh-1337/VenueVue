@@ -1103,6 +1103,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to fetch user check-in' });
     }
   });
+
+  app.get('/api/users/:userId/public-profile', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const requesterId = req.user?.id;
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      if (userId !== requesterId) {
+        if (user.profileVisibility === 'hidden') {
+          return res.status(403).json({ message: 'This profile is hidden' });
+        }
+        
+        if (user.profileVisibility === 'private' && requesterId) {
+          const match = await storage.getMatchByUsers(requesterId, userId);
+          if (!match || match.status !== 'matched') {
+            return res.status(403).json({ message: 'This profile is private' });
+          }
+        }
+      }
+      
+      const followCounts = await storage.getFollowCounts(userId);
+      
+      const publicProfile = {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        profilePictureUrl: user.profilePictureUrl,
+        bio: user.bio,
+        interests: user.interests?.slice(0, 3) || [],
+        occupation: user.occupation,
+        company: user.company,
+        city: user.city,
+        age: user.age,
+        relationshipStatus: user.datingMode ? user.relationshipStatus : null,
+        lookingFor: user.lookingFor,
+        profileModes: user.profileModes,
+        photoGallery: user.photoGallery,
+        followerCount: followCounts.followers,
+        followingCount: followCounts.following,
+      };
+      
+      res.json(publicProfile);
+    } catch (error) {
+      console.error('Error fetching public profile:', error);
+      res.status(500).json({ message: 'Failed to fetch public profile' });
+    }
+  });
   
   app.put('/api/user/profile', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -2638,6 +2694,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error toggling admin status:', error);
       res.status(500).json({ message: 'Failed to toggle admin status' });
+    }
+  });
+  
+  // GET /api/admin/users/:userId/venues - Get venues where user is a member
+  app.get('/api/admin/users/:userId/venues', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const memberships = await storage.getVenueMembersByUserId(userId);
+      
+      const venuesWithRoles = await Promise.all(
+        memberships.map(async (membership) => {
+          const venue = await storage.getVenue(membership.venueId);
+          return venue ? {
+            id: venue.id,
+            name: venue.name,
+            imageUrl: venue.imageUrl,
+            venueType: venue.venueType,
+            city: venue.city,
+            role: membership.role,
+            status: membership.status,
+          } : null;
+        })
+      );
+
+      const ownedVenues = venuesWithRoles.filter(v => v && v.role === 'owner');
+      const managedVenues = venuesWithRoles.filter(v => v && (v.role === 'manager' || v.role === 'staff'));
+
+      res.json({ owned: ownedVenues, managed: managedVenues });
+    } catch (error) {
+      console.error('Error fetching user venues:', error);
+      res.status(500).json({ message: 'Failed to fetch user venues' });
     }
   });
   
@@ -5134,6 +5231,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching audit logs:', error);
       res.status(500).json({ message: 'Failed to fetch audit logs' });
+    }
+  });
+
+  // Search API endpoints
+  app.get('/api/search/users', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const query = sanitizeInput(req.query.q as string || '');
+      
+      if (!query || query.length < 1) {
+        return res.json([]);
+      }
+      
+      const allUsers = await storage.getAllUsers();
+      const searchLower = query.toLowerCase();
+      
+      const results = allUsers
+        .filter(user => {
+          const username = (user.username || '').toLowerCase();
+          const displayName = (user.displayName || '').toLowerCase();
+          const city = (user.city || '').toLowerCase();
+          return username.includes(searchLower) || 
+                 displayName.includes(searchLower) ||
+                 city.includes(searchLower);
+        })
+        .slice(0, 20)
+        .map(user => ({
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          profilePictureUrl: user.profilePictureUrl,
+          city: user.city,
+          bio: user.bio,
+        }));
+      
+      res.json(results);
+    } catch (error) {
+      console.error('Error searching users:', error);
+      res.status(500).json({ message: 'Failed to search users' });
+    }
+  });
+
+  app.get('/api/search/venues', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const query = sanitizeInput(req.query.q as string || '');
+      
+      if (!query || query.length < 1) {
+        return res.json([]);
+      }
+      
+      const allVenues = await storage.getVenues();
+      const searchLower = query.toLowerCase();
+      
+      const results = allVenues
+        .filter(venue => {
+          const name = (venue.name || '').toLowerCase();
+          const city = (venue.city || '').toLowerCase();
+          const location = (venue.location || '').toLowerCase();
+          const description = (venue.description || '').toLowerCase();
+          return name.includes(searchLower) || 
+                 city.includes(searchLower) ||
+                 location.includes(searchLower) ||
+                 description.includes(searchLower);
+        })
+        .slice(0, 20)
+        .map(venue => ({
+          id: venue.id,
+          name: venue.name,
+          imageUrl: venue.imageUrl,
+          venueType: venue.venueType,
+          city: venue.city,
+          location: venue.location,
+          activeUsers: venue.activeUsers,
+        }));
+      
+      res.json(results);
+    } catch (error) {
+      console.error('Error searching venues:', error);
+      res.status(500).json({ message: 'Failed to search venues' });
+    }
+  });
+
+  app.get('/api/search/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const query = sanitizeInput(req.query.q as string || '');
+      
+      if (!query || query.length < 1) {
+        return res.json([]);
+      }
+      
+      const allVenues = await storage.getVenues();
+      const searchLower = query.toLowerCase();
+      const results: any[] = [];
+      
+      for (const venue of allVenues) {
+        const venueEvents = await storage.getEventsByVenue(venue.id);
+        
+        for (const event of venueEvents) {
+          const title = (event.title || '').toLowerCase();
+          const description = (event.description || '').toLowerCase();
+          
+          if (title.includes(searchLower) || description.includes(searchLower)) {
+            results.push({
+              id: event.id,
+              title: event.title,
+              description: event.description,
+              eventDate: event.eventDate,
+              imageUrl: event.imageUrl,
+              venue: {
+                id: venue.id,
+                name: venue.name,
+                city: venue.city,
+              },
+            });
+          }
+          
+          if (results.length >= 20) break;
+        }
+        
+        if (results.length >= 20) break;
+      }
+      
+      res.json(results);
+    } catch (error) {
+      console.error('Error searching events:', error);
+      res.status(500).json({ message: 'Failed to search events' });
     }
   });
   

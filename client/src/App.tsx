@@ -35,6 +35,7 @@ import AdminAudit from "@/pages/admin/audit";
 import AdminSystem from "@/pages/admin/system";
 import AdminValidator from "@/pages/admin/validator";
 import AdminSettings from "@/pages/admin/settings";
+import SearchPage from "@/pages/search";
 
 function Router() {
   return (
@@ -53,6 +54,12 @@ function Router() {
       <Route path="/explore">
         <ProtectedRoute>
           <Venues />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/search">
+        <ProtectedRoute>
+          <SearchPage />
         </ProtectedRoute>
       </Route>
 

@@ -54,6 +54,11 @@ import {
   Trash2,
   Edit,
   Shield,
+  Upload,
+  ImagePlus,
+  RotateCcw,
+  Crown,
+  Mail,
 } from "lucide-react";
 import {
   Dialog,
@@ -93,6 +98,7 @@ interface VenueMemberUser {
   id: number;
   username: string;
   displayName: string | null;
+  email: string | null;
   profilePictureUrl: string | null;
 }
 
@@ -105,6 +111,25 @@ interface VenueMemberWithUser {
   createdAt: string;
   invitedByUserId: number | null;
   user: VenueMemberUser | null;
+}
+
+interface VenueMediaItem {
+  id: number;
+  venueId: number;
+  url: string;
+  type: string;
+  moderationStatus: string;
+  deletedAt: string | null;
+  deletedByUserId: number | null;
+  createdAt: string;
+}
+
+interface VenueOwnerUser {
+  id: number;
+  username: string;
+  displayName: string | null;
+  email: string | null;
+  profilePictureUrl: string | null;
 }
 
 interface SavedView {
@@ -139,6 +164,11 @@ export default function AdminVenues() {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteUsername, setInviteUsername] = useState("");
   const [inviteRole, setInviteRole] = useState<string>("staff");
+  
+  // Media tab state
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadType, setUploadType] = useState<string>("gallery");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
 
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
@@ -296,6 +326,110 @@ export default function AdminVenues() {
       });
     },
   });
+
+  // Venue owner query
+  const { data: venueOwner } = useQuery<VenueOwnerUser | null>({
+    queryKey: ['/api/users', selectedVenue?.ownerId],
+    queryFn: async () => {
+      if (!selectedVenue?.ownerId) return null;
+      const res = await fetch(`/api/users/${selectedVenue.ownerId}`, { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!selectedVenue?.ownerId && drawerOpen,
+  });
+
+  // Venue media query
+  const { data: venueMedia = [], isLoading: isMediaLoading } = useQuery<VenueMediaItem[]>({
+    queryKey: ['/api/admin/venues', selectedVenue?.id, 'media'],
+    queryFn: async () => {
+      if (!selectedVenue) return [];
+      const res = await fetch(`/api/admin/venues/${selectedVenue.id}/media`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch media');
+      return res.json();
+    },
+    enabled: !!selectedVenue && drawerOpen,
+  });
+
+  // Media action mutation
+  const mediaActionMutation = useMutation({
+    mutationFn: async ({ mediaId, action }: { mediaId: number; action: string }) => {
+      if (!selectedVenue) return;
+      return apiRequest('PATCH', `/api/admin/venues/${selectedVenue.id}/media/${mediaId}`, { action });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'media'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      const actionLabels: Record<string, string> = {
+        'delete': 'deleted',
+        'restore': 'restored',
+        'flag': 'flagged',
+        'set-cover': 'set as cover'
+      };
+      toast({ title: "Success", description: `Media ${actionLabels[variables.action] || 'updated'}` });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to update media", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Media upload mutation
+  const uploadMediaMutation = useMutation({
+    mutationFn: async ({ file, type }: { file: File; type: string }) => {
+      if (!selectedVenue) return;
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', type);
+      const res = await fetch(`/api/venues/${selectedVenue.id}/media`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
+      if (!res.ok) throw new Error('Upload failed');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'media'] });
+      toast({ title: "Success", description: "Media uploaded successfully" });
+      setUploadModalOpen(false);
+      setUploadFile(null);
+      setUploadType("gallery");
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to upload media", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleUploadMedia = () => {
+    if (!uploadFile) {
+      toast({ title: "Error", description: "Please select a file", variant: "destructive" });
+      return;
+    }
+    uploadMediaMutation.mutate({ file: uploadFile, type: uploadType });
+  };
+
+  // Organize members by role
+  const organizedMembers = {
+    owners: venueMembers.filter(m => m.role === 'owner'),
+    managers: venueMembers.filter(m => m.role === 'manager'),
+    staff: venueMembers.filter(m => m.role === 'staff'),
+  };
+
+  // Organize media by type
+  const organizedMedia = {
+    cover: venueMedia.filter(m => m.type === 'cover'),
+    interior: venueMedia.filter(m => m.type === 'interior'),
+    gallery: venueMedia.filter(m => m.type === 'gallery'),
+    menu: venueMedia.filter(m => m.type === 'menu'),
+  };
 
   const handleInviteMember = () => {
     if (!inviteUsername.trim()) {
@@ -600,26 +734,184 @@ export default function AdminVenues() {
                   </TabsContent>
 
                   <TabsContent value="media" className="p-6 space-y-4 mt-0" data-testid="admin-venue-media-tab">
-                    <div className="vv-card p-4 rounded-lg">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Image className="h-4 w-4 text-[var(--vv-neon-violet)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Venue Media</span>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <Image className="h-5 w-5 text-[var(--vv-neon-violet)]" />
+                        <span className="font-medium text-[var(--vv-text)]">Venue Media</span>
                       </div>
-                      {selectedVenue.imageUrl ? (
-                        <div className="aspect-video rounded-lg overflow-hidden bg-[var(--vv-stroke)]">
-                          <img
-                            src={selectedVenue.imageUrl}
-                            alt={selectedVenue.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="aspect-video rounded-lg bg-[var(--vv-stroke)] flex items-center justify-center">
-                          <span className="text-[var(--vv-muted)]">No image uploaded</span>
-                        </div>
-                      )}
+                      <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
+                        <DialogTrigger asChild>
+                          <Button 
+                            size="sm" 
+                            className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                            data-testid="admin-venue-media-upload"
+                          >
+                            <Upload className="h-4 w-4 mr-2" />
+                            Upload Media
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                          <DialogHeader>
+                            <DialogTitle className="text-[var(--vv-text)]">Upload Media</DialogTitle>
+                          </DialogHeader>
+                          <div className="space-y-4 pt-4">
+                            <div className="space-y-2">
+                              <Label className="text-[var(--vv-muted)]">Media Type</Label>
+                              <Select value={uploadType} onValueChange={setUploadType}>
+                                <SelectTrigger className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+                                  <SelectValue placeholder="Select type" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="cover">Cover Image</SelectItem>
+                                  <SelectItem value="interior">Interior</SelectItem>
+                                  <SelectItem value="gallery">Gallery</SelectItem>
+                                  <SelectItem value="menu">Menu</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[var(--vv-muted)]">File</Label>
+                              <Input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                                className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                              />
+                            </div>
+                            <Button
+                              className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                              onClick={handleUploadMedia}
+                              disabled={uploadMediaMutation.isPending || !uploadFile}
+                            >
+                              {uploadMediaMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Upload className="h-4 w-4 mr-2" />
+                              )}
+                              Upload
+                            </Button>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+
+                    {isMediaLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--vv-neon-cyan)]" />
+                      </div>
+                    ) : venueMedia.length === 0 ? (
+                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                        <Image className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>No media uploaded yet</p>
+                        <p className="text-sm">Upload images to showcase this venue</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-6">
+                        {(['cover', 'interior', 'gallery', 'menu'] as const).map((mediaType) => {
+                          const items = organizedMedia[mediaType];
+                          if (items.length === 0) return null;
+                          return (
+                            <div key={mediaType}>
+                              <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
+                                {mediaType === 'cover' && <ImagePlus className="h-4 w-4" />}
+                                {mediaType === 'interior' && <Building2 className="h-4 w-4" />}
+                                {mediaType === 'gallery' && <Image className="h-4 w-4" />}
+                                {mediaType === 'menu' && <Calendar className="h-4 w-4" />}
+                                {mediaType.charAt(0).toUpperCase() + mediaType.slice(1)} ({items.length})
+                              </h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                {items.map((media) => (
+                                  <div
+                                    key={media.id}
+                                    data-testid={`admin-venue-media-tile-${media.id}`}
+                                    className={cn(
+                                      "relative rounded-lg overflow-hidden border border-[var(--vv-stroke)] group",
+                                      media.deletedAt && "opacity-60"
+                                    )}
+                                  >
+                                    <div className="aspect-video bg-[var(--vv-stroke)]">
+                                      <img
+                                        src={media.url}
+                                        alt={`${mediaType} media`}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </div>
+                                    {media.deletedAt && (
+                                      <div className="absolute inset-0 bg-red-500/50 flex items-center justify-center">
+                                        <span className="text-white font-bold text-sm">DELETED</span>
+                                      </div>
+                                    )}
+                                    <div className="absolute top-2 left-2 flex gap-1">
+                                      <Badge className="text-[10px] bg-[var(--vv-bg)]/80 text-[var(--vv-text)]">
+                                        {media.type}
+                                      </Badge>
+                                      <Badge className={cn(
+                                        "text-[10px]",
+                                        media.moderationStatus === 'approved' && "bg-green-500/20 text-green-400",
+                                        media.moderationStatus === 'pending' && "bg-yellow-500/20 text-yellow-400",
+                                        media.moderationStatus === 'flagged' && "bg-red-500/20 text-red-400"
+                                      )}>
+                                        {media.moderationStatus}
+                                      </Badge>
+                                    </div>
+                                    <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button variant="ghost" size="icon" className="h-7 w-7 bg-[var(--vv-bg)]/80">
+                                            <MoreVertical className="h-4 w-4" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                          {!media.deletedAt ? (
+                                            <>
+                                              <DropdownMenuItem
+                                                data-testid={`admin-venue-media-delete-${media.id}`}
+                                                className="text-red-400"
+                                                onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'delete' })}
+                                              >
+                                                <Trash2 className="h-4 w-4 mr-2" />
+                                                Delete
+                                              </DropdownMenuItem>
+                                              <DropdownMenuItem
+                                                data-testid={`admin-venue-media-flag-${media.id}`}
+                                                className="text-yellow-400"
+                                                onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'flag' })}
+                                              >
+                                                <Flag className="h-4 w-4 mr-2" />
+                                                Flag
+                                              </DropdownMenuItem>
+                                              <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                              <DropdownMenuItem
+                                                className="text-[var(--vv-neon-cyan)]"
+                                                onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'set-cover' })}
+                                              >
+                                                <ImagePlus className="h-4 w-4 mr-2" />
+                                                Set as Cover
+                                              </DropdownMenuItem>
+                                            </>
+                                          ) : (
+                                            <DropdownMenuItem
+                                              data-testid={`admin-venue-media-restore-${media.id}`}
+                                              className="text-green-400"
+                                              onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'restore' })}
+                                            >
+                                              <RotateCcw className="h-4 w-4 mr-2" />
+                                              Restore
+                                            </DropdownMenuItem>
+                                          )}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="vv-card p-4 rounded-lg mt-4">
                       <div className="flex items-center gap-2 mb-3">
                         <QrCode className="h-4 w-4 text-[var(--vv-neon-pink)]" />
                         <span className="text-sm font-medium text-[var(--vv-text)]">Check-in Code</span>
@@ -668,16 +960,17 @@ export default function AdminVenues() {
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
                         <Users className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
-                        <span className="font-medium text-[var(--vv-text)]">Team Members</span>
+                        <span className="font-medium text-[var(--vv-text)]">Owners & Team</span>
                       </div>
                       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
                         <DialogTrigger asChild>
                           <Button 
                             size="sm" 
                             className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                            data-testid="venue-add-member-btn"
                           >
                             <UserPlus className="h-4 w-4 mr-2" />
-                            Invite Member
+                            Add Member
                           </Button>
                         </DialogTrigger>
                         <DialogContent className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
@@ -686,10 +979,10 @@ export default function AdminVenues() {
                           </DialogHeader>
                           <div className="space-y-4 pt-4">
                             <div className="space-y-2">
-                              <Label className="text-[var(--vv-muted)]">Username</Label>
+                              <Label className="text-[var(--vv-muted)]">Email or Username</Label>
                               <Input
                                 data-testid="invite-user-input"
-                                placeholder="Enter username..."
+                                placeholder="Enter email or username..."
                                 value={inviteUsername}
                                 onChange={(e) => setInviteUsername(e.target.value)}
                                 className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
@@ -733,129 +1026,274 @@ export default function AdminVenues() {
                       </Dialog>
                     </div>
 
+                    {/* Primary Owner Section */}
+                    {venueOwner && (
+                      <div className="vv-card p-4 rounded-lg border-2 border-[var(--vv-neon-pink)]/30 bg-[var(--vv-neon-pink)]/5">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Crown className="h-4 w-4 text-[var(--vv-neon-pink)]" />
+                          <span className="text-sm font-medium text-[var(--vv-text)]">Primary Account Owner</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-12 w-12 border-2 border-[var(--vv-neon-pink)]">
+                              <AvatarImage src={venueOwner.profilePictureUrl || undefined} />
+                              <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                {venueOwner.displayName?.[0] || venueOwner.username?.[0] || '?'}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <div className="font-medium text-[var(--vv-text)]">
+                                {venueOwner.displayName || venueOwner.username}
+                              </div>
+                              <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                <Mail className="h-3 w-3" />
+                                {venueOwner.email || 'No email'}
+                              </div>
+                            </div>
+                          </div>
+                          <Badge 
+                            className="bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)] border-[var(--vv-neon-pink)]/30"
+                            data-testid="venue-owner-badge"
+                          >
+                            Login Account Owner
+                          </Badge>
+                        </div>
+                      </div>
+                    )}
+
                     {isMembersLoading ? (
                       <div className="flex items-center justify-center py-8">
                         <Loader2 className="h-6 w-6 animate-spin text-[var(--vv-neon-cyan)]" />
                       </div>
-                    ) : venueMembers.length === 0 ? (
+                    ) : venueMembers.length === 0 && !venueOwner ? (
                       <div className="text-center py-8 text-[var(--vv-muted)]">
                         <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
                         <p>No team members yet</p>
-                        <p className="text-sm">Invite members to manage this venue</p>
+                        <p className="text-sm">Add members to manage this venue</p>
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        {venueMembers.map((member) => (
-                          <div
-                            key={member.id}
-                            data-testid={`member-row-${member.id}`}
-                            className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
-                          >
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-10 w-10">
-                                <AvatarImage src={member.user?.profilePictureUrl || undefined} />
-                                <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
-                                  {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <div className="font-medium text-[var(--vv-text)]">
-                                  {member.user?.displayName || member.user?.username || 'Unknown'}
+                      <div className="space-y-6">
+                        {/* Owners List */}
+                        {organizedMembers.owners.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Shield className="h-4 w-4 text-[var(--vv-neon-pink)]" />
+                              Owners ({organizedMembers.owners.length})
+                            </h4>
+                            <div className="space-y-2">
+                              {organizedMembers.owners.map((member) => (
+                                <div
+                                  key={member.id}
+                                  data-testid={`venue-member-row-${member.id}`}
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Avatar className="h-10 w-10">
+                                      <AvatarImage src={member.user?.profilePictureUrl || undefined} />
+                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                        {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                      <div className="font-medium text-[var(--vv-text)]">
+                                        {member.user?.displayName || member.user?.username || 'Unknown'}
+                                      </div>
+                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                        <Mail className="h-3 w-3" />
+                                        {member.user?.email || member.user?.username}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Badge className={cn("text-xs capitalize", getRoleBadgeColor(member.role))}>
+                                      {member.role}
+                                    </Badge>
+                                    <Badge className={cn("text-xs capitalize", getStatusBadgeColor(member.status))}>
+                                      {member.status}
+                                    </Badge>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                          <MoreVertical className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
+                                          <Edit className="h-4 w-4 mr-2" /> Change to Manager
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
+                                          <Users className="h-4 w-4 mr-2" /> Change to Staff
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        {member.status === 'active' ? (
+                                          <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
+                                            <AlertCircle className="h-4 w-4 mr-2" /> Disable
+                                          </DropdownMenuItem>
+                                        ) : (
+                                          <DropdownMenuItem className="text-green-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'active' } })}>
+                                            <CheckCircle className="h-4 w-4 mr-2" /> Enable
+                                          </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
+                                          <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 </div>
-                                <div className="text-xs text-[var(--vv-muted)]">
-                                  @{member.user?.username}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Badge className={cn("text-xs capitalize", getRoleBadgeColor(member.role))}>
-                                {member.role}
-                              </Badge>
-                              <Badge className={cn("text-xs capitalize", getStatusBadgeColor(member.status))}>
-                                {member.status}
-                              </Badge>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-8 w-8"
-                                    data-testid={`member-actions-${member.id}`}
-                                  >
-                                    <MoreVertical className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
-                                  <DropdownMenuItem
-                                    className="text-[var(--vv-text)]"
-                                    onClick={() => updateMemberMutation.mutate({ 
-                                      memberId: member.id, 
-                                      data: { role: 'owner' } 
-                                    })}
-                                    disabled={member.role === 'owner'}
-                                  >
-                                    <Shield className="h-4 w-4 mr-2" />
-                                    Make Owner
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="text-[var(--vv-text)]"
-                                    onClick={() => updateMemberMutation.mutate({ 
-                                      memberId: member.id, 
-                                      data: { role: 'manager' } 
-                                    })}
-                                    disabled={member.role === 'manager'}
-                                  >
-                                    <Edit className="h-4 w-4 mr-2" />
-                                    Make Manager
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="text-[var(--vv-text)]"
-                                    onClick={() => updateMemberMutation.mutate({ 
-                                      memberId: member.id, 
-                                      data: { role: 'staff' } 
-                                    })}
-                                    disabled={member.role === 'staff'}
-                                  >
-                                    <Users className="h-4 w-4 mr-2" />
-                                    Make Staff
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
-                                  {member.status === 'active' ? (
-                                    <DropdownMenuItem
-                                      className="text-yellow-400"
-                                      onClick={() => updateMemberMutation.mutate({ 
-                                        memberId: member.id, 
-                                        data: { status: 'disabled' } 
-                                      })}
-                                    >
-                                      <AlertCircle className="h-4 w-4 mr-2" />
-                                      Disable
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem
-                                      className="text-green-400"
-                                      onClick={() => updateMemberMutation.mutate({ 
-                                        memberId: member.id, 
-                                        data: { status: 'active' } 
-                                      })}
-                                    >
-                                      <CheckCircle className="h-4 w-4 mr-2" />
-                                      Enable
-                                    </DropdownMenuItem>
-                                  )}
-                                  <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
-                                  <DropdownMenuItem
-                                    className="text-red-400"
-                                    onClick={() => deleteMemberMutation.mutate(member.id)}
-                                  >
-                                    <Trash2 className="h-4 w-4 mr-2" />
-                                    Remove
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                              ))}
                             </div>
                           </div>
-                        ))}
+                        )}
+
+                        {/* Managers List */}
+                        {organizedMembers.managers.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Edit className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
+                              Managers ({organizedMembers.managers.length})
+                            </h4>
+                            <div className="space-y-2">
+                              {organizedMembers.managers.map((member) => (
+                                <div
+                                  key={member.id}
+                                  data-testid={`venue-member-row-${member.id}`}
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Avatar className="h-10 w-10">
+                                      <AvatarImage src={member.user?.profilePictureUrl || undefined} />
+                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                        {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                      <div className="font-medium text-[var(--vv-text)]">
+                                        {member.user?.displayName || member.user?.username || 'Unknown'}
+                                      </div>
+                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                        <Mail className="h-3 w-3" />
+                                        {member.user?.email || member.user?.username}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Badge className={cn("text-xs capitalize", getRoleBadgeColor(member.role))}>
+                                      {member.role}
+                                    </Badge>
+                                    <Badge className={cn("text-xs capitalize", getStatusBadgeColor(member.status))}>
+                                      {member.status}
+                                    </Badge>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                          <MoreVertical className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
+                                          <Shield className="h-4 w-4 mr-2" /> Change to Owner
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
+                                          <Users className="h-4 w-4 mr-2" /> Change to Staff
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        {member.status === 'active' ? (
+                                          <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
+                                            <AlertCircle className="h-4 w-4 mr-2" /> Disable
+                                          </DropdownMenuItem>
+                                        ) : (
+                                          <DropdownMenuItem className="text-green-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'active' } })}>
+                                            <CheckCircle className="h-4 w-4 mr-2" /> Enable
+                                          </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
+                                          <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Staff List */}
+                        {organizedMembers.staff.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Users className="h-4 w-4 text-[var(--vv-neon-violet)]" />
+                              Staff ({organizedMembers.staff.length})
+                            </h4>
+                            <div className="space-y-2">
+                              {organizedMembers.staff.map((member) => (
+                                <div
+                                  key={member.id}
+                                  data-testid={`venue-member-row-${member.id}`}
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Avatar className="h-10 w-10">
+                                      <AvatarImage src={member.user?.profilePictureUrl || undefined} />
+                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                        {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                      <div className="font-medium text-[var(--vv-text)]">
+                                        {member.user?.displayName || member.user?.username || 'Unknown'}
+                                      </div>
+                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                        <Mail className="h-3 w-3" />
+                                        {member.user?.email || member.user?.username}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Badge className={cn("text-xs capitalize", getRoleBadgeColor(member.role))}>
+                                      {member.role}
+                                    </Badge>
+                                    <Badge className={cn("text-xs capitalize", getStatusBadgeColor(member.status))}>
+                                      {member.status}
+                                    </Badge>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                          <MoreVertical className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
+                                          <Shield className="h-4 w-4 mr-2" /> Change to Owner
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
+                                          <Edit className="h-4 w-4 mr-2" /> Change to Manager
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        {member.status === 'active' ? (
+                                          <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
+                                            <AlertCircle className="h-4 w-4 mr-2" /> Disable
+                                          </DropdownMenuItem>
+                                        ) : (
+                                          <DropdownMenuItem className="text-green-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'active' } })}>
+                                            <CheckCircle className="h-4 w-4 mr-2" /> Enable
+                                          </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
+                                          <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </TabsContent>

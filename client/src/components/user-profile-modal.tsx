@@ -387,11 +387,12 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                       Message
                     </Button>
                     <Button
+                      data-testid={`view-profile-btn-${userId}`}
                       variant="outline"
                       className="flex-1"
                       onClick={() => {
                         onClose();
-                        setLocation(`/user/${userId}`);
+                        setLocation(`/u/${userId}`);
                       }}
                     >
                       <UserIcon className="h-4 w-4 mr-2" />

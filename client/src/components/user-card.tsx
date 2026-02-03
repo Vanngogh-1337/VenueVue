@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Match } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createReaction, likeUser, CheckInWithProfile, followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Heart, UserPlus, UserCheck, Loader2 } from "lucide-react";
+import { Heart, UserPlus, UserCheck, Loader2, User } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 
 interface UserCardProps {
@@ -36,6 +37,7 @@ export default function UserCard({
   onOpenProfile
 }: UserCardProps) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [isReacting, setIsReacting] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
   const [isWaving, setIsWaving] = useState(false);
@@ -308,6 +310,19 @@ export default function UserCard({
                 <Heart className="h-4 w-4 mr-1" /> ❤️
               </Button>
             )
+          )}
+          
+          {isValidUserId && (
+            <Button
+              data-testid={`view-profile-btn-${targetUserId}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => setLocation(`/u/${targetUserId}`)}
+              className="press-scale text-muted-foreground hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] px-3 transition-colors"
+            >
+              <User className="h-3 w-3 mr-1" />
+              View Profile
+            </Button>
           )}
         </div>
       </div>

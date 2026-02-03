@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { getVenues } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus } from "lucide-react";
@@ -41,6 +42,7 @@ const VENUE_TYPES = [
 ];
 
 export default function Venues() {
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [venueTypeFilter, setVenueTypeFilter] = useState("all");
   const [minGuestCount, setMinGuestCount] = useState(0);
@@ -49,6 +51,12 @@ export default function Venues() {
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const eventsScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && searchQuery.trim()) {
+      setLocation(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
 
   useEffect(() => {
     if (!areGuidelinesAccepted()) {
@@ -147,10 +155,12 @@ export default function Venues() {
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input
+                data-testid="explore-search-input"
                 placeholder="Search venues, locations, cities..."
                 className="ps5-input pl-12"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
               />
               <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
                 <Search className="text-gray-400 dark:text-gray-500 h-5 w-5" />

@@ -209,6 +209,31 @@ export async function getUserById(userId: number) {
   return res.json();
 }
 
+export interface PublicProfile {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+  bio: string | null;
+  interests: string[];
+  occupation: string | null;
+  company: string | null;
+  city: string | null;
+  age: number | null;
+  relationshipStatus: string | null;
+  lookingFor: string[] | null;
+  profileModes: string[] | null;
+  photoGallery: string[] | null;
+  followerCount: number;
+  followingCount: number;
+}
+
+export async function getPublicProfile(userId: number): Promise<PublicProfile> {
+  const res = await fetch(`/api/users/${userId}/public-profile`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch public profile');
+  return res.json();
+}
+
 export async function getUserCheckIn(userId: number) {
   const res = await fetch(`/api/user/${userId}/checkin`, { credentials: 'include' });
   if (res.status === 404) return null;

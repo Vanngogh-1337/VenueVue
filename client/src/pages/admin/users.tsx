@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,21 @@ import {
   Eye,
   Save,
   Loader2,
+  Upload,
+  MoreVertical,
+  ExternalLink,
+  Building,
+  Trash2,
+  RotateCcw,
+  ImageIcon,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useLocation } from "wouter";
 import { User } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
@@ -70,6 +84,33 @@ interface SavedView {
   label: string;
   icon: React.ReactNode;
   filter?: Record<string, string>;
+}
+
+interface UserMedia {
+  id: number;
+  userId: number;
+  url: string;
+  type: string;
+  isProfilePhoto: boolean;
+  isFeatured: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+  moderationStatus: 'clean' | 'flagged' | 'removed';
+}
+
+interface LinkedVenue {
+  id: number;
+  name: string;
+  imageUrl: string;
+  venueType: string;
+  city: string;
+  role: string;
+  status: string;
+}
+
+interface UserVenuesResponse {
+  owned: LinkedVenue[];
+  managed: LinkedVenue[];
 }
 
 const savedViews: SavedView[] = [
@@ -97,6 +138,8 @@ export default function AdminUsers() {
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -189,6 +232,98 @@ export default function AdminUsers() {
       toast({ title: "Error", description: "Failed to ban user", variant: "destructive" });
     },
   });
+
+  const { data: userMedia, isLoading: mediaLoading } = useQuery<UserMedia[]>({
+    queryKey: ['/api/admin/users', selectedUser?.id, 'media'],
+    queryFn: async () => {
+      if (!selectedUser) return [];
+      const res = await fetch(`/api/admin/users/${selectedUser.id}/media`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch media');
+      return res.json();
+    },
+    enabled: !!selectedUser && drawerOpen,
+  });
+
+  const { data: userVenues, isLoading: venuesLoading } = useQuery<UserVenuesResponse>({
+    queryKey: ['/api/admin/users', selectedUser?.id, 'venues'],
+    queryFn: async () => {
+      if (!selectedUser) return { owned: [], managed: [] };
+      const res = await fetch(`/api/admin/users/${selectedUser.id}/venues`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch venues');
+      return res.json();
+    },
+    enabled: !!selectedUser && drawerOpen,
+  });
+
+  const mediaActionMutation = useMutation({
+    mutationFn: async ({ mediaId, action }: { mediaId: number; action: string }) => {
+      if (!selectedUser) return;
+      return apiRequest('PATCH', `/api/admin/users/${selectedUser.id}/media/${mediaId}`, { action });
+    },
+    onSuccess: (_, { action }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users', selectedUser?.id, 'media'] });
+      const actionLabels: Record<string, string> = {
+        delete: 'Media deleted',
+        restore: 'Media restored',
+        flag: 'Media flagged',
+        'set-profile': 'Profile photo updated',
+      };
+      toast({ title: actionLabels[action] || 'Action completed', description: 'Media has been updated' });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update media", variant: "destructive" });
+    },
+  });
+
+  const uploadMediaMutation = useMutation({
+    mutationFn: async (file: File) => {
+      if (!selectedUser) return;
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch(`/api/admin/users/${selectedUser.id}/media`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to upload');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users', selectedUser?.id, 'media'] });
+      toast({ title: "Media uploaded", description: "New media has been added" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to upload media", variant: "destructive" });
+    },
+  });
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      uploadMediaMutation.mutate(file);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleVenueClick = (venueId: number) => {
+    setDrawerOpen(false);
+    setLocation(`/admin/venues?venue=${venueId}`);
+  };
+
+  const getModerationBadgeClass = (status: string) => {
+    switch (status) {
+      case 'clean':
+        return 'bg-green-900/20 text-green-400 border-green-500/30';
+      case 'flagged':
+        return 'bg-yellow-900/20 text-yellow-400 border-yellow-500/30';
+      case 'removed':
+        return 'bg-red-900/20 text-red-400 border-red-500/30';
+      default:
+        return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+    }
+  };
 
   return (
     <div className="flex gap-4 h-[calc(100vh-12rem)]">
@@ -372,15 +507,18 @@ export default function AdminUsers() {
               </SheetHeader>
 
               <Tabs defaultValue="overview" className="flex-1">
-                <TabsList className="w-full justify-start rounded-none border-b border-[var(--vv-stroke)] bg-transparent px-6">
+                <TabsList className="w-full justify-start rounded-none border-b border-[var(--vv-stroke)] bg-transparent px-6 flex-wrap">
                   <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
                     Overview
                   </TabsTrigger>
                   <TabsTrigger value="profile" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
                     Profile
                   </TabsTrigger>
-                  <TabsTrigger value="content" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
-                    Content
+                  <TabsTrigger value="media" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]" data-testid="admin-user-media-tab">
+                    Media
+                  </TabsTrigger>
+                  <TabsTrigger value="venues" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]" data-testid="admin-user-venues-tab">
+                    Linked Venues
                   </TabsTrigger>
                   <TabsTrigger value="moderation" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
                     Moderation
@@ -452,6 +590,231 @@ export default function AdminUsers() {
                     </div>
                   </TabsContent>
 
+                  <TabsContent value="media" className="p-6 space-y-4 mt-0" data-testid="admin-user-media-content">
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                    />
+                    
+                    {selectedUser.profilePictureUrl && (
+                      <div className="vv-card p-4 rounded-lg">
+                        <div className="text-xs text-[var(--vv-muted)] mb-2">Current Profile Photo</div>
+                        <div className="flex justify-center">
+                          <img
+                            src={selectedUser.profilePictureUrl}
+                            alt="Profile"
+                            className="h-24 w-24 rounded-full object-cover border-2 border-[var(--vv-neon-cyan)]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-sm font-medium text-[var(--vv-text)]">Gallery Photos</h4>
+                      <Button
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadMediaMutation.isPending}
+                        className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                        data-testid="admin-user-media-upload"
+                      >
+                        {uploadMediaMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Upload className="h-4 w-4 mr-2" />
+                        )}
+                        Upload
+                      </Button>
+                    </div>
+                    
+                    {mediaLoading ? (
+                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                        Loading media...
+                      </div>
+                    ) : !userMedia || userMedia.length === 0 ? (
+                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                        <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        No media found
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-3">
+                        {userMedia.map((media) => (
+                          <div
+                            key={media.id}
+                            className="relative group"
+                            data-testid={`admin-user-media-tile-${media.id}`}
+                          >
+                            <div className={cn(
+                              "aspect-square rounded-lg overflow-hidden border border-[var(--vv-stroke)]",
+                              media.deletedAt && "opacity-50"
+                            )}>
+                              <img
+                                src={media.url}
+                                alt="User media"
+                                className="w-full h-full object-cover"
+                              />
+                              {media.deletedAt && (
+                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                  <span className="text-white text-xs font-medium">Deleted</span>
+                                </div>
+                              )}
+                            </div>
+                            
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "absolute top-2 left-2 text-[10px]",
+                                getModerationBadgeClass(media.moderationStatus)
+                              )}
+                            >
+                              {media.moderationStatus}
+                            </Badge>
+                            
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="absolute top-2 right-2 h-7 w-7 p-0 bg-black/50 hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  <MoreVertical className="h-4 w-4 text-white" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {media.deletedAt ? (
+                                  <DropdownMenuItem
+                                    onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'restore' })}
+                                    data-testid={`admin-user-media-restore-${media.id}`}
+                                  >
+                                    <RotateCcw className="h-4 w-4 mr-2" />
+                                    Restore
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'delete' })}
+                                      data-testid={`admin-user-media-delete-${media.id}`}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-2" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'flag' })}
+                                      data-testid={`admin-user-media-flag-${media.id}`}
+                                    >
+                                      <Flag className="h-4 w-4 mr-2" />
+                                      Flag
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'set-profile' })}
+                                    >
+                                      <ImageIcon className="h-4 w-4 mr-2" />
+                                      Set as Profile Photo
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="venues" className="p-6 space-y-4 mt-0" data-testid="admin-user-venues-content">
+                    {venuesLoading ? (
+                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                        Loading venues...
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-3">
+                          <h4 className="text-sm font-medium text-[var(--vv-text)] flex items-center gap-2">
+                            <Star className="h-4 w-4 text-yellow-400" />
+                            Owned Venues
+                          </h4>
+                          {!userVenues?.owned || userVenues.owned.length === 0 ? (
+                            <div className="text-sm text-[var(--vv-muted)] py-2">No owned venues</div>
+                          ) : (
+                            <div className="space-y-2">
+                              {userVenues.owned.map((venue) => (
+                                <div
+                                  key={venue.id}
+                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--vv-stroke)]/30 transition-colors"
+                                  onClick={() => handleVenueClick(venue.id)}
+                                  data-testid={`admin-user-venue-row-${venue.id}`}
+                                >
+                                  <Avatar className="h-10 w-10">
+                                    <AvatarImage src={venue.imageUrl || undefined} />
+                                    <AvatarFallback className="bg-[var(--vv-stroke)]">
+                                      <Building className="h-5 w-5 text-[var(--vv-muted)]" />
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-[var(--vv-text)] truncate">{venue.name}</div>
+                                    <div className="text-xs text-[var(--vv-muted)]">{venue.city || venue.venueType}</div>
+                                  </div>
+                                  <Badge variant="outline" className="bg-yellow-900/20 text-yellow-400 border-yellow-500/30">
+                                    Owner
+                                  </Badge>
+                                  <ExternalLink className="h-4 w-4 text-[var(--vv-muted)]" />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-3 pt-4 border-t border-[var(--vv-stroke)]">
+                          <h4 className="text-sm font-medium text-[var(--vv-text)] flex items-center gap-2">
+                            <Users className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
+                            Managed Venues
+                          </h4>
+                          {!userVenues?.managed || userVenues.managed.length === 0 ? (
+                            <div className="text-sm text-[var(--vv-muted)] py-2">No managed venues</div>
+                          ) : (
+                            <div className="space-y-2">
+                              {userVenues.managed.map((venue) => (
+                                <div
+                                  key={venue.id}
+                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--vv-stroke)]/30 transition-colors"
+                                  onClick={() => handleVenueClick(venue.id)}
+                                  data-testid={`admin-user-venue-row-${venue.id}`}
+                                >
+                                  <Avatar className="h-10 w-10">
+                                    <AvatarImage src={venue.imageUrl || undefined} />
+                                    <AvatarFallback className="bg-[var(--vv-stroke)]">
+                                      <Building className="h-5 w-5 text-[var(--vv-muted)]" />
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-[var(--vv-text)] truncate">{venue.name}</div>
+                                    <div className="text-xs text-[var(--vv-muted)]">{venue.city || venue.venueType}</div>
+                                  </div>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      venue.role === 'manager'
+                                        ? "bg-blue-900/20 text-blue-400 border-blue-500/30"
+                                        : "bg-[var(--vv-stroke)] text-[var(--vv-muted)]"
+                                    )}
+                                  >
+                                    {venue.role.charAt(0).toUpperCase() + venue.role.slice(1)}
+                                  </Badge>
+                                  <ExternalLink className="h-4 w-4 text-[var(--vv-muted)]" />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </TabsContent>
+
                   <TabsContent value="content" className="p-6 space-y-4 mt-0" data-testid="admin-user-content-tab">
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-3">
@@ -461,7 +824,7 @@ export default function AdminUsers() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="vv-card p-3 rounded-lg">
                           <div className="text-2xl font-bold text-[var(--vv-text)]">
-                            {selectedUser.galleryPhotos?.length || 0}
+                            {selectedUser.photoGallery?.length || 0}
                           </div>
                           <div className="text-xs text-[var(--vv-muted)]">Gallery Photos</div>
                         </div>

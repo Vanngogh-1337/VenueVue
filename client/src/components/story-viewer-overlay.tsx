@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send } from "lucide-react";
 import { followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -43,6 +44,7 @@ export default function StoryViewerOverlay({
   onReaction
 }: StoryViewerOverlayProps) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -271,7 +273,17 @@ export default function StoryViewerOverlay({
 
         <div className="absolute top-8 left-0 right-0 z-20 px-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-cyan-400/50">
+            <button
+              data-testid={`view-profile-btn-${storyUserId}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (storyUserId && !isOwnStory) {
+                  onClose();
+                  setLocation(`/u/${storyUserId}`);
+                }
+              }}
+              className="w-10 h-10 rounded-full overflow-hidden border-2 border-cyan-400/50 cursor-pointer hover:border-cyan-400 transition-colors"
+            >
               {currentStory.userProfilePicture || currentStory.authorProfilePictureUrl ? (
                 <img 
                   src={currentStory.authorProfilePictureUrl || currentStory.userProfilePicture} 
@@ -285,13 +297,22 @@ export default function StoryViewerOverlay({
                   </span>
                 </div>
               )}
-            </div>
+            </button>
             <div>
-              <p 
-                data-testid="story-author-name"
-                className="text-white font-semibold text-sm flex items-center gap-2"
-              >
-                {getAuthorDisplayName()}
+              <div className="flex items-center gap-2">
+                <button 
+                  data-testid="story-author-name"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (storyUserId && !isOwnStory) {
+                      onClose();
+                      setLocation(`/u/${storyUserId}`);
+                    }
+                  }}
+                  className="text-white font-semibold text-sm hover:underline cursor-pointer"
+                >
+                  {getAuthorDisplayName()}
+                </button>
                 {!isOwnStory && storyUserId && (
                   <button
                     data-testid="story-follow-pill"
@@ -321,7 +342,7 @@ export default function StoryViewerOverlay({
                     )}
                   </button>
                 )}
-              </p>
+              </div>
               <p className="text-white/60 text-xs flex items-center gap-2">
                 <span>Tonight's Look</span>
                 <span data-testid="story-timer" className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]">

@@ -162,6 +162,7 @@ export default function Following() {
                 {filteredFollowers.slice(0, 8).map((person: User) => (
                   <button
                     key={person.id}
+                    data-testid={`view-profile-btn-${person.id}`}
                     onClick={() => setLocation(`/u/${person.id}`)}
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
                   >
@@ -210,6 +211,7 @@ export default function Following() {
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform relative group"
                   >
                     <button
+                      data-testid={`view-profile-btn-${person.id}`}
                       onClick={() => setLocation(`/u/${person.id}`)}
                       className="w-full"
                     >
@@ -273,6 +275,7 @@ export default function Following() {
                 {recentlyMet.slice(0, 8).map((person: any) => (
                   <button
                     key={person.id}
+                    data-testid={`view-profile-btn-${person.id}`}
                     onClick={() => setLocation(`/u/${person.id}`)}
                     className="ps5-card p-3 text-center hover:scale-[1.02] transition-transform"
                   >
