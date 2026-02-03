@@ -8,37 +8,37 @@
    SINGLE SOURCE OF TRUTH FOR ALL TOKENS
    ============================================ */
 
-/* ===== DARK THEME (DEFAULT) ===== */
+/* ===== LIGHT THEME (Base) ===== */
 :root {
-  /* Immersive Backdrop */
-  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.12), transparent 60%),
-            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.10), transparent 55%),
-            linear-gradient(180deg, #070A12 0%, #05070F 100%);
-  --app-bg-solid: #070A12;
+  /* Immersive Backdrop - Light */
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.10), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.08), transparent 55%),
+            linear-gradient(180deg, #F6F8FF 0%, #EDF2FF 100%);
+  --app-bg-solid: #F6F8FF;
 
-  /* Glass Surfaces (3-tier depth) */
-  --surface-1: rgba(16, 20, 32, 0.62);
-  --surface-2: rgba(18, 24, 38, 0.78);
-  --surface-3: rgba(22, 30, 46, 0.88);
+  /* Glass Surfaces (3-tier depth) - Light */
+  --surface-1: rgba(255,255,255,0.64);
+  --surface-2: rgba(255,255,255,0.76);
+  --surface-3: rgba(255,255,255,0.88);
 
-  /* Text Hierarchy */
-  --text-1: rgba(255,255,255,0.92);
-  --text-2: rgba(255,255,255,0.72);
-  --text-muted: rgba(255,255,255,0.52);
+  /* Text Hierarchy - Light */
+  --text-1: rgba(10,15,25,0.92);
+  --text-2: rgba(10,15,25,0.72);
+  --text-muted: rgba(10,15,25,0.52);
 
-  /* Borders */
-  --border-soft: rgba(255,255,255,0.10);
-  --border-strong: rgba(120,190,255,0.22);
+  /* Borders - Light */
+  --border-soft: rgba(10,15,25,0.10);
+  --border-strong: rgba(30,90,200,0.18);
 
   /* Neon Glow Effects */
-  --glow-cyan: 0 0 0 1px rgba(70,210,255,0.30), 0 0 18px rgba(70,210,255,0.20);
-  --glow-magenta: 0 0 0 1px rgba(255,70,200,0.28), 0 0 18px rgba(255,70,200,0.18);
-  --glow-purple: 0 0 0 1px rgba(168,85,247,0.28), 0 0 18px rgba(168,85,247,0.18);
+  --glow-cyan: 0 0 0 1px rgba(8,145,178,0.30), 0 0 18px rgba(8,145,178,0.20);
+  --glow-magenta: 0 0 0 1px rgba(219,39,119,0.28), 0 0 18px rgba(219,39,119,0.18);
+  --glow-purple: 0 0 0 1px rgba(124,58,237,0.28), 0 0 18px rgba(124,58,237,0.18);
 
-  /* Shadows */
-  --shadow-soft: 0 14px 60px rgba(0,0,0,0.45);
-  --shadow-lift: 0 18px 70px rgba(0,0,0,0.55);
-  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03);
+  /* Shadows - Light */
+  --shadow-soft: 0 14px 60px rgba(0,0,0,0.12);
+  --shadow-lift: 0 18px 70px rgba(0,0,0,0.18);
+  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.04);
 
   /* Radii (Floating Card Formula) */
   --radius-lg: 18px;
@@ -49,47 +49,47 @@
   --blur: 14px;
   --blur-heavy: 24px;
 
-  /* Grain texture opacity */
-  --grain-opacity: 0.018;
+  /* Grain texture opacity - Light */
+  --grain-opacity: 0.008;
 
   /* Focus Ring (Accessibility) */
-  --focus-ring: 0 0 0 3px rgba(70,210,255,0.35);
+  --focus-ring: 0 0 0 3px rgba(8,145,178,0.35);
 
-  /* Neon Accent Colors */
-  --neon-cyan: #2DE2E6;
-  --neon-magenta: #FF2DAA;
-  --neon-purple: #7A5CFF;
-  --neon-blue: #3B82F6;
+  /* Neon Accent Colors - Muted for light */
+  --neon-cyan: #0891b2;
+  --neon-magenta: #db2777;
+  --neon-purple: #7c3aed;
+  --neon-blue: #2563eb;
 
-  /* === Shadcn Compatibility Layer === */
-  --background: 225 15% 8%;
-  --foreground: 220 14% 92%;
-  --muted: 225 12% 14%;
-  --muted-foreground: 220 10% 58%;
-  --popover: 225 14% 11%;
-  --popover-foreground: 220 14% 92%;
-  --card: 225 14% 11%;
-  --card-foreground: 220 14% 92%;
-  --border: 225 10% 18%;
-  --input: 225 10% 18%;
-  --primary: 187 92% 49%;
+  /* === Shadcn Compatibility Layer - Light === */
+  --background: 220 14% 96%;
+  --foreground: 220 9% 20%;
+  --muted: 220 12% 91%;
+  --muted-foreground: 220 8% 46%;
+  --popover: 220 14% 98%;
+  --popover-foreground: 220 9% 20%;
+  --card: 220 14% 98%;
+  --card-foreground: 220 9% 20%;
+  --border: 220 12% 88%;
+  --input: 220 12% 88%;
+  --primary: 187 80% 42%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 225 12% 16%;
-  --secondary-foreground: 220 14% 92%;
-  --accent: 225 12% 16%;
-  --accent-foreground: 220 14% 92%;
+  --secondary: 220 12% 91%;
+  --secondary-foreground: 220 9% 20%;
+  --accent: 220 12% 91%;
+  --accent-foreground: 220 9% 20%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --ring: 187 92% 49%;
+  --ring: 187 80% 42%;
   --radius: 1rem;
 
   /* Surface Elevations (legacy compat) */
-  --surface-base: 225 15% 8%;
-  --surface-elevated: 225 14% 11%;
-  --surface-overlay: 225 12% 15%;
+  --surface-base: 220 14% 96%;
+  --surface-elevated: 220 14% 98%;
+  --surface-overlay: 220 14% 100%;
 
   /* Accent colors */
-  --accent-cyan: 187 92% 49%;
+  --accent-cyan: 187 80% 42%;
   --accent-purple: 263 70% 58%;
   --accent-pink: 330 81% 60%;
   --accent-green: 142 71% 45%;
@@ -108,85 +108,51 @@
   --mode-social: 187 92% 49%;
 }
 
-/* ===== LIGHT THEME ===== */
-.light, :root:not(.dark) {
-  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.10), transparent 60%),
-            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.08), transparent 55%),
-            linear-gradient(180deg, #F6F8FF 0%, #EDF2FF 100%);
-  --app-bg-solid: #F6F8FF;
-
-  /* Glass Surfaces - Light */
-  --surface-1: rgba(255,255,255,0.64);
-  --surface-2: rgba(255,255,255,0.76);
-  --surface-3: rgba(255,255,255,0.88);
-
-  /* Text Hierarchy - Light */
-  --text-1: rgba(10,15,25,0.92);
-  --text-2: rgba(10,15,25,0.72);
-  --text-muted: rgba(10,15,25,0.52);
-
-  /* Borders - Light */
-  --border-soft: rgba(10,15,25,0.10);
-  --border-strong: rgba(30,90,200,0.18);
-
-  /* Shadows - Light */
-  --shadow-soft: 0 14px 60px rgba(0,0,0,0.12);
-  --shadow-lift: 0 18px 70px rgba(0,0,0,0.18);
-  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.04);
-
-  /* Neon Accent Colors - Slightly muted for light */
-  --neon-cyan: #0891b2;
-  --neon-magenta: #db2777;
-  --neon-purple: #7c3aed;
-
-  /* Grain */
-  --grain-opacity: 0.008;
-
-  /* Shadcn Light Mode */
-  --background: 220 14% 96%;
-  --foreground: 220 9% 20%;
-  --muted: 220 12% 91%;
-  --muted-foreground: 220 8% 46%;
-  --popover: 220 14% 98%;
-  --popover-foreground: 220 9% 20%;
-  --card: 220 14% 98%;
-  --card-foreground: 220 9% 20%;
-  --border: 220 12% 88%;
-  --input: 220 12% 88%;
-  --primary: 187 80% 42%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 220 12% 91%;
-  --secondary-foreground: 220 9% 20%;
-  --accent: 220 12% 91%;
-  --accent-foreground: 220 9% 20%;
-
-  /* Surface Elevations - Light */
-  --surface-base: 220 14% 96%;
-  --surface-elevated: 220 14% 98%;
-  --surface-overlay: 220 14% 100%;
-}
-
-/* Dark theme override */
+/* ===== DARK THEME ===== */
 .dark {
+  /* Immersive Backdrop - Dark */
   --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.12), transparent 60%),
             radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.10), transparent 55%),
             linear-gradient(180deg, #070A12 0%, #05070F 100%);
   --app-bg-solid: #070A12;
+
+  /* Glass Surfaces - Dark */
   --surface-1: rgba(16, 20, 32, 0.62);
   --surface-2: rgba(18, 24, 38, 0.78);
   --surface-3: rgba(22, 30, 46, 0.88);
+
+  /* Text Hierarchy - Dark */
   --text-1: rgba(255,255,255,0.92);
   --text-2: rgba(255,255,255,0.72);
   --text-muted: rgba(255,255,255,0.52);
+
+  /* Borders - Dark */
   --border-soft: rgba(255,255,255,0.10);
   --border-strong: rgba(120,190,255,0.22);
+
+  /* Neon Glow Effects - Brighter for dark */
+  --glow-cyan: 0 0 0 1px rgba(70,210,255,0.30), 0 0 18px rgba(70,210,255,0.20);
+  --glow-magenta: 0 0 0 1px rgba(255,70,200,0.28), 0 0 18px rgba(255,70,200,0.18);
+  --glow-purple: 0 0 0 1px rgba(168,85,247,0.28), 0 0 18px rgba(168,85,247,0.18);
+
+  /* Shadows - Dark */
   --shadow-soft: 0 14px 60px rgba(0,0,0,0.45);
   --shadow-lift: 0 18px 70px rgba(0,0,0,0.55);
   --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03);
+
+  /* Grain texture opacity - Dark */
+  --grain-opacity: 0.018;
+
+  /* Focus Ring - Dark */
+  --focus-ring: 0 0 0 3px rgba(70,210,255,0.35);
+
+  /* Neon Accent Colors - Bright for dark */
   --neon-cyan: #2DE2E6;
   --neon-magenta: #FF2DAA;
   --neon-purple: #7A5CFF;
-  --grain-opacity: 0.018;
+  --neon-blue: #3B82F6;
+
+  /* === Shadcn Compatibility Layer - Dark === */
   --background: 225 15% 8%;
   --foreground: 220 14% 92%;
   --muted: 225 12% 14%;
@@ -201,9 +167,17 @@
   --primary-foreground: 0 0% 100%;
   --secondary: 225 12% 16%;
   --secondary-foreground: 220 14% 92%;
+  --accent: 225 12% 16%;
+  --accent-foreground: 220 14% 92%;
+  --ring: 187 92% 49%;
+
+  /* Surface Elevations - Dark */
   --surface-base: 225 15% 8%;
   --surface-elevated: 225 14% 11%;
   --surface-overlay: 225 12% 15%;
+
+  /* Accent colors - Dark */
+  --accent-cyan: 187 92% 49%;
 }
 
 @layer base {
@@ -558,19 +532,23 @@
 .vv-btn-outline {
   @apply inline-flex items-center justify-center font-medium rounded-full transition-all duration-200;
   background: transparent;
-  color: hsl(var(--foreground));
-  border: 1px solid var(--vv-stroke);
+  color: var(--text-1);
+  border: 1px solid var(--border-soft);
   padding: 0.5rem 1rem;
 }
 
 .vv-btn-outline:hover {
   background: rgba(255, 255, 255, 0.05);
-  border-color: var(--vv-neon-cyan);
+  border-color: var(--neon-cyan);
   box-shadow: 0 0 12px rgba(45, 226, 230, 0.15);
 }
 
 .vv-btn-outline:active {
   transform: scale(0.97);
+}
+
+.vv-btn-outline:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 /* ============================================
@@ -848,25 +826,25 @@
 }
 
 /* ============================================
-   INPUT FIELDS - PS5 Style
+   INPUT FIELDS - Unified with design tokens
    ============================================ */
 
 .ps5-input {
   @apply w-full px-4 py-3 text-base transition-all duration-200;
-  background: hsl(var(--surface-base));
-  color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border) / 0.5);
-  border-radius: 0.875rem;
+  background: var(--surface-1);
+  color: var(--text-1);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
 }
 
 .ps5-input:focus {
   outline: none;
-  border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 3px hsla(217, 91%, 60%, 0.15);
+  border-color: var(--neon-cyan);
+  box-shadow: var(--focus-ring);
 }
 
 .ps5-input::placeholder {
-  color: hsl(var(--muted-foreground));
+  color: var(--text-muted);
 }
 
 /* ============================================
@@ -889,8 +867,18 @@
 }
 
 .hover-glow:hover {
-  box-shadow: 0 0 20px hsla(217, 91%, 60%, 0.15);
+  box-shadow: 0 0 20px rgba(70,210,255,0.15);
 }
+
+/* Neon glow utilities */
+.glow-cyan { box-shadow: var(--glow-cyan); }
+.glow-magenta { box-shadow: var(--glow-magenta); }
+.glow-purple { box-shadow: var(--glow-purple); }
+
+/* Hover neon effects */
+.hover-glow-cyan:hover { box-shadow: var(--glow-cyan); }
+.hover-glow-magenta:hover { box-shadow: var(--glow-magenta); }
+.hover-glow-purple:hover { box-shadow: var(--glow-purple); }
 
 /* Modal animations */
 .modal-backdrop {
