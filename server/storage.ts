@@ -33,7 +33,8 @@ import {
   adminAuditLog, type AdminAuditLog, type InsertAdminAuditLog,
   storyReactions, type StoryReaction, type InsertStoryReaction,
   storyReplies, type StoryReply, type InsertStoryReply,
-  venueLikes, type VenueLike, type InsertVenueLike
+  venueLikes, type VenueLike, type InsertVenueLike,
+  adminSettings, type AdminSetting, AdminSettingsDefaults
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
@@ -81,6 +82,7 @@ export interface IStorage {
   getMatchesByUser(userId: number): Promise<Match[]>;
   updateMatchStatus(id: number, status: string): Promise<Match | undefined>;
   getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined>;
+  getDatingCandidates(userId: number, limit?: number): Promise<User[]>;
   
   // Message operations (venue chat)
   createMessage(message: InsertMessage): Promise<Message>;
@@ -298,6 +300,15 @@ export interface IStorage {
   getVenueLikes(userId: number): Promise<Venue[]>;
   isVenueLiked(userId: number, venueId: number): Promise<boolean>;
   getVenueLikeCount(venueId: number): Promise<number>;
+  
+  // Admin Settings operations
+  getAdminSettings(): Promise<Record<string, string>>;
+  setAdminSetting(key: string, value: string, updatedBy?: number): Promise<void>;
+  clearExpiredStories(): Promise<number>;
+  clearOldNotifications(daysOld: number): Promise<number>;
+  clearAllPasswordResetTokens(): Promise<number>;
+  getStoriesCount(): Promise<number>;
+  getMatchesCount(): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -945,6 +956,30 @@ export class MemStorage implements IStorage {
         (match.userId1 === userId1 && match.userId2 === userId2) ||
         (match.userId1 === userId2 && match.userId2 === userId1)
     );
+  }
+  
+  async getDatingCandidates(userId: number, limit: number = 20): Promise<User[]> {
+    const userMatches = await this.getMatchesByUser(userId);
+    const interactedUserIds = new Set<number>();
+    
+    for (const match of userMatches) {
+      if (match.userId1 === userId) {
+        interactedUserIds.add(match.userId2);
+      } else {
+        interactedUserIds.add(match.userId1);
+      }
+    }
+    
+    const candidates = Array.from(this.users.values())
+      .filter(user => 
+        user.id !== userId &&
+        user.datingMode === true &&
+        user.userType !== 'venue' &&
+        !interactedUserIds.has(user.id)
+      )
+      .slice(0, limit);
+    
+    return candidates;
   }
   
   // Message methods (venue chat)
@@ -2291,6 +2326,30 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  async getDatingCandidates(userId: number, limit: number = 20): Promise<User[]> {
+    const userMatches = await this.getMatchesByUser(userId);
+    const interactedUserIds = new Set<number>();
+    
+    for (const match of userMatches) {
+      if (match.userId1 === userId) {
+        interactedUserIds.add(match.userId2);
+      } else {
+        interactedUserIds.add(match.userId1);
+      }
+    }
+    
+    const allUsers = await db.query.users.findMany({
+      where: and(
+        eq(users.datingMode, true),
+        sql`${users.id} != ${userId}`,
+        sql`${users.userType} != 'venue'`
+      ),
+      limit
+    });
+    
+    return allUsers.filter(user => !interactedUserIds.has(user.id));
+  }
+
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
     const [message] = await db.insert(messages).values(insertMessage).returning();
     return message;
@@ -3631,6 +3690,70 @@ export class DatabaseStorage implements IStorage {
   async getVenueLikeCount(venueId: number): Promise<number> {
     const result = await db.select({ count: sql<number>`count(*)` }).from(venueLikes)
       .where(eq(venueLikes.venueId, venueId));
+    return Number(result[0]?.count || 0);
+  }
+  
+  // Admin Settings methods
+  async getAdminSettings(): Promise<Record<string, string>> {
+    const settings = await db.select().from(adminSettings);
+    const result: Record<string, string> = { ...AdminSettingsDefaults };
+    
+    for (const setting of settings) {
+      result[setting.key] = setting.value;
+    }
+    
+    return result;
+  }
+  
+  async setAdminSetting(key: string, value: string, updatedBy?: number): Promise<void> {
+    const existing = await db.select().from(adminSettings).where(eq(adminSettings.key, key)).limit(1);
+    
+    if (existing.length > 0) {
+      await db.update(adminSettings)
+        .set({ value, updatedAt: new Date(), updatedBy })
+        .where(eq(adminSettings.key, key));
+    } else {
+      await db.insert(adminSettings).values({ key, value, updatedBy });
+    }
+  }
+  
+  async clearExpiredStories(): Promise<number> {
+    const now = new Date();
+    const expiredStories = await db.select().from(stories)
+      .where(lt(stories.expiresAt, now));
+    
+    if (expiredStories.length === 0) return 0;
+    
+    await db.delete(stories).where(lt(stories.expiresAt, now));
+    return expiredStories.length;
+  }
+  
+  async clearOldNotifications(daysOld: number): Promise<number> {
+    const cutoffDate = new Date(Date.now() - daysOld * 24 * 60 * 60 * 1000);
+    const oldNotifications = await db.select().from(notifications)
+      .where(lt(notifications.createdAt, cutoffDate));
+    
+    if (oldNotifications.length === 0) return 0;
+    
+    await db.delete(notifications).where(lt(notifications.createdAt, cutoffDate));
+    return oldNotifications.length;
+  }
+  
+  async clearAllPasswordResetTokens(): Promise<number> {
+    const allTokens = await db.select().from(passwordResetTokens);
+    if (allTokens.length === 0) return 0;
+    
+    await db.delete(passwordResetTokens);
+    return allTokens.length;
+  }
+  
+  async getStoriesCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` }).from(stories);
+    return Number(result[0]?.count || 0);
+  }
+  
+  async getMatchesCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` }).from(matches);
     return Number(result[0]?.count || 0);
   }
 }

@@ -78,6 +78,45 @@ export async function likeUser(targetUserId: number) {
   return res.json();
 }
 
+export interface DatingCandidate {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+  bio: string | null;
+  city: string | null;
+  occupation: string | null;
+  interests: string[] | null;
+  age: number | null;
+  photoGallery: string[] | null;
+}
+
+export async function getDatingCandidates(limit: number = 20): Promise<DatingCandidate[]> {
+  const res = await fetch(`/api/dating/candidates?limit=${limit}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch dating candidates');
+  return res.json();
+}
+
+export interface DatingLikeResponse {
+  success: boolean;
+  isMatch: boolean;
+  matchedUser?: {
+    id: number;
+    displayName: string;
+    profilePictureUrl: string | null;
+  };
+  currentUser?: {
+    id: number;
+    displayName: string;
+    profilePictureUrl: string | null;
+  };
+}
+
+export async function swipeDating(targetUserId: number, type: 'like' | 'pass' | 'superlike'): Promise<DatingLikeResponse> {
+  const res = await apiRequest('POST', '/api/dating/like', { targetUserId, type });
+  return res.json();
+}
+
 export async function getMatches() {
   const res = await fetch('/api/dating/matches', { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch matches');

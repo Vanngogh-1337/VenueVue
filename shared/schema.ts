@@ -956,3 +956,50 @@ export const insertVenueLikeSchema = createInsertSchema(venueLikes).omit({
 
 export type InsertVenueLike = z.infer<typeof insertVenueLikeSchema>;
 export type VenueLike = typeof venueLikes.$inferSelect;
+
+// =====================================================================
+// ADMIN SETTINGS TABLE - Platform-wide configuration
+// =====================================================================
+export const adminSettings = pgTable("admin_settings", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const insertAdminSettingSchema = createInsertSchema(adminSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertAdminSetting = z.infer<typeof insertAdminSettingSchema>;
+export type AdminSetting = typeof adminSettings.$inferSelect;
+
+// Admin settings keys and defaults
+export const AdminSettingsDefaults = {
+  platformName: 'VenueVue',
+  defaultTheme: 'system',
+  registrationEnabled: 'true',
+  maintenanceMode: 'false',
+  emailNotifications: 'true',
+  pushNotifications: 'true',
+  notificationFrequency: 'immediate',
+  twoFactorEnabled: 'false',
+} as const;
+
+export type AdminSettingsKey = keyof typeof AdminSettingsDefaults;
+
+// Admin settings update schema for API
+export const updateAdminSettingsSchema = z.object({
+  platformName: z.string().optional(),
+  defaultTheme: z.enum(['dark', 'light', 'system']).optional(),
+  registrationEnabled: z.boolean().optional(),
+  maintenanceMode: z.boolean().optional(),
+  emailNotifications: z.boolean().optional(),
+  pushNotifications: z.boolean().optional(),
+  notificationFrequency: z.enum(['immediate', 'hourly', 'daily']).optional(),
+  twoFactorEnabled: z.boolean().optional(),
+});
+
+export type UpdateAdminSettings = z.infer<typeof updateAdminSettingsSchema>;

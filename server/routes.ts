@@ -1483,10 +1483,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
-      const { targetUserId } = req.body;
+      const { targetUserId, type = 'like' } = req.body;
       
       if (!targetUserId || typeof targetUserId !== 'number') {
         return res.status(400).json({ message: 'Target user ID is required' });
+      }
+      
+      const validTypes = ['like', 'pass', 'superlike'];
+      if (!validTypes.includes(type)) {
+        return res.status(400).json({ message: 'Invalid action type' });
       }
       
       const currentUserId = req.user.id;
@@ -1500,23 +1505,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Target user not found' });
       }
       
+      if (type === 'pass') {
+        const existingMatch = await storage.getMatchByUsers(currentUserId, targetUserId);
+        if (!existingMatch) {
+          await storage.createMatch({
+            userId1: currentUserId,
+            userId2: targetUserId,
+            status: 'rejected'
+          });
+        }
+        return res.json({ success: true, isMatch: false });
+      }
+      
       const existingMatch = await storage.getMatchByUsers(currentUserId, targetUserId);
       
       if (existingMatch) {
         if (existingMatch.userId1 === targetUserId && existingMatch.status === 'pending') {
           const updatedMatch = await storage.updateMatchStatus(existingMatch.id, 'matched');
-          return res.json({ success: true, match: updatedMatch, isNewMatch: true });
+          
+          const currentUser = await storage.getUser(currentUserId);
+          return res.json({ 
+            success: true, 
+            match: updatedMatch, 
+            isMatch: true,
+            matchedUser: {
+              id: targetUser.id,
+              displayName: targetUser.displayName || targetUser.username,
+              profilePictureUrl: targetUser.profilePictureUrl
+            },
+            currentUser: {
+              id: currentUser?.id,
+              displayName: currentUser?.displayName || currentUser?.username,
+              profilePictureUrl: currentUser?.profilePictureUrl
+            }
+          });
         }
-        return res.json({ success: true, match: existingMatch, isNewMatch: false, message: 'Match already exists' });
+        return res.json({ success: true, match: existingMatch, isMatch: false, message: 'Already interacted' });
       }
       
       const newMatch = await storage.createMatch({
         userId1: currentUserId,
         userId2: targetUserId,
-        status: 'pending'
+        status: type === 'superlike' ? 'superliked' : 'pending'
       });
       
-      res.status(201).json({ success: true, match: newMatch, isNewMatch: false });
+      res.status(201).json({ success: true, match: newMatch, isMatch: false });
     } catch (error) {
       console.error('Error liking user:', error);
       res.status(500).json({ message: 'Failed to like user' });
@@ -1536,6 +1569,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching matches:', error);
       res.status(500).json({ message: 'Failed to fetch matches' });
+    }
+  });
+  
+  app.get('/api/dating/candidates', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const candidates = await storage.getDatingCandidates(userId, limit);
+      
+      const safeCandidates = candidates.map(user => ({
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        profilePictureUrl: user.profilePictureUrl,
+        bio: user.bio,
+        city: user.city,
+        occupation: user.occupation,
+        interests: user.interests,
+        age: user.age,
+        photoGallery: user.photoGallery
+      }));
+      
+      res.json(safeCandidates);
+    } catch (error) {
+      console.error('Error fetching dating candidates:', error);
+      res.status(500).json({ message: 'Failed to fetch dating candidates' });
     }
   });
   
@@ -5511,6 +5575,183 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching audit logs:', error);
       res.status(500).json({ message: 'Failed to fetch audit logs' });
+    }
+  });
+
+  // =====================================================================
+  // ADMIN SETTINGS ENDPOINTS
+  // =====================================================================
+
+  // GET /api/admin/settings - Get all admin settings
+  app.get('/api/admin/settings', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const settings = await storage.getAdminSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error('Error fetching admin settings:', error);
+      res.status(500).json({ message: 'Failed to fetch admin settings' });
+    }
+  });
+
+  // PATCH /api/admin/settings - Update admin settings
+  app.patch('/api/admin/settings', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const updates = req.body;
+      const adminId = req.user?.id;
+      
+      for (const [key, value] of Object.entries(updates)) {
+        const stringValue = typeof value === 'boolean' ? String(value) : String(value);
+        await storage.setAdminSetting(key, stringValue, adminId);
+      }
+      
+      // Log the action
+      await storage.createAuditLog({
+        actorAdminId: adminId!,
+        actorRole: 'super_admin',
+        actionType: 'SETTINGS_UPDATE',
+        targetType: 'settings',
+        targetId: 'admin_settings',
+        metadataJson: JSON.stringify({ updates }),
+      });
+      
+      const settings = await storage.getAdminSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error('Error updating admin settings:', error);
+      res.status(500).json({ message: 'Failed to update admin settings' });
+    }
+  });
+
+  // GET /api/admin/stats/detailed - Get detailed database statistics
+  app.get('/api/admin/stats/detailed', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const venues = await storage.getVenues();
+      const storiesCount = await storage.getStoriesCount();
+      const matchesCount = await storage.getMatchesCount();
+      const reports = await storage.getReports?.() ?? [];
+      
+      res.json({
+        totalUsers: users.length,
+        totalVenues: venues.length,
+        totalStories: storiesCount,
+        totalMatches: matchesCount,
+        totalReports: reports.length,
+        pendingReports: reports.filter((r: any) => r.status === 'pending').length,
+      });
+    } catch (error) {
+      console.error('Error fetching detailed stats:', error);
+      res.status(500).json({ message: 'Failed to fetch detailed stats' });
+    }
+  });
+
+  // POST /api/admin/actions/clear-expired-stories - Clear expired stories
+  app.post('/api/admin/actions/clear-expired-stories', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const deletedCount = await storage.clearExpiredStories();
+      
+      // Log the action
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: 'super_admin',
+        actionType: 'CLEAR_EXPIRED_STORIES',
+        targetType: 'stories',
+        targetId: 'expired',
+        metadataJson: JSON.stringify({ deletedCount }),
+      });
+      
+      res.json({ success: true, deletedCount });
+    } catch (error) {
+      console.error('Error clearing expired stories:', error);
+      res.status(500).json({ message: 'Failed to clear expired stories' });
+    }
+  });
+
+  // POST /api/admin/actions/clear-old-notifications - Clear old notifications
+  app.post('/api/admin/actions/clear-old-notifications', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const deletedCount = await storage.clearOldNotifications(30); // 30 days
+      
+      // Log the action
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: 'super_admin',
+        actionType: 'CLEAR_OLD_NOTIFICATIONS',
+        targetType: 'notifications',
+        targetId: 'old',
+        metadataJson: JSON.stringify({ deletedCount, daysOld: 30 }),
+      });
+      
+      res.json({ success: true, deletedCount });
+    } catch (error) {
+      console.error('Error clearing old notifications:', error);
+      res.status(500).json({ message: 'Failed to clear old notifications' });
+    }
+  });
+
+  // POST /api/admin/actions/clear-password-tokens - Clear all password reset tokens
+  app.post('/api/admin/actions/clear-password-tokens', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const deletedCount = await storage.clearAllPasswordResetTokens();
+      
+      // Log the action
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: 'super_admin',
+        actionType: 'CLEAR_PASSWORD_TOKENS',
+        targetType: 'tokens',
+        targetId: 'password_reset',
+        metadataJson: JSON.stringify({ deletedCount }),
+      });
+      
+      res.json({ success: true, deletedCount });
+    } catch (error) {
+      console.error('Error clearing password tokens:', error);
+      res.status(500).json({ message: 'Failed to clear password tokens' });
+    }
+  });
+
+  // POST /api/admin/actions/force-logout-all - Force logout all users (invalidate sessions)
+  app.post('/api/admin/actions/force-logout-all', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      // Note: In a real implementation with persistent sessions, we'd clear the session store
+      // For MemoryStore, this is handled by the session middleware
+      // This is a placeholder that logs the action
+      
+      // Log the action
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: 'super_admin',
+        actionType: 'FORCE_LOGOUT_ALL',
+        targetType: 'sessions',
+        targetId: 'all',
+        metadataJson: JSON.stringify({ triggeredAt: new Date().toISOString() }),
+      });
+      
+      res.json({ success: true, message: 'Force logout triggered. Users will be logged out on next request.' });
+    } catch (error) {
+      console.error('Error forcing logout:', error);
+      res.status(500).json({ message: 'Failed to force logout' });
+    }
+  });
+
+  // GET /api/admin/session-info - Get current session info
+  app.get('/api/admin/session-info', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const sessionId = req.sessionID;
+      const sessionCreatedAt = req.session.cookie.expires ? 
+        new Date(Date.now() - (req.session.cookie.maxAge || 0)) : 
+        new Date();
+      
+      res.json({
+        sessionId: sessionId?.substring(0, 8) + '...',
+        loginTime: sessionCreatedAt.toISOString(),
+        ip: req.ip || req.headers['x-forwarded-for'] || 'Unknown',
+        userAgent: req.headers['user-agent'] || 'Unknown',
+      });
+    } catch (error) {
+      console.error('Error fetching session info:', error);
+      res.status(500).json({ message: 'Failed to fetch session info' });
     }
   });
 

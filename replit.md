@@ -25,6 +25,26 @@ Key features include:
 
 ## Recent Changes (Feb 2026)
 
+### Dating Card UI (Tinder-style Swipe Interface)
+- **DatingCard Component**: Created `client/src/components/dating-card.tsx` with framer-motion drag-to-swipe animations
+  - Full card background with profile photo
+  - Glassmorphism overlay with name, age, city, occupation, bio, interests
+  - Three action buttons: Pass (❌), Super Like (⭐), Like (❤️)
+  - Swipe gestures: left = pass, right = like, up = super like
+  - Visual feedback overlays (LIKE/NOPE/SUPER LIKE) during drag
+- **MatchModal Component**: Created `client/src/components/match-modal.tsx` with confetti particle animation
+  - Shows both users' profile pictures with pulsing heart
+  - "It's a Match!" headline with gradient text
+  - "Send a Message" and "Keep Swiping" action buttons
+- **API Endpoints**: 
+  - GET `/api/dating/candidates` - Returns users with datingMode=true, excluding current user and already-interacted users (limit 20)
+  - Enhanced POST `/api/dating/like` - Now supports `type: 'like' | 'pass' | 'superlike'` and returns `isMatch: true` with user details when mutual
+- **Matches Page**: Updated `client/src/pages/matches.tsx` with tabbed interface
+  - "Discover" tab: Card stack with swipe interface
+  - "Matches" tab: List of confirmed matches with chat button
+- **Storage**: Added `getDatingCandidates()` method to DatabaseStorage for fetching eligible dating candidates
+- **Test IDs**: `dating-card`, `dating-pass-btn`, `dating-like-btn`, `dating-superlike-btn`, `match-modal`
+
 ### Phase 1 - Account Lifecycle + Venue Team RBAC
 - **Password Reset Flow**: Complete implementation with `passwordResetTokens` table, 30-min expiry, SHA-256 token hashing, rate limiting (5 req/min per IP), and dev mode console logging of reset URLs
 - **Venue Team RBAC**: Added `venueMembers` table with role hierarchy (owner > manager > staff), status tracking (active/invited/disabled), and strict permission enforcement
