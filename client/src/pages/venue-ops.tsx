@@ -522,10 +522,10 @@ export default function VenueOps() {
 
   const getTeamRoleBadgeColor = (role: string) => {
     switch (role) {
-      case 'owner': return 'bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)]';
-      case 'manager': return 'bg-[var(--vv-neon-cyan)]/20 text-[var(--vv-neon-cyan)]';
-      case 'staff': return 'bg-[var(--vv-neon-violet)]/20 text-[var(--vv-neon-violet)]';
-      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+      case 'owner': return 'bg-[var(--neon-magenta)]/20 text-[var(--neon-magenta)]';
+      case 'manager': return 'bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)]';
+      case 'staff': return 'bg-[var(--neon-purple)]/20 text-[var(--neon-purple)]';
+      default: return 'bg-[var(--border-soft)] text-[var(--text-muted)]';
     }
   };
 
@@ -534,7 +534,7 @@ export default function VenueOps() {
       case 'active': return 'bg-green-500/20 text-green-400';
       case 'invited': return 'bg-yellow-500/20 text-yellow-400';
       case 'disabled': return 'bg-red-500/20 text-red-400';
-      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+      default: return 'bg-[var(--border-soft)] text-[var(--text-muted)]';
     }
   };
 
@@ -579,7 +579,7 @@ export default function VenueOps() {
 
   if (authLoading || venuesLoading) {
     return (
-      <div className="min-h-screen p-6" style={{ background: "var(--vv-bg)" }}>
+      <div className="min-h-screen p-6" style={{ background: "var(--app-bg-solid)" }}>
         <Skeleton className="h-16 w-full mb-6" />
         <div className="flex gap-6">
           <Skeleton className="h-[600px] w-64" />
@@ -591,13 +591,13 @@ export default function VenueOps() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--vv-bg)" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg-solid)" }}>
         <div className="vv-card p-8 text-center max-w-md">
           <ShieldX className="h-16 w-16 mx-auto mb-4 text-rose-400" />
-          <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--vv-text)" }}>
+          <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--text-1)" }}>
             Authentication Required
           </h2>
-          <p style={{ color: "var(--vv-muted)" }}>Please log in to access Venue Ops</p>
+          <p style={{ color: "var(--text-muted)" }}>Please log in to access Venue Ops</p>
         </div>
       </div>
     );
@@ -605,13 +605,13 @@ export default function VenueOps() {
 
   if (venueId && venue && !hasAccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--vv-bg)" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg-solid)" }}>
         <div className="vv-card p-8 text-center max-w-md">
           <ShieldX className="h-16 w-16 mx-auto mb-4 text-rose-400" />
-          <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--vv-text)" }}>
+          <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--text-1)" }}>
             Access Denied
           </h2>
-          <p style={{ color: "var(--vv-muted)" }}>Only venue owners or admins can access Venue Ops</p>
+          <p style={{ color: "var(--text-muted)" }}>Only venue owners or admins can access Venue Ops</p>
         </div>
       </div>
     );
@@ -620,8 +620,8 @@ export default function VenueOps() {
   const renderSeatingModule = () => (
     <div data-testid="venue-ops-module-seating" className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>Table Map</h3>
-        <div className="flex items-center gap-4 text-sm" style={{ color: "var(--vv-muted)" }}>
+        <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Table Map</h3>
+        <div className="flex items-center gap-4 text-sm" style={{ color: "var(--text-muted)" }}>
           <span className="flex items-center gap-2">
             <Circle className="h-3 w-3 fill-emerald-500 text-emerald-500" /> Available ({availableTables.length})
           </span>
@@ -642,8 +642,8 @@ export default function VenueOps() {
         </div>
       ) : tables.length === 0 ? (
         <div className="vv-card p-12 text-center">
-          <LayoutGrid className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--vv-muted)" }} />
-          <p style={{ color: "var(--vv-muted)" }}>No tables configured yet</p>
+          <LayoutGrid className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No tables configured yet</p>
           <Button className="mt-4" variant="outline" onClick={() => setShowAddTable(true)}>
             <Plus className="h-4 w-4 mr-2" /> Add First Table
           </Button>
@@ -661,7 +661,7 @@ export default function VenueOps() {
               className={`vv-card p-4 text-left transition-all hover:scale-105 ${TABLE_STATUS_COLORS[table.status] || ""}`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-lg" style={{ color: "var(--vv-text)" }}>
+                <span className="font-bold text-lg" style={{ color: "var(--text-1)" }}>
                   {table.tableNumber}
                 </span>
                 <Badge variant="outline" className="text-xs">
@@ -675,23 +675,23 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showTableDetail} onOpenChange={setShowTableDetail}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>
+            <DialogTitle style={{ color: "var(--text-1)" }}>
               Table {selectedTable?.tableNumber}
             </DialogTitle>
           </DialogHeader>
           {selectedTable && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <span style={{ color: "var(--vv-muted)" }}>Status:</span>
+                <span style={{ color: "var(--text-muted)" }}>Status:</span>
                 <Badge className={RESERVATION_STATUS_COLORS[selectedTable.status] || ""}>
                   {selectedTable.status}
                 </Badge>
               </div>
               <div className="flex items-center gap-2">
-                <span style={{ color: "var(--vv-muted)" }}>Capacity:</span>
-                <span style={{ color: "var(--vv-text)" }}>{selectedTable.capacity} seats</span>
+                <span style={{ color: "var(--text-muted)" }}>Capacity:</span>
+                <span style={{ color: "var(--text-1)" }}>{selectedTable.capacity} seats</span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-4">
                 <Button
@@ -730,7 +730,7 @@ export default function VenueOps() {
   const renderReservationsModule = () => (
     <div data-testid="venue-ops-module-reservations" className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>Reservations</h3>
+        <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Reservations</h3>
         <Button onClick={() => setShowCreateReservation(true)} className="vv-btn-outline">
           <Plus className="h-4 w-4 mr-2" /> Create Reservation
         </Button>
@@ -744,8 +744,8 @@ export default function VenueOps() {
         </div>
       ) : reservations.length === 0 ? (
         <div className="vv-card p-12 text-center">
-          <Calendar className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--vv-muted)" }} />
-          <p style={{ color: "var(--vv-muted)" }}>No reservations yet</p>
+          <Calendar className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No reservations yet</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -753,14 +753,14 @@ export default function VenueOps() {
             <div key={res.id} className="vv-card p-4 flex items-center justify-between">
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-1">
-                  <span className="font-medium" style={{ color: "var(--vv-text)" }}>
+                  <span className="font-medium" style={{ color: "var(--text-1)" }}>
                     {res.guestName}
                   </span>
                   <Badge className={RESERVATION_STATUS_COLORS[res.status] || ""}>
                     {res.status}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-4 text-sm" style={{ color: "var(--vv-muted)" }}>
+                <div className="flex items-center gap-4 text-sm" style={{ color: "var(--text-muted)" }}>
                   <span>Party of {res.partySize}</span>
                   <span>{res.reservationTime}</span>
                   {res.guestPhone && <span>{res.guestPhone}</span>}
@@ -793,13 +793,13 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showCreateReservation} onOpenChange={setShowCreateReservation}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>Create Reservation</DialogTitle>
+            <DialogTitle style={{ color: "var(--text-1)" }}>Create Reservation</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Guest Name</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Guest Name</Label>
               <Input
                 value={newReservation.guestName}
                 onChange={(e) => setNewReservation({ ...newReservation, guestName: e.target.value })}
@@ -807,7 +807,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Phone</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Phone</Label>
               <Input
                 value={newReservation.guestPhone}
                 onChange={(e) => setNewReservation({ ...newReservation, guestPhone: e.target.value })}
@@ -816,7 +816,7 @@ export default function VenueOps() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label style={{ color: "var(--vv-muted)" }}>Party Size</Label>
+                <Label style={{ color: "var(--text-muted)" }}>Party Size</Label>
                 <Input
                   type="number"
                   min="1"
@@ -826,7 +826,7 @@ export default function VenueOps() {
                 />
               </div>
               <div>
-                <Label style={{ color: "var(--vv-muted)" }}>Date</Label>
+                <Label style={{ color: "var(--text-muted)" }}>Date</Label>
                 <Input
                   type="date"
                   value={newReservation.reservationDate}
@@ -836,7 +836,7 @@ export default function VenueOps() {
               </div>
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Time</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Time</Label>
               <Input
                 type="time"
                 value={newReservation.reservationTime}
@@ -845,7 +845,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Notes</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Notes</Label>
               <Input
                 value={newReservation.notes}
                 onChange={(e) => setNewReservation({ ...newReservation, notes: e.target.value })}
@@ -868,7 +868,7 @@ export default function VenueOps() {
   const renderWaitlistModule = () => (
     <div data-testid="venue-ops-module-waitlist" className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>
+        <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>
           Waitlist ({activeWaitlist.length})
         </h3>
         <Button onClick={() => setShowAddWaitlist(true)} className="vv-btn-outline">
@@ -884,8 +884,8 @@ export default function VenueOps() {
         </div>
       ) : waitlist.length === 0 ? (
         <div className="vv-card p-12 text-center">
-          <Users className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--vv-muted)" }} />
-          <p style={{ color: "var(--vv-muted)" }}>No one on the waitlist</p>
+          <Users className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No one on the waitlist</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -894,20 +894,20 @@ export default function VenueOps() {
               <div className="flex items-center gap-4">
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center text-lg font-bold"
-                  style={{ background: "var(--vv-neon-cyan)", color: "var(--vv-bg)" }}
+                  style={{ background: "var(--neon-cyan)", color: "var(--app-bg-solid)" }}
                 >
                   {index + 1}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium" style={{ color: "var(--vv-text)" }}>
+                    <span className="font-medium" style={{ color: "var(--text-1)" }}>
                       {entry.guestName}
                     </span>
                     <Badge className={WAITLIST_STATUS_COLORS[entry.status] || ""}>
                       {entry.status}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-3 text-sm" style={{ color: "var(--vv-muted)" }}>
+                  <div className="flex items-center gap-3 text-sm" style={{ color: "var(--text-muted)" }}>
                     <span>Party of {entry.partySize}</span>
                     {entry.estimatedWait && <span>~{entry.estimatedWait} min</span>}
                   </div>
@@ -955,13 +955,13 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showAddWaitlist} onOpenChange={setShowAddWaitlist}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>Add to Waitlist</DialogTitle>
+            <DialogTitle style={{ color: "var(--text-1)" }}>Add to Waitlist</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Guest Name</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Guest Name</Label>
               <Input
                 value={newWaitlist.guestName}
                 onChange={(e) => setNewWaitlist({ ...newWaitlist, guestName: e.target.value })}
@@ -969,7 +969,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Phone</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Phone</Label>
               <Input
                 value={newWaitlist.guestPhone}
                 onChange={(e) => setNewWaitlist({ ...newWaitlist, guestPhone: e.target.value })}
@@ -977,7 +977,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Party Size</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Party Size</Label>
               <Input
                 type="number"
                 min="1"
@@ -987,7 +987,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Notes</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Notes</Label>
               <Input
                 value={newWaitlist.notes}
                 onChange={(e) => setNewWaitlist({ ...newWaitlist, notes: e.target.value })}
@@ -1010,7 +1010,7 @@ export default function VenueOps() {
   const renderOrdersModule = () => (
     <div data-testid="venue-ops-module-orders" className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>Active Orders</h3>
+        <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Active Orders</h3>
         <Button onClick={() => setShowCreateOrder(true)} className="vv-btn-outline">
           <Plus className="h-4 w-4 mr-2" /> Create Order
         </Button>
@@ -1024,8 +1024,8 @@ export default function VenueOps() {
         </div>
       ) : orders.length === 0 ? (
         <div className="vv-card p-12 text-center">
-          <ShoppingCart className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--vv-muted)" }} />
-          <p style={{ color: "var(--vv-muted)" }}>No active orders</p>
+          <ShoppingCart className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No active orders</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1038,11 +1038,11 @@ export default function VenueOps() {
               <div key={order.id} className="vv-card p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
-                    <span className="font-medium" style={{ color: "var(--vv-text)" }}>
+                    <span className="font-medium" style={{ color: "var(--text-1)" }}>
                       Order #{order.id}
                     </span>
                     {order.tableId && (
-                      <span className="text-sm" style={{ color: "var(--vv-muted)" }}>
+                      <span className="text-sm" style={{ color: "var(--text-muted)" }}>
                         Table {tables.find((t: VenueTable) => t.id === order.tableId)?.tableNumber || order.tableId}
                       </span>
                     )}
@@ -1050,11 +1050,11 @@ export default function VenueOps() {
                       {order.status}
                     </Badge>
                   </div>
-                  <span className="font-medium" style={{ color: "var(--vv-neon-cyan)" }}>
+                  <span className="font-medium" style={{ color: "var(--neon-cyan)" }}>
                     ${(order.total / 100).toFixed(2)}
                   </span>
                 </div>
-                <div className="text-sm mb-3" style={{ color: "var(--vv-muted)" }}>
+                <div className="text-sm mb-3" style={{ color: "var(--text-muted)" }}>
                   {items.map((item, i) => (
                     <span key={i}>
                       {item.quantity}x {item.name}
@@ -1098,13 +1098,13 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showCreateOrder} onOpenChange={setShowCreateOrder}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>Create Order</DialogTitle>
+            <DialogTitle style={{ color: "var(--text-1)" }}>Create Order</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Items</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Items</Label>
               <Input
                 value={newOrder.items}
                 onChange={(e) => setNewOrder({ ...newOrder, items: e.target.value })}
@@ -1113,7 +1113,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Notes</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Notes</Label>
               <Input
                 value={newOrder.notes}
                 onChange={(e) => setNewOrder({ ...newOrder, notes: e.target.value })}
@@ -1136,7 +1136,7 @@ export default function VenueOps() {
   const renderRequestsModule = () => (
     <div data-testid="venue-ops-module-requests" className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>Service Requests</h3>
+        <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Service Requests</h3>
       </div>
 
       {requestsLoading ? (
@@ -1147,8 +1147,8 @@ export default function VenueOps() {
         </div>
       ) : requests.length === 0 ? (
         <div className="vv-card p-12 text-center">
-          <Bell className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--vv-muted)" }} />
-          <p style={{ color: "var(--vv-muted)" }}>No service requests</p>
+          <Bell className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No service requests</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1159,18 +1159,18 @@ export default function VenueOps() {
                   className="w-10 h-10 rounded-full flex items-center justify-center"
                   style={{ background: "rgba(255, 45, 170, 0.2)" }}
                 >
-                  <Bell className="h-5 w-5" style={{ color: "var(--vv-neon-magenta)" }} />
+                  <Bell className="h-5 w-5" style={{ color: "var(--neon-magenta)" }} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium capitalize" style={{ color: "var(--vv-text)" }}>
+                    <span className="font-medium capitalize" style={{ color: "var(--text-1)" }}>
                       {req.requestType.replace("_", " ")}
                     </span>
                     <Badge className={REQUEST_STATUS_COLORS[req.status] || ""}>
                       {req.status.replace("_", " ")}
                     </Badge>
                   </div>
-                  <div className="text-sm" style={{ color: "var(--vv-muted)" }}>
+                  <div className="text-sm" style={{ color: "var(--text-muted)" }}>
                     {req.tableId && `Table ${tables.find((t: VenueTable) => t.id === req.tableId)?.tableNumber || req.tableId}`}
                     {req.notes && ` • ${req.notes}`}
                   </div>
@@ -1202,16 +1202,16 @@ export default function VenueOps() {
       )}
 
       <div className="pt-4">
-        <h4 className="text-sm font-medium mb-3" style={{ color: "var(--vv-muted)" }}>Quick Actions</h4>
+        <h4 className="text-sm font-medium mb-3" style={{ color: "var(--text-muted)" }}>Quick Actions</h4>
         <div className="flex flex-wrap gap-2">
           {["waiter", "water", "check", "help"].map((type) => (
             <button
               key={type}
               className="px-4 py-2 rounded-full text-sm capitalize transition-all"
               style={{
-                background: "var(--vv-card)",
-                color: "var(--vv-text)",
-                border: "1px solid var(--vv-stroke)",
+                background: "var(--surface-1)",
+                color: "var(--text-1)",
+                border: "1px solid var(--border-soft)",
               }}
             >
               {type}
@@ -1224,12 +1224,12 @@ export default function VenueOps() {
 
   const renderSettingsModule = () => (
     <div data-testid="venue-ops-module-settings" className="space-y-6">
-      <h3 className="text-lg font-semibold" style={{ color: "var(--vv-text)" }}>Settings</h3>
+      <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Settings</h3>
 
       <div className="vv-card p-6">
-        <h4 className="font-medium mb-4" style={{ color: "var(--vv-text)" }}>Table Map Editor</h4>
+        <h4 className="font-medium mb-4" style={{ color: "var(--text-1)" }}>Table Map Editor</h4>
         <div className="flex items-center justify-between mb-4">
-          <span style={{ color: "var(--vv-muted)" }}>
+          <span style={{ color: "var(--text-muted)" }}>
             {tables.length} tables configured
           </span>
           <Button onClick={() => setShowAddTable(true)} variant="outline" size="sm">
@@ -1244,8 +1244,8 @@ export default function VenueOps() {
               style={{ background: "rgba(255, 255, 255, 0.05)" }}
             >
               <div className="flex items-center gap-3">
-                <span style={{ color: "var(--vv-text)" }}>{table.tableNumber}</span>
-                <span className="text-sm" style={{ color: "var(--vv-muted)" }}>
+                <span style={{ color: "var(--text-1)" }}>{table.tableNumber}</span>
+                <span className="text-sm" style={{ color: "var(--text-muted)" }}>
                   {table.capacity} seats
                 </span>
               </div>
@@ -1262,8 +1262,8 @@ export default function VenueOps() {
       </div>
 
       <div className="vv-card p-6">
-        <h4 className="font-medium mb-4" style={{ color: "var(--vv-text)" }}>Reservation Rules</h4>
-        <p className="text-sm" style={{ color: "var(--vv-muted)" }}>
+        <h4 className="font-medium mb-4" style={{ color: "var(--text-1)" }}>Reservation Rules</h4>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           Configure reservation time slots, party size limits, and advance booking windows.
         </p>
         <Button variant="outline" className="mt-4" disabled>
@@ -1276,8 +1276,8 @@ export default function VenueOps() {
         <div className="vv-card p-6" data-testid="venue-ops-team-panel">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5" style={{ color: "var(--vv-neon-cyan)" }} />
-              <h4 className="font-medium" style={{ color: "var(--vv-text)" }}>Team Members</h4>
+              <Users className="h-5 w-5" style={{ color: "var(--neon-cyan)" }} />
+              <h4 className="font-medium" style={{ color: "var(--text-1)" }}>Team Members</h4>
             </div>
             <Button onClick={() => setShowTeamInvite(true)} variant="outline" size="sm">
               <UserPlus className="h-4 w-4 mr-2" /> Invite
@@ -1286,10 +1286,10 @@ export default function VenueOps() {
 
           {membersLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" style={{ color: "var(--vv-neon-cyan)" }} />
+              <Loader2 className="h-6 w-6 animate-spin" style={{ color: "var(--neon-cyan)" }} />
             </div>
           ) : venueMembers.length === 0 ? (
-            <div className="text-center py-8" style={{ color: "var(--vv-muted)" }}>
+            <div className="text-center py-8" style={{ color: "var(--text-muted)" }}>
               <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
               <p>No team members yet</p>
               <p className="text-sm">Invite members to manage this venue</p>
@@ -1306,15 +1306,15 @@ export default function VenueOps() {
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
                       <AvatarImage src={member.user?.profilePictureUrl || undefined} />
-                      <AvatarFallback style={{ background: "var(--vv-stroke)", color: "var(--vv-text)" }}>
+                      <AvatarFallback style={{ background: "var(--border-soft)", color: "var(--text-1)" }}>
                         {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <div className="font-medium" style={{ color: "var(--vv-text)" }}>
+                      <div className="font-medium" style={{ color: "var(--text-1)" }}>
                         {member.user?.displayName || member.user?.username || 'Unknown'}
                       </div>
-                      <div className="text-xs" style={{ color: "var(--vv-muted)" }}>
+                      <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                         @{member.user?.username}
                       </div>
                     </div>
@@ -1338,9 +1338,9 @@ export default function VenueOps() {
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+                        <DropdownMenuContent align="end" className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
                           <DropdownMenuItem
-                            style={{ color: "var(--vv-text)" }}
+                            style={{ color: "var(--text-1)" }}
                             onClick={() => updateTeamMemberMutation.mutate({ 
                               memberId: member.id, 
                               data: { role: 'owner' } 
@@ -1351,7 +1351,7 @@ export default function VenueOps() {
                             Make Owner
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            style={{ color: "var(--vv-text)" }}
+                            style={{ color: "var(--text-1)" }}
                             onClick={() => updateTeamMemberMutation.mutate({ 
                               memberId: member.id, 
                               data: { role: 'manager' } 
@@ -1362,7 +1362,7 @@ export default function VenueOps() {
                             Make Manager
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            style={{ color: "var(--vv-text)" }}
+                            style={{ color: "var(--text-1)" }}
                             onClick={() => updateTeamMemberMutation.mutate({ 
                               memberId: member.id, 
                               data: { role: 'staff' } 
@@ -1372,7 +1372,7 @@ export default function VenueOps() {
                             <Users className="h-4 w-4 mr-2" />
                             Make Staff
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator style={{ background: "var(--vv-stroke)" }} />
+                          <DropdownMenuSeparator style={{ background: "var(--border-soft)" }} />
                           {member.status === 'active' ? (
                             <DropdownMenuItem
                               className="text-yellow-400"
@@ -1396,7 +1396,7 @@ export default function VenueOps() {
                               Enable
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuSeparator style={{ background: "var(--vv-stroke)" }} />
+                          <DropdownMenuSeparator style={{ background: "var(--border-soft)" }} />
                           <DropdownMenuItem
                             className="text-rose-400"
                             onClick={() => deleteTeamMemberMutation.mutate(member.id)}
@@ -1427,13 +1427,13 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showTeamInvite} onOpenChange={setShowTeamInvite}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>Invite Team Member</DialogTitle>
+            <DialogTitle style={{ color: "var(--text-1)" }}>Invite Team Member</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Username</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Username</Label>
               <Input
                 data-testid="venue-ops-invite-user-input"
                 value={teamInviteUsername}
@@ -1443,7 +1443,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Role</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Role</Label>
               <Select 
                 value={teamInviteRole} 
                 onValueChange={setTeamInviteRole}
@@ -1476,13 +1476,13 @@ export default function VenueOps() {
       </Dialog>
 
       <Dialog open={showAddTable} onOpenChange={setShowAddTable}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--vv-card)" }}>
+        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
           <DialogHeader>
-            <DialogTitle style={{ color: "var(--vv-text)" }}>Add Table</DialogTitle>
+            <DialogTitle style={{ color: "var(--text-1)" }}>Add Table</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Table Number/Name</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Table Number/Name</Label>
               <Input
                 value={newTable.tableNumber}
                 onChange={(e) => setNewTable({ ...newTable, tableNumber: e.target.value })}
@@ -1491,7 +1491,7 @@ export default function VenueOps() {
               />
             </div>
             <div>
-              <Label style={{ color: "var(--vv-muted)" }}>Capacity</Label>
+              <Label style={{ color: "var(--text-muted)" }}>Capacity</Label>
               <Input
                 type="number"
                 min="1"
@@ -1536,7 +1536,7 @@ export default function VenueOps() {
     <div
       data-testid="venue-ops-shell"
       className="min-h-screen"
-      style={{ background: "var(--vv-bg)" }}
+      style={{ background: "var(--app-bg-solid)" }}
     >
       {venue && hasAccess && (
         <>
@@ -1544,13 +1544,13 @@ export default function VenueOps() {
             className="sticky top-0 z-40 px-6 py-4 border-b"
             style={{
               background: "rgba(7, 10, 16, 0.95)",
-              borderColor: "var(--vv-stroke)",
+              borderColor: "var(--border-soft)",
               backdropFilter: "blur(12px)",
             }}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <h1 className="text-xl font-bold" style={{ color: "var(--vv-text)" }}>
+                <h1 className="text-xl font-bold" style={{ color: "var(--text-1)" }}>
                   {venue.name}
                 </h1>
                 <div className="flex items-center gap-2">
@@ -1558,7 +1558,7 @@ export default function VenueOps() {
                     className="px-3 py-1"
                     style={{
                       background: "rgba(45, 226, 230, 0.15)",
-                      color: "var(--vv-neon-cyan)",
+                      color: "var(--neon-cyan)",
                       border: "1px solid rgba(45, 226, 230, 0.3)",
                     }}
                   >
@@ -1567,14 +1567,14 @@ export default function VenueOps() {
                   <Badge
                     variant="outline"
                     className="px-3 py-1"
-                    style={{ color: "var(--vv-muted)" }}
+                    style={{ color: "var(--text-muted)" }}
                   >
                     {tables.filter((t: VenueTable) => t.status === "occupied").length} / {tables.length} Tables Active
                   </Badge>
                   <Badge
                     variant="outline"
                     className="px-3 py-1"
-                    style={{ color: "var(--vv-muted)" }}
+                    style={{ color: "var(--text-muted)" }}
                   >
                     {activeWaitlist.length} in Queue
                   </Badge>
@@ -1589,7 +1589,7 @@ export default function VenueOps() {
           <div className="flex">
             <nav
               className="w-64 min-h-[calc(100vh-72px)] p-4 border-r"
-              style={{ borderColor: "var(--vv-stroke)" }}
+              style={{ borderColor: "var(--border-soft)" }}
             >
               <div className="space-y-1">
                 {enabledModules.map((mod) => (
@@ -1598,8 +1598,8 @@ export default function VenueOps() {
                     onClick={() => setActiveModule(mod.id)}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                       activeModule === mod.id
-                        ? "text-[var(--vv-neon-cyan)]"
-                        : "text-[var(--vv-muted)] hover:text-[var(--vv-text)]"
+                        ? "text-[var(--neon-cyan)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-1)]"
                     }`}
                     style={{
                       background:
@@ -1627,10 +1627,10 @@ export default function VenueOps() {
       <Dialog open={showVenuePicker || (!venueId && !venue)} onOpenChange={setShowVenuePicker}>
         <DialogContent
           className="vv-card border-0 max-w-lg"
-          style={{ background: "var(--vv-card)" }}
+          style={{ background: "var(--surface-1)" }}
         >
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2" style={{ color: "var(--vv-text)" }}>
+            <DialogTitle className="flex items-center gap-2" style={{ color: "var(--text-1)" }}>
               <Building2 className="h-5 w-5" /> Browse Venues
             </DialogTitle>
           </DialogHeader>
@@ -1638,7 +1638,7 @@ export default function VenueOps() {
             <div className="relative">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4"
-                style={{ color: "var(--vv-muted)" }}
+                style={{ color: "var(--text-muted)" }}
               />
               <Input
                 placeholder="Search venues..."
@@ -1660,7 +1660,7 @@ export default function VenueOps() {
                     className="w-full flex items-center gap-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
                     style={{
                       background: "rgba(255, 255, 255, 0.05)",
-                      border: "1px solid var(--vv-stroke)",
+                      border: "1px solid var(--border-soft)",
                     }}
                   >
                     {v.imageUrl ? (
@@ -1672,25 +1672,25 @@ export default function VenueOps() {
                     ) : (
                       <div
                         className="w-12 h-12 rounded-lg flex items-center justify-center"
-                        style={{ background: "var(--vv-stroke)" }}
+                        style={{ background: "var(--border-soft)" }}
                       >
-                        <Building2 className="h-6 w-6" style={{ color: "var(--vv-muted)" }} />
+                        <Building2 className="h-6 w-6" style={{ color: "var(--text-muted)" }} />
                       </div>
                     )}
                     <div className="flex-1 text-left">
-                      <p className="font-medium" style={{ color: "var(--vv-text)" }}>
+                      <p className="font-medium" style={{ color: "var(--text-1)" }}>
                         {v.name}
                       </p>
-                      <p className="text-sm" style={{ color: "var(--vv-muted)" }}>
+                      <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                         {v.location}
                       </p>
                     </div>
-                    <ChevronRight className="h-5 w-5" style={{ color: "var(--vv-muted)" }} />
+                    <ChevronRight className="h-5 w-5" style={{ color: "var(--text-muted)" }} />
                   </button>
                 ))}
               {filteredVenues.filter((v: Venue) => user?.isAdmin || v.ownerId === user?.id)
                 .length === 0 && (
-                <div className="text-center py-8" style={{ color: "var(--vv-muted)" }}>
+                <div className="text-center py-8" style={{ color: "var(--text-muted)" }}>
                   {venueSearchQuery
                     ? "No matching venues found"
                     : "You don't have access to any venues"}

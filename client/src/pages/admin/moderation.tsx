@@ -161,7 +161,7 @@ export default function AdminModeration() {
     <div className="flex gap-6 h-[calc(100vh-12rem)]" data-testid="admin-moderation-page">
       {/* Left Sidebar - Saved Views */}
       <div className="w-56 shrink-0 space-y-2">
-        <div className="text-xs text-[var(--vv-muted)] uppercase tracking-wider mb-3 px-2">
+        <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-3 px-2">
           Saved Views
         </div>
         {filterOptions.map((opt) => (
@@ -170,10 +170,10 @@ export default function AdminModeration() {
             onClick={() => setActiveFilter(opt.value)}
             className={cn(
               "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all",
-              "hover:bg-[var(--vv-stroke)]",
+              "hover:bg-[var(--border-soft)]",
               activeFilter === opt.value
-                ? "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border border-[var(--vv-neon-cyan)]/30"
-                : "text-[var(--vv-muted)]"
+                ? "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30"
+                : "text-[var(--text-muted)]"
             )}
             data-testid={`filter-${opt.value}`}
           >
@@ -191,10 +191,10 @@ export default function AdminModeration() {
       {/* Center - Queue List */}
       <Card className="flex-1 vv-card overflow-hidden">
         <CardContent className="p-0 h-full">
-          <div className="p-4 border-b border-[var(--vv-stroke)] flex items-center justify-between">
+          <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-[var(--vv-text)]">Moderation Queue</h2>
-              <Badge variant="outline" className="bg-[var(--vv-stroke)] text-[var(--vv-muted)]">
+              <h2 className="text-lg font-semibold text-[var(--text-1)]">Moderation Queue</h2>
+              <Badge variant="outline" className="bg-[var(--border-soft)] text-[var(--text-muted)]">
                 {queue.length} items
               </Badge>
             </div>
@@ -202,10 +202,10 @@ export default function AdminModeration() {
 
           {isLoading ? (
             <div className="flex items-center justify-center h-64">
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--vv-neon-cyan)]" />
+              <Loader2 className="h-8 w-8 animate-spin text-[var(--neon-cyan)]" />
             </div>
           ) : queue.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-[var(--vv-muted)]">
+            <div className="flex flex-col items-center justify-center h-64 text-[var(--text-muted)]">
               <Image className="h-12 w-12 mb-4 opacity-30" />
               <p>No content in this view</p>
             </div>
@@ -222,12 +222,12 @@ export default function AdminModeration() {
                     }}
                     className={cn(
                       "flex items-center gap-4 p-3 rounded-lg cursor-pointer transition-all",
-                      "hover:bg-[var(--vv-stroke)]/50 border border-transparent",
-                      selectedItem?.id === item.id && "border-[var(--vv-neon-cyan)]/50 bg-[var(--vv-neon-cyan)]/5"
+                      "hover:bg-[var(--border-soft)]/50 border border-transparent",
+                      selectedItem?.id === item.id && "border-[var(--neon-cyan)]/50 bg-[var(--neon-cyan)]/5"
                     )}
                   >
                     {/* Thumbnail */}
-                    <div className="w-14 h-14 rounded-lg bg-[var(--vv-stroke)] overflow-hidden shrink-0">
+                    <div className="w-14 h-14 rounded-lg bg-[var(--border-soft)] overflow-hidden shrink-0">
                       {item.thumbnailUrl && (
                         <img
                           src={item.thumbnailUrl}
@@ -240,15 +240,15 @@ export default function AdminModeration() {
                     {/* Info */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <User className="h-3 w-3 text-[var(--vv-muted)]" />
-                        <span className="text-sm text-[var(--vv-text)] truncate">
+                        <User className="h-3 w-3 text-[var(--text-muted)]" />
+                        <span className="text-sm text-[var(--text-1)] truncate">
                           {item.ownerDisplayName}
                         </span>
                       </div>
                       {item.venueName && (
                         <div className="flex items-center gap-2">
-                          <MapPin className="h-3 w-3 text-[var(--vv-muted)]" />
-                          <span className="text-xs text-[var(--vv-muted)] truncate">
+                          <MapPin className="h-3 w-3 text-[var(--text-muted)]" />
+                          <span className="text-xs text-[var(--text-muted)] truncate">
                             {item.venueName}
                           </span>
                         </div>
@@ -259,7 +259,7 @@ export default function AdminModeration() {
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge
                         variant="outline"
-                        className="bg-[var(--vv-stroke)]/50 text-[var(--vv-muted)] border-[var(--vv-stroke)] flex items-center gap-1"
+                        className="bg-[var(--border-soft)]/50 text-[var(--text-muted)] border-[var(--border-soft)] flex items-center gap-1"
                       >
                         {getContentTypeIcon(item.contentType)}
                         <span className="text-xs">{item.contentType.replace("_", " ")}</span>
@@ -268,7 +268,7 @@ export default function AdminModeration() {
                     </div>
 
                     {/* Time */}
-                    <div className="text-xs text-[var(--vv-muted)] shrink-0 w-24 text-right">
+                    <div className="text-xs text-[var(--text-muted)] shrink-0 w-24 text-right">
                       {item.createdAt
                         ? new Date(item.createdAt).toLocaleDateString()
                         : "Unknown"}
@@ -284,23 +284,23 @@ export default function AdminModeration() {
       {/* Right - Detail Drawer */}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
-          className="w-full sm:w-[480px] bg-[var(--vv-card)] border-[var(--vv-stroke)] p-0"
+          className="w-full sm:w-[480px] bg-[var(--surface-1)] border-[var(--border-soft)] p-0"
           data-testid="moderation-drawer"
         >
           {selectedItem && (
             <>
-              <SheetHeader className="p-6 border-b border-[var(--vv-stroke)]">
-                <SheetTitle className="text-[var(--vv-text)] flex items-center gap-2">
+              <SheetHeader className="p-6 border-b border-[var(--border-soft)]">
+                <SheetTitle className="text-[var(--text-1)] flex items-center gap-2">
                   {getContentTypeIcon(selectedItem.contentType)}
                   <span className="capitalize">{selectedItem.contentType.replace("_", " ")}</span>
-                  <span className="text-[var(--vv-muted)] font-normal">#{selectedItem.rawId}</span>
+                  <span className="text-[var(--text-muted)] font-normal">#{selectedItem.rawId}</span>
                 </SheetTitle>
               </SheetHeader>
 
               <ScrollArea className="h-[calc(100vh-10rem)]">
                 <div className="p-6 space-y-6">
                   {/* Large Preview */}
-                  <div className="aspect-square max-h-[300px] rounded-xl overflow-hidden bg-[var(--vv-stroke)]">
+                  <div className="aspect-square max-h-[300px] rounded-xl overflow-hidden bg-[var(--border-soft)]">
                     {selectedItem.thumbnailUrl && (
                       <img
                         src={selectedItem.thumbnailUrl}
@@ -312,31 +312,31 @@ export default function AdminModeration() {
 
                   {/* Status */}
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-[var(--vv-muted)]">Status</span>
+                    <span className="text-sm text-[var(--text-muted)]">Status</span>
                     {getStatusBadge(selectedItem.status, selectedItem.deletedAt)}
                   </div>
 
                   {/* Owner Info */}
                   <div className="vv-card p-4 rounded-lg space-y-3">
-                    <div className="text-xs text-[var(--vv-muted)] uppercase tracking-wider">
+                    <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider">
                       Owner
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-[var(--vv-muted)]" />
-                        <span className="text-[var(--vv-text)]">{selectedItem.ownerDisplayName}</span>
+                        <User className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span className="text-[var(--text-1)]">{selectedItem.ownerDisplayName}</span>
                       </div>
                       <Link href={`/user/${selectedItem.ownerId}`}>
-                        <Button variant="ghost" size="sm" className="text-[var(--vv-neon-cyan)]">
+                        <Button variant="ghost" size="sm" className="text-[var(--neon-cyan)]">
                           <ExternalLink className="h-4 w-4 mr-1" />
                           View
                         </Button>
                       </Link>
                     </div>
                     {selectedItem.venueName && (
-                      <div className="flex items-center gap-2 pt-2 border-t border-[var(--vv-stroke)]">
-                        <Building2 className="h-4 w-4 text-[var(--vv-muted)]" />
-                        <span className="text-sm text-[var(--vv-muted)]">{selectedItem.venueName}</span>
+                      <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-soft)]">
+                        <Building2 className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span className="text-sm text-[var(--text-muted)]">{selectedItem.venueName}</span>
                       </div>
                     )}
                   </div>
@@ -344,18 +344,18 @@ export default function AdminModeration() {
                   {/* Caption (for stories) */}
                   {selectedItem.caption && (
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] uppercase tracking-wider mb-2">
+                      <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-2">
                         Caption
                       </div>
-                      <p className="text-[var(--vv-text)] text-sm">{selectedItem.caption}</p>
+                      <p className="text-[var(--text-1)] text-sm">{selectedItem.caption}</p>
                     </div>
                   )}
 
                   {/* Timestamps */}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="vv-card p-3 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Created</div>
-                      <div className="text-sm text-[var(--vv-text)]">
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Created</div>
+                      <div className="text-sm text-[var(--text-1)]">
                         {selectedItem.createdAt
                           ? new Date(selectedItem.createdAt).toLocaleString()
                           : "Unknown"}
@@ -363,8 +363,8 @@ export default function AdminModeration() {
                     </div>
                     {selectedItem.expiresAt && (
                       <div className="vv-card p-3 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Expires</div>
-                        <div className="text-sm text-[var(--vv-text)]">
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Expires</div>
+                        <div className="text-sm text-[var(--text-1)]">
                           {new Date(selectedItem.expiresAt).toLocaleString()}
                         </div>
                       </div>
@@ -373,7 +373,7 @@ export default function AdminModeration() {
 
                   {/* Add Note */}
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-[var(--vv-muted)] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] uppercase tracking-wider">
                       <StickyNote className="h-3 w-3" />
                       Add Note (audit log)
                     </div>
@@ -381,13 +381,13 @@ export default function AdminModeration() {
                       placeholder="Enter moderation note..."
                       value={noteText}
                       onChange={(e) => setNoteText(e.target.value)}
-                      className="bg-[var(--vv-bg)] border-[var(--vv-stroke)] text-[var(--vv-text)]"
+                      className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
                     />
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="space-y-3 pt-4 border-t border-[var(--vv-stroke)]">
-                    <div className="text-xs text-[var(--vv-muted)] uppercase tracking-wider mb-2">
+                  <div className="space-y-3 pt-4 border-t border-[var(--border-soft)]">
+                    <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-2">
                       Actions
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -432,7 +432,7 @@ export default function AdminModeration() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="w-full text-[var(--vv-muted)] hover:text-red-400"
+                          className="w-full text-[var(--text-muted)] hover:text-red-400"
                         >
                           <Ban className="h-4 w-4 mr-1" />
                           Ban User
@@ -443,7 +443,7 @@ export default function AdminModeration() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="w-full text-[var(--vv-muted)] hover:text-red-400"
+                            className="w-full text-[var(--text-muted)] hover:text-red-400"
                           >
                             <EyeOff className="h-4 w-4 mr-1" />
                             Hide Venue

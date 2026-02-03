@@ -321,7 +321,7 @@ export default function AdminUsers() {
       case 'removed':
         return 'bg-red-900/20 text-red-400 border-red-500/30';
       default:
-        return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+        return 'bg-[var(--border-soft)] text-[var(--text-muted)]';
     }
   };
 
@@ -332,7 +332,7 @@ export default function AdminUsers() {
         className="hidden lg:block w-56 shrink-0 vv-card rounded-xl p-3"
         data-testid="admin-users-tree"
       >
-        <h3 className="text-xs font-semibold text-[var(--vv-muted)] uppercase mb-3 px-2">
+        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase mb-3 px-2">
           Saved Views
         </h3>
         <nav className="space-y-1">
@@ -342,8 +342,8 @@ export default function AdminUsers() {
               onClick={() => setSelectedView(view.id)}
               className={cn(
                 "w-full flex items-center gap-2 px-2 py-2 rounded-lg text-sm transition-colors",
-                "hover:bg-[var(--vv-stroke)] text-[var(--vv-muted)] hover:text-[var(--vv-text)]",
-                selectedView === view.id && "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)]"
+                "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                selectedView === view.id && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
               )}
             >
               {view.icon}
@@ -356,15 +356,15 @@ export default function AdminUsers() {
       {/* Center Table */}
       <div className="flex-1 vv-card rounded-xl overflow-hidden" data-testid="admin-users-table">
         {/* Filterbar */}
-        <div className="p-4 border-b border-[var(--vv-stroke)]" data-testid="admin-filterbar">
+        <div className="p-4 border-b border-[var(--border-soft)]" data-testid="admin-filterbar">
           <div className="flex items-center gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--vv-muted)]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
               <Input
                 placeholder="Search users..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                className="pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
             <Button variant="outline" size="sm" className="vv-btn-outline">
@@ -378,24 +378,24 @@ export default function AdminUsers() {
         <ScrollArea className="h-[calc(100%-5rem)]">
           <Table>
             <TableHeader>
-              <TableRow className="border-[var(--vv-stroke)] hover:bg-transparent">
-                <TableHead className="text-[var(--vv-muted)]">User</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">Role</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">City</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">Status</TableHead>
+              <TableRow className="border-[var(--border-soft)] hover:bg-transparent">
+                <TableHead className="text-[var(--text-muted)]">User</TableHead>
+                <TableHead className="text-[var(--text-muted)]">Role</TableHead>
+                <TableHead className="text-[var(--text-muted)]">City</TableHead>
+                <TableHead className="text-[var(--text-muted)]">Status</TableHead>
                 <TableHead className="w-10"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[var(--vv-muted)]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[var(--text-muted)]">
                     Loading users...
                   </TableCell>
                 </TableRow>
               ) : users.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[var(--vv-muted)]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[var(--text-muted)]">
                     No users found
                   </TableCell>
                 </TableRow>
@@ -403,20 +403,20 @@ export default function AdminUsers() {
                 users.map((user) => (
                   <TableRow
                     key={user.id}
-                    className="border-[var(--vv-stroke)] hover:bg-[var(--vv-stroke)]/30 cursor-pointer"
+                    className="border-[var(--border-soft)] hover:bg-[var(--border-soft)]/30 cursor-pointer"
                     onClick={() => handleUserClick(user)}
                   >
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8">
                           <AvatarImage src={user.profilePictureUrl || undefined} />
-                          <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                          <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
                             {user.username.charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="font-medium text-[var(--vv-text)]">{user.displayName || user.username}</div>
-                          <div className="text-xs text-[var(--vv-muted)]">@{user.username}</div>
+                          <div className="font-medium text-[var(--text-1)]">{user.displayName || user.username}</div>
+                          <div className="text-xs text-[var(--text-muted)]">@{user.username}</div>
                         </div>
                       </div>
                     </TableCell>
@@ -425,14 +425,14 @@ export default function AdminUsers() {
                         variant="outline"
                         className={
                           user.isAdmin
-                            ? "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/30"
-                            : "bg-[var(--vv-stroke)] text-[var(--vv-muted)] border-[var(--vv-stroke)]"
+                            ? "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30"
+                            : "bg-[var(--border-soft)] text-[var(--text-muted)] border-[var(--border-soft)]"
                         }
                       >
                         {user.isAdmin ? "Admin" : "User"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-[var(--vv-muted)]">{user.city || "-"}</TableCell>
+                    <TableCell className="text-[var(--text-muted)]">{user.city || "-"}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
@@ -442,7 +442,7 @@ export default function AdminUsers() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <ChevronRight className="h-4 w-4 text-[var(--vv-muted)]" />
+                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                     </TableCell>
                   </TableRow>
                 ))
@@ -453,8 +453,8 @@ export default function AdminUsers() {
 
         {/* Pagination */}
         {pagination && pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-[var(--vv-stroke)] flex items-center justify-between" data-testid="admin-pagination">
-            <span className="text-sm text-[var(--vv-muted)]">
+          <div className="p-4 border-t border-[var(--border-soft)] flex items-center justify-between" data-testid="admin-pagination">
+            <span className="text-sm text-[var(--text-muted)]">
               Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
             </span>
             <div className="flex items-center gap-2">
@@ -484,43 +484,43 @@ export default function AdminUsers() {
       {/* Right Drawer */}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
-          className="w-full sm:w-[540px] bg-[var(--vv-card)] border-[var(--vv-stroke)] p-0"
+          className="w-full sm:w-[540px] bg-[var(--surface-1)] border-[var(--border-soft)] p-0"
           data-testid="admin-user-drawer"
         >
           {selectedUser && (
             <>
-              <SheetHeader className="p-6 border-b border-[var(--vv-stroke)]">
+              <SheetHeader className="p-6 border-b border-[var(--border-soft)]">
                 <div className="flex items-center gap-4">
                   <Avatar className="h-16 w-16">
                     <AvatarImage src={selectedUser.profilePictureUrl || undefined} />
-                    <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)] text-xl">
+                    <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)] text-xl">
                       {selectedUser.username.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <SheetTitle className="text-[var(--vv-text)]">
+                    <SheetTitle className="text-[var(--text-1)]">
                       {selectedUser.displayName || selectedUser.username}
                     </SheetTitle>
-                    <p className="text-sm text-[var(--vv-muted)]">@{selectedUser.username}</p>
+                    <p className="text-sm text-[var(--text-muted)]">@{selectedUser.username}</p>
                   </div>
                 </div>
               </SheetHeader>
 
               <Tabs defaultValue="overview" className="flex-1">
-                <TabsList className="w-full justify-start rounded-none border-b border-[var(--vv-stroke)] bg-transparent px-6 flex-wrap">
-                  <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                <TabsList className="w-full justify-start rounded-none border-b border-[var(--border-soft)] bg-transparent px-6 flex-wrap">
+                  <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Overview
                   </TabsTrigger>
-                  <TabsTrigger value="profile" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                  <TabsTrigger value="profile" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Profile
                   </TabsTrigger>
-                  <TabsTrigger value="media" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]" data-testid="admin-user-media-tab">
+                  <TabsTrigger value="media" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-media-tab">
                     Media
                   </TabsTrigger>
-                  <TabsTrigger value="venues" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]" data-testid="admin-user-venues-tab">
+                  <TabsTrigger value="venues" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-venues-tab">
                     Linked Venues
                   </TabsTrigger>
-                  <TabsTrigger value="moderation" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                  <TabsTrigger value="moderation" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Moderation
                   </TabsTrigger>
                 </TabsList>
@@ -529,43 +529,43 @@ export default function AdminUsers() {
                   <TabsContent value="overview" className="p-6 space-y-4 mt-0">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">User ID</div>
-                        <div className="text-[var(--vv-text)] font-mono">{selectedUser.id}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">User ID</div>
+                        <div className="text-[var(--text-1)] font-mono">{selectedUser.id}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Role</div>
-                        <div className="text-[var(--vv-text)]">{selectedUser.isAdmin ? "Admin" : "User"}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Role</div>
+                        <div className="text-[var(--text-1)]">{selectedUser.isAdmin ? "Admin" : "User"}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">City</div>
-                        <div className="text-[var(--vv-text)]">{selectedUser.city || "Not set"}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">City</div>
+                        <div className="text-[var(--text-1)]">{selectedUser.city || "Not set"}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Visibility</div>
-                        <div className="text-[var(--vv-text)]">{selectedUser.profileVisibility || "public"}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Visibility</div>
+                        <div className="text-[var(--text-1)]">{selectedUser.profileVisibility || "public"}</div>
                       </div>
                     </div>
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Bio</div>
-                      <div className="text-[var(--vv-text)]">{selectedUser.bio || "No bio set"}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Bio</div>
+                      <div className="text-[var(--text-1)]">{selectedUser.bio || "No bio set"}</div>
                     </div>
                   </TabsContent>
 
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-user-profile-tab">
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label className="text-[var(--vv-muted)]">Bio</Label>
+                        <Label className="text-[var(--text-muted)]">Bio</Label>
                         <Textarea
                           value={editBio}
                           onChange={(e) => setEditBio(e.target.value)}
                           placeholder="User bio..."
-                          className="bg-[var(--vv-bg)] border-[var(--vv-stroke)] text-[var(--vv-text)] min-h-[100px]"
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)] min-h-[100px]"
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[var(--vv-muted)]">Profile Visibility</Label>
+                        <Label className="text-[var(--text-muted)]">Profile Visibility</Label>
                         <Select value={editVisibility} onValueChange={setEditVisibility}>
-                          <SelectTrigger className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+                          <SelectTrigger className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -578,7 +578,7 @@ export default function AdminUsers() {
                       <Button
                         onClick={() => updateProfileMutation.mutate({ bio: editBio, profileVisibility: editVisibility })}
                         disabled={updateProfileMutation.isPending}
-                        className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                        className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                       >
                         {updateProfileMutation.isPending ? (
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -601,24 +601,24 @@ export default function AdminUsers() {
                     
                     {selectedUser.profilePictureUrl && (
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-2">Current Profile Photo</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-2">Current Profile Photo</div>
                         <div className="flex justify-center">
                           <img
                             src={selectedUser.profilePictureUrl}
                             alt="Profile"
-                            className="h-24 w-24 rounded-full object-cover border-2 border-[var(--vv-neon-cyan)]"
+                            className="h-24 w-24 rounded-full object-cover border-2 border-[var(--neon-cyan)]"
                           />
                         </div>
                       </div>
                     )}
                     
                     <div className="flex items-center justify-between mb-2">
-                      <h4 className="text-sm font-medium text-[var(--vv-text)]">Gallery Photos</h4>
+                      <h4 className="text-sm font-medium text-[var(--text-1)]">Gallery Photos</h4>
                       <Button
                         size="sm"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={uploadMediaMutation.isPending}
-                        className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                        className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                         data-testid="admin-user-media-upload"
                       >
                         {uploadMediaMutation.isPending ? (
@@ -631,12 +631,12 @@ export default function AdminUsers() {
                     </div>
                     
                     {mediaLoading ? (
-                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                      <div className="text-center py-8 text-[var(--text-muted)]">
                         <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
                         Loading media...
                       </div>
                     ) : !userMedia || userMedia.length === 0 ? (
-                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                      <div className="text-center py-8 text-[var(--text-muted)]">
                         <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
                         No media found
                       </div>
@@ -649,7 +649,7 @@ export default function AdminUsers() {
                             data-testid={`admin-user-media-tile-${media.id}`}
                           >
                             <div className={cn(
-                              "aspect-square rounded-lg overflow-hidden border border-[var(--vv-stroke)]",
+                              "aspect-square rounded-lg overflow-hidden border border-[var(--border-soft)]",
                               media.deletedAt && "opacity-50"
                             )}>
                               <img
@@ -727,85 +727,85 @@ export default function AdminUsers() {
 
                   <TabsContent value="venues" className="p-6 space-y-4 mt-0" data-testid="admin-user-venues-content">
                     {venuesLoading ? (
-                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                      <div className="text-center py-8 text-[var(--text-muted)]">
                         <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
                         Loading venues...
                       </div>
                     ) : (
                       <>
                         <div className="space-y-3">
-                          <h4 className="text-sm font-medium text-[var(--vv-text)] flex items-center gap-2">
+                          <h4 className="text-sm font-medium text-[var(--text-1)] flex items-center gap-2">
                             <Star className="h-4 w-4 text-yellow-400" />
                             Owned Venues
                           </h4>
                           {!userVenues?.owned || userVenues.owned.length === 0 ? (
-                            <div className="text-sm text-[var(--vv-muted)] py-2">No owned venues</div>
+                            <div className="text-sm text-[var(--text-muted)] py-2">No owned venues</div>
                           ) : (
                             <div className="space-y-2">
                               {userVenues.owned.map((venue) => (
                                 <div
                                   key={venue.id}
-                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--vv-stroke)]/30 transition-colors"
+                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
                                   onClick={() => handleVenueClick(venue.id)}
                                   data-testid={`admin-user-venue-row-${venue.id}`}
                                 >
                                   <Avatar className="h-10 w-10">
                                     <AvatarImage src={venue.imageUrl || undefined} />
-                                    <AvatarFallback className="bg-[var(--vv-stroke)]">
-                                      <Building className="h-5 w-5 text-[var(--vv-muted)]" />
+                                    <AvatarFallback className="bg-[var(--border-soft)]">
+                                      <Building className="h-5 w-5 text-[var(--text-muted)]" />
                                     </AvatarFallback>
                                   </Avatar>
                                   <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-[var(--vv-text)] truncate">{venue.name}</div>
-                                    <div className="text-xs text-[var(--vv-muted)]">{venue.city || venue.venueType}</div>
+                                    <div className="font-medium text-[var(--text-1)] truncate">{venue.name}</div>
+                                    <div className="text-xs text-[var(--text-muted)]">{venue.city || venue.venueType}</div>
                                   </div>
                                   <Badge variant="outline" className="bg-yellow-900/20 text-yellow-400 border-yellow-500/30">
                                     Owner
                                   </Badge>
-                                  <ExternalLink className="h-4 w-4 text-[var(--vv-muted)]" />
+                                  <ExternalLink className="h-4 w-4 text-[var(--text-muted)]" />
                                 </div>
                               ))}
                             </div>
                           )}
                         </div>
 
-                        <div className="space-y-3 pt-4 border-t border-[var(--vv-stroke)]">
-                          <h4 className="text-sm font-medium text-[var(--vv-text)] flex items-center gap-2">
-                            <Users className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
+                        <div className="space-y-3 pt-4 border-t border-[var(--border-soft)]">
+                          <h4 className="text-sm font-medium text-[var(--text-1)] flex items-center gap-2">
+                            <Users className="h-4 w-4 text-[var(--neon-cyan)]" />
                             Managed Venues
                           </h4>
                           {!userVenues?.managed || userVenues.managed.length === 0 ? (
-                            <div className="text-sm text-[var(--vv-muted)] py-2">No managed venues</div>
+                            <div className="text-sm text-[var(--text-muted)] py-2">No managed venues</div>
                           ) : (
                             <div className="space-y-2">
                               {userVenues.managed.map((venue) => (
                                 <div
                                   key={venue.id}
-                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--vv-stroke)]/30 transition-colors"
+                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
                                   onClick={() => handleVenueClick(venue.id)}
                                   data-testid={`admin-user-venue-row-${venue.id}`}
                                 >
                                   <Avatar className="h-10 w-10">
                                     <AvatarImage src={venue.imageUrl || undefined} />
-                                    <AvatarFallback className="bg-[var(--vv-stroke)]">
-                                      <Building className="h-5 w-5 text-[var(--vv-muted)]" />
+                                    <AvatarFallback className="bg-[var(--border-soft)]">
+                                      <Building className="h-5 w-5 text-[var(--text-muted)]" />
                                     </AvatarFallback>
                                   </Avatar>
                                   <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-[var(--vv-text)] truncate">{venue.name}</div>
-                                    <div className="text-xs text-[var(--vv-muted)]">{venue.city || venue.venueType}</div>
+                                    <div className="font-medium text-[var(--text-1)] truncate">{venue.name}</div>
+                                    <div className="text-xs text-[var(--text-muted)]">{venue.city || venue.venueType}</div>
                                   </div>
                                   <Badge
                                     variant="outline"
                                     className={cn(
                                       venue.role === 'manager'
                                         ? "bg-blue-900/20 text-blue-400 border-blue-500/30"
-                                        : "bg-[var(--vv-stroke)] text-[var(--vv-muted)]"
+                                        : "bg-[var(--border-soft)] text-[var(--text-muted)]"
                                     )}
                                   >
                                     {venue.role.charAt(0).toUpperCase() + venue.role.slice(1)}
                                   </Badge>
-                                  <ExternalLink className="h-4 w-4 text-[var(--vv-muted)]" />
+                                  <ExternalLink className="h-4 w-4 text-[var(--text-muted)]" />
                                 </div>
                               ))}
                             </div>
@@ -818,37 +818,37 @@ export default function AdminUsers() {
                   <TabsContent value="content" className="p-6 space-y-4 mt-0" data-testid="admin-user-content-tab">
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-3">
-                        <Image className="h-4 w-4 text-[var(--vv-neon-violet)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">User Content</span>
+                        <Image className="h-4 w-4 text-[var(--neon-purple)]" />
+                        <span className="text-sm font-medium text-[var(--text-1)]">User Content</span>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="vv-card p-3 rounded-lg">
-                          <div className="text-2xl font-bold text-[var(--vv-text)]">
+                          <div className="text-2xl font-bold text-[var(--text-1)]">
                             {selectedUser.photoGallery?.length || 0}
                           </div>
-                          <div className="text-xs text-[var(--vv-muted)]">Gallery Photos</div>
+                          <div className="text-xs text-[var(--text-muted)]">Gallery Photos</div>
                         </div>
                         <div className="vv-card p-3 rounded-lg">
-                          <div className="text-2xl font-bold text-[var(--vv-text)]">
+                          <div className="text-2xl font-bold text-[var(--text-1)]">
                             {selectedUser.interests?.length || 0}
                           </div>
-                          <div className="text-xs text-[var(--vv-muted)]">Interests</div>
+                          <div className="text-xs text-[var(--text-muted)]">Interests</div>
                         </div>
                       </div>
                     </div>
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-3">
-                        <MapPin className="h-4 w-4 text-[var(--vv-neon-pink)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Location Info</span>
+                        <MapPin className="h-4 w-4 text-[var(--neon-magenta)]" />
+                        <span className="text-sm font-medium text-[var(--text-1)]">Location Info</span>
                       </div>
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between">
-                          <span className="text-[var(--vv-muted)]">City</span>
-                          <span className="text-[var(--vv-text)]">{selectedUser.city || "Not set"}</span>
+                          <span className="text-[var(--text-muted)]">City</span>
+                          <span className="text-[var(--text-1)]">{selectedUser.city || "Not set"}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[var(--vv-muted)]">Occupation</span>
-                          <span className="text-[var(--vv-text)]">{selectedUser.occupation || "Not set"}</span>
+                          <span className="text-[var(--text-muted)]">Occupation</span>
+                          <span className="text-[var(--text-1)]">{selectedUser.occupation || "Not set"}</span>
                         </div>
                       </div>
                     </div>
@@ -858,10 +858,10 @@ export default function AdminUsers() {
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <ShieldCheck className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+                          <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
                           <div>
-                            <div className="text-sm font-medium text-[var(--vv-text)]">Admin Status</div>
-                            <div className="text-xs text-[var(--vv-muted)]">Grant or revoke admin privileges</div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Admin Status</div>
+                            <div className="text-xs text-[var(--text-muted)]">Grant or revoke admin privileges</div>
                           </div>
                         </div>
                         <Switch
@@ -874,22 +874,22 @@ export default function AdminUsers() {
 
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center gap-3 mb-4">
-                        <Eye className="h-5 w-5 text-[var(--vv-muted)]" />
+                        <Eye className="h-5 w-5 text-[var(--text-muted)]" />
                         <div>
-                          <div className="text-sm font-medium text-[var(--vv-text)]">Privacy Settings</div>
-                          <div className="text-xs text-[var(--vv-muted)]">Current: {selectedUser.profileVisibility || "public"}</div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">Privacy Settings</div>
+                          <div className="text-xs text-[var(--text-muted)]">Current: {selectedUser.profileVisibility || "public"}</div>
                         </div>
                       </div>
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between">
-                          <span className="text-[var(--vv-muted)]">Ghost Mode</span>
-                          <Badge variant="outline" className={selectedUser.ghostMode ? "text-green-400 border-green-500/30" : "text-[var(--vv-muted)]"}>
+                          <span className="text-[var(--text-muted)]">Ghost Mode</span>
+                          <Badge variant="outline" className={selectedUser.ghostMode ? "text-green-400 border-green-500/30" : "text-[var(--text-muted)]"}>
                             {selectedUser.ghostMode ? "Enabled" : "Disabled"}
                           </Badge>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[var(--vv-muted)]">Dating Mode</span>
-                          <Badge variant="outline" className={selectedUser.datingMode ? "text-pink-400 border-pink-500/30" : "text-[var(--vv-muted)]"}>
+                          <span className="text-[var(--text-muted)]">Dating Mode</span>
+                          <Badge variant="outline" className={selectedUser.datingMode ? "text-pink-400 border-pink-500/30" : "text-[var(--text-muted)]"}>
                             {selectedUser.datingMode ? "Active" : "Inactive"}
                           </Badge>
                         </div>
@@ -901,7 +901,7 @@ export default function AdminUsers() {
                         <Ban className="h-5 w-5 text-red-400" />
                         <div>
                           <div className="text-sm font-medium text-red-400">Danger Zone</div>
-                          <div className="text-xs text-[var(--vv-muted)]">Irreversible actions</div>
+                          <div className="text-xs text-[var(--text-muted)]">Irreversible actions</div>
                         </div>
                       </div>
                       <Button

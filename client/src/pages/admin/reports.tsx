@@ -128,8 +128,8 @@ export default function AdminReports() {
             <div className="flex items-center gap-2 mb-2">
               <Flag className="h-5 w-5 text-red-400" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="open-reports-count">{openCount}</div>
-            <div className="text-xs text-[var(--vv-muted)]">Open Reports</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="open-reports-count">{openCount}</div>
+            <div className="text-xs text-[var(--text-muted)]">Open Reports</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
@@ -137,8 +137,8 @@ export default function AdminReports() {
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="h-5 w-5 text-yellow-400" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="in-progress-count">{inProgressCount}</div>
-            <div className="text-xs text-[var(--vv-muted)]">In Progress</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="in-progress-count">{inProgressCount}</div>
+            <div className="text-xs text-[var(--text-muted)]">In Progress</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
@@ -146,17 +146,17 @@ export default function AdminReports() {
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle className="h-5 w-5 text-green-400" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="resolved-count">{resolvedTodayCount}</div>
-            <div className="text-xs text-[var(--vv-muted)]">Resolved Today</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="resolved-count">{resolvedTodayCount}</div>
+            <div className="text-xs text-[var(--text-muted)]">Resolved Today</div>
           </CardContent>
         </Card>
       </div>
 
       <Card className="vv-card">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-[var(--vv-text)]">Report Queue</CardTitle>
+          <CardTitle className="text-[var(--text-1)]">Report Queue</CardTitle>
           <Select value={filter} onValueChange={setFilter}>
-            <SelectTrigger className="w-[150px] bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+            <SelectTrigger className="w-[150px] bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -168,12 +168,12 @@ export default function AdminReports() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="text-center py-12 text-[var(--vv-muted)]">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin" />
               <p>Loading reports...</p>
             </div>
           ) : filteredReports.length === 0 ? (
-            <div className="text-center py-12 text-[var(--vv-muted)]">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <Flag className="h-12 w-12 mx-auto mb-4 opacity-30" />
               <p>No reports found</p>
               <p className="text-sm mt-2">Reports will appear here when users flag content</p>
@@ -182,12 +182,12 @@ export default function AdminReports() {
             <ScrollArea className="h-[400px]">
               <Table data-testid="reports-table">
                 <TableHeader>
-                  <TableRow className="border-[var(--vv-stroke)]">
-                    <TableHead className="text-[var(--vv-muted)]">Reporter</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Reported User</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Reason</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Status</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Date</TableHead>
+                  <TableRow className="border-[var(--border-soft)]">
+                    <TableHead className="text-[var(--text-muted)]">Reporter</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Reported User</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Reason</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Status</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Date</TableHead>
                     <TableHead className="w-10"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -195,25 +195,25 @@ export default function AdminReports() {
                   {filteredReports.map((report) => (
                     <TableRow
                       key={report.id}
-                      className="border-[var(--vv-stroke)] hover:bg-[var(--vv-stroke)]/30 cursor-pointer"
+                      className="border-[var(--border-soft)] hover:bg-[var(--border-soft)]/30 cursor-pointer"
                       onClick={() => handleReportClick(report)}
                     >
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-[var(--vv-muted)]" />
-                          <span className="text-[var(--vv-text)]">{report.reporterUsername || `User #${report.reporterId}`}</span>
+                          <User className="h-4 w-4 text-[var(--text-muted)]" />
+                          <span className="text-[var(--text-1)]">{report.reporterUsername || `User #${report.reporterId}`}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="text-[var(--vv-text)]">{report.reportedUsername || `User #${report.reportedUserId}`}</span>
+                        <span className="text-[var(--text-1)]">{report.reportedUsername || `User #${report.reportedUserId}`}</span>
                       </TableCell>
-                      <TableCell className="text-[var(--vv-muted)]">{report.reason}</TableCell>
+                      <TableCell className="text-[var(--text-muted)]">{report.reason}</TableCell>
                       <TableCell>{getStatusBadge(report.status)}</TableCell>
-                      <TableCell className="text-[var(--vv-muted)]">
+                      <TableCell className="text-[var(--text-muted)]">
                         {new Date(report.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
-                        <ChevronRight className="h-4 w-4 text-[var(--vv-muted)]" />
+                        <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -226,19 +226,19 @@ export default function AdminReports() {
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
-          className="w-full sm:w-[540px] bg-[var(--vv-card)] border-[var(--vv-stroke)] p-0"
+          className="w-full sm:w-[540px] bg-[var(--surface-1)] border-[var(--border-soft)] p-0"
           data-testid="admin-report-drawer"
         >
           {selectedReport && (
             <>
-              <SheetHeader className="p-6 border-b border-[var(--vv-stroke)]">
+              <SheetHeader className="p-6 border-b border-[var(--border-soft)]">
                 <div className="flex items-center gap-4">
                   <div className="h-12 w-12 rounded-full bg-red-500/20 flex items-center justify-center">
                     <Flag className="h-6 w-6 text-red-400" />
                   </div>
                   <div>
-                    <SheetTitle className="text-[var(--vv-text)]">Report #{selectedReport.id}</SheetTitle>
-                    <p className="text-sm text-[var(--vv-muted)]">{selectedReport.reason}</p>
+                    <SheetTitle className="text-[var(--text-1)]">Report #{selectedReport.id}</SheetTitle>
+                    <p className="text-sm text-[var(--text-muted)]">{selectedReport.reason}</p>
                   </div>
                 </div>
               </SheetHeader>
@@ -246,30 +246,30 @@ export default function AdminReports() {
               <ScrollArea className="h-[calc(100vh-10rem)]">
                 <div className="p-6 space-y-4">
                   <div className="vv-card p-4 rounded-lg">
-                    <div className="text-xs text-[var(--vv-muted)] mb-1">Description</div>
-                    <div className="text-[var(--vv-text)]">{selectedReport.description || "No description provided"}</div>
+                    <div className="text-xs text-[var(--text-muted)] mb-1">Description</div>
+                    <div className="text-[var(--text-1)]">{selectedReport.description || "No description provided"}</div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Reporter</div>
-                      <div className="text-[var(--vv-text)]">{selectedReport.reporterUsername || `User #${selectedReport.reporterId}`}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Reporter</div>
+                      <div className="text-[var(--text-1)]">{selectedReport.reporterUsername || `User #${selectedReport.reporterId}`}</div>
                     </div>
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Reported User</div>
-                      <div className="text-[var(--vv-text)]">{selectedReport.reportedUsername || `User #${selectedReport.reportedUserId}`}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Reported User</div>
+                      <div className="text-[var(--text-1)]">{selectedReport.reportedUsername || `User #${selectedReport.reportedUserId}`}</div>
                     </div>
                   </div>
 
                   <div className="vv-card p-4 rounded-lg">
-                    <div className="text-xs text-[var(--vv-muted)] mb-1">Submitted</div>
-                    <div className="text-[var(--vv-text)]">{new Date(selectedReport.createdAt).toLocaleString()}</div>
+                    <div className="text-xs text-[var(--text-muted)] mb-1">Submitted</div>
+                    <div className="text-[var(--text-1)]">{new Date(selectedReport.createdAt).toLocaleString()}</div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[var(--vv-muted)]">Update Status</Label>
+                    <Label className="text-[var(--text-muted)]">Update Status</Label>
                     <Select value={newStatus} onValueChange={setNewStatus}>
-                      <SelectTrigger className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+                      <SelectTrigger className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -282,19 +282,19 @@ export default function AdminReports() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-[var(--vv-muted)]">Admin Notes</Label>
+                    <Label className="text-[var(--text-muted)]">Admin Notes</Label>
                     <Textarea
                       value={adminNotes}
                       onChange={(e) => setAdminNotes(e.target.value)}
                       placeholder="Add notes about this report..."
-                      className="bg-[var(--vv-bg)] border-[var(--vv-stroke)] text-[var(--vv-text)] min-h-[80px]"
+                      className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)] min-h-[80px]"
                     />
                   </div>
 
                   <Button
                     onClick={() => updateReportMutation.mutate({ reportId: selectedReport.id, status: newStatus })}
                     disabled={updateReportMutation.isPending}
-                    className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                    className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                   >
                     {updateReportMutation.isPending ? (
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />

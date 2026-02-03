@@ -47,31 +47,31 @@ export default function AdminSystem() {
         <Card className="vv-card">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <Database className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+              <Database className="h-5 w-5 text-[var(--neon-cyan)]" />
               <Badge className="bg-green-900/20 text-green-400 border-green-500/30">Healthy</Badge>
             </div>
-            <div className="text-sm text-[var(--vv-text)]">Database</div>
-            <div className="text-xs text-[var(--vv-muted)]">&lt;50ms latency</div>
+            <div className="text-sm text-[var(--text-1)]">Database</div>
+            <div className="text-xs text-[var(--text-muted)]">&lt;50ms latency</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <Wifi className="h-5 w-5 text-[var(--vv-neon-violet)]" />
+              <Wifi className="h-5 w-5 text-[var(--neon-purple)]" />
               <Badge className="bg-green-900/20 text-green-400 border-green-500/30">Online</Badge>
             </div>
-            <div className="text-sm text-[var(--vv-text)]">API</div>
-            <div className="text-xs text-[var(--vv-muted)]">0 errors/hr</div>
+            <div className="text-sm text-[var(--text-1)]">API</div>
+            <div className="text-xs text-[var(--text-muted)]">0 errors/hr</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <HardDrive className="h-5 w-5 text-[var(--vv-neon-pink)]" />
+              <HardDrive className="h-5 w-5 text-[var(--neon-magenta)]" />
               <Badge className="bg-green-900/20 text-green-400 border-green-500/30">OK</Badge>
             </div>
-            <div className="text-sm text-[var(--vv-text)]">Storage</div>
-            <div className="text-xs text-[var(--vv-muted)]">12% used</div>
+            <div className="text-sm text-[var(--text-1)]">Storage</div>
+            <div className="text-xs text-[var(--text-muted)]">12% used</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
@@ -80,8 +80,8 @@ export default function AdminSystem() {
               <Shield className="h-5 w-5 text-green-400" />
               <Badge className="bg-green-900/20 text-green-400 border-green-500/30">Secure</Badge>
             </div>
-            <div className="text-sm text-[var(--vv-text)]">Security</div>
-            <div className="text-xs text-[var(--vv-muted)]">0 threats</div>
+            <div className="text-sm text-[var(--text-1)]">Security</div>
+            <div className="text-xs text-[var(--text-muted)]">0 threats</div>
           </CardContent>
         </Card>
       </div>
@@ -89,8 +89,8 @@ export default function AdminSystem() {
       {/* Feature Flags */}
       <Card className="vv-card">
         <CardHeader>
-          <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-            <ToggleLeft className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+          <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+            <ToggleLeft className="h-5 w-5 text-[var(--neon-cyan)]" />
             Feature Flags
           </CardTitle>
         </CardHeader>
@@ -98,7 +98,7 @@ export default function AdminSystem() {
           {isLoading ? (
             <>
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-stroke)]/30">
+                <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-[var(--border-soft)]/30">
                   <Skeleton className="h-4 w-40" />
                   <Skeleton className="h-6 w-12" />
                 </div>
@@ -106,10 +106,10 @@ export default function AdminSystem() {
             </>
           ) : featureFlags && featureFlags.length > 0 ? (
             featureFlags.map((flag) => (
-              <div key={flag.key} className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-stroke)]/30">
+              <div key={flag.key} className="flex items-center justify-between p-3 rounded-lg bg-[var(--border-soft)]/30">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-[var(--vv-text)] font-mono">{flag.key}</span>
+                    <span className="text-sm text-[var(--text-1)] font-mono">{flag.key}</span>
                     <Badge
                       variant="outline"
                       className={
@@ -122,7 +122,7 @@ export default function AdminSystem() {
                     </Badge>
                   </div>
                   {flag.description && (
-                    <span className="text-xs text-[var(--vv-muted)]">{flag.description}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{flag.description}</span>
                   )}
                 </div>
                 <Switch
@@ -134,7 +134,7 @@ export default function AdminSystem() {
               </div>
             ))
           ) : (
-            <div className="text-center py-8 text-[var(--vv-muted)]">
+            <div className="text-center py-8 text-[var(--text-muted)]">
               <ToggleLeft className="h-8 w-8 mx-auto mb-2 opacity-30" />
               <p>No feature flags configured</p>
             </div>
@@ -145,13 +145,13 @@ export default function AdminSystem() {
       {/* Error Logs */}
       <Card className="vv-card">
         <CardHeader>
-          <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
+          <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
             <Activity className="h-5 w-5 text-red-400" />
             Recent Errors
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-[var(--vv-muted)]">
+          <div className="text-center py-8 text-[var(--text-muted)]">
             <Activity className="h-8 w-8 mx-auto mb-2 opacity-30" />
             <p>No errors in the last 24 hours</p>
           </div>

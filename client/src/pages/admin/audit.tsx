@@ -6,13 +6,13 @@ export default function AdminAudit() {
     <div className="space-y-6">
       <Card className="vv-card">
         <CardHeader>
-          <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-            <FileText className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+          <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+            <FileText className="h-5 w-5 text-[var(--neon-cyan)]" />
             Audit Logs
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-12 text-[var(--vv-muted)]">
+          <div className="text-center py-12 text-[var(--text-muted)]">
             <Clock className="h-12 w-12 mx-auto mb-4 opacity-30" />
             <p>No audit logs yet</p>
             <p className="text-sm mt-2">Admin actions will be logged here</p>

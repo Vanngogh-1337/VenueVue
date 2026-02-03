@@ -363,7 +363,7 @@ export default function InboxPage() {
             {/* Header */}
             <div className="p-4 border-b border-border">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--neon-cyan)] to-[var(--neon-purple)] flex items-center justify-center">
                   <InboxIcon className="h-5 w-5 text-white" />
                 </div>
                 <div>
@@ -381,7 +381,7 @@ export default function InboxPage() {
                   placeholder="Search conversations..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                  className="pl-10 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--neon-cyan)] focus:ring-[var(--neon-cyan)]/20"
                 />
               </div>
 
@@ -398,7 +398,7 @@ export default function InboxPage() {
                     data-testid={filter.id === "requests" ? "inbox-request-tab" : undefined}
                     className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all duration-200 flex items-center gap-1.5 ${
                       activeFilter === filter.id
-                        ? 'bg-[var(--vv-neon-cyan)]/15 text-[var(--vv-neon-cyan)] border border-[var(--vv-neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
+                        ? 'bg-[var(--neon-cyan)]/15 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
                         : 'bg-muted text-muted-foreground border border-border hover:bg-accent hover:text-foreground'
                     }`}
                   >
@@ -406,7 +406,7 @@ export default function InboxPage() {
                     {filter.count > 0 && (
                       <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${
                         activeFilter === filter.id 
-                          ? 'bg-[var(--vv-neon-cyan)]/30' 
+                          ? 'bg-[var(--neon-cyan)]/30' 
                           : filter.id === "requests" ? 'bg-yellow-500/30 text-yellow-600 dark:text-yellow-300' : 'bg-muted'
                       }`}>
                         {filter.count > 99 ? '99+' : filter.count}
@@ -542,7 +542,7 @@ export default function InboxPage() {
                           data-testid={`inbox-convo-row-${conversation.id}`}
                           className={`w-full p-3 rounded-xl flex items-center gap-3 transition-all duration-200 text-left group ${
                             selectedConversation?.id === conversation.id
-                              ? 'bg-[var(--vv-neon-cyan)]/10 border border-[var(--vv-neon-cyan)]/30'
+                              ? 'bg-[var(--neon-cyan)]/10 border border-[var(--neon-cyan)]/30'
                               : conversation.unreadCount > 0
                                 ? 'bg-muted hover:bg-accent border border-transparent hover:border-border'
                                 : 'bg-transparent hover:bg-muted border border-transparent hover:border-border'
@@ -550,7 +550,7 @@ export default function InboxPage() {
                         >
                           <div className="relative">
                             <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
-                              conversation.unreadCount > 0 ? 'ring-2 ring-[var(--vv-neon-cyan)]/50' : 'ring-1 ring-border'
+                              conversation.unreadCount > 0 ? 'ring-2 ring-[var(--neon-cyan)]/50' : 'ring-1 ring-border'
                             }`}>
                               {conversation.otherProfilePicture ? (
                                 <img 
@@ -588,7 +588,7 @@ export default function InboxPage() {
                             </p>
                           </div>
                           {conversation.unreadCount > 0 && (
-                            <span className="flex-shrink-0 bg-[var(--vv-neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
+                            <span className="flex-shrink-0 bg-[var(--neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
                               {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
                             </span>
                           )}
@@ -604,7 +604,7 @@ export default function InboxPage() {
           {/* Right Column - Thread View */}
           <div 
             data-testid="inbox-thread"
-            className={`flex-1 flex flex-col bg-[var(--vv-bg)] transition-transform duration-300 ease-out ${
+            className={`flex-1 flex flex-col bg-[var(--app-bg-solid)] transition-transform duration-300 ease-out ${
               isMobileThreadView ? 'translate-x-0' : 'translate-x-full md:translate-x-0 absolute md:relative inset-0 md:inset-auto'
             }`}
           >
@@ -653,7 +653,7 @@ export default function InboxPage() {
                       className={`text-xs border-border ${
                         followStatus?.isFollowing 
                           ? 'bg-accent text-foreground' 
-                          : 'bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/40'
+                          : 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/40'
                       }`}
                     >
                       {followStatus?.isFollowing ? (
@@ -681,7 +681,7 @@ export default function InboxPage() {
                   {loadingMessages ? (
                     <div className="flex items-center justify-center h-full">
                       <div className="text-center">
-                        <div className="w-8 h-8 border-2 border-[var(--vv-neon-cyan)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                        <div className="w-8 h-8 border-2 border-[var(--neon-cyan)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                         <p className="text-sm text-muted-foreground">Loading messages...</p>
                       </div>
                     </div>
@@ -729,7 +729,7 @@ export default function InboxPage() {
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 ${
                                         isMe
-                                          ? 'bg-gradient-to-r from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] text-white rounded-br-md'
+                                          ? 'bg-gradient-to-r from-[var(--neon-cyan)] to-[var(--neon-purple)] text-white rounded-br-md'
                                           : 'bg-muted text-foreground rounded-bl-md'
                                       }`}
                                     >
@@ -769,13 +769,13 @@ export default function InboxPage() {
                       onChange={(e) => setMessage(e.target.value)}
                       onKeyPress={handleKeyPress}
                       disabled={sendMutation.isPending}
-                      className="flex-1 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                      className="flex-1 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--neon-cyan)] focus:ring-[var(--neon-cyan)]/20"
                     />
                     <Button
                       data-testid="inbox-send-button"
                       onClick={handleSend}
                       disabled={!message.trim() || sendMutation.isPending}
-                      className="bg-gradient-to-r from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] hover:opacity-90 text-white"
+                      className="bg-gradient-to-r from-[var(--neon-cyan)] to-[var(--neon-purple)] hover:opacity-90 text-white"
                     >
                       <Send className="h-4 w-4" />
                     </Button>

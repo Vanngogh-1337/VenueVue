@@ -441,10 +441,10 @@ export default function AdminVenues() {
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
-      case 'owner': return 'bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)]';
-      case 'manager': return 'bg-[var(--vv-neon-cyan)]/20 text-[var(--vv-neon-cyan)]';
-      case 'staff': return 'bg-[var(--vv-neon-violet)]/20 text-[var(--vv-neon-violet)]';
-      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+      case 'owner': return 'bg-[var(--neon-magenta)]/20 text-[var(--neon-magenta)]';
+      case 'manager': return 'bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)]';
+      case 'staff': return 'bg-[var(--neon-purple)]/20 text-[var(--neon-purple)]';
+      default: return 'bg-[var(--border-soft)] text-[var(--text-muted)]';
     }
   };
 
@@ -453,7 +453,7 @@ export default function AdminVenues() {
       case 'active': return 'bg-green-500/20 text-green-400';
       case 'invited': return 'bg-yellow-500/20 text-yellow-400';
       case 'disabled': return 'bg-red-500/20 text-red-400';
-      default: return 'bg-[var(--vv-stroke)] text-[var(--vv-muted)]';
+      default: return 'bg-[var(--border-soft)] text-[var(--text-muted)]';
     }
   };
 
@@ -464,7 +464,7 @@ export default function AdminVenues() {
         className="hidden lg:block w-56 shrink-0 vv-card rounded-xl p-3"
         data-testid="admin-venues-tree"
       >
-        <h3 className="text-xs font-semibold text-[var(--vv-muted)] uppercase mb-3 px-2">
+        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase mb-3 px-2">
           Saved Views
         </h3>
         <nav className="space-y-1">
@@ -474,8 +474,8 @@ export default function AdminVenues() {
               onClick={() => setSelectedView(view.id)}
               className={cn(
                 "w-full flex items-center gap-2 px-2 py-2 rounded-lg text-sm transition-colors",
-                "hover:bg-[var(--vv-stroke)] text-[var(--vv-muted)] hover:text-[var(--vv-text)]",
-                selectedView === view.id && "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)]"
+                "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                selectedView === view.id && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
               )}
             >
               {view.icon}
@@ -488,15 +488,15 @@ export default function AdminVenues() {
       {/* Center Table */}
       <div className="flex-1 vv-card rounded-xl overflow-hidden" data-testid="admin-venues-table">
         {/* Filterbar */}
-        <div className="p-4 border-b border-[var(--vv-stroke)]" data-testid="admin-filterbar">
+        <div className="p-4 border-b border-[var(--border-soft)]" data-testid="admin-filterbar">
           <div className="flex items-center gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--vv-muted)]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
               <Input
                 placeholder="Search venues..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                className="pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
             <Button variant="outline" size="sm" className="vv-btn-outline">
@@ -510,24 +510,24 @@ export default function AdminVenues() {
         <ScrollArea className="h-[calc(100%-5rem)]">
           <Table>
             <TableHeader>
-              <TableRow className="border-[var(--vv-stroke)] hover:bg-transparent">
-                <TableHead className="text-[var(--vv-muted)]">Venue</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">Type</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">City</TableHead>
-                <TableHead className="text-[var(--vv-muted)]">Active</TableHead>
+              <TableRow className="border-[var(--border-soft)] hover:bg-transparent">
+                <TableHead className="text-[var(--text-muted)]">Venue</TableHead>
+                <TableHead className="text-[var(--text-muted)]">Type</TableHead>
+                <TableHead className="text-[var(--text-muted)]">City</TableHead>
+                <TableHead className="text-[var(--text-muted)]">Active</TableHead>
                 <TableHead className="w-10"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[var(--vv-muted)]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[var(--text-muted)]">
                     Loading venues...
                   </TableCell>
                 </TableRow>
               ) : venues.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-[var(--vv-muted)]">
+                  <TableCell colSpan={5} className="text-center py-8 text-[var(--text-muted)]">
                     No venues found
                   </TableCell>
                 </TableRow>
@@ -535,12 +535,12 @@ export default function AdminVenues() {
                 venues.map((venue) => (
                   <TableRow
                     key={venue.id}
-                    className="border-[var(--vv-stroke)] hover:bg-[var(--vv-stroke)]/30 cursor-pointer"
+                    className="border-[var(--border-soft)] hover:bg-[var(--border-soft)]/30 cursor-pointer"
                     onClick={() => handleVenueClick(venue)}
                   >
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-[var(--vv-stroke)] overflow-hidden">
+                        <div className="h-10 w-10 rounded-lg bg-[var(--border-soft)] overflow-hidden">
                           {venue.imageUrl && (
                             <img
                               src={venue.imageUrl}
@@ -550,8 +550,8 @@ export default function AdminVenues() {
                           )}
                         </div>
                         <div>
-                          <div className="font-medium text-[var(--vv-text)]">{venue.name}</div>
-                          <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                          <div className="font-medium text-[var(--text-1)]">{venue.name}</div>
+                          <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
                             {venue.location}
                           </div>
@@ -561,22 +561,22 @@ export default function AdminVenues() {
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className="bg-[var(--vv-stroke)] text-[var(--vv-muted)] border-[var(--vv-stroke)]"
+                        className="bg-[var(--border-soft)] text-[var(--text-muted)] border-[var(--border-soft)]"
                       >
                         {venue.venueType || "General"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-[var(--vv-muted)]">{venue.city || "-"}</TableCell>
+                    <TableCell className="text-[var(--text-muted)]">{venue.city || "-"}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className="bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/30"
+                        className="bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30"
                       >
                         {venue.activeUsers || 0}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <ChevronRight className="h-4 w-4 text-[var(--vv-muted)]" />
+                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                     </TableCell>
                   </TableRow>
                 ))
@@ -587,8 +587,8 @@ export default function AdminVenues() {
 
         {/* Pagination */}
         {pagination && pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-[var(--vv-stroke)] flex items-center justify-between" data-testid="admin-pagination">
-            <span className="text-sm text-[var(--vv-muted)]">
+          <div className="p-4 border-t border-[var(--border-soft)] flex items-center justify-between" data-testid="admin-pagination">
+            <span className="text-sm text-[var(--text-muted)]">
               Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
             </span>
             <div className="flex items-center gap-2">
@@ -618,14 +618,14 @@ export default function AdminVenues() {
       {/* Right Drawer */}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
-          className="w-full sm:w-[540px] bg-[var(--vv-card)] border-[var(--vv-stroke)] p-0"
+          className="w-full sm:w-[540px] bg-[var(--surface-1)] border-[var(--border-soft)] p-0"
           data-testid="admin-venue-drawer"
         >
           {selectedVenue && (
             <>
-              <SheetHeader className="p-6 border-b border-[var(--vv-stroke)]">
+              <SheetHeader className="p-6 border-b border-[var(--border-soft)]">
                 <div className="flex items-center gap-4">
-                  <div className="h-16 w-16 rounded-xl bg-[var(--vv-stroke)] overflow-hidden">
+                  <div className="h-16 w-16 rounded-xl bg-[var(--border-soft)] overflow-hidden">
                     {selectedVenue.imageUrl && (
                       <img
                         src={selectedVenue.imageUrl}
@@ -635,29 +635,29 @@ export default function AdminVenues() {
                     )}
                   </div>
                   <div>
-                    <SheetTitle className="text-[var(--vv-text)]">{selectedVenue.name}</SheetTitle>
-                    <p className="text-sm text-[var(--vv-muted)]">{selectedVenue.location}</p>
+                    <SheetTitle className="text-[var(--text-1)]">{selectedVenue.name}</SheetTitle>
+                    <p className="text-sm text-[var(--text-muted)]">{selectedVenue.location}</p>
                   </div>
                 </div>
               </SheetHeader>
 
               <Tabs defaultValue="overview" className="flex-1">
-                <TabsList className="w-full justify-start rounded-none border-b border-[var(--vv-stroke)] bg-transparent px-6">
-                  <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                <TabsList className="w-full justify-start rounded-none border-b border-[var(--border-soft)] bg-transparent px-6">
+                  <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Overview
                   </TabsTrigger>
-                  <TabsTrigger value="profile" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                  <TabsTrigger value="profile" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Profile
                   </TabsTrigger>
-                  <TabsTrigger value="media" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                  <TabsTrigger value="media" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Media
                   </TabsTrigger>
-                  <TabsTrigger value="controls" className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]">
+                  <TabsTrigger value="controls" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Controls
                   </TabsTrigger>
                   <TabsTrigger 
                     value="team" 
-                    className="data-[state=active]:bg-[var(--vv-neon-cyan)]/10 data-[state=active]:text-[var(--vv-neon-cyan)]"
+                    className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]"
                     data-testid="venue-team-tab"
                   >
                     Team
@@ -668,43 +668,43 @@ export default function AdminVenues() {
                   <TabsContent value="overview" className="p-6 space-y-4 mt-0">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Venue ID</div>
-                        <div className="text-[var(--vv-text)] font-mono">{selectedVenue.id}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Venue ID</div>
+                        <div className="text-[var(--text-1)] font-mono">{selectedVenue.id}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Type</div>
-                        <div className="text-[var(--vv-text)]">{selectedVenue.venueType || "General"}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Type</div>
+                        <div className="text-[var(--text-1)]">{selectedVenue.venueType || "General"}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">City</div>
-                        <div className="text-[var(--vv-text)]">{selectedVenue.city || "Not set"}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">City</div>
+                        <div className="text-[var(--text-1)]">{selectedVenue.city || "Not set"}</div>
                       </div>
                       <div className="vv-card p-4 rounded-lg">
-                        <div className="text-xs text-[var(--vv-muted)] mb-1">Active Users</div>
-                        <div className="text-[var(--vv-text)]">{selectedVenue.activeUsers || 0}</div>
+                        <div className="text-xs text-[var(--text-muted)] mb-1">Active Users</div>
+                        <div className="text-[var(--text-1)]">{selectedVenue.activeUsers || 0}</div>
                       </div>
                     </div>
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Description</div>
-                      <div className="text-[var(--vv-text)]">{selectedVenue.description || "No description"}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Description</div>
+                      <div className="text-[var(--text-1)]">{selectedVenue.description || "No description"}</div>
                     </div>
                   </TabsContent>
 
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-venue-profile-tab">
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label className="text-[var(--vv-muted)]">Description</Label>
+                        <Label className="text-[var(--text-muted)]">Description</Label>
                         <Textarea
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           placeholder="Venue description..."
-                          className="bg-[var(--vv-bg)] border-[var(--vv-stroke)] text-[var(--vv-text)] min-h-[100px]"
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)] min-h-[100px]"
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[var(--vv-muted)]">Venue Type</Label>
+                        <Label className="text-[var(--text-muted)]">Venue Type</Label>
                         <Select value={editVenueType} onValueChange={setEditVenueType}>
-                          <SelectTrigger className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+                          <SelectTrigger className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
                             <SelectValue placeholder="Select type" />
                           </SelectTrigger>
                           <SelectContent>
@@ -721,7 +721,7 @@ export default function AdminVenues() {
                       <Button
                         onClick={() => updateVenueMutation.mutate({ description: editDescription, venueType: editVenueType })}
                         disabled={updateVenueMutation.isPending}
-                        className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                        className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                       >
                         {updateVenueMutation.isPending ? (
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -736,29 +736,29 @@ export default function AdminVenues() {
                   <TabsContent value="media" className="p-6 space-y-4 mt-0" data-testid="admin-venue-media-tab">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
-                        <Image className="h-5 w-5 text-[var(--vv-neon-violet)]" />
-                        <span className="font-medium text-[var(--vv-text)]">Venue Media</span>
+                        <Image className="h-5 w-5 text-[var(--neon-purple)]" />
+                        <span className="font-medium text-[var(--text-1)]">Venue Media</span>
                       </div>
                       <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
                         <DialogTrigger asChild>
                           <Button 
                             size="sm" 
-                            className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                            className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                             data-testid="admin-venue-media-upload"
                           >
                             <Upload className="h-4 w-4 mr-2" />
                             Upload Media
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                        <DialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
                           <DialogHeader>
-                            <DialogTitle className="text-[var(--vv-text)]">Upload Media</DialogTitle>
+                            <DialogTitle className="text-[var(--text-1)]">Upload Media</DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4 pt-4">
                             <div className="space-y-2">
-                              <Label className="text-[var(--vv-muted)]">Media Type</Label>
+                              <Label className="text-[var(--text-muted)]">Media Type</Label>
                               <Select value={uploadType} onValueChange={setUploadType}>
-                                <SelectTrigger className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]">
+                                <SelectTrigger className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
                                   <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -770,16 +770,16 @@ export default function AdminVenues() {
                               </Select>
                             </div>
                             <div className="space-y-2">
-                              <Label className="text-[var(--vv-muted)]">File</Label>
+                              <Label className="text-[var(--text-muted)]">File</Label>
                               <Input
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                                className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                                className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
                               />
                             </div>
                             <Button
-                              className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                              className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                               onClick={handleUploadMedia}
                               disabled={uploadMediaMutation.isPending || !uploadFile}
                             >
@@ -797,10 +797,10 @@ export default function AdminVenues() {
 
                     {isMediaLoading ? (
                       <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-[var(--vv-neon-cyan)]" />
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--neon-cyan)]" />
                       </div>
                     ) : venueMedia.length === 0 ? (
-                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                      <div className="text-center py-8 text-[var(--text-muted)]">
                         <Image className="h-8 w-8 mx-auto mb-2 opacity-50" />
                         <p>No media uploaded yet</p>
                         <p className="text-sm">Upload images to showcase this venue</p>
@@ -812,7 +812,7 @@ export default function AdminVenues() {
                           if (items.length === 0) return null;
                           return (
                             <div key={mediaType}>
-                              <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
+                              <h4 className="text-sm font-medium text-[var(--text-muted)] uppercase mb-3 flex items-center gap-2">
                                 {mediaType === 'cover' && <ImagePlus className="h-4 w-4" />}
                                 {mediaType === 'interior' && <Building2 className="h-4 w-4" />}
                                 {mediaType === 'gallery' && <Image className="h-4 w-4" />}
@@ -825,11 +825,11 @@ export default function AdminVenues() {
                                     key={media.id}
                                     data-testid={`admin-venue-media-tile-${media.id}`}
                                     className={cn(
-                                      "relative rounded-lg overflow-hidden border border-[var(--vv-stroke)] group",
+                                      "relative rounded-lg overflow-hidden border border-[var(--border-soft)] group",
                                       media.deletedAt && "opacity-60"
                                     )}
                                   >
-                                    <div className="aspect-video bg-[var(--vv-stroke)]">
+                                    <div className="aspect-video bg-[var(--border-soft)]">
                                       <img
                                         src={media.url}
                                         alt={`${mediaType} media`}
@@ -842,7 +842,7 @@ export default function AdminVenues() {
                                       </div>
                                     )}
                                     <div className="absolute top-2 left-2 flex gap-1">
-                                      <Badge className="text-[10px] bg-[var(--vv-bg)]/80 text-[var(--vv-text)]">
+                                      <Badge className="text-[10px] bg-[var(--app-bg-solid)]/80 text-[var(--text-1)]">
                                         {media.type}
                                       </Badge>
                                       <Badge className={cn(
@@ -857,11 +857,11 @@ export default function AdminVenues() {
                                     <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                          <Button variant="ghost" size="icon" className="h-7 w-7 bg-[var(--vv-bg)]/80">
+                                          <Button variant="ghost" size="icon" className="h-7 w-7 bg-[var(--app-bg-solid)]/80">
                                             <MoreVertical className="h-4 w-4" />
                                           </Button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                                        <DropdownMenuContent align="end" className="bg-[var(--surface-1)] border-[var(--border-soft)]">
                                           {!media.deletedAt ? (
                                             <>
                                               <DropdownMenuItem
@@ -880,9 +880,9 @@ export default function AdminVenues() {
                                                 <Flag className="h-4 w-4 mr-2" />
                                                 Flag
                                               </DropdownMenuItem>
-                                              <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                              <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                               <DropdownMenuItem
-                                                className="text-[var(--vv-neon-cyan)]"
+                                                className="text-[var(--neon-cyan)]"
                                                 onClick={() => mediaActionMutation.mutate({ mediaId: media.id, action: 'set-cover' })}
                                               >
                                                 <ImagePlus className="h-4 w-4 mr-2" />
@@ -913,29 +913,29 @@ export default function AdminVenues() {
 
                     <div className="vv-card p-4 rounded-lg mt-4">
                       <div className="flex items-center gap-2 mb-3">
-                        <QrCode className="h-4 w-4 text-[var(--vv-neon-pink)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Check-in Code</span>
+                        <QrCode className="h-4 w-4 text-[var(--neon-magenta)]" />
+                        <span className="text-sm font-medium text-[var(--text-1)]">Check-in Code</span>
                       </div>
-                      <div className="text-2xl font-mono font-bold text-[var(--vv-neon-cyan)]">
+                      <div className="text-2xl font-mono font-bold text-[var(--neon-cyan)]">
                         {selectedVenue.checkInCode || "N/A"}
                       </div>
-                      <p className="text-xs text-[var(--vv-muted)] mt-1">6-character code for quick check-in</p>
+                      <p className="text-xs text-[var(--text-muted)] mt-1">6-character code for quick check-in</p>
                     </div>
                   </TabsContent>
 
                   <TabsContent value="controls" className="p-6 space-y-4 mt-0" data-testid="admin-venue-controls-tab">
                     <div className="vv-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-4">
-                        <Settings className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
-                        <span className="text-sm font-medium text-[var(--vv-text)]">Venue Capabilities</span>
+                        <Settings className="h-4 w-4 text-[var(--neon-cyan)]" />
+                        <span className="text-sm font-medium text-[var(--text-1)]">Venue Capabilities</span>
                       </div>
                       <div className="space-y-4">
                         {capabilityToggles.map((toggle) => (
                           <div
                             key={toggle.field}
-                            className="flex items-center justify-between py-2 border-b border-[var(--vv-stroke)] last:border-0"
+                            className="flex items-center justify-between py-2 border-b border-[var(--border-soft)] last:border-0"
                           >
-                            <Label className="text-[var(--vv-text)]">{toggle.label}</Label>
+                            <Label className="text-[var(--text-1)]">{toggle.label}</Label>
                             <Switch
                               data-testid={`venue-capabilities-toggle-${toggle.field}`}
                               checked={selectedVenue[toggle.field as keyof Venue] === true}
@@ -948,7 +948,7 @@ export default function AdminVenues() {
                     </div>
 
                     <Button
-                      className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                      className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                       onClick={() => navigate(`/venue-ops?venueId=${selectedVenue.id}`)}
                     >
                       <ExternalLink className="h-4 w-4 mr-2" />
@@ -959,44 +959,44 @@ export default function AdminVenues() {
                   <TabsContent value="team" className="p-6 space-y-4 mt-0" data-testid="admin-venue-team-tab">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
-                        <Users className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
-                        <span className="font-medium text-[var(--vv-text)]">Owners & Team</span>
+                        <Users className="h-5 w-5 text-[var(--neon-cyan)]" />
+                        <span className="font-medium text-[var(--text-1)]">Owners & Team</span>
                       </div>
                       <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
                         <DialogTrigger asChild>
                           <Button 
                             size="sm" 
-                            className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                            className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                             data-testid="venue-add-member-btn"
                           >
                             <UserPlus className="h-4 w-4 mr-2" />
                             Add Member
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
+                        <DialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
                           <DialogHeader>
-                            <DialogTitle className="text-[var(--vv-text)]">Invite Team Member</DialogTitle>
+                            <DialogTitle className="text-[var(--text-1)]">Invite Team Member</DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4 pt-4">
                             <div className="space-y-2">
-                              <Label className="text-[var(--vv-muted)]">Email or Username</Label>
+                              <Label className="text-[var(--text-muted)]">Email or Username</Label>
                               <Input
                                 data-testid="invite-user-input"
                                 placeholder="Enter email or username..."
                                 value={inviteUsername}
                                 onChange={(e) => setInviteUsername(e.target.value)}
-                                className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                                className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
                               />
                             </div>
                             <div className="space-y-2">
-                              <Label className="text-[var(--vv-muted)]">Role</Label>
+                              <Label className="text-[var(--text-muted)]">Role</Label>
                               <Select 
                                 value={inviteRole} 
                                 onValueChange={setInviteRole}
                                 data-testid="invite-role-select"
                               >
                                 <SelectTrigger 
-                                  className="bg-[var(--vv-bg)] border-[var(--vv-stroke)]"
+                                  className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
                                   data-testid="invite-role-select"
                                 >
                                   <SelectValue placeholder="Select role" />
@@ -1010,7 +1010,7 @@ export default function AdminVenues() {
                             </div>
                             <Button
                               data-testid="invite-submit"
-                              className="w-full bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+                              className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                               onClick={handleInviteMember}
                               disabled={inviteMemberMutation.isPending}
                             >
@@ -1028,31 +1028,31 @@ export default function AdminVenues() {
 
                     {/* Primary Owner Section */}
                     {venueOwner && (
-                      <div className="vv-card p-4 rounded-lg border-2 border-[var(--vv-neon-pink)]/30 bg-[var(--vv-neon-pink)]/5">
+                      <div className="vv-card p-4 rounded-lg border-2 border-[var(--neon-magenta)]/30 bg-[var(--neon-magenta)]/5">
                         <div className="flex items-center gap-2 mb-3">
-                          <Crown className="h-4 w-4 text-[var(--vv-neon-pink)]" />
-                          <span className="text-sm font-medium text-[var(--vv-text)]">Primary Account Owner</span>
+                          <Crown className="h-4 w-4 text-[var(--neon-magenta)]" />
+                          <span className="text-sm font-medium text-[var(--text-1)]">Primary Account Owner</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <Avatar className="h-12 w-12 border-2 border-[var(--vv-neon-pink)]">
+                            <Avatar className="h-12 w-12 border-2 border-[var(--neon-magenta)]">
                               <AvatarImage src={venueOwner.profilePictureUrl || undefined} />
-                              <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                              <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
                                 {venueOwner.displayName?.[0] || venueOwner.username?.[0] || '?'}
                               </AvatarFallback>
                             </Avatar>
                             <div>
-                              <div className="font-medium text-[var(--vv-text)]">
+                              <div className="font-medium text-[var(--text-1)]">
                                 {venueOwner.displayName || venueOwner.username}
                               </div>
-                              <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                              <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                                 <Mail className="h-3 w-3" />
                                 {venueOwner.email || 'No email'}
                               </div>
                             </div>
                           </div>
                           <Badge 
-                            className="bg-[var(--vv-neon-pink)]/20 text-[var(--vv-neon-pink)] border-[var(--vv-neon-pink)]/30"
+                            className="bg-[var(--neon-magenta)]/20 text-[var(--neon-magenta)] border-[var(--neon-magenta)]/30"
                             data-testid="venue-owner-badge"
                           >
                             Login Account Owner
@@ -1063,10 +1063,10 @@ export default function AdminVenues() {
 
                     {isMembersLoading ? (
                       <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-[var(--vv-neon-cyan)]" />
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--neon-cyan)]" />
                       </div>
                     ) : venueMembers.length === 0 && !venueOwner ? (
-                      <div className="text-center py-8 text-[var(--vv-muted)]">
+                      <div className="text-center py-8 text-[var(--text-muted)]">
                         <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
                         <p>No team members yet</p>
                         <p className="text-sm">Add members to manage this venue</p>
@@ -1076,8 +1076,8 @@ export default function AdminVenues() {
                         {/* Owners List */}
                         {organizedMembers.owners.length > 0 && (
                           <div>
-                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
-                              <Shield className="h-4 w-4 text-[var(--vv-neon-pink)]" />
+                            <h4 className="text-sm font-medium text-[var(--text-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Shield className="h-4 w-4 text-[var(--neon-magenta)]" />
                               Owners ({organizedMembers.owners.length})
                             </h4>
                             <div className="space-y-2">
@@ -1085,20 +1085,20 @@ export default function AdminVenues() {
                                 <div
                                   key={member.id}
                                   data-testid={`venue-member-row-${member.id}`}
-                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--app-bg-solid)] border border-[var(--border-soft)]"
                                 >
                                   <div className="flex items-center gap-3">
                                     <Avatar className="h-10 w-10">
                                       <AvatarImage src={member.user?.profilePictureUrl || undefined} />
-                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                      <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
                                         {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
                                       </AvatarFallback>
                                     </Avatar>
                                     <div>
-                                      <div className="font-medium text-[var(--vv-text)]">
+                                      <div className="font-medium text-[var(--text-1)]">
                                         {member.user?.displayName || member.user?.username || 'Unknown'}
                                       </div>
-                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                      <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                                         <Mail className="h-3 w-3" />
                                         {member.user?.email || member.user?.username}
                                       </div>
@@ -1117,14 +1117,14 @@ export default function AdminVenues() {
                                           <MoreVertical className="h-4 w-4" />
                                         </Button>
                                       </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
+                                      <DropdownMenuContent align="end" className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
                                           <Edit className="h-4 w-4 mr-2" /> Change to Manager
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
                                           <Users className="h-4 w-4 mr-2" /> Change to Staff
                                         </DropdownMenuItem>
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         {member.status === 'active' ? (
                                           <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
                                             <AlertCircle className="h-4 w-4 mr-2" /> Disable
@@ -1134,7 +1134,7 @@ export default function AdminVenues() {
                                             <CheckCircle className="h-4 w-4 mr-2" /> Enable
                                           </DropdownMenuItem>
                                         )}
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
                                           <Trash2 className="h-4 w-4 mr-2" /> Remove
                                         </DropdownMenuItem>
@@ -1150,8 +1150,8 @@ export default function AdminVenues() {
                         {/* Managers List */}
                         {organizedMembers.managers.length > 0 && (
                           <div>
-                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
-                              <Edit className="h-4 w-4 text-[var(--vv-neon-cyan)]" />
+                            <h4 className="text-sm font-medium text-[var(--text-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Edit className="h-4 w-4 text-[var(--neon-cyan)]" />
                               Managers ({organizedMembers.managers.length})
                             </h4>
                             <div className="space-y-2">
@@ -1159,20 +1159,20 @@ export default function AdminVenues() {
                                 <div
                                   key={member.id}
                                   data-testid={`venue-member-row-${member.id}`}
-                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--app-bg-solid)] border border-[var(--border-soft)]"
                                 >
                                   <div className="flex items-center gap-3">
                                     <Avatar className="h-10 w-10">
                                       <AvatarImage src={member.user?.profilePictureUrl || undefined} />
-                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                      <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
                                         {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
                                       </AvatarFallback>
                                     </Avatar>
                                     <div>
-                                      <div className="font-medium text-[var(--vv-text)]">
+                                      <div className="font-medium text-[var(--text-1)]">
                                         {member.user?.displayName || member.user?.username || 'Unknown'}
                                       </div>
-                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                      <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                                         <Mail className="h-3 w-3" />
                                         {member.user?.email || member.user?.username}
                                       </div>
@@ -1191,14 +1191,14 @@ export default function AdminVenues() {
                                           <MoreVertical className="h-4 w-4" />
                                         </Button>
                                       </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
+                                      <DropdownMenuContent align="end" className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
                                           <Shield className="h-4 w-4 mr-2" /> Change to Owner
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'staff'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'staff' } })}>
                                           <Users className="h-4 w-4 mr-2" /> Change to Staff
                                         </DropdownMenuItem>
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         {member.status === 'active' ? (
                                           <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
                                             <AlertCircle className="h-4 w-4 mr-2" /> Disable
@@ -1208,7 +1208,7 @@ export default function AdminVenues() {
                                             <CheckCircle className="h-4 w-4 mr-2" /> Enable
                                           </DropdownMenuItem>
                                         )}
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
                                           <Trash2 className="h-4 w-4 mr-2" /> Remove
                                         </DropdownMenuItem>
@@ -1224,8 +1224,8 @@ export default function AdminVenues() {
                         {/* Staff List */}
                         {organizedMembers.staff.length > 0 && (
                           <div>
-                            <h4 className="text-sm font-medium text-[var(--vv-muted)] uppercase mb-3 flex items-center gap-2">
-                              <Users className="h-4 w-4 text-[var(--vv-neon-violet)]" />
+                            <h4 className="text-sm font-medium text-[var(--text-muted)] uppercase mb-3 flex items-center gap-2">
+                              <Users className="h-4 w-4 text-[var(--neon-purple)]" />
                               Staff ({organizedMembers.staff.length})
                             </h4>
                             <div className="space-y-2">
@@ -1233,20 +1233,20 @@ export default function AdminVenues() {
                                 <div
                                   key={member.id}
                                   data-testid={`venue-member-row-${member.id}`}
-                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--vv-bg)] border border-[var(--vv-stroke)]"
+                                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--app-bg-solid)] border border-[var(--border-soft)]"
                                 >
                                   <div className="flex items-center gap-3">
                                     <Avatar className="h-10 w-10">
                                       <AvatarImage src={member.user?.profilePictureUrl || undefined} />
-                                      <AvatarFallback className="bg-[var(--vv-stroke)] text-[var(--vv-text)]">
+                                      <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
                                         {member.user?.displayName?.[0] || member.user?.username?.[0] || '?'}
                                       </AvatarFallback>
                                     </Avatar>
                                     <div>
-                                      <div className="font-medium text-[var(--vv-text)]">
+                                      <div className="font-medium text-[var(--text-1)]">
                                         {member.user?.displayName || member.user?.username || 'Unknown'}
                                       </div>
-                                      <div className="text-xs text-[var(--vv-muted)] flex items-center gap-1">
+                                      <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                                         <Mail className="h-3 w-3" />
                                         {member.user?.email || member.user?.username}
                                       </div>
@@ -1265,14 +1265,14 @@ export default function AdminVenues() {
                                           <MoreVertical className="h-4 w-4" />
                                         </Button>
                                       </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end" className="bg-[var(--vv-card)] border-[var(--vv-stroke)]">
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
+                                      <DropdownMenuContent align="end" className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'owner'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })}>
                                           <Shield className="h-4 w-4 mr-2" /> Change to Owner
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem className="text-[var(--vv-text)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
+                                        <DropdownMenuItem className="text-[var(--text-1)]" disabled={member.role === 'manager'} onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { role: 'manager' } })}>
                                           <Edit className="h-4 w-4 mr-2" /> Change to Manager
                                         </DropdownMenuItem>
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         {member.status === 'active' ? (
                                           <DropdownMenuItem className="text-yellow-400" onClick={() => updateMemberMutation.mutate({ memberId: member.id, data: { status: 'disabled' } })}>
                                             <AlertCircle className="h-4 w-4 mr-2" /> Disable
@@ -1282,7 +1282,7 @@ export default function AdminVenues() {
                                             <CheckCircle className="h-4 w-4 mr-2" /> Enable
                                           </DropdownMenuItem>
                                         )}
-                                        <DropdownMenuSeparator className="bg-[var(--vv-stroke)]" />
+                                        <DropdownMenuSeparator className="bg-[var(--border-soft)]" />
                                         <DropdownMenuItem className="text-red-400" onClick={() => deleteMemberMutation.mutate(member.id)}>
                                           <Trash2 className="h-4 w-4 mr-2" /> Remove
                                         </DropdownMenuItem>

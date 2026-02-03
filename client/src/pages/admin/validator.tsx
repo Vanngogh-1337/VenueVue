@@ -79,12 +79,12 @@ export default function AdminValidator() {
       <Card className="vv-card">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-              <CheckSquare className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <CheckSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
               Validation Suite
             </CardTitle>
             {lastRunTime && (
-              <p className="text-xs text-[var(--vv-muted)] mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 Last run: {lastRunTime.toLocaleTimeString()}
               </p>
             )}
@@ -92,7 +92,7 @@ export default function AdminValidator() {
           <Button 
             onClick={runValidation} 
             disabled={isRunning}
-            className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
+            className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
             data-testid="validator-run-all"
           >
             {isRunning ? (
@@ -116,24 +116,24 @@ export default function AdminValidator() {
           )}
 
           {validationResult && (
-            <div className="flex flex-wrap gap-4 mb-6 p-4 rounded-lg bg-[var(--vv-stroke)]/30" data-testid="validation-summary">
+            <div className="flex flex-wrap gap-4 mb-6 p-4 rounded-lg bg-[var(--border-soft)]/30" data-testid="validation-summary">
               <div className="flex items-center gap-2 font-semibold text-lg">
-                <span className="text-[var(--vv-text)]" data-testid="summary-text">
+                <span className="text-[var(--text-1)]" data-testid="summary-text">
                   {passCount} of {checks.length} checks passed
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-green-400" />
-                <span className="text-[var(--vv-text)]" data-testid="pass-count">{passCount} passed</span>
+                <span className="text-[var(--text-1)]" data-testid="pass-count">{passCount} passed</span>
               </div>
               <div className="flex items-center gap-2">
                 <XCircle className="h-5 w-5 text-red-400" />
-                <span className="text-[var(--vv-text)]" data-testid="fail-count">{failCount} failed</span>
+                <span className="text-[var(--text-1)]" data-testid="fail-count">{failCount} failed</span>
               </div>
               {warnCount > 0 && (
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="h-5 w-5 text-yellow-400" />
-                  <span className="text-[var(--vv-text)]" data-testid="warn-count">{warnCount} warnings</span>
+                  <span className="text-[var(--text-1)]" data-testid="warn-count">{warnCount} warnings</span>
                 </div>
               )}
               <div className="ml-auto">
@@ -155,7 +155,7 @@ export default function AdminValidator() {
           )}
 
           {!validationResult && !error && (
-            <div className="text-center py-12 text-[var(--vv-muted)]">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>Click "Run All Checks" to check system status</p>
             </div>
@@ -169,14 +169,14 @@ export default function AdminValidator() {
                   return (
                     <div 
                       key={checkId} 
-                      className="p-4 rounded-lg bg-[var(--vv-stroke)]/30"
+                      className="p-4 rounded-lg bg-[var(--border-soft)]/30"
                       data-testid={`validator-check-${checkId}`}
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <div className="text-sm font-medium text-[var(--vv-text)]">{check.name}</div>
-                          <div className="text-xs text-[var(--vv-muted)]">{check.message}</div>
-                          <div className="text-xs text-[var(--vv-neon-cyan)] mt-1 font-mono">
+                          <div className="text-sm font-medium text-[var(--text-1)]">{check.name}</div>
+                          <div className="text-xs text-[var(--text-muted)]">{check.message}</div>
+                          <div className="text-xs text-[var(--neon-cyan)] mt-1 font-mono">
                             {formatProof(check)}
                           </div>
                         </div>

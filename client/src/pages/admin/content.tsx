@@ -76,10 +76,10 @@ export default function AdminContent() {
         <Card className="vv-card">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Image className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+              <Image className="h-5 w-5 text-[var(--neon-cyan)]" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="total-stories-count">{stories.length}</div>
-            <div className="text-xs text-[var(--vv-muted)]">Total Stories</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="total-stories-count">{stories.length}</div>
+            <div className="text-xs text-[var(--text-muted)]">Total Stories</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
@@ -87,8 +87,8 @@ export default function AdminContent() {
             <div className="flex items-center gap-2 mb-2">
               <Clock className="h-5 w-5 text-green-400" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="active-stories-count">{activeStories.length}</div>
-            <div className="text-xs text-[var(--vv-muted)]">Active Stories</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="active-stories-count">{activeStories.length}</div>
+            <div className="text-xs text-[var(--text-muted)]">Active Stories</div>
           </CardContent>
         </Card>
         <Card className="vv-card">
@@ -96,24 +96,24 @@ export default function AdminContent() {
             <div className="flex items-center gap-2 mb-2">
               <Trash2 className="h-5 w-5 text-gray-400" />
             </div>
-            <div className="text-2xl font-bold text-[var(--vv-text)]" data-testid="expired-stories-count">{expiredStories.length}</div>
-            <div className="text-xs text-[var(--vv-muted)]">Expired</div>
+            <div className="text-2xl font-bold text-[var(--text-1)]" data-testid="expired-stories-count">{expiredStories.length}</div>
+            <div className="text-xs text-[var(--text-muted)]">Expired</div>
           </CardContent>
         </Card>
       </div>
 
       <Card className="vv-card">
         <CardHeader>
-          <CardTitle className="text-[var(--vv-text)]">Story Management</CardTitle>
+          <CardTitle className="text-[var(--text-1)]">Story Management</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="text-center py-12 text-[var(--vv-muted)]">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin" />
               <p>Loading stories...</p>
             </div>
           ) : stories.length === 0 ? (
-            <div className="text-center py-12 text-[var(--vv-muted)]">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <Image className="h-12 w-12 mx-auto mb-4 opacity-30" />
               <p>No stories found</p>
               <p className="text-sm mt-2">User stories will appear here</p>
@@ -122,12 +122,12 @@ export default function AdminContent() {
             <ScrollArea className="h-[400px]">
               <Table data-testid="stories-table">
                 <TableHeader>
-                  <TableRow className="border-[var(--vv-stroke)]">
-                    <TableHead className="text-[var(--vv-muted)]">Preview</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">User</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Caption</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Status</TableHead>
-                    <TableHead className="text-[var(--vv-muted)]">Expires</TableHead>
+                  <TableRow className="border-[var(--border-soft)]">
+                    <TableHead className="text-[var(--text-muted)]">Preview</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">User</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Caption</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Status</TableHead>
+                    <TableHead className="text-[var(--text-muted)]">Expires</TableHead>
                     <TableHead className="w-20">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -137,10 +137,10 @@ export default function AdminContent() {
                     return (
                       <TableRow
                         key={story.id}
-                        className="border-[var(--vv-stroke)] hover:bg-[var(--vv-stroke)]/30"
+                        className="border-[var(--border-soft)] hover:bg-[var(--border-soft)]/30"
                       >
                         <TableCell>
-                          <div className="h-12 w-12 rounded-lg bg-[var(--vv-stroke)] overflow-hidden">
+                          <div className="h-12 w-12 rounded-lg bg-[var(--border-soft)] overflow-hidden">
                             {story.imageUrl && (
                               <img
                                 src={story.imageUrl}
@@ -152,11 +152,11 @@ export default function AdminContent() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <User className="h-4 w-4 text-[var(--vv-muted)]" />
-                            <span className="text-[var(--vv-text)]">{story.username || `User #${story.userId}`}</span>
+                            <User className="h-4 w-4 text-[var(--text-muted)]" />
+                            <span className="text-[var(--text-1)]">{story.username || `User #${story.userId}`}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-[var(--vv-muted)] max-w-[200px] truncate">
+                        <TableCell className="text-[var(--text-muted)] max-w-[200px] truncate">
                           {story.caption || "-"}
                         </TableCell>
                         <TableCell>
@@ -169,7 +169,7 @@ export default function AdminContent() {
                             {isActive ? "Active" : "Expired"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-[var(--vv-muted)]">
+                        <TableCell className="text-[var(--text-muted)]">
                           {new Date(story.expiresAt).toLocaleString()}
                         </TableCell>
                         <TableCell>
@@ -207,19 +207,19 @@ export default function AdminContent() {
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
-          className="w-full sm:w-[540px] bg-[var(--vv-card)] border-[var(--vv-stroke)] p-0"
+          className="w-full sm:w-[540px] bg-[var(--surface-1)] border-[var(--border-soft)] p-0"
           data-testid="admin-story-drawer"
         >
           {selectedStory && (
             <>
-              <SheetHeader className="p-6 border-b border-[var(--vv-stroke)]">
-                <SheetTitle className="text-[var(--vv-text)]">Story Details</SheetTitle>
+              <SheetHeader className="p-6 border-b border-[var(--border-soft)]">
+                <SheetTitle className="text-[var(--text-1)]">Story Details</SheetTitle>
               </SheetHeader>
 
               <ScrollArea className="h-[calc(100vh-10rem)]">
                 <div className="p-6 space-y-4">
                   {selectedStory.imageUrl && (
-                    <div className="aspect-[9/16] max-h-[400px] rounded-xl overflow-hidden bg-[var(--vv-stroke)]">
+                    <div className="aspect-[9/16] max-h-[400px] rounded-xl overflow-hidden bg-[var(--border-soft)]">
                       <img
                         src={selectedStory.imageUrl}
                         alt="Story"
@@ -230,23 +230,23 @@ export default function AdminContent() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">Story ID</div>
-                      <div className="text-[var(--vv-text)] font-mono">{selectedStory.id}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">Story ID</div>
+                      <div className="text-[var(--text-1)] font-mono">{selectedStory.id}</div>
                     </div>
                     <div className="vv-card p-4 rounded-lg">
-                      <div className="text-xs text-[var(--vv-muted)] mb-1">User</div>
-                      <div className="text-[var(--vv-text)]">{selectedStory.username || `User #${selectedStory.userId}`}</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-1">User</div>
+                      <div className="text-[var(--text-1)]">{selectedStory.username || `User #${selectedStory.userId}`}</div>
                     </div>
                   </div>
 
                   <div className="vv-card p-4 rounded-lg">
-                    <div className="text-xs text-[var(--vv-muted)] mb-1">Caption</div>
-                    <div className="text-[var(--vv-text)]">{selectedStory.caption || "No caption"}</div>
+                    <div className="text-xs text-[var(--text-muted)] mb-1">Caption</div>
+                    <div className="text-[var(--text-1)]">{selectedStory.caption || "No caption"}</div>
                   </div>
 
                   <div className="vv-card p-4 rounded-lg">
-                    <div className="text-xs text-[var(--vv-muted)] mb-1">Expires At</div>
-                    <div className="text-[var(--vv-text)]">{new Date(selectedStory.expiresAt).toLocaleString()}</div>
+                    <div className="text-xs text-[var(--text-muted)] mb-1">Expires At</div>
+                    <div className="text-[var(--text-1)]">{new Date(selectedStory.expiresAt).toLocaleString()}</div>
                   </div>
 
                   <Button

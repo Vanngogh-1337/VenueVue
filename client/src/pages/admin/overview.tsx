@@ -73,12 +73,12 @@ export default function AdminOverview() {
           <Card key={index} className="vv-card">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
-                <div className={`p-2 rounded-lg bg-[var(--vv-neon-${kpi.color})]/10`}>
+                <div className={`p-2 rounded-lg bg-[var(--neon-${kpi.color})]/10`}>
                   {kpi.icon}
                 </div>
               </div>
-              <div className="text-2xl font-bold text-[var(--vv-text)]">{kpi.value}</div>
-              <div className="text-xs text-[var(--vv-muted)]">{kpi.label}</div>
+              <div className="text-2xl font-bold text-[var(--text-1)]">{kpi.value}</div>
+              <div className="text-xs text-[var(--text-muted)]">{kpi.label}</div>
             </CardContent>
           </Card>
         ))}
@@ -89,26 +89,26 @@ export default function AdminOverview() {
         {/* Risk & Health Panel */}
         <Card className="vv-card" data-testid="admin-health-panel">
           <CardHeader>
-            <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-              <Activity className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <Activity className="h-5 w-5 text-[var(--neon-cyan)]" />
               Risk & Health
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[var(--vv-muted)]">Upload Failures</span>
+              <span className="text-sm text-[var(--text-muted)]">Upload Failures</span>
               <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">0</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[var(--vv-muted)]">Message Failures</span>
+              <span className="text-sm text-[var(--text-muted)]">Message Failures</span>
               <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">0</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[var(--vv-muted)]">DB Latency</span>
+              <span className="text-sm text-[var(--text-muted)]">DB Latency</span>
               <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">&lt;50ms</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[var(--vv-muted)]">API Errors (24h)</span>
+              <span className="text-sm text-[var(--text-muted)]">API Errors (24h)</span>
               <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">0</Badge>
             </div>
           </CardContent>
@@ -117,8 +117,8 @@ export default function AdminOverview() {
         {/* Moderation Queue Preview */}
         <Card className="vv-card">
           <CardHeader>
-            <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-              <Flag className="h-5 w-5 text-[var(--vv-neon-pink)]" />
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <Flag className="h-5 w-5 text-[var(--neon-magenta)]" />
               Moderation Queue
             </CardTitle>
           </CardHeader>
@@ -126,8 +126,8 @@ export default function AdminOverview() {
             {recentReports && recentReports.length > 0 ? (
               <div className="space-y-2">
                 {recentReports.slice(0, 5).map((report) => (
-                  <div key={report.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--vv-stroke)]/30">
-                    <span className="text-sm text-[var(--vv-text)]">{report.type}</span>
+                  <div key={report.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
+                    <span className="text-sm text-[var(--text-1)]">{report.type}</span>
                     <Badge
                       variant="outline"
                       className={
@@ -144,7 +144,7 @@ export default function AdminOverview() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-[var(--vv-muted)]">
+              <div className="text-center py-8 text-[var(--text-muted)]">
                 <Flag className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p>No open reports</p>
               </div>
@@ -155,8 +155,8 @@ export default function AdminOverview() {
         {/* Top Venues Now */}
         <Card className="vv-card">
           <CardHeader>
-            <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-[var(--vv-neon-violet)]" />
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-[var(--neon-purple)]" />
               Top Venues Now
             </CardTitle>
           </CardHeader>
@@ -164,19 +164,19 @@ export default function AdminOverview() {
             {topVenues && topVenues.length > 0 ? (
               <div className="space-y-2">
                 {topVenues.slice(0, 5).map((venue, index) => (
-                  <div key={venue.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--vv-stroke)]/30">
+                  <div key={venue.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-[var(--vv-muted)]">#{index + 1}</span>
-                      <span className="text-sm text-[var(--vv-text)]">{venue.name}</span>
+                      <span className="text-xs text-[var(--text-muted)]">#{index + 1}</span>
+                      <span className="text-sm text-[var(--text-1)]">{venue.name}</span>
                     </div>
-                    <Badge variant="outline" className="bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/30">
+                    <Badge variant="outline" className="bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30">
                       {venue.activeUsers} active
                     </Badge>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-[var(--vv-muted)]">
+              <div className="text-center py-8 text-[var(--text-muted)]">
                 <Building2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p>No active venues</p>
               </div>
@@ -187,13 +187,13 @@ export default function AdminOverview() {
         {/* Recent Admin Actions */}
         <Card className="vv-card">
           <CardHeader>
-            <CardTitle className="text-[var(--vv-text)] flex items-center gap-2">
-              <Clock className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <Clock className="h-5 w-5 text-[var(--neon-cyan)]" />
               Recent Admin Actions
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-center py-8 text-[var(--vv-muted)]">
+            <div className="text-center py-8 text-[var(--text-muted)]">
               <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
               <p>No recent actions</p>
             </div>

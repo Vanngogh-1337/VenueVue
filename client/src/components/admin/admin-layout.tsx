@@ -110,10 +110,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[var(--vv-bg)]" data-testid="admin-loading">
+      <div className="flex items-center justify-center min-h-screen bg-[var(--app-bg-solid)]" data-testid="admin-loading">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--vv-neon-cyan)] mx-auto mb-4" />
-          <p className="text-[var(--vv-muted)]">Loading admin console...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--neon-cyan)] mx-auto mb-4" />
+          <p className="text-[var(--text-muted)]">Loading admin console...</p>
         </div>
       </div>
     );
@@ -121,13 +121,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   if (!hasAccess) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[var(--vv-bg)]" data-testid="admin-access-denied">
+      <div className="flex items-center justify-center min-h-screen bg-[var(--app-bg-solid)]" data-testid="admin-access-denied">
         <div className="vv-card p-8 max-w-md text-center">
           <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center">
             <ShieldX className="h-8 w-8 text-red-400" />
           </div>
-          <h1 className="text-xl font-bold text-[var(--vv-text)] mb-2">Access Denied</h1>
-          <p className="text-[var(--vv-muted)] mb-4">
+          <h1 className="text-xl font-bold text-[var(--text-1)] mb-2">Access Denied</h1>
+          <p className="text-[var(--text-muted)] mb-4">
             You do not have permission to access the admin console.
           </p>
           <Link href="/">
@@ -147,28 +147,28 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pageTitle = navItems.find((item) => isActive(item.path))?.label || "Admin";
 
   return (
-    <div className="min-h-screen bg-[var(--vv-bg)] flex" data-testid="admin-shell">
+    <div className="min-h-screen bg-[var(--app-bg-solid)] flex" data-testid="admin-shell">
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "hidden lg:flex flex-col border-r border-[var(--vv-stroke)] bg-[var(--vv-card)] transition-all duration-300",
+          "hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
       >
         {/* Header */}
-        <div className="p-4 border-b border-[var(--vv-stroke)] flex items-center justify-between">
+        <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
           {!collapsed && (
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
-              <span className="font-semibold text-[var(--vv-text)]">Admin</span>
+              <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
+              <span className="font-semibold text-[var(--text-1)]">Admin</span>
             </div>
           )}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setCollapsed(!collapsed)}
-            className="h-8 w-8 text-[var(--vv-muted)] hover:text-[var(--vv-text)]"
+            className="h-8 w-8 text-[var(--text-muted)] hover:text-[var(--text-1)]"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
@@ -182,8 +182,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 data-testid={item.testId}
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
-                  "hover:bg-[var(--vv-stroke)] text-[var(--vv-muted)] hover:text-[var(--vv-text)]",
-                  isActive(item.path) && "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border border-[var(--vv-neon-cyan)]/30",
+                  "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                  isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30",
                   collapsed && "justify-center"
                 )}
               >
@@ -195,32 +195,32 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         </nav>
 
         {/* Role Badge */}
-        <div className="p-4 border-t border-[var(--vv-stroke)]">
+        <div className="p-4 border-t border-[var(--border-soft)]">
           <div
             className={cn(
-              "flex items-center gap-2 px-2 py-1 rounded-lg bg-[var(--vv-stroke)]/50",
+              "flex items-center gap-2 px-2 py-1 rounded-lg bg-[var(--border-soft)]/50",
               collapsed && "justify-center"
             )}
           >
-            <div className="h-2 w-2 rounded-full bg-[var(--vv-neon-cyan)]" />
+            <div className="h-2 w-2 rounded-full bg-[var(--neon-cyan)]" />
             {!collapsed && (
-              <span className="text-xs text-[var(--vv-muted)] uppercase">{userRole.replace("_", " ")}</span>
+              <span className="text-xs text-[var(--text-muted)] uppercase">{userRole.replace("_", " ")}</span>
             )}
           </div>
         </div>
       </aside>
 
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[var(--vv-card)] border-b border-[var(--vv-stroke)] px-4 py-3 flex items-center justify-between">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[var(--surface-1)] border-b border-[var(--border-soft)] px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-[var(--vv-neon-cyan)]" />
-          <span className="font-semibold text-[var(--vv-text)]">Admin</span>
+          <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
+          <span className="font-semibold text-[var(--text-1)]">Admin</span>
         </div>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="text-[var(--vv-muted)]"
+          className="text-[var(--text-muted)]"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
@@ -233,7 +233,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="absolute top-14 left-0 right-0 bg-[var(--vv-card)] border-b border-[var(--vv-stroke)] p-4"
+            className="absolute top-14 left-0 right-0 bg-[var(--surface-1)] border-b border-[var(--border-soft)] p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <nav className="space-y-1">
@@ -244,8 +244,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
-                      "hover:bg-[var(--vv-stroke)] text-[var(--vv-muted)] hover:text-[var(--vv-text)]",
-                      isActive(item.path) && "bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)]"
+                      "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                      isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
                     )}
                   >
                     {item.icon}
@@ -261,8 +261,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 lg:pt-0 pt-14 overflow-auto">
         {/* Page Header */}
-        <header className="px-6 py-4 border-b border-[var(--vv-stroke)] bg-[var(--vv-card)]/50 backdrop-blur-sm">
-          <h1 className="text-xl font-bold text-[var(--vv-text)]" data-testid="admin-page-title">
+        <header className="px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm">
+          <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
             {pageTitle}
           </h1>
         </header>
