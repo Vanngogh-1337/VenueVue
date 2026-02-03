@@ -19,7 +19,20 @@ Key features and architectural decisions include:
 -   **Mapping**: Interactive map displaying venues, auto-centering on user location, and address autocomplete.
 -   **Admin & Venue Management**: Role-based access control (RBAC) with dedicated dashboards for admin and venue owners, offering analytics and operational modules.
 -   **Monetization**: Integrated payments for boosts, story packs, and venue subscriptions.
+-   **Venue Operations Management**: Complete 9-module control center at /venue-ops with RBAC. Includes Overview, Reservations, Seating, Orders, Requests, Events, Team, Settings, and Media modules. 7 database tables with "ops_" prefix for operational data.
+-   **Diagnostic Validation System**: 55 requirements checklist, test data seeding, dev-only test helper endpoints, and validator UI with export bundle generator at /admin/validator.
 -   **System Design Choices**: Server-side pagination, filtering, and sorting for scalable APIs. Whitespace sanitization for input fields. Consistent application of PS5 Activity Cards design system and centralized CSS design tokens for styling. A modular camera system with filters and adjustments is integrated for story creation. Admin settings are comprehensive, covering notifications, security, data management, and general platform configurations.
+
+## Project Structure
+-   `/packages/shared` - Shared TypeScript types, Zod schemas, API client, and constants for cross-platform code reuse
+-   `/apps/mobile` - React Native/Expo mobile app scaffold with matching design tokens
+-   `/docs/api-contract.md` - Comprehensive API documentation covering 100+ endpoints
+-   `/docs/vision-requirements.json` - 55 requirements for diagnostic validation
+-   `/scripts/seed-test-data.ts` - Test data seeding script
+
+## Test Credentials
+-   Admin: timmy / 13qeadzc@#WESDXC
+-   Demo users: demo_user, demo_owner, demo_staff, demo_admin (password: "password")
 
 ## External Dependencies
 -   **Frontend Framework**: React
