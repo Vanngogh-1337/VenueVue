@@ -38,6 +38,7 @@ export interface IStorage {
   // User operations
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   deleteUser(id: number): Promise<boolean>;
   updateUserDatingMode(userId: number, datingMode: boolean): Promise<User | undefined>;
@@ -405,6 +406,17 @@ export class MemStorage implements IStorage {
     );
     
     console.log('Found user:', foundUser);
+    return foundUser;
+  }
+  
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    console.log('Looking for email:', email);
+    
+    const foundUser = Array.from(this.users.values()).find(
+      (user) => user.email && user.email.toLowerCase() === email.toLowerCase(),
+    );
+    
+    console.log('Found user by email:', foundUser);
     return foundUser;
   }
   
@@ -1812,6 +1824,13 @@ export class DatabaseStorage implements IStorage {
   async getUserByUsername(username: string): Promise<User | undefined> {
     const result = await db.query.users.findFirst({
       where: ilike(users.username, username)
+    });
+    return result;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.query.users.findFirst({
+      where: ilike(users.email, email)
     });
     return result;
   }

@@ -335,11 +335,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!requiredField(sanitizedEmail)) {
         return res.status(400).json({
           success: false,
-          message: 'Email/username is required'
+          message: 'Email is required'
         });
       }
       
-      const user = await storage.getUserByUsername(sanitizedEmail);
+      const user = await storage.getUserByEmail(sanitizedEmail);
       
       if (user) {
         const crypto = await import('crypto');
@@ -356,7 +356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       return res.json({
         success: true,
-        message: 'If an account exists with that email/username, you will receive reset instructions.'
+        message: 'If an account exists with that email, you will receive reset instructions.'
       });
     } catch (error) {
       console.error('Password reset request error:', error);

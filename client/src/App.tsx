@@ -50,6 +50,12 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
+      <Route path="/explore">
+        <ProtectedRoute>
+          <Venues />
+        </ProtectedRoute>
+      </Route>
+
       <Route path="/map">
         <ProtectedRoute>
           <MapPage />

@@ -35,7 +35,7 @@ export default function ForgotPassword() {
         <CardHeader className="text-center pb-4">
           <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
           <CardDescription className="text-muted-foreground">
-            Enter your username to receive reset instructions
+            Enter your email address to receive reset instructions
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -57,13 +57,13 @@ export default function ForgotPassword() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">Email / Username</Label>
+                <Label htmlFor="email">Email</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="email"
-                    type="text"
-                    placeholder="Enter your username"
+                    type="email"
+                    placeholder="Enter your email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10"
