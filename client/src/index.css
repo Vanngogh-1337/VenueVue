@@ -358,6 +358,11 @@
   box-shadow: var(--shadow-lift);
 }
 
+.vv-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), var(--shadow-card);
+}
+
 .vv-card-glow {
   box-shadow: var(--shadow-card);
 }
@@ -368,7 +373,6 @@
 
 .vv-card-glow:hover::before {
   opacity: 0.70;
-  filter: drop-shadow(0 0 16px rgba(122, 92, 255, 0.25));
 }
 
 /* ============================================
@@ -392,7 +396,12 @@
   background: hsl(var(--primary) / 0.15);
   border-color: hsl(var(--primary) / 0.5);
   color: hsl(var(--primary));
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.20); /* neon trim glow */
+  box-shadow: var(--glow-cyan);
+}
+
+.pixel-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Mode-specific chip colors */
@@ -473,6 +482,11 @@
   color: hsl(var(--foreground));
 }
 
+.profile-mode-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .profile-mode-chip.active {
   background: hsla(187, 92%, 49%, 0.12);
   border-color: hsla(187, 92%, 49%, 0.4);
@@ -529,6 +543,11 @@
   transform: scale(0.97);
 }
 
+.ps5-btn-outline:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .vv-btn-outline {
   @apply inline-flex items-center justify-center font-medium rounded-full transition-all duration-200;
   background: transparent;
@@ -565,6 +584,11 @@
   box-shadow: 
     0 0 0 2px hsla(187, 92%, 49%, 0.4),
     0 0 20px hsla(187, 92%, 49%, 0.2);
+}
+
+.story-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ============================================
@@ -606,6 +630,11 @@
 
 .dark .ps5-nav-item:hover {
   color: hsla(220, 14%, 92%, 0.8);
+}
+
+.ps5-nav-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ps5-nav-item.active {
@@ -706,6 +735,11 @@
   background: hsla(187, 92%, 49%, 0.05);
 }
 
+.ps5-desktop-nav-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .ps5-desktop-nav-item.active {
   color: hsl(187, 92%, 45%);
   background: hsla(187, 92%, 49%, 0.1);
@@ -750,6 +784,11 @@
   box-shadow: 0 0 12px hsla(var(--primary), 0.2);
 }
 
+.venue-action-bubble:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .venue-action-bubble:active {
   transform: scale(0.98);
 }
@@ -779,6 +818,11 @@
   transform: translateY(0) scale(0.98);
 }
 
+.ps5-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), 0 4px 16px hsla(217, 91%, 55%, 0.3);
+}
+
 .ps5-btn-secondary {
   @apply ps5-btn px-5 py-2.5;
   background: hsl(var(--surface-overlay));
@@ -791,6 +835,11 @@
   border-color: hsl(var(--primary) / 0.3);
 }
 
+.ps5-btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .ps5-btn-ghost {
   @apply ps5-btn px-4 py-2;
   color: hsl(var(--muted-foreground));
@@ -799,6 +848,11 @@
 .ps5-btn-ghost:hover {
   background: hsla(217, 91%, 60%, 0.08);
   color: hsl(var(--foreground));
+}
+
+.ps5-btn-ghost:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ============================================
@@ -816,6 +870,11 @@
   background: hsla(225, 14%, 18%, 0.9);
   color: hsla(220, 14%, 92%, 0.85);
   border-color: hsla(225, 10%, 100%, 0.12);
+}
+
+.ps5-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ps5-chip.active {
@@ -1093,12 +1152,22 @@
     0 0 0 1px hsla(217, 91%, 60%, 0.15);
 }
 
+.venue-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), 0 8px 32px -6px hsla(225, 15%, 0%, 0.35);
+}
+
 .user-card {
   @apply ps5-card p-4;
 }
 
 .user-card:hover {
   background: hsl(var(--surface-overlay));
+}
+
+.user-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ============================================
@@ -1337,6 +1406,11 @@
   @apply shadow-xl -translate-y-1;
 }
 
+.card-hover:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* ============================================
    EXPLORE/HOME PAGE - LOCKED STYLES
    DO NOT MODIFY without explicit approval.
@@ -1430,6 +1504,11 @@
 .mode-bubble:hover {
   background: hsla(var(--surface-overlay), 0.9);
   transform: scale(1.02);
+}
+
+.mode-bubble:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .mode-bubble.active {
