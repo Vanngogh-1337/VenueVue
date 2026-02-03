@@ -55,7 +55,7 @@ export default function AdminValidator() {
   const warnCount = checks.filter(c => c.status === "warn").length;
 
   const getCheckId = (name: string): string => {
-    return name.toLowerCase().replace(/\s+/g, "_");
+    return name.toLowerCase().replace(/\s+/g, "-");
   };
 
   const formatProof = (check: ValidationCheck): string => {
@@ -93,7 +93,7 @@ export default function AdminValidator() {
             onClick={runValidation} 
             disabled={isRunning}
             className="bg-[var(--vv-neon-cyan)] text-black hover:bg-[var(--vv-neon-cyan)]/80"
-            data-testid="validator-run"
+            data-testid="validator-run-all"
           >
             {isRunning ? (
               <>
@@ -103,7 +103,7 @@ export default function AdminValidator() {
             ) : (
               <>
                 <Play className="h-4 w-4 mr-2" />
-                Run Full Validation
+                Run All Checks
               </>
             )}
           </Button>
@@ -116,7 +116,12 @@ export default function AdminValidator() {
           )}
 
           {validationResult && (
-            <div className="flex gap-4 mb-6 p-4 rounded-lg bg-[var(--vv-stroke)]/30" data-testid="validation-summary">
+            <div className="flex flex-wrap gap-4 mb-6 p-4 rounded-lg bg-[var(--vv-stroke)]/30" data-testid="validation-summary">
+              <div className="flex items-center gap-2 font-semibold text-lg">
+                <span className="text-[var(--vv-text)]" data-testid="summary-text">
+                  {passCount} of {checks.length} checks passed
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-green-400" />
                 <span className="text-[var(--vv-text)]" data-testid="pass-count">{passCount} passed</span>
@@ -152,7 +157,7 @@ export default function AdminValidator() {
           {!validationResult && !error && (
             <div className="text-center py-12 text-[var(--vv-muted)]">
               <CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>Click "Run Full Validation" to check system status</p>
+              <p>Click "Run All Checks" to check system status</p>
             </div>
           )}
 
@@ -165,7 +170,7 @@ export default function AdminValidator() {
                     <div 
                       key={checkId} 
                       className="p-4 rounded-lg bg-[var(--vv-stroke)]/30"
-                      data-testid={`validator-result-${checkId}`}
+                      data-testid={`validator-check-${checkId}`}
                     >
                       <div className="flex items-center justify-between">
                         <div>

@@ -8,6 +8,7 @@ import {
   directMessages, type DirectMessage, type InsertDirectMessage,
   announcements, type Announcement, type InsertAnnouncement,
   events, type Event, type InsertEvent,
+  venueEvents, type VenueEvent, type InsertVenueEvent,
   reservations, type Reservation, type InsertReservation,
   rsvps, type Rsvp, type InsertRsvp,
   blockedUsers, type BlockedUser, type InsertBlockedUser,
@@ -246,6 +247,14 @@ export interface IStorage {
   getUserMedia(userId: number): Promise<UserMedia[]>;
   createUserMedia(data: InsertUserMedia): Promise<UserMedia>;
   deleteUserMedia(id: number, userId: number): Promise<boolean>;
+  
+  // Venue Events operations
+  getVenueEvents(filters?: { city?: string; venueId?: number }): Promise<VenueEvent[]>;
+  getVenueEventsByVenueId(venueId: number): Promise<VenueEvent[]>;
+  getVenueEvent(id: number): Promise<VenueEvent | undefined>;
+  createVenueEvent(event: InsertVenueEvent): Promise<VenueEvent>;
+  updateVenueEvent(id: number, event: Partial<InsertVenueEvent>): Promise<VenueEvent | undefined>;
+  deleteVenueEvent(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -3046,10 +3055,156 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return result.length > 0;
   }
+
+  // Venue Events operations
+  async getVenueEvents(filters?: { city?: string; venueId?: number }): Promise<VenueEvent[]> {
+    const allEvents = await db.query.venueEvents.findMany({
+      where: eq(venueEvents.isActive, true),
+      orderBy: [asc(venueEvents.startTime)]
+    });
+    
+    if (!filters) return allEvents;
+    
+    if (filters.venueId) {
+      return allEvents.filter(e => e.venueId === filters.venueId);
+    }
+    
+    if (filters.city) {
+      const venuesList = await db.query.venues.findMany({
+        where: ilike(venues.city, `%${filters.city}%`)
+      });
+      const venueIds = new Set(venuesList.map(v => v.id));
+      return allEvents.filter(e => venueIds.has(e.venueId));
+    }
+    
+    return allEvents;
+  }
+
+  async getVenueEventsByVenueId(venueId: number): Promise<VenueEvent[]> {
+    return db.query.venueEvents.findMany({
+      where: and(eq(venueEvents.venueId, venueId), eq(venueEvents.isActive, true)),
+      orderBy: [asc(venueEvents.startTime)]
+    });
+  }
+
+  async getVenueEvent(id: number): Promise<VenueEvent | undefined> {
+    return db.query.venueEvents.findFirst({
+      where: eq(venueEvents.id, id)
+    });
+  }
+
+  async createVenueEvent(event: InsertVenueEvent): Promise<VenueEvent> {
+    const [created] = await db.insert(venueEvents).values(event).returning();
+    return created;
+  }
+
+  async updateVenueEvent(id: number, event: Partial<InsertVenueEvent>): Promise<VenueEvent | undefined> {
+    const [updated] = await db.update(venueEvents)
+      .set(event)
+      .where(eq(venueEvents.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVenueEvent(id: number): Promise<boolean> {
+    const result = await db.delete(venueEvents)
+      .where(eq(venueEvents.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async seedDefaultVenueEvents(): Promise<void> {
+    const existingEvents = await this.getVenueEvents();
+    if (existingEvents.length > 0) {
+      console.log('Venue events already exist, skipping seed');
+      return;
+    }
+
+    const allVenues = await this.getVenues();
+    if (allVenues.length === 0) {
+      console.log('No venues found, skipping venue events seed');
+      return;
+    }
+
+    const getNextWeekday = (dayOfWeek: number, hour: number, minute: number = 0): Date => {
+      const now = new Date();
+      const result = new Date(now);
+      result.setHours(hour, minute, 0, 0);
+      
+      const currentDay = now.getDay();
+      let daysUntil = dayOfWeek - currentDay;
+      if (daysUntil <= 0) daysUntil += 7;
+      
+      result.setDate(result.getDate() + daysUntil);
+      return result;
+    };
+
+    const sampleEvents = [
+      {
+        title: "Thursday Jazz Night",
+        description: "Live jazz performances every Thursday evening. Enjoy smooth tunes with craft cocktails.",
+        startTime: getNextWeekday(4, 19),
+        durationMinutes: 180,
+        recurrenceRule: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        coverImageUrl: "https://images.unsplash.com/photo-1511192336575-5a79af67a629?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        isActive: true
+      },
+      {
+        title: "Friday Neon Party",
+        description: "Weekend kicks off with neon lights, DJ sets, and premium drinks. Dress code: Glow!",
+        startTime: getNextWeekday(5, 22),
+        durationMinutes: 240,
+        recurrenceRule: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+        coverImageUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        isActive: true
+      },
+      {
+        title: "Sunday Brunch & Beats",
+        description: "Chill brunch vibes with live DJ spinning house and lounge music. Bottomless mimosas!",
+        startTime: getNextWeekday(0, 11),
+        durationMinutes: 240,
+        recurrenceRule: "RRULE:FREQ=WEEKLY;BYDAY=SU",
+        coverImageUrl: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        isActive: true
+      },
+      {
+        title: "Weekly Open Mic",
+        description: "Share your talent! Open mic night for musicians, poets, and comedians. Sign up at 6:30PM.",
+        startTime: getNextWeekday(3, 19),
+        durationMinutes: 180,
+        recurrenceRule: "RRULE:FREQ=WEEKLY;BYDAY=WE",
+        coverImageUrl: "https://images.unsplash.com/photo-1460723237483-7a6dc9d0b212?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        isActive: true
+      },
+      {
+        title: "Saturday Dance Night",
+        description: "Hot dance rhythms and party vibes! DJ starts at 9PM. Best night out in town!",
+        startTime: getNextWeekday(6, 21),
+        durationMinutes: 240,
+        recurrenceRule: "RRULE:FREQ=WEEKLY;BYDAY=SA",
+        coverImageUrl: "https://images.unsplash.com/photo-1545128485-c400e7702796?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        isActive: true
+      }
+    ];
+
+    for (let i = 0; i < sampleEvents.length; i++) {
+      const venueIndex = i % allVenues.length;
+      await this.createVenueEvent({
+        ...sampleEvents[i],
+        venueId: allVenues[venueIndex].id
+      });
+    }
+    
+    console.log('Successfully seeded default venue events');
+  }
 }
 
 export const storage = new DatabaseStorage();
 
 storage.seedDefaultFeatureFlags().catch(err => {
   console.error('Failed to seed default feature flags:', err);
+});
+
+storage.seedDefaultVenueEvents().catch(err => {
+  console.error('Failed to seed default venue events:', err);
 });

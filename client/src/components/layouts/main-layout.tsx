@@ -117,6 +117,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 variant="ghost"
                 size="icon"
                 onClick={toggleTheme}
+                data-testid="theme-toggle"
                 className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 transition-transform hover:scale-105 hover:bg-white/30 press-scale"
               >
                 {theme === "dark" ? (

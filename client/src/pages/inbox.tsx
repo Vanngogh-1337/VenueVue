@@ -356,19 +356,19 @@ export default function InboxPage() {
         <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
-            className={`w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-white/10 flex flex-col transition-transform duration-300 ease-out ${
+            className={`w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
               isMobileThreadView ? '-translate-x-full md:translate-x-0 absolute md:relative' : 'translate-x-0'
             }`}
           >
             {/* Header */}
-            <div className="p-4 border-b border-white/10">
+            <div className="p-4 border-b border-border">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] flex items-center justify-center">
                   <InboxIcon className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-white">Messages</h1>
-                  <p className="text-xs text-gray-400">
+                  <h1 className="text-lg font-bold text-foreground">Messages</h1>
+                  <p className="text-xs text-muted-foreground">
                     {unreadMessageCount > 0 ? `${unreadMessageCount} unread` : 'All caught up'}
                   </p>
                 </div>
@@ -381,7 +381,7 @@ export default function InboxPage() {
                   placeholder="Search conversations..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                  className="pl-10 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
                 />
               </div>
 
@@ -399,7 +399,7 @@ export default function InboxPage() {
                     className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all duration-200 flex items-center gap-1.5 ${
                       activeFilter === filter.id
                         ? 'bg-[var(--vv-neon-cyan)]/15 text-[var(--vv-neon-cyan)] border border-[var(--vv-neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
-                        : 'bg-white/5 text-gray-400 border border-white/10 hover:bg-white/10 hover:text-white'
+                        : 'bg-muted text-muted-foreground border border-border hover:bg-accent hover:text-foreground'
                     }`}
                   >
                     {filter.label}
@@ -407,7 +407,7 @@ export default function InboxPage() {
                       <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${
                         activeFilter === filter.id 
                           ? 'bg-[var(--vv-neon-cyan)]/30' 
-                          : filter.id === "requests" ? 'bg-yellow-500/30 text-yellow-300' : 'bg-white/10'
+                          : filter.id === "requests" ? 'bg-yellow-500/30 text-yellow-600 dark:text-yellow-300' : 'bg-muted'
                       }`}>
                         {filter.count > 99 ? '99+' : filter.count}
                       </span>
@@ -424,7 +424,7 @@ export default function InboxPage() {
                   loadingRequests ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3].map((i) => (
-                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-muted">
                           <Skeleton className="w-12 h-12 rounded-full" />
                           <div className="flex-1">
                             <Skeleton className="h-4 w-24 mb-2" />
@@ -435,11 +435,11 @@ export default function InboxPage() {
                     </div>
                   ) : !messageRequests || messageRequests.length === 0 ? (
                     <div className="text-center py-12 px-4">
-                      <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
-                        <MessageCircle className="h-8 w-8 text-gray-600" />
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                        <MessageCircle className="h-8 w-8 text-muted-foreground" />
                       </div>
-                      <h3 className="text-base font-medium text-white mb-1">No message requests</h3>
-                      <p className="text-sm text-gray-500">You're all caught up!</p>
+                      <h3 className="text-base font-medium text-foreground mb-1">No message requests</h3>
+                      <p className="text-sm text-muted-foreground">You're all caught up!</p>
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -450,7 +450,7 @@ export default function InboxPage() {
                           className="group p-3 rounded-xl bg-yellow-500/5 border border-yellow-500/20 hover:bg-yellow-500/10 transition-all duration-200"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-full overflow-hidden bg-white/10 flex-shrink-0 ring-2 ring-yellow-500/30">
+                            <div className="w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0 ring-2 ring-yellow-500/30">
                               {request.fromProfilePicture ? (
                                 <img 
                                   src={request.fromProfilePicture} 
@@ -464,10 +464,10 @@ export default function InboxPage() {
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <h4 className="font-semibold text-white truncate">
+                              <h4 className="font-semibold text-foreground truncate">
                                 {request.fromUsername}
                               </h4>
-                              <p className="text-xs text-gray-400">
+                              <p className="text-xs text-muted-foreground">
                                 Wants to message you • {formatTime(request.createdAt)}
                               </p>
                             </div>
@@ -511,7 +511,7 @@ export default function InboxPage() {
                   loadingConversations ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
+                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-muted">
                           <Skeleton className="w-12 h-12 rounded-full" />
                           <div className="flex-1">
                             <Skeleton className="h-4 w-24 mb-2" />
@@ -523,13 +523,13 @@ export default function InboxPage() {
                     </div>
                   ) : !filteredConversations || filteredConversations.length === 0 ? (
                     <div className="text-center py-12 px-4">
-                      <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
-                        <MessageCircle className="h-8 w-8 text-gray-600" />
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                        <MessageCircle className="h-8 w-8 text-muted-foreground" />
                       </div>
-                      <h3 className="text-base font-medium text-white mb-1">
+                      <h3 className="text-base font-medium text-foreground mb-1">
                         {searchQuery ? 'No results found' : 'No conversations yet'}
                       </h3>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-muted-foreground">
                         {searchQuery ? 'Try a different search term' : 'Start chatting with your connections!'}
                       </p>
                     </div>
@@ -544,13 +544,13 @@ export default function InboxPage() {
                             selectedConversation?.id === conversation.id
                               ? 'bg-[var(--vv-neon-cyan)]/10 border border-[var(--vv-neon-cyan)]/30'
                               : conversation.unreadCount > 0
-                                ? 'bg-white/5 hover:bg-white/10 border border-transparent hover:border-white/10'
-                                : 'bg-transparent hover:bg-white/5 border border-transparent hover:border-white/10'
+                                ? 'bg-muted hover:bg-accent border border-transparent hover:border-border'
+                                : 'bg-transparent hover:bg-muted border border-transparent hover:border-border'
                           } hover:shadow-[0_0_20px_rgba(45,226,230,0.1)]`}
                         >
                           <div className="relative">
                             <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
-                              conversation.unreadCount > 0 ? 'ring-2 ring-[var(--vv-neon-cyan)]/50' : 'ring-1 ring-white/10'
+                              conversation.unreadCount > 0 ? 'ring-2 ring-[var(--vv-neon-cyan)]/50' : 'ring-1 ring-border'
                             }`}>
                               {conversation.otherProfilePicture ? (
                                 <img 
@@ -559,30 +559,30 @@ export default function InboxPage() {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <div className="w-full h-full bg-white/10 flex items-center justify-center">
-                                  <User className="h-6 w-6 text-gray-400" />
+                                <div className="w-full h-full bg-muted flex items-center justify-center">
+                                  <User className="h-6 w-6 text-muted-foreground" />
                                 </div>
                               )}
                             </div>
                             {conversation.isMuted && (
-                              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center">
-                                <VolumeX className="h-3 w-3 text-gray-400" />
+                              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-muted border border-border flex items-center justify-center">
+                                <VolumeX className="h-3 w-3 text-muted-foreground" />
                               </div>
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between mb-0.5">
                               <h4 className={`text-sm truncate ${
-                                conversation.unreadCount > 0 ? 'font-bold text-white' : 'font-medium text-gray-200'
+                                conversation.unreadCount > 0 ? 'font-bold text-foreground' : 'font-medium text-foreground/80'
                               }`}>
                                 {conversation.otherUsername || `User #${conversation.otherUserId}`}
                               </h4>
-                              <span className="text-[10px] text-gray-500 flex-shrink-0 ml-2">
+                              <span className="text-[10px] text-muted-foreground flex-shrink-0 ml-2">
                                 {formatTime(conversation.lastMessageAt)}
                               </span>
                             </div>
                             <p className={`text-xs truncate ${
-                              conversation.unreadCount > 0 ? 'text-gray-300' : 'text-gray-500'
+                              conversation.unreadCount > 0 ? 'text-foreground/70' : 'text-muted-foreground'
                             }`}>
                               {conversation.lastMessage}
                             </p>
@@ -611,19 +611,19 @@ export default function InboxPage() {
             {selectedConversation ? (
               <>
                 {/* Thread Header */}
-                <div className="sticky top-0 z-10 p-4 border-b border-white/10 bg-[rgba(18,24,38,0.95)] backdrop-blur-lg flex items-center justify-between">
+                <div className="sticky top-0 z-10 p-4 border-b border-border bg-background/95 backdrop-blur-lg flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <button
                       onClick={handleBackToList}
-                      className="md:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 transition-colors"
+                      className="md:hidden p-2 -ml-2 rounded-lg hover:bg-accent transition-colors"
                     >
-                      <ArrowLeft className="h-5 w-5 text-white" />
+                      <ArrowLeft className="h-5 w-5 text-foreground" />
                     </button>
                     <div 
                       className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
                       onClick={() => setLocation(`/user/${selectedConversation.otherUserId}`)}
                     >
-                      <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-white/10">
+                      <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-border">
                         {selectedConversation.otherProfilePicture ? (
                           <img 
                             src={selectedConversation.otherProfilePicture} 
@@ -631,16 +631,16 @@ export default function InboxPage() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full bg-white/10 flex items-center justify-center">
-                            <User className="h-5 w-5 text-gray-400" />
+                          <div className="w-full h-full bg-muted flex items-center justify-center">
+                            <User className="h-5 w-5 text-muted-foreground" />
                           </div>
                         )}
                       </div>
                       <div>
-                        <h3 className="font-semibold text-white text-sm">
+                        <h3 className="font-semibold text-foreground text-sm">
                           {selectedConversation.otherUsername || `User #${selectedConversation.otherUserId}`}
                         </h3>
-                        <p className="text-xs text-gray-400">Tap to view profile</p>
+                        <p className="text-xs text-muted-foreground">Tap to view profile</p>
                       </div>
                     </div>
                   </div>
@@ -650,9 +650,9 @@ export default function InboxPage() {
                       variant="outline"
                       onClick={handleFollowToggle}
                       disabled={followMutation.isPending || unfollowMutation.isPending}
-                      className={`text-xs border-white/20 ${
+                      className={`text-xs border-border ${
                         followStatus?.isFollowing 
-                          ? 'bg-white/10 text-white' 
+                          ? 'bg-accent text-foreground' 
                           : 'bg-[var(--vv-neon-cyan)]/10 text-[var(--vv-neon-cyan)] border-[var(--vv-neon-cyan)]/40'
                       }`}
                     >
@@ -669,7 +669,7 @@ export default function InboxPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-gray-400 hover:text-white hover:bg-white/10"
+                      className="text-muted-foreground hover:text-foreground hover:bg-accent"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
@@ -682,23 +682,23 @@ export default function InboxPage() {
                     <div className="flex items-center justify-center h-full">
                       <div className="text-center">
                         <div className="w-8 h-8 border-2 border-[var(--vv-neon-cyan)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">Loading messages...</p>
+                        <p className="text-sm text-muted-foreground">Loading messages...</p>
                       </div>
                     </div>
                   ) : !threadMessages || threadMessages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center">
-                      <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                        <MessageCircle className="h-10 w-10 text-gray-600" />
+                      <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
+                        <MessageCircle className="h-10 w-10 text-muted-foreground" />
                       </div>
-                      <h3 className="text-lg font-medium text-white mb-1">No messages yet</h3>
-                      <p className="text-sm text-gray-500">Send the first message to start the conversation!</p>
+                      <h3 className="text-lg font-medium text-foreground mb-1">No messages yet</h3>
+                      <p className="text-sm text-muted-foreground">Send the first message to start the conversation!</p>
                     </div>
                   ) : (
                     <div className="space-y-6">
                       {groupMessagesByDate(threadMessages).map((group, groupIndex) => (
                         <div key={groupIndex}>
                           <div className="flex items-center justify-center mb-4">
-                            <span className="px-3 py-1 text-[10px] text-gray-500 bg-white/5 rounded-full">
+                            <span className="px-3 py-1 text-[10px] text-muted-foreground bg-muted rounded-full">
                               {group.date}
                             </span>
                           </div>
@@ -711,7 +711,7 @@ export default function InboxPage() {
                                   className={`flex items-end gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
                                 >
                                   {!isMe && (
-                                    <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                                    <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-1 ring-border">
                                       {otherUser?.profilePictureUrl ? (
                                         <img
                                           src={otherUser.profilePictureUrl}
@@ -719,8 +719,8 @@ export default function InboxPage() {
                                           className="w-full h-full object-cover"
                                         />
                                       ) : (
-                                        <div className="w-full h-full bg-white/10 flex items-center justify-center">
-                                          <User className="h-3.5 w-3.5 text-gray-400" />
+                                        <div className="w-full h-full bg-muted flex items-center justify-center">
+                                          <User className="h-3.5 w-3.5 text-muted-foreground" />
                                         </div>
                                       )}
                                     </div>
@@ -730,12 +730,12 @@ export default function InboxPage() {
                                       className={`rounded-2xl px-4 py-2.5 ${
                                         isMe
                                           ? 'bg-gradient-to-r from-[var(--vv-neon-cyan)] to-[var(--vv-neon-purple)] text-white rounded-br-md'
-                                          : 'bg-white/10 text-white rounded-bl-md'
+                                          : 'bg-muted text-foreground rounded-bl-md'
                                       }`}
                                     >
                                       <p className="text-sm leading-relaxed">{msg.content}</p>
                                     </div>
-                                    <span className="text-[10px] text-gray-500 mt-1 px-1">
+                                    <span className="text-[10px] text-muted-foreground mt-1 px-1">
                                       {formatMessageTime(msg.createdAt)}
                                     </span>
                                   </div>
@@ -750,13 +750,13 @@ export default function InboxPage() {
                 </ScrollArea>
 
                 {/* Composer Bar */}
-                <div className="p-4 border-t border-white/10 bg-[rgba(18,24,38,0.95)] backdrop-blur-lg">
+                <div className="p-4 border-t border-border bg-background/95 backdrop-blur-lg">
                   <div className="flex items-center gap-2">
                     <Button
                       variant="ghost"
                       size="icon"
                       disabled
-                      className="text-gray-500 hover:text-gray-400 hover:bg-white/5"
+                      className="text-muted-foreground hover:text-foreground hover:bg-muted"
                       title="Attachments coming soon"
                     >
                       <Paperclip className="h-5 w-5" />
@@ -769,7 +769,7 @@ export default function InboxPage() {
                       onChange={(e) => setMessage(e.target.value)}
                       onKeyPress={handleKeyPress}
                       disabled={sendMutation.isPending}
-                      className="flex-1 bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
+                      className="flex-1 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--vv-neon-cyan)] focus:ring-[var(--vv-neon-cyan)]/20"
                     />
                     <Button
                       data-testid="inbox-send-button"
@@ -785,11 +785,11 @@ export default function InboxPage() {
             ) : (
               <div className="hidden md:flex flex-1 items-center justify-center">
                 <div className="text-center">
-                  <div className="w-24 h-24 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-6">
-                    <MessageCircle className="h-12 w-12 text-gray-600" />
+                  <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mx-auto mb-6">
+                    <MessageCircle className="h-12 w-12 text-muted-foreground" />
                   </div>
-                  <h3 className="text-xl font-semibold text-white mb-2">Your Messages</h3>
-                  <p className="text-gray-500 max-w-xs mx-auto">
+                  <h3 className="text-xl font-semibold text-foreground mb-2">Your Messages</h3>
+                  <p className="text-muted-foreground max-w-xs mx-auto">
                     Select a conversation from the list to start messaging
                   </p>
                 </div>

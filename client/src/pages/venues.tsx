@@ -1,8 +1,8 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getVenues } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { Search, Flame, Users, SlidersHorizontal, X } from "lucide-react";
+import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus } from "lucide-react";
 import VenueCard from "@/components/venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +15,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Venue } from "@shared/schema";
+import type { Venue, VenueEvent } from "@shared/schema";
 import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-modal";
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
+import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
+
+interface EnrichedVenueEvent extends VenueEvent {
+  venue: {
+    id: number;
+    name: string;
+    city: string | null;
+    location: string;
+    imageUrl: string | null;
+  } | null;
+}
 
 const VENUE_TYPES = [
   { value: "all", label: "All Types" },
@@ -35,6 +47,8 @@ export default function Venues() {
   const [showFilters, setShowFilters] = useState(false);
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const eventsScrollRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!areGuidelinesAccepted()) {
@@ -59,6 +73,37 @@ export default function Venues() {
     queryKey: ['/api/venues'],
     queryFn: getVenues,
   });
+
+  const { data: venueEvents, isLoading: eventsLoading } = useQuery<EnrichedVenueEvent[]>({
+    queryKey: ['/api/venue-events'],
+  });
+
+  const scrollEvents = (direction: 'left' | 'right') => {
+    if (eventsScrollRef.current) {
+      const scrollAmount = 320;
+      eventsScrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const formatEventDay = (date: Date | string) => {
+    const d = new Date(date);
+    return d.toLocaleDateString('en-US', { weekday: 'long' });
+  };
+
+  const formatEventTime = (date: Date | string) => {
+    const d = new Date(date);
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  };
+
+  const handleAddToCalendar = (event: EnrichedVenueEvent) => {
+    toast({
+      title: "Coming Soon!",
+      description: "Calendar integration will be available soon.",
+    });
+  };
 
   const cities = useMemo(() => {
     if (!venues) return [];
@@ -241,6 +286,149 @@ export default function Venues() {
           </div>
         </div>
       )}
+
+      {/* Events Near Me Section */}
+      <div className="mb-8" data-testid="explore-events-section">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Events Near Me</h3>
+            <Badge variant="secondary" className="bg-primary/10 text-primary">
+              Weekly
+            </Badge>
+          </div>
+          {venueEvents && venueEvents.length > 2 && (
+            <div className="hidden md:flex gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={() => scrollEvents('left')}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-full"
+                onClick={() => scrollEvents('right')}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+        
+        {eventsLoading ? (
+          <div className="flex gap-4 overflow-hidden">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="flex-shrink-0 w-[300px]">
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden animate-pulse">
+                  <Skeleton className="h-40 w-full" />
+                  <div className="p-4">
+                    <Skeleton className="h-5 w-3/4 mb-2" />
+                    <Skeleton className="h-4 w-1/2 mb-3" />
+                    <Skeleton className="h-4 w-full mb-2" />
+                    <div className="flex gap-2 mt-4">
+                      <Skeleton className="h-9 flex-1" />
+                      <Skeleton className="h-9 flex-1" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : venueEvents && venueEvents.length > 0 ? (
+          <div
+            ref={eventsScrollRef}
+            className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {venueEvents.map((event) => (
+              <div
+                key={event.id}
+                data-testid={`explore-event-card-${event.id}`}
+                className="flex-shrink-0 w-[300px] snap-start"
+              >
+                <div className="relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden border border-gray-100 dark:border-gray-700 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group">
+                  {/* Cover Image */}
+                  <div className="relative h-40 overflow-hidden">
+                    {event.coverImageUrl ? (
+                      <img
+                        src={event.coverImageUrl}
+                        alt={event.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center">
+                        <Calendar className="h-12 w-12 text-primary/50" />
+                      </div>
+                    )}
+                    {/* Weekly Badge */}
+                    <div className="absolute top-3 right-3">
+                      <Badge className="bg-primary/90 backdrop-blur-sm text-white border-0 shadow-lg">
+                        Weekly
+                      </Badge>
+                    </div>
+                    {/* Gradient overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                  </div>
+                  
+                  {/* Event Details */}
+                  <div className="p-4">
+                    <h4 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-1">
+                      {event.title}
+                    </h4>
+                    
+                    {event.venue && (
+                      <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 mb-2">
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span className="line-clamp-1">{event.venue.name}</span>
+                      </div>
+                    )}
+                    
+                    <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300 mb-3">
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-primary" />
+                        <span>{formatEventDay(event.startTime)}</span>
+                      </div>
+                      <span className="text-gray-300 dark:text-gray-600">|</span>
+                      <span className="font-medium">{formatEventTime(event.startTime)}</span>
+                    </div>
+                    
+                    {/* CTA Buttons */}
+                    <div className="flex gap-2">
+                      {event.venue && (
+                        <Link href={`/venue/${event.venue.id}`} className="flex-1">
+                          <Button variant="outline" size="sm" className="w-full gap-1">
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Button>
+                        </Link>
+                      )}
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="flex-1 gap-1"
+                        onClick={() => handleAddToCalendar(event)}
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        Add to Calendar
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+            <Calendar className="h-12 w-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+            <p className="text-gray-500 dark:text-gray-400">No events scheduled yet</p>
+            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Check back soon for exciting weekly events!</p>
+          </div>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

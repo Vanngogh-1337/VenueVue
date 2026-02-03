@@ -255,8 +255,8 @@ export default function Profile() {
                 {userProfile?.profilePictureUrl ? (
                   <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
                 ) : (
-                  <div className="profile-avatar-inner bg-gray-700 flex items-center justify-center">
-                    <span className="text-3xl font-bold text-gray-300 uppercase">
+                  <div className="profile-avatar-inner bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                    <span className="text-3xl font-bold text-gray-600 dark:text-gray-300 uppercase">
                       {(userProfile?.username || 'U').charAt(0)}
                     </span>
                   </div>
@@ -266,31 +266,31 @@ export default function Profile() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
-                    <h2 className="text-xl font-bold text-white flex items-center gap-2 truncate">
+                    <h2 className="text-xl font-bold text-foreground flex items-center gap-2 truncate">
                       {userProfile?.username || 'User'}
                       {userProfile?.age && <span className="opacity-70">, {userProfile.age}</span>}
-                      <Check className="h-4 w-4 text-cyan-400 flex-shrink-0" />
+                      <Check className="h-4 w-4 text-cyan-600 dark:text-cyan-400 flex-shrink-0" />
                     </h2>
                     {userProfile?.relationshipStatus && (
-                      <div className="flex items-center text-pink-300 text-sm mt-0.5">
+                      <div className="flex items-center text-pink-600 dark:text-pink-300 text-sm mt-0.5">
                         <Heart className="h-3.5 w-3.5 mr-1 fill-current" /> {userProfile.relationshipStatus}
                       </div>
                     )}
                   </div>
-                  <button className="p-2 text-gray-400 hover:text-white transition-colors flex-shrink-0">
+                  <button className="p-2 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
                     <MoreHorizontal className="h-5 w-5" />
                   </button>
                 </div>
                 
                 {userProfile?.city && (
-                  <div className="flex items-center text-gray-400 text-sm mt-2">
+                  <div className="flex items-center text-muted-foreground text-sm mt-2">
                     <MapPin className="h-3.5 w-3.5 mr-1 flex-shrink-0" /> 
                     <span className="truncate">{userProfile.city}</span>
                   </div>
                 )}
                 
                 {userProfile?.bio && (
-                  <p className="text-gray-300 text-sm leading-relaxed mt-3 line-clamp-2">
+                  <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed mt-3 line-clamp-2">
                     {userProfile.bio}
                   </p>
                 )}
@@ -298,18 +298,18 @@ export default function Profile() {
             </div>
             
             {/* Stats mini row */}
-            <div className="flex justify-around text-center mt-4 pt-4 border-t border-white/10">
+            <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
               <div>
-                <p className="text-lg font-bold text-white">12</p>
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Check-ins</p>
+                <p className="text-lg font-bold text-foreground">12</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Check-ins</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-white">5</p>
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Matches</p>
+                <p className="text-lg font-bold text-foreground">5</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Matches</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-white">28</p>
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider">Reactions</p>
+                <p className="text-lg font-bold text-foreground">28</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Reactions</p>
               </div>
             </div>
             
@@ -348,8 +348,8 @@ export default function Profile() {
             className="vv-card vv-card-glow p-4"
           >
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-white text-sm">Mode Toggle</h3>
-              <span className="text-gray-400 text-xs">Bubble</span>
+              <h3 className="font-semibold text-foreground text-sm">Mode Toggle</h3>
+              <span className="text-muted-foreground text-xs">Bubble</span>
             </div>
             <div className="flex gap-2 justify-center flex-wrap">
               {PROFILE_MODES.map((mode) => {
@@ -487,10 +487,10 @@ function TonightsLookCard({
     >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-white">Tonight's Look</h3>
-          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">24h</Badge>
+          <h3 className="font-semibold text-foreground">Tonight's Look</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
         </div>
-        <span className="text-xs text-gray-400 flex items-center gap-1">
+        <span className="text-xs text-muted-foreground flex items-center gap-1">
           <Clock className="h-3 w-3" /> Long-press for preview
         </span>
       </div>
@@ -539,8 +539,8 @@ function TonightsLookCard({
           ))}
           
           {enrichedStories.length === 0 && (
-            <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-white/5 flex items-center justify-center">
-              <p className="text-[10px] text-gray-500 text-center px-1">No stories</p>
+            <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-muted flex items-center justify-center">
+              <p className="text-[10px] text-muted-foreground text-center px-1">No stories</p>
             </div>
           )}
         </div>

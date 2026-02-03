@@ -404,6 +404,28 @@ export const insertEventSchema = createInsertSchema(events).omit({
 export type InsertEvent = z.infer<typeof insertEventSchema>;
 export type Event = typeof events.$inferSelect;
 
+// Venue Events Table (recurring weekly events for Explore section)
+export const venueEvents = pgTable("venue_events", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  startTime: timestamp("start_time").notNull(),
+  durationMinutes: integer("duration_minutes").notNull().default(120),
+  recurrenceRule: text("recurrence_rule"),
+  coverImageUrl: text("cover_image_url"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVenueEventSchema = createInsertSchema(venueEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVenueEvent = z.infer<typeof insertVenueEventSchema>;
+export type VenueEvent = typeof venueEvents.$inferSelect;
+
 // Reservations Table
 export const reservations = pgTable("reservations", {
   id: serial("id").primaryKey(),

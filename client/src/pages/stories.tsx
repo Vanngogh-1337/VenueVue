@@ -215,7 +215,7 @@ export default function Stories() {
                     variant="ghost"
                     size="sm"
                     onClick={clearFilters}
-                    className="text-gray-500 hover:text-gray-700"
+                    className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                   >
                     <X className="h-4 w-4 mr-1" />
                     Clear all
@@ -316,13 +316,13 @@ export default function Stories() {
         <div className="text-center py-16 ps5-card">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
-          <p className="text-gray-400 mt-2">Please try again later</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Please try again later</p>
         </div>
       ) : filteredStories.length === 0 ? (
         <div className="text-center py-16 ps5-card">
           <span className="text-6xl mb-4 block">✨</span>
           <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No stories found</p>
-          <p className="text-gray-400 mt-2">
+          <p className="text-gray-500 dark:text-gray-400 mt-2">
             {hasActiveFilters 
               ? "Try adjusting your filters" 
               : "Check back later to see what everyone's wearing tonight"}
