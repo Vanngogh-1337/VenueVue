@@ -614,8 +614,8 @@ export default function VenueOps() {
     if (!venue) return MODULES;
     return MODULES.filter((m) => {
       if (m.adminOnly) return user?.isAdmin || venue.ownerId === user?.id;
-      if (!m.capability) return true;
-      return venue[m.capability as keyof Venue] !== false;
+      // Show all modules by default - toggles are managed in settings, not upfront filters
+      return true;
     });
   }, [venue, user]);
 
