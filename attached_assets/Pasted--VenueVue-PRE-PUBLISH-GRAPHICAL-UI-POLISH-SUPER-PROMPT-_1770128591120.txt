@@ -1,0 +1,127 @@
+# VenueVue — PRE-PUBLISH “GRAPHICAL + UI POLISH” SUPER PROMPT (DO NOT SHORTEN)
+You are Replit’s build agent inside the VenueVue codebase. Your job is NOT to add new major features. Your job is to **polish, unify, and harden the entire UI** so every page matches the VenueVue “floating premium neon-glass” product vision we already cracked on Profile/Admin.
+
+## CORE GOAL
+**Enhance current product look to app vision requirements**:
+- Same “premium floating card” feel everywhere
+- Same spacing rules, typography, shadows, radii, gradients, glow logic
+- Fix any visual glitches, alignment drift, inconsistent icon sizes, inconsistent paddings
+- Ensure Dark/Light mode is *fully consistent* (text, borders, shadows, backgrounds, chips, inputs)
+- Ensure responsive behavior is stable (mobile/desktop) without breaking the new layout formula
+- Ensure the experience looks like **PS5 Activity Cards + Pixel OS** + “Instagram story bubbles” without copying—just the *design language*.
+
+## NON-NEGOTIABLE DESIGN FORMULA (THE ONE WE CRACKED)
+### 1) “FLOATING DEPTH” RULE
+- No page content should “touch the edges”
+- All primary surfaces are **floating cards** with:
+  - 16–24px radius (outer containers)
+  - Inner cards 14–18px radius
+  - Soft “glass” look with subtle blur + gradient + hairline border
+  - **Neon edge** only on active/selected/hover, never always-on everywhere
+
+### 2) “FOCUS STATE” RULE
+Selected elements must be obvious:
+- Active tab button: slightly bigger + brighter border
+- Hover: subtle lift + gradient increase
+- Focus (keyboard): visible ring (accessibility)
+- Pressed: tiny scale down, not a color freakout
+
+### 3) “IMMERSIVE BACKDROP” RULE
+Background should feel like:
+- soft dark cosmic / smoky gradient
+- very subtle grain texture
+- very subtle vignette
+- NO big repeating patterns
+
+### 4) “TEXT READABILITY” RULE
+- All text must be readable on gradients and images:
+  - Add bottom gradient overlays on image cards
+  - Ensure chips and headings meet contrast in both themes
+- Fix any text clipping, overflow, or truncation errors
+
+### 5) “COMPONENT CONSISTENCY” RULE
+Every page must use the same shared components:
+- Button variants, Input styles, Card wrapper, Badge/chip, Tabs, Modal/Sheet
+- Do NOT create one-off styles inside each page
+
+---
+
+# PHASE 0 — INVENTORY & BASELINE (MUST DO)
+Before changing anything, do the following:
+1) Search the project for:
+   - duplicate button styles
+   - duplicate card styles
+   - duplicated gradients
+   - inconsistent radii
+   - inconsistent shadows
+2) Identify shared style files (Tailwind config, CSS vars, global styles, UI component folder).
+3) Produce a “UI tokens map” in code:
+   - colors
+   - radii
+   - spacing
+   - shadows
+   - blur/glass
+   - typography scale
+4) Then implement changes.
+
+**Acceptance Gate 0**
+- There must be ONE place for tokens (CSS variables or Tailwind theme extension).
+- There must be ONE set of component primitives used everywhere.
+
+---
+
+# PHASE 1 — DESIGN TOKENS + THEME ENGINE (GLOBAL POLISH)
+## 1A) Implement strict design tokens (CSS variables)
+Create or finalize:
+- `app-bg`
+- `surface-1`, `surface-2`, `surface-3`
+- `text-1`, `text-2`, `muted`
+- `border-soft`, `border-strong`
+- `glow-cyan`, `glow-magenta`, `glow-blue`
+- `shadow-soft`, `shadow-lift`
+- `radius-lg`, `radius-xl`
+- `grain-opacity`
+- `focus-ring`
+
+Example target (NOT literal required, but structure is required):
+```css
+:root {
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.12), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.10), transparent 55%),
+            linear-gradient(180deg, #070A12 0%, #05070F 100%);
+  --surface-1: rgba(16, 20, 32, 0.62);
+  --surface-2: rgba(18, 24, 38, 0.78);
+  --surface-3: rgba(22, 30, 46, 0.88);
+  --text-1: rgba(255,255,255,0.92);
+  --text-2: rgba(255,255,255,0.72);
+  --muted: rgba(255,255,255,0.52);
+
+  --border-soft: rgba(255,255,255,0.10);
+  --border-strong: rgba(120,190,255,0.22);
+
+  --glow-cyan: 0 0 0 1px rgba(70,210,255,0.30), 0 0 18px rgba(70,210,255,0.20);
+  --glow-magenta: 0 0 0 1px rgba(255,70,200,0.28), 0 0 18px rgba(255,70,200,0.18);
+
+  --shadow-soft: 0 14px 60px rgba(0,0,0,0.45);
+  --shadow-lift: 0 18px 70px rgba(0,0,0,0.55);
+
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+
+  --blur: 14px;
+
+  --focus-ring: 0 0 0 3px rgba(70,210,255,0.35);
+}
+[data-theme="light"] {
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.10), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.08), transparent 55%),
+            linear-gradient(180deg, #F6F8FF 0%, #EDF2FF 100%);
+  --surface-1: rgba(255,255,255,0.64);
+  --surface-2: rgba(255,255,255,0.76);
+  --surface-3: rgba(255,255,255,0.88);
+  --text-1: rgba(10,15,25,0.92);
+  --text-2: rgba(10,15,25,0.72);
+  --muted: rgba(10,15,25,0.52);
+  --border-soft: rgba(10,15,25,0.10);
+  --border-strong: rgba(30,90,200,0.18);
+}
