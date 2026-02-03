@@ -244,39 +244,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!requiredField(sanitizedUsername) || !requiredField(sanitizedPassword)) {
         return res.status(400).json({ 
-          success: false,
-          message: 'Username and password are required' 
+          ok: false,
+          code: 'AUTH_MISSING_FIELDS'
         });
       }
       
       console.log('Login attempt:', sanitizedUsername);
       
       const user = await storage.getUserByUsername(sanitizedUsername);
-      console.log('Found user:', user);
       
       if (!user || user.password !== sanitizedPassword) {
-        console.log('Login failed: invalid credentials');
+        console.log('Login failed: invalid credentials for', sanitizedUsername);
         return res.status(401).json({ 
-          success: false,
-          message: 'Invalid username or password' 
+          ok: false,
+          code: 'AUTH_INVALID'
         });
       }
       
       // Store user ID in session
       req.session.userId = user.id;
-      console.log('Login successful, set session:', req.session);
+      console.log('Login successful for:', sanitizedUsername);
       
       return res.json({ 
+        ok: true,
         success: true,
-        message: 'Login successful',
         userId: user.id,
         username: user.username
       });
     } catch (error) {
       console.error('Login error:', error);
       res.status(500).json({ 
-        success: false,
-        message: 'Internal server error' 
+        ok: false,
+        code: 'AUTH_GENERIC'
       });
     }
   });

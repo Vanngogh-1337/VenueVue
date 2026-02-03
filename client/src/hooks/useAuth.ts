@@ -3,6 +3,20 @@ import { useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  AUTH_INVALID: "Incorrect email or password.",
+  AUTH_MISSING_FIELDS: "Please enter both username and password.",
+  AUTH_UNVERIFIED: "Please verify your email address first.",
+  AUTH_LOCKED: "Account temporarily locked. Please try again later.",
+  AUTH_RATE_LIMIT: "Too many login attempts. Please wait and try again.",
+  AUTH_GENERIC: "We couldn't log you in. Please try again.",
+  NETWORK_ERROR: "We couldn't log you in. Please try again."
+};
+
+function getAuthErrorMessage(code?: string): string {
+  return AUTH_ERROR_MESSAGES[code || 'AUTH_GENERIC'] || AUTH_ERROR_MESSAGES.AUTH_GENERIC;
+}
+
 interface AuthUser {
   id: number;
   username: string;
@@ -56,17 +70,27 @@ export function useAuth(): AuthState & {
     refetchOnWindowFocus: true
   });
 
-  // Login mutation
+  // Login mutation - uses fetch directly to handle 401 responses without throwing
   const loginMutation = useMutation({
     mutationFn: async ({ username, password }: { username: string; password: string }) => {
-      const res = await apiRequest('POST', '/api/auth/login', { username, password });
-      return res.json();
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+          credentials: 'include',
+        });
+        const data = await res.json();
+        return data;
+      } catch (error) {
+        return { ok: false, code: 'NETWORK_ERROR' };
+      }
     },
     onSuccess: (data) => {
-      if (data.success) {
+      if (data.ok || data.success) {
         toast({
-          title: "Login Successful",
-          description: `Welcome, ${data.username}!`,
+          title: "Welcome back!",
+          description: `Logged in as ${data.username}`,
           variant: "default",
         });
         refetch();
@@ -74,15 +98,15 @@ export function useAuth(): AuthState & {
       } else {
         toast({
           title: "Login Failed",
-          description: data.message || "Invalid username or password",
+          description: getAuthErrorMessage(data.code),
           variant: "destructive",
         });
       }
     },
     onError: () => {
       toast({
-        title: "Login Error",
-        description: "Could not connect to the server",
+        title: "Login Failed",
+        description: getAuthErrorMessage('NETWORK_ERROR'),
         variant: "destructive",
       });
     }

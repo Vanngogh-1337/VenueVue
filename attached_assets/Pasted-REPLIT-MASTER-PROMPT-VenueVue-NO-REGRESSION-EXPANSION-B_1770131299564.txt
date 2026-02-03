@@ -1,0 +1,391 @@
+REPLIT MASTER PROMPT — VenueVue “NO-REGRESSION” EXPANSION BUILD
+(1) Fix login error UX (no code errors on screen)
+(2) Build Camera Overlay + Filters (expansive, flagship feature) WITHOUT breaking current build
+(3) Build Dating/Matching/Liking system end-to-end (core missing feature)
+(4) Complete Admin → Settings sections shown in screenshot (Notifications, Security, Data Management, General) with real pages + controls, using our proven UI formula
+
+DO NOT SHORTEN. DO NOT “ASSUME DONE.” DO NOT MARK COMPLETE UNTIL EVERY PHASE PASSES HARD ACCEPTANCE GATES.
+Preserve Home/Explore/Profile/Admin layouts we already finalized. Additive only. Feature-flag risky areas.
+
+================================================================================
+0) NON-NEGOTIABLE SAFETY / QUALITY RULES
+================================================================================
+- ZERO regressions: Home/Explore and the new Profile/Admin visuals must remain intact.
+- Any new work must ship behind feature flags (default OFF in prod until validated).
+- No raw stack traces / exception strings / error overlays visible to end users anywhere.
+- All new routes must be wired into the existing nav + RBAC (admin vs venue ops vs user).
+- All CRUD endpoints must validate input and enforce permissions (user can only edit self; venue owner/staff only their venue; admin can do all).
+- Add a “Validator” suite that runs deterministic checks. If tests can’t be mocked, add a “Dev Mock Mode” that is only enabled in test/dev and visibly labeled.
+
+================================================================================
+1) PHASED PLAN (MUST FOLLOW IN ORDER) + HARD ACCEPTANCE GATES
+================================================================================
+
+--------------------------------------------------------------------------------
+PHASE 1 — AUTH: FRIENDLY LOGIN ERRORS (NO CODE LEAKS)
+--------------------------------------------------------------------------------
+Problem: login errors currently render code/stack or raw messages in UI.
+
+Tasks:
+1) Locate all auth surfaces:
+   - Login form component(s)
+   - Auth API route(s)
+   - Any middleware / server action that returns errors
+   - Toast system / alert component that displays errors
+2) Implement “SafeAuthError” contract:
+   Server responses must be: { ok:false, code:"AUTH_INVALID" } (no raw error strings).
+   Client maps code → friendly message, never renders err.message directly.
+3) Standard error codes:
+   - AUTH_INVALID: incorrect email or password
+   - AUTH_UNVERIFIED: email exists but not verified
+   - AUTH_LOCKED: too many attempts / locked
+   - AUTH_RATE_LIMIT: too many requests
+   - AUTH_GENERIC: fallback
+4) Add UI polish:
+   - Field-level helper text
+   - Button loading
+   - Prevent double-submit
+   - Shake animation + subtle red glow on invalid
+5) Logging:
+   - Server logs should keep real error details (for dev/admin), but never expose to client.
+
+Acceptance Gates (must implement Playwright + DOM forbiddance):
+- Gate A1: Wrong password shows EXACT: “Incorrect email or password.”
+  AND DOM must NOT contain tokens: “Error:”, “stack”, “TypeError”, “undefined”, “Prisma”, “SQL”, “ECONN”, “AxiosError”, “Firebase”.
+- Gate A2: Network failure shows: “We couldn’t log you in. Please try again.”
+- Gate A3: No red React error overlay in production build mode.
+- Gate A4: Admin → Validator shows A1–A3 PASS with timestamps.
+
+--------------------------------------------------------------------------------
+PHASE 2 — CAMERA OVERLAY + FILTERS (FLAGSHIP, EXPANSIVE, NO BREAKAGE)
+--------------------------------------------------------------------------------
+Goal: In-app camera overlay (IG capture UX + PS5 Activity Card layering) for Stories & Tonight’s Look.
+Must include: capture photo/video, upload from device, preview, retake, caption, venue tag, privacy, expiration, filter drawer, stickers, crop. Must not break existing Stories.
+
+2.1 UI/UX (match our premium formula)
+Overlay behavior:
+- NO route navigation. It’s a modal overlay: background dims, the capture panel floats.
+- Floating panel does NOT touch edges (8–16px margin). Rounded 24px. Subtle cyan/purple glow.
+Top bar:
+- Close (X), flash toggle, camera switch, settings.
+Main area:
+- Live camera feed OR preview media.
+Bottom dock:
+- Gallery picker, shutter (tap photo / hold video), Filters button.
+After capture:
+- Preview screen with “Retake” and “Use”.
+- Caption input with gradient footer behind text.
+- Venue tag dropdown (optional).
+- Privacy selector: Public / Followers / Close Friends.
+- Expiration selector default 24h (and show countdown once posted).
+Filter drawer:
+- Slides up like console drawer: Presets | Adjust | Stickers | Crop.
+- Before/After press-and-hold.
+- For videos: allow lightweight CSS filter preview + metadata (don’t heavy re-encode yet).
+
+2.2 Feature Set (minimum)
+Presets:
+- Neon Night, Warm Lounge, Film Grain, Crisp Day, Noir, Soft Glow.
+Adjust sliders:
+- brightness, contrast, saturation, warmth, tint, exposure, highlights, shadows
+Effects:
+- vignette, grain, glow/bloom, sharpen
+Stickers/Overlays:
+- venue location tag
+- timestamp
+- mood badge (ties into beaconing: 😶 Anti-social, 🤝 Social, 💼 Business, 📚 Academic, ✨ Vibes)
+- emoji stickers
+- text sticker (draggable, resizable)
+Crop/Rotate:
+- 9:16, 4:5, 1:1 + rotate + mirror
+
+2.3 Architecture (do this cleanly)
+- Create a modular “camera” feature folder:
+  /src/features/camera/
+    CameraOverlay.tsx
+    useCamera.ts
+    filters/
+      presets.ts
+      pipeline.ts (canvas export)
+    stickers/
+      StickerLayer.tsx
+      TextSticker.tsx
+    editor/
+      FilterDrawer.tsx
+      CropTool.tsx
+- Store edits as JSON:
+  story.edits = { crop, rotate, stickers[], adjustments{}, presetId }
+  story.filtersApplied = { presetId, adjustments, effects }
+- Add a “DEV Mock Camera Stream” flag to unblock tests.
+
+2.4 Integration points (must fix known story issues)
+- Stories must show correct username (not user#123): use displayName/profile.username.
+- Countdown must decrement correctly from expiresAt.
+- Add press-and-hold pause in Story Viewer:
+  - holding pauses timer + shows reaction tray + reply input
+  - releasing resumes
+- Emoji reactions: 👍🔥😍😂👏😮😢
+- Reply creates DM or message request if not mutual.
+
+Acceptance Gates:
+- Gate C1: “+ Upload” opens overlay [data-testid="camera-overlay"] visible; no route change.
+- Gate C2: If camera denied, overlay shows fallback card + “Use device upload” works.
+- Gate C3: “Use” creates a story; story list shows correct user name and “23h Xm left” decreasing.
+- Gate C4: Hold-to-pause stops timer + shows reaction tray; release resumes.
+- Gate C5: Applied preset/slider persists in stored JSON and re-renders in viewer.
+
+--------------------------------------------------------------------------------
+PHASE 3 — DATING / MATCHING / LIKING (CORE FEATURE BUILDOUT)
+--------------------------------------------------------------------------------
+Goal: Build full dating system that fits VenueVue’s identity:
+- Dating is a mode, not the whole app.
+- Users can like/pass, match on mutual like, then messaging privileges expand.
+- Liking venues is separate (venue favorites).
+
+3.1 Data Model (DB)
+Add tables/collections (adapt to your stack: SQL/Prisma or equivalent):
+
+UserDatingProfile:
+- userId (PK/FK)
+- isEnabled (boolean)
+- gender (optional)
+- interestedIn (optional)
+- ageMin/ageMax preference
+- distanceKm preference
+- relationshipStatus (Single / In a relationship / Married / “Prefer not to say”)  ← REQUIRED per safety/social order
+- lookingFor (Dating / Friends / Networking / “Open to…”) (multi)
+- boundaries (text + toggles; e.g., “don’t approach me in venue”)
+- visibility: public|followers|hidden
+
+UserLike:
+- id
+- fromUserId
+- toUserId
+- type: “dating_like” | “friend_like”
+- createdAt
+- status: active|retracted
+
+Match:
+- id
+- userAId
+- userBId
+- createdAt
+- state: active|blocked|unmatched
+
+MessageThread:
+- id
+- type: direct|request
+- userIds[]
+- createdAt
+- requestState: pending|accepted|rejected (if request)
+
+VenueFavorite:
+- id
+- userId
+- venueId
+- createdAt
+
+SafetyEvents (optional but recommended):
+- blocks, reports, moderation actions (reference existing report system)
+
+3.2 UX + Pages
+A) Dating Mode Entry:
+- Mode toggles already exist (Dating/Business/Academic/Social). Dating mode should unlock:
+  - “Dating” tab/page with swipe-like cards (PS5 card style).
+  - “Matches” list.
+  - “Requests” (message requests).
+B) Dating Card UI:
+- Floating card stack with glow focus state
+- Visible: photo, name, age, city, relationship status badge, “Here for” chips, mutual interests.
+- Buttons: Like / Pass / Super-like (optional)
+- “Peek” = long-press preview profile panel (mini) without leaving page.
+- “View Profile” button must route to /u/:username or /profile/:id with correct loading.
+C) Matching Logic:
+- Like creates UserLike.
+- If reciprocal like exists → create Match + enable full messaging.
+- If not matched, allow message request depending on privacy settings.
+D) Profile metrics:
+- On profile show: Followers, Following, Venues Followed, Matches (if user allows), Likes received (optional).
+E) Venue liking:
+- “Like venue” button on Venue page + Explore cards.
+- Venue favorites appear in user profile under “Likes” or “Venues I Love”.
+
+3.3 Admin Moderation Controls for Dating
+Admin must be able to:
+- search user
+- view dating profile
+- view likes/matches counts
+- remove likes/matches
+- disable dating for user (safety)
+- review reports tied to dating interactions
+- remove media that violates rules
+
+Acceptance Gates:
+- Gate D1: A likes B, B likes A → match created and visible in Matches list.
+- Gate D2: If not matched, message goes to Request state and appears in Requests UI.
+- Gate D3: “View Profile” routes to full profile and renders user info (no empty panel).
+- Gate D4: Venue like saves and appears in user profile “Venues Followed”.
+- Gate D5: Admin can disable dating for user; user no longer appears in dating feed.
+
+--------------------------------------------------------------------------------
+PHASE 4 — ADMIN → SETTINGS (COMPLETE THE SECTIONS SHOWN)
+--------------------------------------------------------------------------------
+Your screenshot shows Admin > Settings with 4 cards:
+- Notifications
+- Security
+- Data Management
+- General
+Currently they’re placeholders. Build full pages behind each, matching our UI style.
+
+IMPORTANT: These are ADMIN settings (platform-wide) not user account settings.
+
+4.1 Settings IA (information architecture)
+Admin > Settings (landing) has the 4 cards.
+Clicking card routes to:
+- /admin/settings/notifications
+- /admin/settings/security
+- /admin/settings/data
+- /admin/settings/general
+
+4.2 Notifications Settings Page (platform-level)
+Controls:
+- Toggle: Email notifications enabled (platform)
+- Toggle: Push notifications enabled (platform)
+- Toggle: Admin alerts enabled (critical events)
+- Dropdown: Default notification level (All / Important / Critical only)
+- Templates panel (read-only for now or simple editor):
+  - “New report created”
+  - “Venue verification request”
+  - “High error rate alert”
+- Test buttons:
+  - “Send test notification to admin”
+- Audit log:
+  - shows last 20 notification events
+
+4.3 Security Settings Page
+Controls:
+- Password policies:
+  - min length
+  - require number/symbol
+  - require mixed case
+- Account lockout policy:
+  - max attempts
+  - lock duration
+- Session settings:
+  - session TTL
+  - remember me duration
+- Email verification:
+  - require verification toggle (should be ON)
+- Password reset:
+  - enable password reset toggle (must exist)
+  - token expiration minutes
+- API key / secrets panel:
+  - show which external providers configured (Google Maps key present yes/no)
+- “Danger zone”:
+  - rotate app secrets (admin only) (in dev show warning, stub if needed)
+
+4.4 Data Management Settings Page
+Controls:
+- Media retention:
+  - default story expiration hours (24)
+  - auto-purge schedule (daily)
+- Storage management:
+  - max upload size per file
+  - allowed mime types
+  - image compression toggle
+- Export tools:
+  - export users CSV (admin only)
+  - export venues CSV
+  - export reports
+- Database maintenance (safe):
+  - “Run cleanup job” (stories expired)
+  - “Reindex search” (if exists)
+- Backups:
+  - backup frequency dropdown (display-only if not implemented)
+
+4.5 General Settings Page
+Controls:
+- Feature flags panel:
+  - enableCameraOverlay
+  - enableStoryFilters
+  - enableStoryHoldToPause
+  - enableDatingMode
+  - enableNewProfileUI (explain what it does)
+- Appearance:
+  - default theme (dark/light)
+  - toggle “Allow user theme switching”
+- Localization:
+  - default locale
+- Venue feature toggles (platform defaults):
+  - reservations enabled by default
+  - ordering enabled by default
+  - staff accounts enabled by default
+- Branding:
+  - app name text
+  - logo upload (optional) / set brand accent color (admin)
+
+Acceptance Gates:
+- Gate S1: Each settings card routes to a real page with functional controls (not placeholder text).
+- Gate S2: Changing a toggle persists (refresh keeps value).
+- Gate S3: Security page enables password reset flow end-to-end (request → email stub/dev link → set new password).
+- Gate S4: Feature flags actually gate features (camera overlay/dating etc).
+
+================================================================================
+2) “DO NOT BREAK BUILD” DEPLOY STRATEGY
+================================================================================
+- Wrap new features behind flags:
+  - enableDatingMode default OFF
+  - enableCameraOverlay default OFF
+- Keep old flows working even when flag OFF.
+- Add migration scripts for new DB fields/tables; migrations must be idempotent.
+- Add fallback UI for any missing data.
+
+================================================================================
+3) REQUIRED BUG FIXES WHILE IN SCOPE (DO NOT IGNORE)
+================================================================================
+These must be fixed as part of the phases above if encountered:
+- “View Profile” missing or broken; mini card empty; must route to real profile.
+- Story username mismatch: must show real display name.
+- Story timer direction: must decrement.
+- Message request system must populate and accept/deny.
+- Venue liking must persist and show in profile.
+
+================================================================================
+4) VALIDATOR + TESTING (NO FALSE PASSES)
+================================================================================
+- Add Admin > Validator new suites:
+  - Auth UX suite (A1–A4)
+  - Camera suite (C1–C5)
+  - Dating suite (D1–D5)
+  - Settings suite (S1–S4)
+- For each suite show:
+  - PASS/FAIL
+  - last run timestamp
+  - details (which assertion failed)
+- Add Playwright tests with deterministic selectors:
+  - data-testid everywhere (buttons, overlays, pages)
+  - forbidden-token scans for auth errors
+  - hold-to-pause timer check
+  - like→match creation check
+
+================================================================================
+5) IMPLEMENTATION NOTES (STYLE + UI)
+================================================================================
+- Use our visual formula:
+  - floating cards, 24px radius, glow edge, no edge-touching
+  - subtle gradient footer behind text overlays
+  - clean icons, consistent spacing tokens
+- Avoid layout explosions: new pages should follow existing Admin shell.
+
+================================================================================
+6) COMPLETION CRITERIA (DO NOT CLAIM DONE EARLY)
+================================================================================
+You MUST NOT mark complete unless:
+- All Acceptance Gates A, C, D, S are PASS
+- Validator shows all PASS
+- No visible raw error strings in UI
+- Dating mode works end-to-end behind a feature flag
+- Settings sections are real pages with persistent state
+- Camera overlay works on at least one environment (dev) with fallback paths
+
+BEGIN WORK NOW.

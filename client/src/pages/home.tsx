@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,8 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  const [loginError, setLoginError] = useState(false);
+  const loginFormRef = useRef<HTMLFormElement>(null);
   
   const handleVenueImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -171,18 +173,42 @@ export default function Home() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
+    
     const sanitizedUsername = loginForm.username.trim();
     if (!sanitizedUsername) {
+      setLoginError(true);
+      setTimeout(() => setLoginError(false), 500);
       toast({
-        title: "Invalid Username",
-        description: "Please enter a valid username",
+        title: "Missing Username",
+        description: "Please enter your username",
         variant: "destructive",
       });
       return;
     }
+    
+    if (!loginForm.password) {
+      setLoginError(true);
+      setTimeout(() => setLoginError(false), 500);
+      toast({
+        title: "Missing Password",
+        description: "Please enter your password",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setIsLoading(true);
+    setLoginError(false);
     try {
-      await login(sanitizedUsername, loginForm.password);
+      const success = await login(sanitizedUsername, loginForm.password);
+      if (!success) {
+        setLoginError(true);
+        setTimeout(() => setLoginError(false), 500);
+      }
+    } catch {
+      setLoginError(true);
+      setTimeout(() => setLoginError(false), 500);
     } finally {
       setIsLoading(false);
     }
@@ -455,18 +481,24 @@ export default function Home() {
               <TabsTrigger value="register">Register</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
-              <form onSubmit={handleLogin} className="space-y-4 mt-4">
+              <form 
+                ref={loginFormRef}
+                onSubmit={handleLogin} 
+                className={`space-y-4 mt-4 ${loginError ? 'auth-shake' : ''}`}
+                data-testid="login-form"
+              >
                 <div className="space-y-2">
                   <Label htmlFor="username">Username</Label>
                   <input
                     id="username"
                     name="username"
                     type="text"
-                    required
                     placeholder="Enter your username (e.g., timmy)"
                     value={loginForm.username}
                     onChange={handleChange}
-                    className="ps5-input"
+                    className={`ps5-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
+                    data-testid="login-username-input"
+                    autoComplete="username"
                   />
                 </div>
                 <div className="space-y-2">
@@ -475,19 +507,25 @@ export default function Home() {
                     id="password"
                     name="password"
                     type="password"
-                    required
                     placeholder="Enter your password"
                     value={loginForm.password}
                     onChange={handleChange}
-                    className="ps5-input"
+                    className={`ps5-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
+                    data-testid="login-password-input"
+                    autoComplete="current-password"
                   />
                 </div>
                 <button 
                   type="submit"
-                  className="ps5-btn-primary press-scale w-full"
+                  className={`ps5-btn-primary press-scale w-full ${loginError ? 'auth-error-glow' : ''}`}
                   disabled={isLoading}
+                  data-testid="login-submit"
                 >
-                  {isLoading ? "Logging in..." : (
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Logging in...
+                    </>
+                  ) : (
                     <>
                       <LogIn className="h-4 w-4 mr-2" /> Log In
                     </>
