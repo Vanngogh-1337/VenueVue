@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GoogleMap, LoadScript, Marker, Autocomplete } from "@react-google-maps/api";
+import { GoogleMap, useLoadScript, Marker, Autocomplete } from "@react-google-maps/api";
 import { Link } from "wouter";
 import { getMapVenues } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -222,6 +222,11 @@ export default function MapPage() {
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: apiKey || "",
+    libraries,
+  });
+
   const { data: venues, isLoading, error } = useQuery<MapVenue[]>({
     queryKey: ["/api/venues/map"],
     queryFn: getMapVenues,
@@ -395,91 +400,100 @@ export default function MapPage() {
       <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] relative">
         {!apiKey ? (
           <MapUnavailablePanel />
+        ) : loadError ? (
+          <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-2)]">
+            <AlertTriangle className="h-12 w-12 text-red-500 mb-4" />
+            <p className="text-[var(--text-1)]">Failed to load Google Maps</p>
+            <p className="text-[var(--text-muted)] text-sm mt-2">Please check your API key configuration</p>
+          </div>
+        ) : !isLoaded ? (
+          <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-2)]">
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-[var(--neon-cyan)] border-t-transparent mb-4"></div>
+            <p className="text-[var(--text-muted)]">Loading map...</p>
+          </div>
         ) : (
-          <LoadScript googleMapsApiKey={apiKey} libraries={libraries}>
-            <div data-testid="map-google-container" className="w-full h-full relative">
-              <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
-                <Autocomplete
-                  onLoad={onAutocompleteLoad}
-                  onPlaceChanged={onPlaceChanged}
-                  options={{
-                    types: ['establishment', 'geocode'],
-                    fields: ['geometry', 'name', 'formatted_address'],
-                  }}
-                >
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
-                    <Input
-                      ref={searchInputRef}
-                      type="text"
-                      placeholder="Search location or address..."
-                      className="pl-10 pr-4 bg-white dark:bg-gray-900 shadow-lg border-gray-200 dark:border-gray-700"
-                      data-testid="map-search-input"
-                    />
-                  </div>
-                </Autocomplete>
-              </div>
-              <GoogleMap
-                mapContainerStyle={mapContainerStyle}
-                center={mapCenter}
-                zoom={13}
-                onLoad={onMapLoad}
+          <div data-testid="map-google-container" className="w-full h-full relative">
+            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
+              <Autocomplete
+                onLoad={onAutocompleteLoad}
+                onPlaceChanged={onPlaceChanged}
                 options={{
-                  styles: darkMapStyles,
-                  disableDefaultUI: false,
-                  zoomControl: true,
-                  mapTypeControl: false,
-                  streetViewControl: false,
-                  fullscreenControl: true,
+                  types: ['establishment', 'geocode'],
+                  fields: ['geometry', 'name', 'formatted_address'],
                 }}
               >
-                {venuesWithCoords.map((venue) => (
-                  <Marker
-                    key={venue.id}
-                    position={{
-                      lat: parseFloat(venue.latitude!),
-                      lng: parseFloat(venue.longitude!),
-                    }}
-                    onClick={() => handleMarkerClick(venue)}
-                    title={venue.name}
-                    icon={{
-                      url: "https://maps.google.com/mapfiles/ms/icons/red-dot.png",
-                    }}
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+                  <Input
+                    ref={searchInputRef}
+                    type="text"
+                    placeholder="Search location or address..."
+                    className="pl-10 pr-4 bg-white dark:bg-gray-900 shadow-lg border-gray-200 dark:border-gray-700"
+                    data-testid="map-search-input"
                   />
-                ))}
-
-                {userLocation && (
-                  <Marker
-                    position={userLocation}
-                    icon={{
-                      path: google.maps.SymbolPath.CIRCLE,
-                      scale: 8,
-                      fillColor: "#3b82f6",
-                      fillOpacity: 1,
-                      strokeColor: "#ffffff",
-                      strokeWeight: 2,
-                    }}
-                    title="Your Location"
-                  />
-                )}
-
-                {searchLocation && (
-                  <Marker
-                    position={searchLocation}
-                    icon={{
-                      path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
-                      scale: 6,
-                      fillColor: "#10b981",
-                      fillOpacity: 1,
-                      strokeColor: "#ffffff",
-                      strokeWeight: 2,
-                    }}
-                    title="Search Location"
-                  />
-                )}
-              </GoogleMap>
+                </div>
+              </Autocomplete>
             </div>
-          </LoadScript>
+            <GoogleMap
+              mapContainerStyle={mapContainerStyle}
+              center={mapCenter}
+              zoom={13}
+              onLoad={onMapLoad}
+              options={{
+                styles: darkMapStyles,
+                disableDefaultUI: false,
+                zoomControl: true,
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: true,
+              }}
+            >
+              {venuesWithCoords.map((venue) => (
+                <Marker
+                  key={venue.id}
+                  position={{
+                    lat: parseFloat(venue.latitude!),
+                    lng: parseFloat(venue.longitude!),
+                  }}
+                  onClick={() => handleMarkerClick(venue)}
+                  title={venue.name}
+                  icon={{
+                    url: "https://maps.google.com/mapfiles/ms/icons/red-dot.png",
+                  }}
+                />
+              ))}
+
+              {userLocation && (
+                <Marker
+                  position={userLocation}
+                  icon={{
+                    path: window.google?.maps?.SymbolPath?.CIRCLE ?? 0,
+                    scale: 8,
+                    fillColor: "#3b82f6",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 2,
+                  }}
+                  title="Your Location"
+                />
+              )}
+
+              {searchLocation && (
+                <Marker
+                  position={searchLocation}
+                  icon={{
+                    path: window.google?.maps?.SymbolPath?.BACKWARD_CLOSED_ARROW ?? 3,
+                    scale: 6,
+                    fillColor: "#10b981",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 2,
+                  }}
+                  title="Search Location"
+                />
+              )}
+            </GoogleMap>
+          </div>
         )}
 
         {selectedVenue && (
