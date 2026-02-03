@@ -12,6 +12,7 @@ import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStori
 import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
+import { CameraOverlay } from "@/features/camera/CameraOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
@@ -460,67 +461,43 @@ function TonightsLookCard({
   handleStoryClick: (index: number) => void;
   toast: any;
 }) {
-  const storyUploadRef = useRef<HTMLInputElement>(null);
+  const [showCameraOverlay, setShowCameraOverlay] = useState(false);
   
-  const handleStoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    const formData = new FormData();
-    formData.append('image', file);
-    formData.append('storyType', 'tonights_look');
-    if (currentCheckIn?.venueId) {
-      formData.append('venueId', currentCheckIn.venueId.toString());
-    }
-    
-    try {
-      const res = await fetch('/api/stories', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-      if (res.ok) {
-        queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-        toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live for 24h" });
-      }
-    } catch (error) {
-      toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
-    }
-    if (storyUploadRef.current) storyUploadRef.current.value = '';
+  const handleStoryCreated = () => {
+    toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live" });
   };
   
   return (
-    <div 
-      data-testid="profile-tonights-look"
-      className="vv-card vv-card-glow p-4"
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-foreground">Tonight's Look</h3>
-          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
+    <>
+      <CameraOverlay 
+        isOpen={showCameraOverlay} 
+        onClose={() => setShowCameraOverlay(false)}
+        onStoryCreated={handleStoryCreated}
+      />
+      <div 
+        data-testid="profile-tonights-look"
+        className="vv-card vv-card-glow p-4"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <h3 className="font-semibold text-foreground">Tonight's Look</h3>
+            <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
+          </div>
+          <span className="text-xs text-muted-foreground flex items-center gap-1">
+            <Clock className="h-3 w-3" /> Long-press for preview
+          </span>
         </div>
-        <span className="text-xs text-muted-foreground flex items-center gap-1">
-          <Clock className="h-3 w-3" /> Long-press for preview
-        </span>
-      </div>
-      
-      <ScrollArea className="w-full">
-        <div className="flex gap-3 pb-2">
-          <button
-            onClick={() => storyUploadRef.current?.click()}
-            className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-          >
-            <Plus className="h-5 w-5 text-cyan-400" />
-            <span className="text-[10px] text-cyan-300">Upload</span>
-          </button>
-          <input
-            ref={storyUploadRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleStoryUpload}
-            className="hidden"
-          />
+        
+        <ScrollArea className="w-full">
+          <div className="flex gap-3 pb-2">
+            <button
+              onClick={() => setShowCameraOverlay(true)}
+              data-testid="camera-overlay-trigger"
+              className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+            >
+              <Plus className="h-5 w-5 text-cyan-400" />
+              <span className="text-[10px] text-cyan-300">Upload</span>
+            </button>
           
           {enrichedStories.map((story, index) => (
             <button
@@ -555,7 +532,8 @@ function TonightsLookCard({
         </div>
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
-    </div>
+      </div>
+    </>
   );
 }
 

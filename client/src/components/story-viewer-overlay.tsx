@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send } from "lucide-react";
@@ -49,6 +49,8 @@ export default function StoryViewerOverlay({
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [reactionSentEmoji, setReactionSentEmoji] = useState<string | null>(null);
+  const [timeLeftDisplay, setTimeLeftDisplay] = useState<string>('');
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef(0);
   const STORY_DURATION = 5000;
@@ -88,9 +90,11 @@ export default function StoryViewerOverlay({
   const reactionMutation = useMutation({
     mutationFn: async (emoji: string) => {
       const response = await apiRequest('POST', `/api/stories/${currentStory?.id}/react`, { emoji });
-      return response.json();
+      return { emoji, ...(await response.json()) };
     },
-    onSuccess: () => {
+    onSuccess: (data: { emoji: string }) => {
+      setReactionSentEmoji(data.emoji);
+      setTimeout(() => setReactionSentEmoji(null), 1500);
       toast({
         title: "Sent!",
         description: "Your reaction has been sent",
@@ -169,6 +173,19 @@ export default function StoryViewerOverlay({
     progressRef.current = 0;
     setProgress(0);
   }, [currentIndex]);
+
+  useEffect(() => {
+    if (!currentStory?.expiresAt) return;
+    
+    const updateTimeLeft = () => {
+      setTimeLeftDisplay(formatTimeLeft(currentStory.expiresAt));
+    };
+    
+    updateTimeLeft();
+    const interval = setInterval(updateTimeLeft, 60000);
+    
+    return () => clearInterval(interval);
+  }, [currentStory?.expiresAt, currentIndex]);
 
   const handlePause = () => {
     setIsPaused(true);
@@ -346,7 +363,7 @@ export default function StoryViewerOverlay({
               <p className="text-white/60 text-xs flex items-center gap-2">
                 <span>Tonight's Look</span>
                 <span data-testid="story-timer" className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]">
-                  {formatTimeLeft(currentStory.expiresAt)}
+                  {timeLeftDisplay || formatTimeLeft(currentStory.expiresAt)}
                 </span>
               </p>
             </div>
@@ -367,6 +384,25 @@ export default function StoryViewerOverlay({
         />
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
+
+        {reactionSentEmoji && (
+          <div 
+            data-testid="story-reaction-sent-animation"
+            className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none"
+          >
+            <div className="animate-bounce text-7xl" style={{ animation: 'reaction-float 1.5s ease-out forwards' }}>
+              {reactionSentEmoji}
+            </div>
+          </div>
+        )}
+        <style>{`
+          @keyframes reaction-float {
+            0% { transform: scale(0.5); opacity: 0; }
+            30% { transform: scale(1.3); opacity: 1; }
+            60% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5) translateY(-50px); opacity: 0; }
+          }
+        `}</style>
 
         <button
           onClick={goToPrev}

@@ -1706,3 +1706,340 @@
 .profile-message-btn:hover {
   box-shadow: 0 0 20px hsla(187, 92%, 49%, 0.4);
 }
+
+/* ============================================
+   CAMERA OVERLAY - PS5/Pixel OS Glassmorphism
+   Floating panel with neon accents
+   ============================================ */
+
+.camera-overlay-container {
+  position: fixed;
+  inset: 16px;
+  max-width: none;
+  max-height: none;
+  width: auto;
+  height: auto;
+  transform: none;
+  left: 16px;
+  right: 16px;
+  top: 16px;
+  bottom: 16px;
+  border-radius: 24px;
+  background: var(--surface-1);
+  backdrop-filter: blur(var(--blur-heavy));
+  -webkit-backdrop-filter: blur(var(--blur-heavy));
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-lift), 0 0 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.camera-overlay-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, 
+    rgba(45, 226, 230, 0.3), 
+    rgba(255, 45, 170, 0.2), 
+    rgba(122, 92, 255, 0.2)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.camera-overlay-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  gap: 12px;
+  z-index: 10;
+}
+
+.camera-overlay-icon-btn {
+  @apply flex items-center justify-center transition-all duration-200;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-1);
+}
+
+.camera-overlay-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.camera-overlay-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.camera-overlay-icon-btn.active {
+  background: rgba(45, 226, 230, 0.15);
+  border-color: rgba(45, 226, 230, 0.4);
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(45, 226, 230, 0.25);
+}
+
+.camera-overlay-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 16px;
+  overflow: hidden;
+}
+
+.camera-overlay-bottom-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 20px 16px;
+}
+
+.camera-overlay-dock-btn {
+  @apply flex items-center justify-center transition-all duration-200;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-2);
+}
+
+.camera-overlay-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text-1);
+}
+
+.camera-overlay-dock-btn:active {
+  transform: scale(0.95);
+}
+
+.camera-overlay-dock-btn.active {
+  background: rgba(45, 226, 230, 0.15);
+  border-color: rgba(45, 226, 230, 0.4);
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(45, 226, 230, 0.2);
+}
+
+.camera-overlay-dock-btn-inline {
+  @apply inline-flex items-center justify-center gap-2 text-sm font-medium transition-all duration-200;
+  padding: 10px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-2);
+}
+
+.camera-overlay-dock-btn-inline:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-1);
+}
+
+.camera-overlay-dock-btn-inline.active {
+  background: rgba(45, 226, 230, 0.12);
+  border-color: rgba(45, 226, 230, 0.35);
+  color: var(--neon-cyan);
+}
+
+.camera-overlay-shutter {
+  @apply flex items-center justify-center transition-all duration-200;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, 
+    rgba(45, 226, 230, 0.2), 
+    rgba(255, 45, 170, 0.15)
+  );
+  border: 3px solid var(--neon-cyan);
+  box-shadow: 
+    0 0 20px rgba(45, 226, 230, 0.3),
+    inset 0 0 12px rgba(45, 226, 230, 0.1);
+}
+
+.camera-overlay-shutter:hover {
+  transform: scale(1.05);
+  box-shadow: 
+    0 0 30px rgba(45, 226, 230, 0.4),
+    inset 0 0 16px rgba(45, 226, 230, 0.15);
+}
+
+.camera-overlay-shutter:active {
+  transform: scale(0.95);
+}
+
+.camera-overlay-shutter:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.camera-overlay-shutter-inner {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+  opacity: 0.9;
+}
+
+.camera-overlay-filters-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.camera-overlay-filters-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.camera-overlay-filter-chip {
+  @apply flex-shrink-0 px-4 py-2 text-xs font-medium rounded-full transition-all duration-200;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.camera-overlay-filter-chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-1);
+}
+
+.camera-overlay-filter-chip.active {
+  background: linear-gradient(135deg, 
+    rgba(45, 226, 230, 0.2), 
+    rgba(255, 45, 170, 0.15)
+  );
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(45, 226, 230, 0.25);
+}
+
+.camera-overlay-btn {
+  @apply rounded-xl font-medium transition-all duration-200;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text-1);
+}
+
+.camera-overlay-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.camera-overlay-btn-primary {
+  @apply rounded-xl font-medium transition-all duration-200;
+  background: linear-gradient(135deg, var(--neon-cyan), hsl(200, 90%, 45%));
+  border: none;
+  color: white;
+  box-shadow: 0 0 20px rgba(45, 226, 230, 0.3);
+}
+
+.camera-overlay-btn-primary:hover {
+  box-shadow: 0 0 30px rgba(45, 226, 230, 0.5);
+  transform: translateY(-1px);
+}
+
+.camera-overlay-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.camera-overlay-input {
+  @apply rounded-xl transition-all duration-200;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-1);
+}
+
+.camera-overlay-input:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 0 3px rgba(45, 226, 230, 0.15);
+}
+
+.camera-overlay-input::placeholder {
+  color: var(--text-muted);
+}
+
+.camera-overlay-privacy-btn {
+  @apply flex-1 flex items-center justify-center gap-2 py-3 px-4 text-sm font-medium rounded-xl transition-all duration-200;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-2);
+}
+
+.camera-overlay-privacy-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-1);
+}
+
+.camera-overlay-privacy-btn.active {
+  background: rgba(45, 226, 230, 0.12);
+  border-color: rgba(45, 226, 230, 0.4);
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(45, 226, 230, 0.2);
+}
+
+/* Dark mode adjustments */
+.dark .camera-overlay-container {
+  background: rgba(10, 14, 24, 0.92);
+}
+
+.dark .camera-overlay-icon-btn {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark .camera-overlay-dock-btn {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Light mode adjustments */
+:root:not(.dark) .camera-overlay-container {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+:root:not(.dark) .camera-overlay-icon-btn {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: var(--text-1);
+}
+
+:root:not(.dark) .camera-overlay-dock-btn {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+:root:not(.dark) .camera-overlay-filter-chip {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+:root:not(.dark) .camera-overlay-btn {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.15);
+}
+
+:root:not(.dark) .camera-overlay-input {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+:root:not(.dark) .camera-overlay-privacy-btn {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.08);
+}
