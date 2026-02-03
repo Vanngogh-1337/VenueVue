@@ -50,7 +50,7 @@ Key features include:
 - **Moderation Hub**: New `/admin/moderation` page with unified queue (user_media + venue_media + stories), filter tabs (All/Flagged/Recent/Removed), and action drawer
 
 ### Phase 5 - Social + Maps + Discovery
-- **Google Maps Integration**: Replaced Leaflet with @react-google-maps/api, shows fallback panel if VITE_GOOGLE_MAPS_API_KEY missing, venue markers with popup cards
+- **Google Maps Integration**: Replaced Leaflet with @react-google-maps/api, shows fallback panel if VITE_GOOGLE_MAPS_API_KEY missing, venue markers with popup cards, address autocomplete search, "Locate Me" button for auto-detecting user location
 - **Enhanced Story Viewer**: Hold-to-pause timer, emoji reactions (🔥😍😂😮👏) via `/api/stories/:id/react`, reply/message-request flow
 - **Public Profile Route**: `/u/:userId` with follow/message buttons, View Profile buttons across app (stories, venue guests, search results)
 - **User Search/Discovery**: New `/search` page with People/Venues/Events tabs, API endpoints for `/api/search/users|venues|events`
@@ -70,7 +70,7 @@ Key features include:
 - **Admin Users Drawer**: `admin-user-media-tab`, `admin-user-venues-tab`, `admin-user-media-tile-{id}`
 - **Admin Venues Drawer**: `venue-owner-badge`, `venue-add-member-btn`, `venue-member-row-{id}`, `admin-venue-media-tab`, `admin-venue-media-tile-{id}`
 - **Moderation Hub**: `admin-moderation-page`, `moderation-queue-list`, `moderation-row-{id}`, `moderation-drawer`, `moderation-remove-btn`, `moderation-restore-btn`, `moderation-flag-btn`
-- **Map**: `map-root`, `map-google-container`, `map-unavailable-panel`, `map-venue-marker-{id}`, `map-venue-card`, `map-geo-permission-banner`
+- **Map**: `map-root`, `map-google-container`, `map-unavailable-panel`, `map-venue-marker-{id}`, `map-venue-card`, `map-geo-permission-banner`, `map-search-input`, `map-locate-btn`
 - **Public Profile**: `public-profile-page`, `profile-follow-btn`, `profile-message-btn`, `view-profile-btn-{userId}`
 - **Search**: `search-input`, `search-user-row-{id}`, `search-venue-row-{id}`, `search-event-row-{id}`, `explore-search-input`, `explore-search-icon`
 - **Follower Approval**: `follower-approval-toggle`, `follow-request-row-{id}`, `follow-request-accept-{id}`, `follow-request-decline-{id}`

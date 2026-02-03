@@ -1,13 +1,16 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GoogleMap, LoadScript, Marker, InfoWindow } from "@react-google-maps/api";
+import { GoogleMap, LoadScript, Marker, Autocomplete } from "@react-google-maps/api";
 import { Link } from "wouter";
 import { getMapVenues } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate } from "lucide-react";
+
+const libraries: ("places")[] = ["places"];
 
 interface MapVenue {
   id: number;
@@ -212,6 +215,10 @@ export default function MapPage() {
   const [showGeoBanner, setShowGeoBanner] = useState(false);
   const [selectedVenue, setSelectedVenue] = useState<MapVenue | null>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [searchLocation, setSearchLocation] = useState<UserLocation | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -267,6 +274,57 @@ export default function MapPage() {
     }
   };
 
+  const handleLocateMe = () => {
+    if (!("geolocation" in navigator)) return;
+    
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const newLocation = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(newLocation);
+        setSearchLocation(null);
+        if (map) {
+          map.panTo(newLocation);
+          map.setZoom(15);
+        }
+        setIsLocating(false);
+        setLocationDenied(false);
+        setShowGeoBanner(false);
+      },
+      (error) => {
+        console.log("Geolocation error:", error.message);
+        setLocationDenied(true);
+        setShowGeoBanner(true);
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const onAutocompleteLoad = (autocomplete: google.maps.places.Autocomplete) => {
+    autocompleteRef.current = autocomplete;
+  };
+
+  const onPlaceChanged = () => {
+    if (autocompleteRef.current) {
+      const place = autocompleteRef.current.getPlace();
+      if (place.geometry?.location) {
+        const newLocation = {
+          lat: place.geometry.location.lat(),
+          lng: place.geometry.location.lng(),
+        };
+        setSearchLocation(newLocation);
+        if (map) {
+          map.panTo(newLocation);
+          map.setZoom(15);
+        }
+      }
+    }
+  };
+
   const handleMarkerClick = (venue: MapVenue) => {
     setSelectedVenue(venue);
     if (map && venue.latitude && venue.longitude) {
@@ -300,7 +358,7 @@ export default function MapPage() {
   return (
     <div data-testid="map-root" className="animate-fade-in -mx-4 -mt-6 md:-mt-8">
       <div className="px-4 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <MapPin className="h-6 w-6 text-primary" />
@@ -311,12 +369,16 @@ export default function MapPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {userLocation && (
-              <Button variant="outline" size="sm" onClick={handleCenterOnUser}>
-                <Navigation className="h-4 w-4 mr-1" />
-                My Location
-              </Button>
-            )}
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleLocateMe}
+              disabled={isLocating}
+              data-testid="map-locate-btn"
+            >
+              <Locate className={`h-4 w-4 mr-1 ${isLocating ? 'animate-pulse' : ''}`} />
+              {isLocating ? 'Locating...' : 'Locate Me'}
+            </Button>
             <Link href="/venues">
               <Button variant="outline" size="sm">
                 List View
@@ -334,8 +396,29 @@ export default function MapPage() {
         {!apiKey ? (
           <MapUnavailablePanel />
         ) : (
-          <LoadScript googleMapsApiKey={apiKey}>
-            <div data-testid="map-google-container" className="w-full h-full">
+          <LoadScript googleMapsApiKey={apiKey} libraries={libraries}>
+            <div data-testid="map-google-container" className="w-full h-full relative">
+              <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
+                <Autocomplete
+                  onLoad={onAutocompleteLoad}
+                  onPlaceChanged={onPlaceChanged}
+                  options={{
+                    types: ['establishment', 'geocode'],
+                    fields: ['geometry', 'name', 'formatted_address'],
+                  }}
+                >
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+                    <Input
+                      ref={searchInputRef}
+                      type="text"
+                      placeholder="Search location or address..."
+                      className="pl-10 pr-4 bg-white dark:bg-gray-900 shadow-lg border-gray-200 dark:border-gray-700"
+                      data-testid="map-search-input"
+                    />
+                  </div>
+                </Autocomplete>
+              </div>
               <GoogleMap
                 mapContainerStyle={mapContainerStyle}
                 center={mapCenter}
@@ -377,6 +460,21 @@ export default function MapPage() {
                       strokeWeight: 2,
                     }}
                     title="Your Location"
+                  />
+                )}
+
+                {searchLocation && (
+                  <Marker
+                    position={searchLocation}
+                    icon={{
+                      path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
+                      scale: 6,
+                      fillColor: "#10b981",
+                      fillOpacity: 1,
+                      strokeColor: "#ffffff",
+                      strokeWeight: 2,
+                    }}
+                    title="Search Location"
                   />
                 )}
               </GoogleMap>
