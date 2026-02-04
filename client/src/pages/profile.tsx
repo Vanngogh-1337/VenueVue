@@ -215,7 +215,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="profile-page animate-fade-in px-2 py-4 lg:px-6 max-w-[1400px] mx-auto overflow-x-hidden">
+    <div className="profile-page animate-fade-in px-2 pt-8 pb-4 lg:px-6 max-w-[1400px] mx-auto overflow-x-hidden">
       
       {/* (1) CurrentlyAtBannerCard */}
       {currentCheckIn && currentVenue && (
