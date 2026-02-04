@@ -352,7 +352,7 @@ export default function InboxPage() {
       data-testid="inbox-container"
       className="animate-fade-in h-[calc(100vh-180px)] md:h-[calc(100vh-200px)]"
     >
-      <div className="vv-card vv-card-glow h-full overflow-hidden">
+      <div className="vv-glass-v3 vv-glass-card h-full overflow-hidden" data-glass="true">
         <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
@@ -611,7 +611,7 @@ export default function InboxPage() {
             {selectedConversation ? (
               <>
                 {/* Thread Header */}
-                <div className="sticky top-0 z-10 p-4 border-b border-border bg-background/95 backdrop-blur-lg flex items-center justify-between">
+                <div className="sticky top-0 z-10 p-4 border-b border-border vv-glass-v3 vv-glass-nav flex items-center justify-between" data-glass="true">
                   <div className="flex items-center gap-3">
                     <button
                       onClick={handleBackToList}
@@ -750,7 +750,7 @@ export default function InboxPage() {
                 </ScrollArea>
 
                 {/* Composer Bar */}
-                <div className="p-4 border-t border-border bg-background/95 backdrop-blur-lg">
+                <div className="p-4 border-t border-border vv-glass-v3 vv-glass-nav" data-glass="true">
                   <div className="flex items-center gap-2">
                     <Button
                       variant="ghost"
