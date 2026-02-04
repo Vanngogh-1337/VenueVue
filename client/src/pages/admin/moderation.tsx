@@ -189,7 +189,7 @@ export default function AdminModeration() {
       </div>
 
       {/* Center - Queue List */}
-      <Card className="flex-1 vv-card overflow-hidden">
+      <Card className="flex-1 vv-glass-v3 vv-glass-card overflow-hidden">
         <CardContent className="p-0 h-full">
           <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -317,7 +317,7 @@ export default function AdminModeration() {
                   </div>
 
                   {/* Owner Info */}
-                  <div className="vv-card p-4 rounded-lg space-y-3">
+                  <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg space-y-3">
                     <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider">
                       Owner
                     </div>
@@ -343,7 +343,7 @@ export default function AdminModeration() {
 
                   {/* Caption (for stories) */}
                   {selectedItem.caption && (
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-2">
                         Caption
                       </div>
@@ -353,7 +353,7 @@ export default function AdminModeration() {
 
                   {/* Timestamps */}
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="vv-card p-3 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-3 rounded-lg">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Created</div>
                       <div className="text-sm text-[var(--text-1)]">
                         {selectedItem.createdAt
@@ -362,7 +362,7 @@ export default function AdminModeration() {
                       </div>
                     </div>
                     {selectedItem.expiresAt && (
-                      <div className="vv-card p-3 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-3 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Expires</div>
                         <div className="text-sm text-[var(--text-1)]">
                           {new Date(selectedItem.expiresAt).toLocaleString()}

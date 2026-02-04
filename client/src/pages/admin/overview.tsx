@@ -70,7 +70,7 @@ export default function AdminOverview() {
       {/* KPI Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4" data-testid="admin-kpi-row">
         {kpiCards.map((kpi, index) => (
-          <Card key={index} className="vv-card">
+          <Card key={index} className="vv-glass-v3 vv-glass-card" data-glass="true">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
                 <div className={`p-2 rounded-lg bg-[var(--neon-${kpi.color})]/10`}>
@@ -87,7 +87,7 @@ export default function AdminOverview() {
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Risk & Health Panel */}
-        <Card className="vv-card" data-testid="admin-health-panel">
+        <Card className="vv-glass-v3 vv-glass-card" data-testid="admin-health-panel" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Activity className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -115,7 +115,7 @@ export default function AdminOverview() {
         </Card>
 
         {/* Moderation Queue Preview */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Flag className="h-5 w-5 text-[var(--neon-magenta)]" />
@@ -153,7 +153,7 @@ export default function AdminOverview() {
         </Card>
 
         {/* Top Venues Now */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-[var(--neon-purple)]" />
@@ -185,7 +185,7 @@ export default function AdminOverview() {
         </Card>
 
         {/* Recent Admin Actions */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Clock className="h-5 w-5 text-[var(--neon-cyan)]" />

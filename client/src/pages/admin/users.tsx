@@ -329,7 +329,7 @@ export default function AdminUsers() {
     <div className="flex gap-4 h-[calc(100vh-12rem)]">
       {/* Left Explorer Tree */}
       <div
-        className="hidden lg:block w-56 shrink-0 vv-card rounded-xl p-3"
+        className="hidden lg:block w-56 shrink-0 vv-glass-v3 vv-glass-card rounded-xl p-3"
         data-testid="admin-users-tree"
       >
         <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase mb-3 px-2">
@@ -354,7 +354,7 @@ export default function AdminUsers() {
       </div>
 
       {/* Center Table */}
-      <div className="flex-1 vv-card rounded-xl overflow-hidden" data-testid="admin-users-table">
+      <div className="flex-1 vv-glass-v3 vv-glass-card rounded-xl overflow-hidden" data-testid="admin-users-table">
         {/* Filterbar */}
         <div className="p-4 border-b border-[var(--border-soft)]" data-testid="admin-filterbar">
           <div className="flex items-center gap-3">
@@ -364,7 +364,7 @@ export default function AdminUsers() {
                 placeholder="Search users..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
+                className="vv-glass-input pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
             <Button variant="outline" size="sm" className="vv-btn-outline">
@@ -528,24 +528,24 @@ export default function AdminUsers() {
                 <ScrollArea className="h-[calc(100vh-14rem)]">
                   <TabsContent value="overview" className="p-6 space-y-4 mt-0">
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">User ID</div>
                         <div className="text-[var(--text-1)] font-mono">{selectedUser.id}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Role</div>
                         <div className="text-[var(--text-1)]">{selectedUser.isAdmin ? "Admin" : "User"}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">City</div>
                         <div className="text-[var(--text-1)]">{selectedUser.city || "Not set"}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Visibility</div>
                         <div className="text-[var(--text-1)]">{selectedUser.profileVisibility || "public"}</div>
                       </div>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Bio</div>
                       <div className="text-[var(--text-1)]">{selectedUser.bio || "No bio set"}</div>
                     </div>
@@ -600,7 +600,7 @@ export default function AdminUsers() {
                     />
                     
                     {selectedUser.profilePictureUrl && (
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-2">Current Profile Photo</div>
                         <div className="flex justify-center">
                           <img
@@ -745,7 +745,7 @@ export default function AdminUsers() {
                               {userVenues.owned.map((venue) => (
                                 <div
                                   key={venue.id}
-                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
+                                  className="vv-glass-v3 vv-glass-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
                                   onClick={() => handleVenueClick(venue.id)}
                                   data-testid={`admin-user-venue-row-${venue.id}`}
                                 >
@@ -781,7 +781,7 @@ export default function AdminUsers() {
                               {userVenues.managed.map((venue) => (
                                 <div
                                   key={venue.id}
-                                  className="vv-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
+                                  className="vv-glass-v3 vv-glass-card p-3 rounded-lg flex items-center gap-3 cursor-pointer hover:bg-[var(--border-soft)]/30 transition-colors"
                                   onClick={() => handleVenueClick(venue.id)}
                                   data-testid={`admin-user-venue-row-${venue.id}`}
                                 >
@@ -816,19 +816,19 @@ export default function AdminUsers() {
                   </TabsContent>
 
                   <TabsContent value="content" className="p-6 space-y-4 mt-0" data-testid="admin-user-content-tab">
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-3">
                         <Image className="h-4 w-4 text-[var(--neon-purple)]" />
                         <span className="text-sm font-medium text-[var(--text-1)]">User Content</span>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
-                        <div className="vv-card p-3 rounded-lg">
+                        <div className="vv-glass-v3 vv-glass-card p-3 rounded-lg">
                           <div className="text-2xl font-bold text-[var(--text-1)]">
                             {selectedUser.photoGallery?.length || 0}
                           </div>
                           <div className="text-xs text-[var(--text-muted)]">Gallery Photos</div>
                         </div>
-                        <div className="vv-card p-3 rounded-lg">
+                        <div className="vv-glass-v3 vv-glass-card p-3 rounded-lg">
                           <div className="text-2xl font-bold text-[var(--text-1)]">
                             {selectedUser.interests?.length || 0}
                           </div>
@@ -836,7 +836,7 @@ export default function AdminUsers() {
                         </div>
                       </div>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-3">
                         <MapPin className="h-4 w-4 text-[var(--neon-magenta)]" />
                         <span className="text-sm font-medium text-[var(--text-1)]">Location Info</span>
@@ -855,7 +855,7 @@ export default function AdminUsers() {
                   </TabsContent>
 
                   <TabsContent value="moderation" className="p-6 space-y-4 mt-0" data-testid="admin-user-moderation-tab">
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -872,7 +872,7 @@ export default function AdminUsers() {
                       </div>
                     </div>
 
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center gap-3 mb-4">
                         <Eye className="h-5 w-5 text-[var(--text-muted)]" />
                         <div>
@@ -896,7 +896,7 @@ export default function AdminUsers() {
                       </div>
                     </div>
 
-                    <div className="vv-card p-4 rounded-lg border-red-500/30">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-red-500/30">
                       <div className="flex items-center gap-3 mb-4">
                         <Ban className="h-5 w-5 text-red-400" />
                         <div>

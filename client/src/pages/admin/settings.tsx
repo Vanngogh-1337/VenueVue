@@ -176,7 +176,7 @@ export default function AdminSettings() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Notifications Settings Card */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Bell className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -252,7 +252,7 @@ export default function AdminSettings() {
         </Card>
 
         {/* Security Settings Card */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Shield className="h-5 w-5 text-[var(--neon-purple)]" />
@@ -369,7 +369,7 @@ export default function AdminSettings() {
         </Card>
 
         {/* Data Management Card */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Database className="h-5 w-5 text-[var(--neon-magenta)]" />
@@ -494,7 +494,7 @@ export default function AdminSettings() {
         </Card>
 
         {/* General Settings Card */}
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
               <Settings className="h-5 w-5 text-green-400" />
@@ -524,7 +524,7 @@ export default function AdminSettings() {
                     value={localSettings.platformName ?? settings?.platformName ?? 'VenueVue'}
                     onChange={(e) => handleInputChange('platformName', e.target.value)}
                     onBlur={() => handleInputBlur('platformName')}
-                    className="bg-[var(--surface-1)] border-[var(--border-soft)]"
+                    className="vv-glass-input bg-[var(--surface-1)] border-[var(--border-soft)]"
                     disabled={updateSettingsMutation.isPending}
                   />
                 </div>

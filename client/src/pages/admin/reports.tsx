@@ -123,7 +123,7 @@ export default function AdminReports() {
   return (
     <div className="space-y-6" data-testid="admin-reports-page">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <Flag className="h-5 w-5 text-red-400" />
@@ -132,7 +132,7 @@ export default function AdminReports() {
             <div className="text-xs text-[var(--text-muted)]">Open Reports</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="h-5 w-5 text-yellow-400" />
@@ -141,7 +141,7 @@ export default function AdminReports() {
             <div className="text-xs text-[var(--text-muted)]">In Progress</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle className="h-5 w-5 text-green-400" />
@@ -152,7 +152,7 @@ export default function AdminReports() {
         </Card>
       </div>
 
-      <Card className="vv-card">
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-[var(--text-1)]">Report Queue</CardTitle>
           <Select value={filter} onValueChange={setFilter}>
@@ -245,23 +245,23 @@ export default function AdminReports() {
 
               <ScrollArea className="h-[calc(100vh-10rem)]">
                 <div className="p-6 space-y-4">
-                  <div className="vv-card p-4 rounded-lg">
+                  <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                     <div className="text-xs text-[var(--text-muted)] mb-1">Description</div>
                     <div className="text-[var(--text-1)]">{selectedReport.description || "No description provided"}</div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Reporter</div>
                       <div className="text-[var(--text-1)]">{selectedReport.reporterUsername || `User #${selectedReport.reporterId}`}</div>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Reported User</div>
                       <div className="text-[var(--text-1)]">{selectedReport.reportedUsername || `User #${selectedReport.reportedUserId}`}</div>
                     </div>
                   </div>
 
-                  <div className="vv-card p-4 rounded-lg">
+                  <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                     <div className="text-xs text-[var(--text-muted)] mb-1">Submitted</div>
                     <div className="text-[var(--text-1)]">{new Date(selectedReport.createdAt).toLocaleString()}</div>
                   </div>
@@ -287,7 +287,7 @@ export default function AdminReports() {
                       value={adminNotes}
                       onChange={(e) => setAdminNotes(e.target.value)}
                       placeholder="Add notes about this report..."
-                      className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)] min-h-[80px]"
+                      className="vv-glass-input bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)] min-h-[80px]"
                     />
                   </div>
 

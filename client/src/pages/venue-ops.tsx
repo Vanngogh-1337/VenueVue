@@ -703,7 +703,7 @@ export default function VenueOps() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg-solid)" }}>
-        <div className="vv-card p-8 text-center max-w-md" data-testid="venue-ops-auth-required">
+        <div className="vv-glass-v3 vv-glass-card p-8 text-center max-w-md" data-testid="venue-ops-auth-required" data-glass="true">
           <ShieldX className="h-16 w-16 mx-auto mb-4 text-rose-400" />
           <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--text-1)" }}>
             Authentication Required
@@ -720,7 +720,7 @@ export default function VenueOps() {
   if (userVenues.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg-solid)" }}>
-        <div className="vv-card p-8 text-center max-w-md" data-testid="venue-ops-no-venues">
+        <div className="vv-glass-v3 vv-glass-card p-8 text-center max-w-md" data-testid="venue-ops-no-venues" data-glass="true">
           <Building2 className="h-16 w-16 mx-auto mb-4" style={{ color: "var(--neon-cyan)" }} />
           <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--text-1)" }}>
             No Venues Found
@@ -739,7 +739,7 @@ export default function VenueOps() {
   if (selectedVenueId && venue && !hasAccess) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg-solid)" }}>
-        <div className="vv-card p-8 text-center max-w-md" data-testid="venue-ops-access-denied">
+        <div className="vv-glass-v3 vv-glass-card p-8 text-center max-w-md" data-testid="venue-ops-access-denied" data-glass="true">
           <ShieldX className="h-16 w-16 mx-auto mb-4 text-rose-400" />
           <h2 className="text-xl font-semibold mb-2" style={{ color: "var(--text-1)" }}>
             Access Denied
@@ -753,7 +753,7 @@ export default function VenueOps() {
   const renderOverviewModule = () => (
     <div data-testid="venue-ops-module-overview" className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="vv-card p-4" data-testid="stat-today-reservations">
+        <div className="vv-glass-v3 vv-glass-card p-4" data-testid="stat-today-reservations" data-glass="true">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 rounded-lg" style={{ background: "rgba(45, 226, 230, 0.15)" }}>
               <Calendar className="h-5 w-5" style={{ color: "var(--neon-cyan)" }} />
@@ -763,7 +763,7 @@ export default function VenueOps() {
           <div className="text-3xl font-bold" style={{ color: "var(--text-1)" }}>{stats.todayReservations}</div>
         </div>
 
-        <div className="vv-card p-4" data-testid="stat-active-orders">
+        <div className="vv-glass-v3 vv-glass-card p-4" data-testid="stat-active-orders" data-glass="true">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 rounded-lg" style={{ background: "rgba(122, 92, 255, 0.15)" }}>
               <ShoppingCart className="h-5 w-5" style={{ color: "var(--neon-purple)" }} />
@@ -773,7 +773,7 @@ export default function VenueOps() {
           <div className="text-3xl font-bold" style={{ color: "var(--text-1)" }}>{stats.activeOrders}</div>
         </div>
 
-        <div className="vv-card p-4" data-testid="stat-pending-requests">
+        <div className="vv-glass-v3 vv-glass-card p-4" data-testid="stat-pending-requests" data-glass="true">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 rounded-lg" style={{ background: "rgba(255, 45, 170, 0.15)" }}>
               <Bell className="h-5 w-5" style={{ color: "var(--neon-magenta)" }} />
@@ -783,7 +783,7 @@ export default function VenueOps() {
           <div className="text-3xl font-bold" style={{ color: "var(--text-1)" }}>{stats.pendingRequests}</div>
         </div>
 
-        <div className="vv-card p-4" data-testid="stat-tables">
+        <div className="vv-glass-v3 vv-glass-card p-4" data-testid="stat-tables" data-glass="true">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2 rounded-lg" style={{ background: "rgba(52, 211, 153, 0.15)" }}>
               <LayoutGrid className="h-5 w-5 text-emerald-400" />
@@ -797,7 +797,7 @@ export default function VenueOps() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="vv-card p-6">
+        <div className="vv-glass-v3 vv-glass-card p-6" data-glass="true">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: "var(--text-1)" }}>
             <TrendingUp className="h-5 w-5" style={{ color: "var(--neon-cyan)" }} />
             Quick Stats
@@ -818,7 +818,7 @@ export default function VenueOps() {
           </div>
         </div>
 
-        <div className="vv-card p-6">
+        <div className="vv-glass-v3 vv-glass-card p-6" data-glass="true">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: "var(--text-1)" }}>
             <AlertCircle className="h-5 w-5" style={{ color: "var(--neon-magenta)" }} />
             Attention Needed
@@ -864,7 +864,7 @@ export default function VenueOps() {
             ))}
           </div>
           <Select value={reservationStatusFilter} onValueChange={setReservationStatusFilter}>
-            <SelectTrigger className="w-[140px]" data-testid="reservation-status-filter">
+            <SelectTrigger className="w-[140px] vv-glass-input" data-testid="reservation-status-filter" data-glass="true">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -888,7 +888,7 @@ export default function VenueOps() {
           {reservationsLoading ? (
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)
           ) : filteredReservations.length === 0 ? (
-            <div className="vv-card p-12 text-center">
+            <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
               <Calendar className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
               <p style={{ color: "var(--text-muted)" }}>No reservations found</p>
             </div>
@@ -897,10 +897,11 @@ export default function VenueOps() {
               <div
                 key={res.id}
                 data-testid={`reservation-row-${res.id}`}
-                className={`vv-card p-4 cursor-pointer transition-all ${
+                className={`vv-glass-v3 vv-glass-card p-4 cursor-pointer transition-all ${
                   selectedReservation?.id === res.id ? "ring-2 ring-[var(--neon-cyan)]" : ""
                 }`}
                 onClick={() => setSelectedReservation(res)}
+                data-glass="true"
               >
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
@@ -927,7 +928,7 @@ export default function VenueOps() {
         </div>
 
         {selectedReservation && (
-          <div className="w-80 vv-card p-6 h-fit sticky top-24" data-testid="reservation-detail-panel">
+          <div className="w-80 vv-glass-v3 vv-glass-card p-6 h-fit sticky top-24" data-testid="reservation-detail-panel" data-glass="true">
             <div className="flex items-center justify-between mb-4">
               <h4 className="font-semibold" style={{ color: "var(--text-1)" }}>Reservation Details</h4>
               <Button variant="ghost" size="icon" onClick={() => setSelectedReservation(null)}>
@@ -1012,7 +1013,7 @@ export default function VenueOps() {
       </div>
 
       <Dialog open={showCreateReservation} onOpenChange={setShowCreateReservation}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+        <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
           <DialogHeader>
             <DialogTitle style={{ color: "var(--text-1)" }}>New Reservation</DialogTitle>
           </DialogHeader>
@@ -1024,7 +1025,8 @@ export default function VenueOps() {
                 value={newReservation.guestName}
                 onChange={(e) => setNewReservation({ ...newReservation, guestName: e.target.value })}
                 placeholder="Guest name"
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1034,7 +1036,8 @@ export default function VenueOps() {
                 value={newReservation.guestPhone}
                 onChange={(e) => setNewReservation({ ...newReservation, guestPhone: e.target.value })}
                 placeholder="Phone number"
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -1045,7 +1048,8 @@ export default function VenueOps() {
                   type="date"
                   value={newReservation.reservationDate}
                   onChange={(e) => setNewReservation({ ...newReservation, reservationDate: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
                 />
               </div>
               <div>
@@ -1055,7 +1059,8 @@ export default function VenueOps() {
                   type="time"
                   value={newReservation.reservationTime}
                   onChange={(e) => setNewReservation({ ...newReservation, reservationTime: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
                 />
               </div>
             </div>
@@ -1067,7 +1072,8 @@ export default function VenueOps() {
                 min="1"
                 value={newReservation.partySize}
                 onChange={(e) => setNewReservation({ ...newReservation, partySize: parseInt(e.target.value) || 1 })}
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1077,7 +1083,8 @@ export default function VenueOps() {
                 value={newReservation.notes}
                 onChange={(e) => setNewReservation({ ...newReservation, notes: e.target.value })}
                 placeholder="Any special requests..."
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <Button
@@ -1109,7 +1116,7 @@ export default function VenueOps() {
           {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>
       ) : tables.length === 0 ? (
-        <div className="vv-card p-12 text-center">
+        <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
           <LayoutGrid className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
           <p style={{ color: "var(--text-muted)" }}>No tables configured</p>
           <Button onClick={() => setShowAddTable(true)} className="mt-4">
@@ -1122,9 +1129,10 @@ export default function VenueOps() {
             <div
               key={table.id}
               data-testid={`table-card-${table.id}`}
-              className={`vv-card p-4 cursor-pointer transition-all hover:scale-105 ${
+              className={`vv-glass-v3 vv-glass-card p-4 cursor-pointer transition-all hover:scale-105 ${
                 TABLE_STATUS_COLORS[table.status] || ""
               }`}
+              data-glass="true"
               onClick={() => {
                 setSelectedTable(table);
                 setShowTableDetail(true);
@@ -1141,7 +1149,7 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showTableDetail} onOpenChange={setShowTableDetail}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+        <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
           <DialogHeader>
             <DialogTitle style={{ color: "var(--text-1)" }}>Table {selectedTable?.tableNumber}</DialogTitle>
           </DialogHeader>
@@ -1202,7 +1210,7 @@ export default function VenueOps() {
                       updateTableMutation.mutate({ tableId: selectedTable.id, status: "occupied" });
                     }}
                   >
-                    <SelectTrigger className="mt-2" data-testid="assign-reservation-select">
+                    <SelectTrigger className="mt-2 vv-glass-input" data-testid="assign-reservation-select" data-glass="true">
                       <SelectValue placeholder="Select reservation" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1232,7 +1240,7 @@ export default function VenueOps() {
       </Dialog>
 
       <Dialog open={showAddTable} onOpenChange={setShowAddTable}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+        <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
           <DialogHeader>
             <DialogTitle style={{ color: "var(--text-1)" }}>Add Table</DialogTitle>
           </DialogHeader>
@@ -1244,7 +1252,8 @@ export default function VenueOps() {
                 value={newTable.tableNumber}
                 onChange={(e) => setNewTable({ ...newTable, tableNumber: e.target.value })}
                 placeholder="e.g., T1, Bar-1, Patio-3"
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1255,7 +1264,8 @@ export default function VenueOps() {
                 min="1"
                 value={newTable.capacity}
                 onChange={(e) => setNewTable({ ...newTable, capacity: parseInt(e.target.value) || 1 })}
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <Button
@@ -1292,7 +1302,7 @@ export default function VenueOps() {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {(["pending", "accepted", "preparing", "ready"] as const).map((status) => (
-            <div key={status} className="vv-card p-4" data-testid={`order-column-${status}`}>
+            <div key={status} className="vv-glass-v3 vv-glass-card p-4" data-testid={`order-column-${status}`} data-glass="true">
               <h4 className="font-medium mb-4 flex items-center justify-between" style={{ color: "var(--text-1)" }}>
                 <span className="capitalize">{status}</span>
                 <Badge className={ORDER_STATUS_COLORS[status]}>{ordersByStatus[status].length}</Badge>
@@ -1349,7 +1359,7 @@ export default function VenueOps() {
         </div>
 
         <Dialog open={showCreateOrder} onOpenChange={setShowCreateOrder}>
-          <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+          <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
             <DialogHeader>
               <DialogTitle style={{ color: "var(--text-1)" }}>Create Order</DialogTitle>
             </DialogHeader>
@@ -1357,7 +1367,7 @@ export default function VenueOps() {
               <div>
                 <Label style={{ color: "var(--text-muted)" }}>Table (Optional)</Label>
                 <Select value={newOrder.tableId?.toString() || ""} onValueChange={(v) => setNewOrder({ ...newOrder, tableId: v ? parseInt(v) : null })}>
-                  <SelectTrigger className="mt-1" data-testid="order-table-select">
+                  <SelectTrigger className="mt-1 vv-glass-input" data-testid="order-table-select" data-glass="true">
                     <SelectValue placeholder="Select table" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1374,7 +1384,8 @@ export default function VenueOps() {
                   value={newOrder.items}
                   onChange={(e) => setNewOrder({ ...newOrder, items: e.target.value })}
                   placeholder="e.g., 2x Burger, 1x Fries"
-                  className="mt-1"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
                 />
               </div>
               <div>
@@ -1383,7 +1394,8 @@ export default function VenueOps() {
                   data-testid="order-notes"
                   value={newOrder.notes}
                   onChange={(e) => setNewOrder({ ...newOrder, notes: e.target.value })}
-                  className="mt-1"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
                 />
               </div>
               <Button
@@ -1416,14 +1428,14 @@ export default function VenueOps() {
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
         </div>
       ) : requests.length === 0 ? (
-        <div className="vv-card p-12 text-center">
+        <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
           <Bell className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
           <p style={{ color: "var(--text-muted)" }}>No service requests</p>
         </div>
       ) : (
         <div className="space-y-3">
           {requests.map((req: ServiceRequest) => (
-            <div key={req.id} className="vv-card p-4" data-testid={`request-row-${req.id}`}>
+            <div key={req.id} className="vv-glass-v3 vv-glass-card p-4" data-testid={`request-row-${req.id}`} data-glass="true">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div
@@ -1489,7 +1501,7 @@ export default function VenueOps() {
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
         </div>
       ) : venueEvents.length === 0 ? (
-        <div className="vv-card p-12 text-center">
+        <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
           <CalendarDays className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
           <p style={{ color: "var(--text-muted)" }}>No events scheduled</p>
           <Button onClick={() => setShowCreateEvent(true)} className="mt-4">
@@ -1499,7 +1511,7 @@ export default function VenueOps() {
       ) : (
         <div className="space-y-4">
           {venueEvents.map((event: VenueEvent) => (
-            <div key={event.id} className="vv-card p-4" data-testid={`event-card-${event.id}`}>
+            <div key={event.id} className="vv-glass-v3 vv-glass-card p-4" data-testid={`event-card-${event.id}`} data-glass="true">
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-4">
                   {event.coverImageUrl ? (
@@ -1543,7 +1555,7 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showCreateEvent} onOpenChange={setShowCreateEvent}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+        <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
           <DialogHeader>
             <DialogTitle style={{ color: "var(--text-1)" }}>Add Event</DialogTitle>
           </DialogHeader>
@@ -1555,7 +1567,8 @@ export default function VenueOps() {
                 value={newEvent.title}
                 onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
                 placeholder="Event title"
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1565,7 +1578,8 @@ export default function VenueOps() {
                 value={newEvent.description}
                 onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
                 placeholder="Event description"
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1575,7 +1589,8 @@ export default function VenueOps() {
                 type="datetime-local"
                 value={newEvent.startTime}
                 onChange={(e) => setNewEvent({ ...newEvent, startTime: e.target.value })}
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
@@ -1585,7 +1600,8 @@ export default function VenueOps() {
                 type="number"
                 value={newEvent.durationMinutes}
                 onChange={(e) => setNewEvent({ ...newEvent, durationMinutes: parseInt(e.target.value) || 60 })}
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div className="flex items-center justify-between">
@@ -1603,7 +1619,8 @@ export default function VenueOps() {
                 value={newEvent.coverImageUrl}
                 onChange={(e) => setNewEvent({ ...newEvent, coverImageUrl: e.target.value })}
                 placeholder="https://..."
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <Button
@@ -1637,7 +1654,7 @@ export default function VenueOps() {
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
         </div>
       ) : venueMembers.length === 0 ? (
-        <div className="vv-card p-12 text-center">
+        <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
           <Users className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
           <p style={{ color: "var(--text-muted)" }}>No team members yet</p>
           {canManageTeam && (
@@ -1649,7 +1666,7 @@ export default function VenueOps() {
       ) : (
         <div className="space-y-3">
           {venueMembers.map((member) => (
-            <div key={member.id} className="vv-card p-4" data-testid={`team-member-${member.id}`}>
+            <div key={member.id} className="vv-glass-v3 vv-glass-card p-4" data-testid={`team-member-${member.id}`} data-glass="true">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <Avatar className="h-12 w-12">
@@ -1675,7 +1692,7 @@ export default function VenueOps() {
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+                      <DropdownMenuContent align="end" className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
                         <DropdownMenuItem onClick={() => updateTeamMemberMutation.mutate({ memberId: member.id, data: { role: 'owner' } })} disabled={member.role === 'owner'}>
                           <Shield className="h-4 w-4 mr-2" /> Make Owner
                         </DropdownMenuItem>
@@ -1710,7 +1727,7 @@ export default function VenueOps() {
       )}
 
       <Dialog open={showTeamInvite} onOpenChange={setShowTeamInvite}>
-        <DialogContent className="vv-card border-0" style={{ background: "var(--surface-1)" }}>
+        <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
           <DialogHeader>
             <DialogTitle style={{ color: "var(--text-1)" }}>Invite Team Member</DialogTitle>
           </DialogHeader>
@@ -1722,13 +1739,14 @@ export default function VenueOps() {
                 value={teamInviteUsername}
                 onChange={(e) => setTeamInviteUsername(e.target.value)}
                 placeholder="Enter username..."
-                className="mt-1"
+                className="mt-1 vv-glass-input"
+                data-glass="true"
               />
             </div>
             <div>
               <Label style={{ color: "var(--text-muted)" }}>Role</Label>
               <Select value={teamInviteRole} onValueChange={setTeamInviteRole}>
-                <SelectTrigger className="mt-1" data-testid="invite-role-select">
+                <SelectTrigger className="mt-1 vv-glass-input" data-testid="invite-role-select" data-glass="true">
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1757,7 +1775,7 @@ export default function VenueOps() {
     <div data-testid="venue-ops-module-settings" className="space-y-6">
       <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Settings</h3>
 
-      <div className="vv-card p-6">
+      <div className="vv-glass-v3 vv-glass-card p-6" data-glass="true">
         <h4 className="font-medium mb-6" style={{ color: "var(--text-1)" }}>Feature Toggles</h4>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -1818,7 +1836,7 @@ export default function VenueOps() {
         </div>
       </div>
 
-      <div className="vv-card p-6">
+      <div className="vv-glass-v3 vv-glass-card p-6" data-glass="true">
         <h4 className="font-medium mb-6" style={{ color: "var(--text-1)" }}>Beaconing & Mode Settings</h4>
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -1846,7 +1864,7 @@ export default function VenueOps() {
         </div>
       </div>
 
-      <div className="vv-card p-6">
+      <div className="vv-glass-v3 vv-glass-card p-6" data-glass="true">
         <h4 className="font-medium mb-4" style={{ color: "var(--text-1)" }}>Table Configuration</h4>
         <div className="flex items-center justify-between mb-4">
           <span style={{ color: "var(--text-muted)" }}>{tables.length} tables configured</span>
@@ -1880,7 +1898,7 @@ export default function VenueOps() {
         </Button>
       </div>
 
-      <div className="vv-card p-12 text-center">
+      <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
         <Image className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
         <p style={{ color: "var(--text-muted)" }}>No media uploaded yet</p>
         <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>Upload photos and videos of your venue</p>
@@ -1957,8 +1975,9 @@ export default function VenueOps() {
 
           <div className="flex">
             <aside
-              className="w-64 min-h-[calc(100vh-73px)] p-4 border-r hidden md:block"
+              className="w-64 min-h-[calc(100vh-73px)] p-4 border-r hidden md:block vv-glass-v3"
               style={{ background: "rgba(7, 10, 16, 0.5)", borderColor: "var(--border-soft)" }}
+              data-glass="true"
             >
               <nav className="space-y-1">
                 {enabledModules.map((module) => (
@@ -2011,7 +2030,7 @@ export default function VenueOps() {
           </div>
 
           <Dialog open={showVenuePicker} onOpenChange={setShowVenuePicker}>
-            <DialogContent className="vv-card border-0 max-w-md" style={{ background: "var(--surface-1)" }}>
+            <DialogContent className="vv-glass-v3 vv-glass-card border-0 max-w-md" style={{ background: "var(--surface-1)" }} data-glass="true">
               <DialogHeader>
                 <DialogTitle style={{ color: "var(--text-1)" }}>Select Venue</DialogTitle>
               </DialogHeader>
@@ -2023,7 +2042,8 @@ export default function VenueOps() {
                     value={venueSearchQuery}
                     onChange={(e) => setVenueSearchQuery(e.target.value)}
                     placeholder="Search venues..."
-                    className="pl-10"
+                    className="pl-10 vv-glass-input"
+                    data-glass="true"
                   />
                 </div>
                 <div className="max-h-[300px] overflow-y-auto space-y-2">

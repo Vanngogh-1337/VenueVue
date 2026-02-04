@@ -122,7 +122,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   if (!hasAccess) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[var(--app-bg-solid)]" data-testid="admin-access-denied">
-        <div className="vv-card p-8 max-w-md text-center">
+        <div className="vv-glass-v3 vv-glass-card p-8 max-w-md text-center" data-glass="true">
           <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center">
             <ShieldX className="h-8 w-8 text-red-400" />
           </div>
@@ -236,6 +236,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           <div
             className="vv-glass-v3 vv-glass-card absolute top-14 left-0 right-0 bg-[var(--surface-1)] border-b border-[var(--border-soft)] p-4"
             onClick={(e) => e.stopPropagation()}
+            data-glass="true"
           >
             <nav className="space-y-1">
               {navItems.map((item) => (
@@ -262,7 +263,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 lg:pt-0 pt-14 overflow-auto">
         {/* Page Header */}
-        <header className="vv-glass-v3 vv-glass-card px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm">
+        <header className="vv-glass-v3 vv-glass-card px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm" data-glass="true">
           <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
             {pageTitle}
           </h1>

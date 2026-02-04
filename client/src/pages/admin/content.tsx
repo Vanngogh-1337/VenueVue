@@ -73,7 +73,7 @@ export default function AdminContent() {
   return (
     <div className="space-y-6" data-testid="admin-content-page">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <Image className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -82,7 +82,7 @@ export default function AdminContent() {
             <div className="text-xs text-[var(--text-muted)]">Total Stories</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <Clock className="h-5 w-5 text-green-400" />
@@ -91,7 +91,7 @@ export default function AdminContent() {
             <div className="text-xs text-[var(--text-muted)]">Active Stories</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <Trash2 className="h-5 w-5 text-gray-400" />
@@ -102,7 +102,7 @@ export default function AdminContent() {
         </Card>
       </div>
 
-      <Card className="vv-card">
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader>
           <CardTitle className="text-[var(--text-1)]">Story Management</CardTitle>
         </CardHeader>
@@ -229,22 +229,22 @@ export default function AdminContent() {
                   )}
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Story ID</div>
                       <div className="text-[var(--text-1)] font-mono">{selectedStory.id}</div>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                       <div className="text-xs text-[var(--text-muted)] mb-1">User</div>
                       <div className="text-[var(--text-1)]">{selectedStory.username || `User #${selectedStory.userId}`}</div>
                     </div>
                   </div>
 
-                  <div className="vv-card p-4 rounded-lg">
+                  <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                     <div className="text-xs text-[var(--text-muted)] mb-1">Caption</div>
                     <div className="text-[var(--text-1)]">{selectedStory.caption || "No caption"}</div>
                   </div>
 
-                  <div className="vv-card p-4 rounded-lg">
+                  <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                     <div className="text-xs text-[var(--text-muted)] mb-1">Expires At</div>
                     <div className="text-[var(--text-1)]">{new Date(selectedStory.expiresAt).toLocaleString()}</div>
                   </div>

@@ -461,7 +461,7 @@ export default function AdminVenues() {
     <div className="flex gap-4 h-[calc(100vh-12rem)]">
       {/* Left Explorer Tree */}
       <div
-        className="hidden lg:block w-56 shrink-0 vv-card rounded-xl p-3"
+        className="hidden lg:block w-56 shrink-0 vv-glass-v3 vv-glass-card rounded-xl p-3"
         data-testid="admin-venues-tree"
       >
         <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase mb-3 px-2">
@@ -486,7 +486,7 @@ export default function AdminVenues() {
       </div>
 
       {/* Center Table */}
-      <div className="flex-1 vv-card rounded-xl overflow-hidden" data-testid="admin-venues-table">
+      <div className="flex-1 vv-glass-v3 vv-glass-card rounded-xl overflow-hidden" data-testid="admin-venues-table">
         {/* Filterbar */}
         <div className="p-4 border-b border-[var(--border-soft)]" data-testid="admin-filterbar">
           <div className="flex items-center gap-3">
@@ -496,7 +496,7 @@ export default function AdminVenues() {
                 placeholder="Search venues..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
+                className="vv-glass-input pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
             <Button variant="outline" size="sm" className="vv-btn-outline">
@@ -667,24 +667,24 @@ export default function AdminVenues() {
                 <ScrollArea className="h-[calc(100vh-14rem)]">
                   <TabsContent value="overview" className="p-6 space-y-4 mt-0">
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Venue ID</div>
                         <div className="text-[var(--text-1)] font-mono">{selectedVenue.id}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Type</div>
                         <div className="text-[var(--text-1)]">{selectedVenue.venueType || "General"}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">City</div>
                         <div className="text-[var(--text-1)]">{selectedVenue.city || "Not set"}</div>
                       </div>
-                      <div className="vv-card p-4 rounded-lg">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                         <div className="text-xs text-[var(--text-muted)] mb-1">Active Users</div>
                         <div className="text-[var(--text-1)]">{selectedVenue.activeUsers || 0}</div>
                       </div>
                     </div>
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="text-xs text-[var(--text-muted)] mb-1">Description</div>
                       <div className="text-[var(--text-1)]">{selectedVenue.description || "No description"}</div>
                     </div>
@@ -775,7 +775,7 @@ export default function AdminVenues() {
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                                className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
+                                className="vv-glass-input bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
                               />
                             </div>
                             <Button
@@ -911,7 +911,7 @@ export default function AdminVenues() {
                       </div>
                     )}
 
-                    <div className="vv-card p-4 rounded-lg mt-4">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg mt-4">
                       <div className="flex items-center gap-2 mb-3">
                         <QrCode className="h-4 w-4 text-[var(--neon-magenta)]" />
                         <span className="text-sm font-medium text-[var(--text-1)]">Check-in Code</span>
@@ -924,7 +924,7 @@ export default function AdminVenues() {
                   </TabsContent>
 
                   <TabsContent value="controls" className="p-6 space-y-4 mt-0" data-testid="admin-venue-controls-tab">
-                    <div className="vv-card p-4 rounded-lg">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center gap-2 mb-4">
                         <Settings className="h-4 w-4 text-[var(--neon-cyan)]" />
                         <span className="text-sm font-medium text-[var(--text-1)]">Venue Capabilities</span>
@@ -985,7 +985,7 @@ export default function AdminVenues() {
                                 placeholder="Enter email or username..."
                                 value={inviteUsername}
                                 onChange={(e) => setInviteUsername(e.target.value)}
-                                className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
+                                className="vv-glass-input bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
                               />
                             </div>
                             <div className="space-y-2">
@@ -1028,7 +1028,7 @@ export default function AdminVenues() {
 
                     {/* Primary Owner Section */}
                     {venueOwner && (
-                      <div className="vv-card p-4 rounded-lg border-2 border-[var(--neon-magenta)]/30 bg-[var(--neon-magenta)]/5">
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-2 border-[var(--neon-magenta)]/30 bg-[var(--neon-magenta)]/5">
                         <div className="flex items-center gap-2 mb-3">
                           <Crown className="h-4 w-4 text-[var(--neon-magenta)]" />
                           <span className="text-sm font-medium text-[var(--text-1)]">Primary Account Owner</span>

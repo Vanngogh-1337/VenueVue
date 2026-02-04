@@ -207,7 +207,7 @@ export default function Stories() {
           </div>
           
           {showFilters && (
-            <div className="ps5-card p-4 space-y-4">
+            <div className="vv-glass-v3 vv-glass-card space-y-4" data-glass="true">
               <div className="flex items-center justify-between">
                 <h3 className="text-title">Filters</h3>
                 {hasActiveFilters && (
@@ -303,9 +303,9 @@ export default function Stories() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="ps5-card overflow-hidden h-full animate-pulse">
+            <div key={i} className="vv-glass-v3 vv-glass-card overflow-hidden h-full animate-pulse" data-glass="true">
               <Skeleton className="h-56 w-full" />
-              <div className="p-4 space-y-3">
+              <div className="space-y-3">
                 <Skeleton className="h-4 w-2/3" />
                 <Skeleton className="h-4 w-1/2" />
               </div>
@@ -313,13 +313,13 @@ export default function Stories() {
           ))}
         </div>
       ) : error ? (
-        <div className="text-center py-16 ps5-card">
+        <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
           <p className="text-gray-500 dark:text-gray-400 mt-2">Please try again later</p>
         </div>
       ) : filteredStories.length === 0 ? (
-        <div className="text-center py-16 ps5-card">
+        <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">✨</span>
           <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No stories found</p>
           <p className="text-gray-500 dark:text-gray-400 mt-2">
@@ -351,14 +351,14 @@ export default function Stories() {
                   style={{ animationDelay: `${index * 50}ms` }}
                   onClick={() => handleStoryClick(index)}
                 >
-                  <div className="ps5-card overflow-hidden h-full">
+                  <div className="vv-glass-v3 vv-glass-card overflow-hidden h-full" data-glass="true">
                     <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                       <img
                         src={story.imageUrl}
                         alt={`${displayName}'s story`}
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
                       />
-                      <div data-testid="story-timer" className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1">
+                      <div data-testid="story-timer" className="vv-glass-v3 vv-glass-pill absolute top-3 right-3 text-white text-xs font-medium flex items-center gap-1" data-glass="true">
                         <Clock className="h-3 w-3" />
                         {formatTimeRemaining(story.expiresAt)}
                       </div>
@@ -407,13 +407,13 @@ export default function Stories() {
 
       {/* Story Viewer Modal - PS5 Style */}
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl" data-testid="story-viewer">
+        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl vv-glass-v3" data-testid="story-viewer" data-glass="true">
           {selectedStory && (() => {
             const viewerDisplayName = selectedStory.authorDisplayName || selectedStory.user?.displayName || selectedStory.user?.username || 'User';
             return (
             <div className="relative h-[85vh] max-h-[700px] flex flex-col bg-black">
-              {/* Header with user info and close */}
-              <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
+              {/* Header with user info and close - glass bar styling */}
+              <div className="absolute top-0 left-0 right-0 z-10 p-4 vv-glass-v3 vv-glass-nav" data-glass="true">
                 <div className="flex items-center justify-between">
                   <button 
                     className="flex items-center gap-3 hover:opacity-80 transition-opacity"
@@ -495,11 +495,12 @@ export default function Stories() {
                 </div>
               )}
 
-              {/* Navigation arrows */}
+              {/* Navigation arrows - glass pill styling */}
               {selectedStoryIndex !== null && selectedStoryIndex > 0 && (
                 <button
                   onClick={handlePrevStory}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-v3 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
+                  data-glass="true"
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </button>
@@ -508,7 +509,8 @@ export default function Stories() {
               {selectedStoryIndex !== null && selectedStoryIndex < filteredStories.length - 1 && (
                 <button
                   onClick={handleNextStory}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-v3 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
+                  data-glass="true"
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>

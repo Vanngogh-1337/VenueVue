@@ -252,7 +252,7 @@ export default function AdminValidator() {
   return (
     <div className="space-y-6" data-testid="admin-validator-page">
       {/* Header with Controls */}
-      <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+      <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
           <div>
             <CardTitle className="text-[var(--text-1)] flex items-center gap-2 text-xl">
@@ -301,7 +301,7 @@ export default function AdminValidator() {
       </Card>
 
       {error && (
-        <Card className="vv-card bg-red-900/20 border border-red-500/30">
+        <Card className="vv-glass-v3 vv-glass-card bg-red-900/20 border border-red-500/30">
           <CardContent className="py-4">
             <div className="flex items-center gap-2 text-red-400">
               <XCircle className="h-5 w-5" />
@@ -314,7 +314,7 @@ export default function AdminValidator() {
       {/* Summary Cards */}
       {requirementResults.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -329,7 +329,7 @@ export default function AdminValidator() {
             </CardContent>
           </Card>
 
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-green-500/20">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-green-500/20">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -341,7 +341,7 @@ export default function AdminValidator() {
             </CardContent>
           </Card>
 
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-red-500/20">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-red-500/20">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -353,7 +353,7 @@ export default function AdminValidator() {
             </CardContent>
           </Card>
 
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-yellow-500/20">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-yellow-500/20">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -385,7 +385,7 @@ export default function AdminValidator() {
         <TabsContent value="summary" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Module Breakdown */}
-            <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+            <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
               <CardHeader>
                 <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                   <Filter className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -413,7 +413,7 @@ export default function AdminValidator() {
             </Card>
 
             {/* Top Failures */}
-            <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-red-500/20">
+            <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-red-500/20">
               <CardHeader>
                 <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                   <XCircle className="h-5 w-5 text-red-400" />
@@ -451,7 +451,7 @@ export default function AdminValidator() {
         {/* Requirements Tab */}
         <TabsContent value="requirements" className="space-y-4">
           {/* Filters */}
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
             <CardContent className="py-4">
               <div className="flex flex-wrap gap-4 items-center">
                 <div className="flex items-center gap-2">
@@ -483,7 +483,7 @@ export default function AdminValidator() {
           </Card>
 
           {/* Requirements Table */}
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
             <ScrollArea className="h-[500px]">
               <Table>
                 <TableHeader>
@@ -551,7 +551,7 @@ export default function AdminValidator() {
 
         {/* System Checks Tab */}
         <TabsContent value="system" className="space-y-4">
-          <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
@@ -653,7 +653,7 @@ export default function AdminValidator() {
 
       {/* Evidence Placeholder Card */}
       {requirementResults.length > 0 && (
-        <Card className="vv-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
               <FileText className="h-5 w-5 text-[var(--neon-purple)]" />

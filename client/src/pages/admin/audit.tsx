@@ -4,7 +4,7 @@ import { FileText, Clock } from "lucide-react";
 export default function AdminAudit() {
   return (
     <div className="space-y-6">
-      <Card className="vv-card">
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader>
           <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
             <FileText className="h-5 w-5 text-[var(--neon-cyan)]" />

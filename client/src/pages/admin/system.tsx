@@ -44,7 +44,7 @@ export default function AdminSystem() {
     <div className="space-y-6">
       {/* Health Status */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
               <Database className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -54,7 +54,7 @@ export default function AdminSystem() {
             <div className="text-xs text-[var(--text-muted)]">&lt;50ms latency</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
               <Wifi className="h-5 w-5 text-[var(--neon-purple)]" />
@@ -64,7 +64,7 @@ export default function AdminSystem() {
             <div className="text-xs text-[var(--text-muted)]">0 errors/hr</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
               <HardDrive className="h-5 w-5 text-[var(--neon-magenta)]" />
@@ -74,7 +74,7 @@ export default function AdminSystem() {
             <div className="text-xs text-[var(--text-muted)]">12% used</div>
           </CardContent>
         </Card>
-        <Card className="vv-card">
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
               <Shield className="h-5 w-5 text-green-400" />
@@ -87,7 +87,7 @@ export default function AdminSystem() {
       </div>
 
       {/* Feature Flags */}
-      <Card className="vv-card">
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader>
           <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
             <ToggleLeft className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -143,7 +143,7 @@ export default function AdminSystem() {
       </Card>
 
       {/* Error Logs */}
-      <Card className="vv-card">
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader>
           <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
             <Activity className="h-5 w-5 text-red-400" />
