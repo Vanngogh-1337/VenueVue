@@ -383,6 +383,85 @@ export default function AdminValidator() {
 
         {/* Summary Tab */}
         <TabsContent value="summary" className="space-y-4">
+          {/* Validation Results Summary */}
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]" data-testid="summary-results">
+            <CardHeader>
+              <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+                <FileText className="h-5 w-5 text-[var(--neon-cyan)]" />
+                Validation Summary
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!validationResult && requirementResults.length === 0 ? (
+                <div className="text-center py-8 text-[var(--text-muted)]">
+                  <CheckSquare className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Click "Run All Checks" to populate results</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {validationResult && (
+                    <div className="p-4 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)]">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-sm font-medium text-[var(--text-1)]">System Health</span>
+                        <Badge 
+                          variant="outline" 
+                          className={
+                            validationResult.status === "healthy" 
+                              ? "bg-green-900/20 text-green-400 border-green-500/30"
+                              : validationResult.status === "unhealthy"
+                              ? "bg-red-900/20 text-red-400 border-red-500/30"
+                              : "bg-yellow-900/20 text-yellow-400 border-yellow-500/30"
+                          }
+                        >
+                          {validationResult.status.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div className="p-3 rounded-lg bg-green-900/10 border border-green-500/20">
+                          <div className="text-2xl font-bold text-green-400">{passCount}</div>
+                          <div className="text-xs text-[var(--text-muted)]">Passed</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-red-900/10 border border-red-500/20">
+                          <div className="text-2xl font-bold text-red-400">{failCount}</div>
+                          <div className="text-xs text-[var(--text-muted)]">Failed</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-yellow-900/10 border border-yellow-500/20">
+                          <div className="text-2xl font-bold text-yellow-400">{warnCount}</div>
+                          <div className="text-xs text-[var(--text-muted)]">Warnings</div>
+                        </div>
+                      </div>
+                      {validationResult.message && (
+                        <p className="mt-3 text-sm text-[var(--text-muted)]">{validationResult.message}</p>
+                      )}
+                    </div>
+                  )}
+                  
+                  {requirementResults.length > 0 && (
+                    <div className="p-4 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)]">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-sm font-medium text-[var(--text-1)]">Requirements Coverage</span>
+                        <span className="text-sm text-[var(--neon-cyan)]">{passPercentage}% Pass Rate</span>
+                      </div>
+                      <Progress value={passPercentage} className="h-3 mb-3" />
+                      <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                        <div><span className="text-green-400 font-bold">{reqPassCount}</span> <span className="text-[var(--text-muted)]">Pass</span></div>
+                        <div><span className="text-red-400 font-bold">{reqFailCount}</span> <span className="text-[var(--text-muted)]">Fail</span></div>
+                        <div><span className="text-yellow-400 font-bold">{reqSkippedCount}</span> <span className="text-[var(--text-muted)]">Skip</span></div>
+                        <div><span className="text-gray-400 font-bold">{reqPendingCount}</span> <span className="text-[var(--text-muted)]">Pending</span></div>
+                      </div>
+                    </div>
+                  )}
+
+                  {lastRunTime && (
+                    <p className="text-xs text-[var(--text-muted)] text-right">
+                      Last validated: {lastRunTime.toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Module Breakdown */}
             <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
