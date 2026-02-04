@@ -255,9 +255,9 @@ export default function Admin() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px] bg-[hsl(225,15%,8%)]">
+      <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[hsl(217,91%,60%)] mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--neon-cyan)] mx-auto mb-4"></div>
           <p className="text-[hsl(220,10%,58%)]">Loading...</p>
         </div>
       </div>
@@ -266,10 +266,10 @@ export default function Admin() {
 
   if (!user?.isAdmin) {
     return (
-      <div className="flex items-center justify-center min-h-[400px] bg-[hsl(225,15%,8%)]">
-        <Card className="w-full max-w-md ps5-card-elevated">
-          <CardHeader className="text-center bg-[hsl(225,14%,11%)]">
-            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center">
+      <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card w-full max-w-md ps5-card-elevated" data-glass="true">
+          <CardHeader className="text-center bg-transparent">
+            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center vv-neon-border--magenta">
               <ShieldX className="h-8 w-8 text-red-400" />
             </div>
             <CardTitle className="text-2xl text-red-400">Access Denied</CardTitle>
@@ -378,37 +378,37 @@ export default function Admin() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in pt-16" data-glass="true">
       <div className="mb-6">
-        <h1 className="text-headline text-[hsl(220,14%,92%)]">Admin Dashboard</h1>
+        <h1 className="text-headline text-[hsl(220,14%,92%)] vv-neon-text">Admin Dashboard</h1>
         <p className="text-caption text-[hsl(220,10%,58%)] mt-1">Manage venues, users, and platform settings</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Venues</CardTitle>
-            <BarChart3 className="h-4 w-4 text-[hsl(217,91%,60%)]" />
+            <BarChart3 className="h-4 w-4 vv-neon-text" />
           </CardHeader>
-          <CardContent className="bg-[hsl(225,14%,11%)]">
+          <CardContent className="bg-transparent">
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{venues?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Active Check-ins</CardTitle>
-            <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />
+            <Users className="h-4 w-4 vv-neon-text" />
           </CardHeader>
-          <CardContent className="bg-[hsl(225,14%,11%)]">
+          <CardContent className="bg-transparent">
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{checkIns?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Active Users</CardTitle>
-            <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />
+            <Users className="h-4 w-4 vv-neon-text" />
           </CardHeader>
-          <CardContent className="bg-[hsl(225,14%,11%)]">
+          <CardContent className="bg-transparent">
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">
               {venues?.reduce((sum, v) => sum + (v.activeUsers ?? 0), 0) ?? 0}
             </div>
@@ -416,26 +416,26 @@ export default function Admin() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="ps5-card border-[hsl(225,10%,18%)]">
-          <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+          <CardHeader className="bg-transparent">
             <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
-              <Megaphone className="h-5 w-5 text-[hsl(217,91%,60%)]" />
+              <Megaphone className="h-5 w-5 vv-neon-text--magenta" />
               Create Announcement
             </CardTitle>
             <CardDescription className="text-caption text-[hsl(220,10%,58%)]">
               Send announcements to all users or a specific venue
             </CardDescription>
           </CardHeader>
-          <CardContent className="bg-[hsl(225,14%,11%)]">
+          <CardContent className="bg-transparent">
             <form onSubmit={handleCreateAnnouncement} className="space-y-4">
               <div>
                 <Label htmlFor="venue-select" className="text-[hsl(220,14%,92%)]">Target</Label>
                 <Select value={selectedVenueForAnnouncement} onValueChange={setSelectedVenueForAnnouncement}>
-                  <SelectTrigger className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)]">
+                  <SelectTrigger className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)]">
                     <SelectValue placeholder="Select target" />
                   </SelectTrigger>
-                  <SelectContent className="bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
+                  <SelectContent className="vv-glass-dropdown bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
                     <SelectItem value="global" className="text-[hsl(220,14%,92%)]">Global (All Venues)</SelectItem>
                     {venues?.map(venue => (
                       <SelectItem key={venue.id} value={venue.id.toString()} className="text-[hsl(220,14%,92%)]">
@@ -453,13 +453,13 @@ export default function Admin() {
                   onChange={(e) => setAnnouncementContent(e.target.value)}
                   placeholder="Enter your announcement..."
                   rows={3}
-                  className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <Button 
                 type="submit" 
                 disabled={announcementMutation.isPending || !announcementContent.trim()}
-                className="ps5-btn-primary press-scale"
+                className="ps5-btn-primary press-scale vv-neon-glow"
               >
                 {announcementMutation.isPending ? "Sending..." : "Send Announcement"}
               </Button>
@@ -467,12 +467,12 @@ export default function Admin() {
           </CardContent>
         </Card>
 
-        <Card className="ps5-card border-[hsl(225,10%,18%)]">
-          <CardHeader className="bg-[hsl(225,14%,11%)]">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+          <CardHeader className="bg-transparent">
             <CardTitle className="text-[hsl(220,14%,92%)]">Add New Venue</CardTitle>
             <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Create a new venue for users to check in</CardDescription>
           </CardHeader>
-          <CardContent className="bg-[hsl(225,14%,11%)]">
+          <CardContent className="bg-transparent">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="name" className="text-[hsl(220,14%,92%)]">Venue Name</Label>
@@ -482,7 +482,7 @@ export default function Admin() {
                   value={newVenue.name}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
@@ -493,7 +493,7 @@ export default function Admin() {
                   value={newVenue.location}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
@@ -505,7 +505,7 @@ export default function Admin() {
                   onChange={handleChange}
                   required
                   rows={2}
-                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <div>
@@ -516,13 +516,13 @@ export default function Admin() {
                   value={newVenue.imageUrl}
                   onChange={handleChange}
                   placeholder="Leave empty for default image"
-                  className="w-full mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
                 />
               </div>
               <Button 
                 type="submit" 
                 disabled={createMutation.isPending}
-                className="ps5-btn-primary press-scale"
+                className="ps5-btn-primary press-scale vv-neon-glow"
               >
                 {createMutation.isPending ? "Adding..." : "Add Venue"}
               </Button>
@@ -531,16 +531,16 @@ export default function Admin() {
         </Card>
       </div>
 
-      <Card className="ps5-card border-[hsl(225,10%,18%)]">
-        <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <CardHeader className="bg-transparent">
           <CardTitle className="text-[hsl(220,14%,92%)]">Venues & Statistics</CardTitle>
           <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage venues and view check-in statistics</CardDescription>
         </CardHeader>
-        <CardContent className="bg-[hsl(225,14%,11%)]">
+        <CardContent className="bg-transparent">
           {venuesLoading ? (
             <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading venues...</div>
           ) : venues && venues.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
@@ -592,19 +592,19 @@ export default function Admin() {
         </CardContent>
       </Card>
 
-      <Card className="ps5-card border-[hsl(225,10%,18%)]">
-        <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
-            <Users className="h-5 w-5 text-[hsl(217,91%,60%)]" />
+            <Users className="h-5 w-5 vv-neon-text" />
             Currently Checked-in Users
           </CardTitle>
           <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage users who are currently checked in at venues</CardDescription>
         </CardHeader>
-        <CardContent className="bg-[hsl(225,14%,11%)]">
+        <CardContent className="bg-transparent">
           {checkInsLoading ? (
             <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading check-ins...</div>
           ) : checkIns && checkIns.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
@@ -657,19 +657,19 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="ps5-card border-[hsl(225,10%,18%)]">
-        <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
-            <Shield className="h-5 w-5 text-[hsl(217,91%,60%)]" />
+            <Shield className="h-5 w-5 vv-neon-text--magenta" />
             All Registered Users
           </CardTitle>
           <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage all registered users, edit profiles, and control admin status</CardDescription>
         </CardHeader>
-        <CardContent className="bg-[hsl(225,14%,11%)]">
+        <CardContent className="bg-transparent">
           {usersLoading ? (
             <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading users...</div>
           ) : allUsers && allUsers.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
@@ -749,19 +749,19 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="ps5-card border-[hsl(225,10%,18%)]">
-        <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
-            <Calendar className="h-5 w-5 text-[hsl(217,91%,60%)]" />
+            <Calendar className="h-5 w-5 vv-neon-text" />
             All Reservations
           </CardTitle>
           <CardDescription className="text-caption text-[hsl(220,10%,58%)]">View and manage all venue reservations</CardDescription>
         </CardHeader>
-        <CardContent className="bg-[hsl(225,14%,11%)]">
+        <CardContent className="bg-transparent">
           {reservationsLoading ? (
             <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading reservations...</div>
           ) : reservations && reservations.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
@@ -840,19 +840,19 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="ps5-card border-[hsl(225,10%,18%)]">
-        <CardHeader className="bg-[hsl(225,14%,11%)]">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
-            <MessageSquare className="h-5 w-5 text-[hsl(217,91%,60%)]" />
+            <MessageSquare className="h-5 w-5 vv-neon-text" />
             Message Moderation
           </CardTitle>
           <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Review and moderate recent venue chat messages</CardDescription>
         </CardHeader>
-        <CardContent className="bg-[hsl(225,14%,11%)]">
+        <CardContent className="bg-transparent">
           {messagesLoading ? (
             <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading messages...</div>
           ) : messages && messages.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
@@ -904,9 +904,9 @@ export default function Admin() {
       </Card>
       
       <Dialog open={editUserModalOpen} onOpenChange={setEditUserModalOpen}>
-        <DialogContent className="bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
+        <DialogContent className="vv-glass vv-glass-v3 vv-glass-sheet bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]" data-glass="true">
           <DialogHeader>
-            <DialogTitle className="text-[hsl(220,14%,92%)]">Edit User Profile</DialogTitle>
+            <DialogTitle className="text-[hsl(220,14%,92%)] vv-neon-text">Edit User Profile</DialogTitle>
             <DialogDescription className="text-caption text-[hsl(220,10%,58%)]">
               Update the profile information for {editingUser?.username}
             </DialogDescription>
@@ -919,7 +919,7 @@ export default function Admin() {
                 value={editUserForm.profilePictureUrl}
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, profilePictureUrl: e.target.value }))}
                 placeholder="https://example.com/avatar.jpg"
-                className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
               />
             </div>
             <div>
@@ -930,7 +930,7 @@ export default function Admin() {
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, bio: e.target.value }))}
                 placeholder="User bio..."
                 rows={3}
-                className="mt-1 bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
               />
             </div>
           </div>
@@ -938,7 +938,7 @@ export default function Admin() {
             <Button variant="outline" onClick={() => setEditUserModalOpen(false)} className="ps5-btn-secondary press-scale">
               Cancel
             </Button>
-            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending} className="ps5-btn-primary press-scale">
+            <Button onClick={handleSaveUser} disabled={updateUserMutation.isPending} className="ps5-btn-primary press-scale vv-neon-glow">
               {updateUserMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
