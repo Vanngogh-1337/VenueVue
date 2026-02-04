@@ -55,6 +55,25 @@
   /* Focus Ring (Accessibility) */
   --focus-ring: 0 0 0 3px rgba(8,145,178,0.35);
 
+  /* === GLASS V2 TOKENS (Spatial Glass) === */
+  --glass-bg: rgba(255,255,255,0.50);
+  --glass-bg-strong: rgba(255,255,255,0.65);
+  --glass-border: rgba(10,15,25,0.08);
+  --glass-border-strong: rgba(10,15,25,0.14);
+  --glass-shadow: 0 18px 60px rgba(0,0,0,0.18);
+  --glass-inset: inset 0 1px 0 rgba(255,255,255,0.6);
+  --glass-blur: 18px;
+  --glass-blur-strong: 26px;
+  --specular: rgba(255,255,255,0.35);
+  --noise-opacity: 0.04;
+
+  /* === RGB HALO TOKENS (PS5 Premium Rotation) === */
+  --halo-opacity: 0.55;
+  --halo-sat: 115%;
+  --halo-bright: 112%;
+  --halo-cycle-duration: 12s;
+  --rgb-gradient: conic-gradient(from 180deg, #43d5ff, #6f7cff, #b06cff, #ff4fd8, #43d5ff);
+
   /* Neon Accent Colors - Muted for light */
   --neon-cyan: #0891b2;
   --neon-magenta: #db2777;
@@ -145,6 +164,23 @@
 
   /* Focus Ring - Dark */
   --focus-ring: 0 0 0 3px rgba(70,210,255,0.35);
+
+  /* === GLASS V2 TOKENS (Spatial Glass) - Dark === */
+  --glass-bg: rgba(16,18,24,0.50);
+  --glass-bg-strong: rgba(16,18,24,0.62);
+  --glass-border: rgba(255,255,255,0.10);
+  --glass-border-strong: rgba(255,255,255,0.16);
+  --glass-shadow: 0 18px 60px rgba(0,0,0,0.55);
+  --glass-inset: inset 0 1px 0 rgba(255,255,255,0.08);
+  --glass-blur: 18px;
+  --glass-blur-strong: 26px;
+  --specular: rgba(255,255,255,0.10);
+  --noise-opacity: 0.05;
+
+  /* === RGB HALO TOKENS - Dark (brighter) === */
+  --halo-opacity: 0.60;
+  --halo-sat: 120%;
+  --halo-bright: 115%;
 
   /* Neon Accent Colors - Bright for dark */
   --neon-cyan: #2DE2E6;
@@ -1205,24 +1241,228 @@
   50% { opacity: 0.7; }
 }
 
+/* ============================================
+   RGB HALO ANIMATION - PS5 Premium Style
+   Smooth hue rotation (cyan→blue→purple→magenta)
+   ============================================ */
+
+@keyframes rgb-halo-rotate {
+  0% {
+    filter: hue-rotate(0deg) blur(10px) saturate(var(--halo-sat)) brightness(var(--halo-bright));
+  }
+  100% {
+    filter: hue-rotate(360deg) blur(10px) saturate(var(--halo-sat)) brightness(var(--halo-bright));
+  }
+}
+
+@keyframes rgb-border-rotate {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/* Freeze animations mode for testing */
+.freeze-animations,
+.freeze-animations * {
+  animation-play-state: paused !important;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .rgb-halo::before,
+  .trending-badge::before {
+    animation: none !important;
+    filter: blur(10px) saturate(var(--halo-sat)) brightness(var(--halo-bright)) !important;
+  }
+}
+
+/* Generic RGB Halo wrapper */
+.rgb-halo {
+  position: relative;
+}
+
+.rgb-halo::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  background: var(--rgb-gradient);
+  opacity: var(--halo-opacity);
+  animation: rgb-halo-rotate var(--halo-cycle-duration) linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Trending Badge - PS5 RGB Premium Style */
 .trending-badge {
   @apply inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full;
-  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.15), hsla(35, 100%, 50%, 0.15));
-  color: hsl(187, 100%, 40%);
-  border: 1px solid hsla(187, 100%, 50%, 0.4);
-  animation: pulse-subtle 2s ease-in-out infinite;
+  position: relative;
+  background: rgba(16, 20, 32, 0.85);
+  color: hsl(187, 100%, 60%);
+  border: 1px solid transparent;
+  overflow: visible;
+  z-index: 1;
 }
 
+/* RGB halo glow behind badge */
+.trending-badge::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: var(--rgb-gradient);
+  opacity: var(--halo-opacity);
+  filter: blur(8px) saturate(var(--halo-sat)) brightness(var(--halo-bright));
+  animation: rgb-halo-rotate var(--halo-cycle-duration) linear infinite;
+  z-index: -2;
+  pointer-events: none;
+}
+
+/* Animated gradient border */
+.trending-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  padding: 1.5px;
+  background: var(--rgb-gradient);
+  animation: rgb-border-rotate var(--halo-cycle-duration) linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Light mode adjustments */
+:root .trending-badge {
+  background: rgba(255, 255, 255, 0.92);
+  color: hsl(187, 100%, 35%);
+}
+
+:root .trending-badge::before {
+  opacity: 0.4;
+}
+
+/* Dark mode - brighter effect */
 .dark .trending-badge {
-  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.2), hsla(35, 100%, 50%, 0.2));
-  color: hsl(187, 100%, 55%);
-  border: 1px solid hsla(187, 100%, 50%, 0.5);
-  box-shadow: 0 0 12px hsla(187, 100%, 50%, 0.3);
+  background: rgba(16, 20, 32, 0.88);
+  color: hsl(187, 100%, 60%);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
 }
 
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 0.85; }
-  50% { opacity: 1; }
+.dark .trending-badge::before {
+  opacity: var(--halo-opacity);
+}
+
+/* Hover state - brighten the halo */
+.trending-badge:hover::before {
+  opacity: calc(var(--halo-opacity) + 0.15);
+}
+
+/* Focus state - PS5 selected style */
+.trending-badge:focus-visible {
+  outline: none;
+  transform: scale(1.02);
+}
+
+.trending-badge:focus-visible::before {
+  opacity: calc(var(--halo-opacity) + 0.2);
+}
+
+/* ============================================
+   GLASS V2 SURFACE SYSTEM
+   Premium spatial glass with PS5 aesthetic
+   ============================================ */
+
+/* Base glass surface */
+.vv-glass {
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)), var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  position: relative;
+}
+
+/* Strong glass for modals/sheets */
+.vv-glass--strong {
+  background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)), var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(125%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(125%);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-xl);
+  position: relative;
+}
+
+/* Navigation glass (lighter blur for performance) */
+.vv-glass--nav {
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)), var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(115%);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  border: 1px solid var(--glass-border);
+  position: relative;
+}
+
+/* Interactive glass (hover/focus states) */
+.vv-glass--interactive {
+  transition: all 0.25s ease-out;
+}
+
+.vv-glass--interactive:hover {
+  background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)), var(--glass-bg);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--glass-shadow);
+}
+
+.vv-glass--interactive:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), var(--glass-shadow);
+}
+
+/* Specular edge highlight */
+.vv-edge::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, 
+    transparent 0%, 
+    var(--specular) 20%, 
+    var(--specular) 80%, 
+    transparent 100%
+  );
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Depth shadow */
+.vv-depth {
+  box-shadow: var(--glass-shadow), var(--glass-inset);
+}
+
+/* Noise overlay (subtle grain texture) */
+.vv-noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--noise-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+/* Combined glass utility class */
+.vv-glass-panel {
+  @apply vv-glass vv-edge vv-depth;
+  position: relative;
 }
 
 /* ============================================

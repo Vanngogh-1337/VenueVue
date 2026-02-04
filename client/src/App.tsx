@@ -4,6 +4,7 @@ import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { UIAuditOverlay } from "@/components/ui-audit-overlay";
 import NotFound from "@/pages/not-found";
 import MainLayout from "@/components/layouts/main-layout";
 import Home from "@/pages/home";
@@ -237,6 +238,7 @@ function App() {
             <Router />
           </MainLayout>
           <Toaster />
+          <UIAuditOverlay />
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
