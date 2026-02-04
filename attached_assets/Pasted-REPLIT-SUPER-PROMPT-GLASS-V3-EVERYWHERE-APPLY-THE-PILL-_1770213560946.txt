@@ -1,0 +1,319 @@
+REPLIT SUPER PROMPT — “GLASS V3 EVERYWHERE” (APPLY THE PILL EFFECT ACROSS THE ENTIRE VENUEVUE UI)
+DO NOT REFACTOR LAYOUT OR BREAK EXISTING FLOWS. This is a visual/system polish pass that standardizes surfaces, tokens, and states across the whole app.
+
+========================
+0) NON-NEGOTIABLE GOALS
+========================
+A) Make the entire UI use ONE unified “Glass V3” surface system that matches the reference pill effect (Apple/PS5 glass).
+B) Apply globally: Explore, Map, Stories, Messages, Profile, Venue Ops, Admin, Modals, Sheets, Toasts, Inputs, Tabs, Buttons, Cards, Lists.
+C) Keep the current layout and component hierarchy stable. You may wrap existing page sections in glass containers, but do not change page structure or routes.
+D) Must not “fake pass” tests. Create hard checks that detect if Glass V3 is applied (computed styles must include backdrop-filter + layered highlights + inner stroke).
+E) Respect existing theme toggles (dark/light) and fix them so glass stays readable.
+
+===========================================
+1) DESIGN FORMULA (WHAT WE ARE COPYING EXACTLY)
+===========================================
+We are copying the Apple/PS5 glass pill behavior:
+- True backdrop blur + saturation
+- Translucent tint layer (NOT opaque)
+- Specular highlights (top sheen + diagonal sheen)
+- Double stroke (outer soft border + inner border)
+- Soft shadow lift (floating depth)
+- RGB/PS5-style subtle animated rim for “active” elements (optional but supported)
+- Text legibility: bottom gradient or local contrast helpers as needed
+
+The “pill effect” must be visible across the app:
+- Every major surface should look like frosted acrylic over a rich background.
+- Every interactive focus state should feel like PS5 “selected card” (slight scale + border glow + brighter highlight).
+
+===========================================
+2) IMPLEMENTATION STRATEGY (NO CHAOS)
+===========================================
+We will implement a SINGLE shared system:
+- tokens: /src/styles/venvue-tokens.css (or existing theme file)
+- utilities: /src/styles/glass.css (or within tailwind via @layer utilities)
+- components:
+  - <GlassSurface /> (core wrapper)
+  - <GlassCard /> (card preset)
+  - <GlassPill /> (pill preset)
+  - <GlassSheet /> (modal/sheet preset)
+  - <NeonRim /> (optional active glow ring for selected chips/cards)
+
+Then replace / patch usage across pages:
+- Wherever we have “Card”, “Panel”, “Container”, “Sheet”, “Modal”, “Popover”, “Dropdown”, “Toast”, “Nav capsule”
+  -> ensure it uses Glass V3 classes.
+
+IMPORTANT: DO NOT REMOVE the current UI. Only upgrade its surface rendering.
+
+===========================================
+3) GLOBAL BACKGROUND REQUIREMENT (GLASS NEEDS SOMETHING TO BLUR)
+===========================================
+Glass looks dead if the background is flat.
+We must ensure a universal background behind all pages:
+- a dark gradient base + subtle vignette
+- subtle noise texture overlay (1–3% opacity)
+- soft color bloom blobs (cyan/magenta/purple) low opacity
+- preserve existing theme vibe (PS5 × Pixel OS)
+
+Implementation:
+- Add an AppBackground component at root layout (wrap Router outlet):
+  - base gradient
+  - bloom layers
+  - noise layer
+- Ensure body background is not a single #000 block.
+
+===========================================
+4) GLASS V3 SPEC (THE EXACT LAYERS)
+===========================================
+A “Glass V3 surface” MUST implement all of:
+1) backdrop blur layer:
+   - backdrop-filter: blur(22px) saturate(140%)
+2) tint fill:
+   - background: rgba(18, 26, 44, 0.18–0.28) in dark mode
+   - background: rgba(255, 255, 255, 0.14–0.22) in light mode
+3) specular highlight layer:
+   - ::before includes:
+     - vertical sheen gradient
+     - radial highlight from top-left
+4) inner stroke:
+   - ::after border inset 1px
+5) elevation:
+   - outer shadow + inset top highlight
+6) optional “active rim”:
+   - soft animated gradient border for selected/active chips, bubbles, trending tags
+
+===========================================
+5) ADD THIS CSS EXACTLY (OR EQUIVALENT)
+===========================================
+
+Create /src/styles/glass.css and import globally.
+
+:root tokens (use existing tokens if present, but ensure these exist):
+- --vv-bg-0, --vv-bg-1
+- --vv-glass-tint
+- --vv-glass-border
+- --vv-glass-inner
+- --vv-glass-shadow
+- --vv-glass-blur
+- --vv-sheen-1, --vv-sheen-2
+- --vv-text, --vv-text-muted
+
+DARK MODE TOKENS:
+--vv-glass-tint: rgba(18, 26, 44, 0.22);
+--vv-glass-border: rgba(255,255,255,0.10);
+--vv-glass-inner: rgba(255,255,255,0.08);
+--vv-glass-shadow: 0 18px 45px rgba(0,0,0,0.45);
+--vv-glass-blur: 22px;
+
+LIGHT MODE TOKENS:
+--vv-glass-tint: rgba(255,255,255,0.18);
+--vv-glass-border: rgba(20,20,20,0.08);
+--vv-glass-inner: rgba(255,255,255,0.22);
+--vv-glass-shadow: 0 18px 45px rgba(0,0,0,0.18);
+
+Core glass:
+.vv-glass {
+  position: relative;
+  background: var(--vv-glass-tint);
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 20px;
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(140%);
+  box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255,255,255,0.10);
+  overflow: hidden;
+}
+
+Specular highlight:
+.vv-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.02) 38%, rgba(0,0,0,0.06)),
+    radial-gradient(120% 90% at 18% 10%, rgba(255,255,255,0.22), transparent 55%),
+    radial-gradient(80% 60% at 85% 0%, rgba(120,200,255,0.10), transparent 55%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+}
+
+Inner stroke:
+.vv-glass::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  border: 1px solid var(--vv-glass-inner);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+Pill preset:
+.vv-glass-pill { border-radius: 999px; padding: 10px 14px; }
+
+Card preset:
+.vv-glass-card { border-radius: 24px; padding: 16px; }
+
+Sheet preset:
+.vv-glass-sheet { border-radius: 28px; }
+
+Active selection (PS5 focus):
+.vv-focusable {
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+.vv-focusable:focus-visible,
+.vv-focusable[data-active="true"],
+.vv-focusable:hover {
+  transform: translateY(-1px) scale(1.01);
+  border-color: rgba(120,220,255,0.26);
+  box-shadow: 0 22px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.14);
+}
+
+RGB rim (subtle rotation) for bubbles/trending chips:
+.vv-rgb-rim {
+  position: relative;
+}
+.vv-rgb-rim::before {
+  content:"";
+  position:absolute;
+  inset:-2px;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg,
+    rgba(0,255,255,0.55),
+    rgba(255,0,255,0.55),
+    rgba(120,80,255,0.55),
+    rgba(0,255,255,0.55)
+  );
+  filter: blur(8px);
+  opacity: 0.45;
+  z-index: -1;
+  animation: vvSpin 6s linear infinite;
+}
+@keyframes vvSpin { to { transform: rotate(360deg); } }
+
+Noise overlay (global):
+.vv-noise {
+  pointer-events:none;
+  position:fixed;
+  inset:0;
+  background-image: url("/noise.png"); /* if exists */
+  opacity: 0.03;
+  mix-blend-mode: overlay;
+}
+
+If no noise.png exists, generate a CSS noise fallback:
+Use a repeating-radial-gradient micro pattern or a base64 noise (small).
+
+===========================================
+6) APPLY GLASS V3 ACROSS ENTIRE UI (MAPPING)
+===========================================
+You must systematically patch these areas:
+
+A) App shell / layout:
+- Top nav container => vv-glass vv-glass-pill
+- Side nav (Admin) => vv-glass vv-glass-card
+- Main content panels => vv-glass vv-glass-card
+
+B) Explore:
+- search bar container => vv-glass vv-glass-pill
+- venue cards => vv-glass vv-glass-card vv-focusable
+- “Trending” chips/bubbles => vv-glass-pill vv-rgb-rim (subtle)
+- Events cards => vv-glass-card
+
+C) Map:
+- map overlay panels => vv-glass-card
+- filter dropdown => vv-glass-pill
+- marker popovers => vv-glass-card
+
+D) Stories:
+- story bubble rail => vv-glass-pill + vv-rgb-rim for active
+- story viewer overlay (peek/pop) => vv-glass-sheet
+- story metadata badges => vv-glass-pill
+- reactions tray => vv-glass-pill
+
+E) Messages:
+- thread list items => vv-glass-card
+- chat composer => vv-glass-pill
+- message bubbles => keep existing, but apply subtle inner stroke and sheen
+- “Message request” banner => vv-glass-card
+
+F) Profile:
+- “currently at” header => vv-glass-pill + specular
+- mode toggle bubble => vv-glass-pill + vv-rgb-rim for selected
+- Tonight’s Look rail => vv-glass-card
+- gallery/about/stats cards => vv-glass-card
+
+G) Venue Ops:
+- venue dashboards, reservation panels, order panels => vv-glass-card
+- quick actions row => vv-glass-pill
+- status chips => vv-glass-pill
+
+H) Admin:
+- KPI tiles => vv-glass-card + vv-focusable
+- moderation queue => vv-glass-card
+- detail drawers / right panel => vv-glass-sheet
+- tables/list rows => vv-glass-card (low padding)
+- dropdowns/popovers => vv-glass-sheet
+
+I) All overlays:
+- modals, toasts, dropdowns, tooltip, context menus, bottom sheets:
+  => vv-glass-sheet with proper blur + inner stroke
+
+===========================================
+7) FIX LIGHT/DARK MODE SO GLASS WORKS (NO WASHOUT)
+===========================================
+- Ensure text variables switch correctly:
+  - dark: --vv-text: rgba(255,255,255,0.92)
+  - light: --vv-text: rgba(10,10,10,0.88)
+- Ensure muted text remains readable.
+- Ensure buttons maintain contrast on glass:
+  - primary buttons: use a filled gradient OR stronger tint.
+  - secondary buttons: vv-glass-pill with inner stroke.
+
+If a page becomes low contrast, add local “readability gradient” at bottom of image cards.
+
+===========================================
+8) DO NOT BREAK: MAKE IT SAFE (FEATURE FLAG + FALLBACK)
+===========================================
+- Add a feature flag: featureFlags.enableGlassV3 (default ON in dev, can toggle).
+- When OFF, fallback to existing current styles.
+- Add a developer-only toggle in Admin > System > Feature Flags.
+
+===========================================
+9) HARD VALIDATION (NO FAKE-PASS)
+===========================================
+Create a “Glass Compliance Validator” in Admin > Validator that:
+- scans DOM for key selectors:
+  - [data-glass="true"] count >= 20
+  - nav container must have data-glass="true"
+  - at least one modal uses vv-glass-sheet
+- computed style checks:
+  - backdrop-filter includes “blur”
+  - background-color alpha < 0.40 for vv-glass surfaces
+  - ::before exists (can check by presence of class and verifying style rules loaded)
+- screenshot-like assertions NOT required, but DOM + computed style MUST PASS.
+
+Add Playwright tests (or existing test framework):
+1) Navigate to /explore
+   - expect top nav element to have computed backdropFilter containing "blur"
+2) Navigate to /admin
+   - expect at least 6 KPI tiles have class vv-glass
+3) Toggle light mode
+   - ensure text color changes and still readable (computed color differs)
+4) Open any dropdown/popover
+   - ensure it uses vv-glass-sheet and blur is active
+
+Tests must fail if blur is missing or if opacity too high.
+
+===========================================
+10) DELIVERABLES
+===========================================
+When done, output:
+- list of files changed
+- where GlassSurface was applied
+- validator results (counts + checks)
+- confirmation that layout did not change and routes still work
+
+========================
+END OF PROMPT
+========================

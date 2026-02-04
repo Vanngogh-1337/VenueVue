@@ -151,10 +151,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
+          "vv-glass-v3 vv-glass-card hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
+        data-glass="true"
       >
         {/* Header */}
         <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
@@ -233,7 +234,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="absolute top-14 left-0 right-0 bg-[var(--surface-1)] border-b border-[var(--border-soft)] p-4"
+            className="vv-glass-v3 vv-glass-card absolute top-14 left-0 right-0 bg-[var(--surface-1)] border-b border-[var(--border-soft)] p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <nav className="space-y-1">
@@ -261,7 +262,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 lg:pt-0 pt-14 overflow-auto">
         {/* Page Header */}
-        <header className="px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm">
+        <header className="vv-glass-v3 vv-glass-card px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm">
           <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
             {pageTitle}
           </h1>

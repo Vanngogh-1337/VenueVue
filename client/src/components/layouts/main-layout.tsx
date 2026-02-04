@@ -170,7 +170,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* Desktop Navigation tabs - PS5 style */}
       {showNavigation && (
-        <nav className="ps5-desktop-nav">
+        <nav className="ps5-desktop-nav vv-glass-v3 vv-glass-nav" data-glass="true">
           <div className="app-shell-nav-container">
             <div className="flex justify-center">
               {desktopNavItems.map((item) => {
@@ -209,7 +209,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* Mobile Bottom Navigation - PS5 style, icon-only */}
       {showNavigation && (
-        <nav className="md:hidden ps5-bottom-nav">
+        <nav className="md:hidden ps5-bottom-nav vv-glass-v3 vv-glass-nav" data-glass="true">
           <div className="ps5-nav-container">
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item);

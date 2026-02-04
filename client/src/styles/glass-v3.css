@@ -1,0 +1,327 @@
+/* ============================================
+   VENUEVUE GLASS V3 SYSTEM
+   Apple/PS5 Premium Glass Surface System
+   ============================================ */
+
+/* ===== GLASS V3 TOKENS ===== */
+:root {
+  /* Dark Mode Glass Tokens (Default) */
+  --vv-glass-tint: rgba(18, 26, 44, 0.22);
+  --vv-glass-border: rgba(255, 255, 255, 0.10);
+  --vv-glass-inner: rgba(255, 255, 255, 0.08);
+  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  --vv-glass-blur: 22px;
+  --vv-glass-saturate: 140%;
+  
+  /* Specular Highlights */
+  --vv-sheen-1: rgba(255, 255, 255, 0.18);
+  --vv-sheen-2: rgba(255, 255, 255, 0.02);
+  --vv-sheen-radial: rgba(255, 255, 255, 0.22);
+  --vv-sheen-accent: rgba(120, 200, 255, 0.10);
+  
+  /* Text */
+  --vv-text: rgba(255, 255, 255, 0.92);
+  --vv-text-muted: rgba(255, 255, 255, 0.60);
+  
+  /* RGB Rim Animation */
+  --vv-rim-1: rgba(0, 255, 255, 0.55);
+  --vv-rim-2: rgba(255, 0, 255, 0.55);
+  --vv-rim-3: rgba(120, 80, 255, 0.55);
+  
+  /* Background Blobs */
+  --vv-bg-blob-1: rgba(67, 213, 255, 0.08);
+  --vv-bg-blob-2: rgba(255, 79, 216, 0.06);
+  --vv-bg-blob-3: rgba(124, 58, 237, 0.05);
+}
+
+/* Light Mode Overrides */
+.light, :root:not(.dark) {
+  --vv-glass-tint: rgba(255, 255, 255, 0.18);
+  --vv-glass-border: rgba(20, 20, 20, 0.08);
+  --vv-glass-inner: rgba(255, 255, 255, 0.22);
+  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.18);
+  --vv-sheen-1: rgba(255, 255, 255, 0.35);
+  --vv-sheen-radial: rgba(255, 255, 255, 0.30);
+  --vv-text: rgba(10, 10, 10, 0.88);
+  --vv-text-muted: rgba(10, 10, 10, 0.60);
+}
+
+/* Dark Mode Explicit */
+.dark {
+  --vv-glass-tint: rgba(18, 26, 44, 0.22);
+  --vv-glass-border: rgba(255, 255, 255, 0.10);
+  --vv-glass-inner: rgba(255, 255, 255, 0.08);
+  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  --vv-sheen-1: rgba(255, 255, 255, 0.18);
+  --vv-sheen-radial: rgba(255, 255, 255, 0.22);
+  --vv-text: rgba(255, 255, 255, 0.92);
+  --vv-text-muted: rgba(255, 255, 255, 0.60);
+}
+
+/* ===== CORE GLASS V3 SURFACE ===== */
+.vv-glass-v3 {
+  position: relative;
+  background: var(--vv-glass-tint);
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 20px;
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Specular Highlight Layer */
+.vv-glass-v3::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, var(--vv-sheen-1), var(--vv-sheen-2) 38%, rgba(0, 0, 0, 0.06)),
+    radial-gradient(120% 90% at 18% 10%, var(--vv-sheen-radial), transparent 55%),
+    radial-gradient(80% 60% at 85% 0%, var(--vv-sheen-accent), transparent 55%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  border-radius: inherit;
+  z-index: 1;
+}
+
+/* Inner Stroke Layer */
+.vv-glass-v3::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  border: 1px solid var(--vv-glass-inner);
+  pointer-events: none;
+  opacity: 0.9;
+  z-index: 2;
+}
+
+/* Glass V3 with data attribute for validation */
+[data-glass="true"] {
+  position: relative;
+  background: var(--vv-glass-tint);
+  border: 1px solid var(--vv-glass-border);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+
+/* ===== GLASS PRESETS ===== */
+
+/* Pill Preset - Buttons, chips, badges */
+.vv-glass-pill {
+  border-radius: 999px;
+  padding: 10px 14px;
+}
+
+/* Card Preset - Cards, panels */
+.vv-glass-card {
+  border-radius: 24px;
+  padding: 16px;
+}
+
+/* Sheet Preset - Modals, drawers, popovers */
+.vv-glass-sheet {
+  border-radius: 28px;
+}
+
+/* Nav Preset - Navigation bars */
+.vv-glass-nav {
+  border-radius: 16px;
+  padding: 8px 16px;
+}
+
+/* ===== INTERACTIVE STATES (PS5 Focus) ===== */
+.vv-focusable {
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.vv-focusable:focus-visible,
+.vv-focusable[data-active="true"],
+.vv-focusable:hover {
+  transform: translateY(-1px) scale(1.01);
+  border-color: rgba(120, 220, 255, 0.26);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.vv-focusable:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+/* ===== RGB RIM ANIMATION ===== */
+.vv-rgb-rim {
+  position: relative;
+}
+
+.vv-rgb-rim::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 0deg,
+    var(--vv-rim-1),
+    var(--vv-rim-2),
+    var(--vv-rim-3),
+    var(--vv-rim-1)
+  );
+  filter: blur(8px);
+  opacity: 0.45;
+  z-index: -1;
+  animation: vvSpin 6s linear infinite;
+}
+
+@keyframes vvSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ===== GLOBAL NOISE OVERLAY ===== */
+.vv-noise {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  opacity: 0.03;
+  mix-blend-mode: overlay;
+  z-index: 9998;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+/* ===== APP BACKGROUND (Rich Gradient + Blooms) ===== */
+.vv-app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: 
+    radial-gradient(ellipse 800px 600px at 20% 15%, var(--vv-bg-blob-1), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 80% 20%, var(--vv-bg-blob-2), transparent 55%),
+    radial-gradient(ellipse 600px 400px at 50% 80%, var(--vv-bg-blob-3), transparent 50%),
+    linear-gradient(180deg, hsl(225, 25%, 6%) 0%, hsl(225, 20%, 4%) 100%);
+}
+
+.light .vv-app-bg,
+:root:not(.dark) .vv-app-bg {
+  background: 
+    radial-gradient(ellipse 800px 600px at 20% 15%, rgba(67, 213, 255, 0.06), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 80% 20%, rgba(255, 79, 216, 0.04), transparent 55%),
+    radial-gradient(ellipse 600px 400px at 50% 80%, rgba(124, 58, 237, 0.03), transparent 50%),
+    linear-gradient(180deg, hsl(220, 20%, 96%) 0%, hsl(220, 15%, 92%) 100%);
+}
+
+/* ===== UTILITY CLASSES ===== */
+
+/* Content container to ensure proper z-index */
+.vv-glass-content {
+  position: relative;
+  z-index: 3;
+}
+
+/* Subtle glass for less prominent surfaces */
+.vv-glass-subtle {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+}
+
+/* Strong glass for modals/sheets */
+.vv-glass-strong {
+  background: var(--vv-glass-tint);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid var(--vv-glass-border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* Readability gradient for image cards */
+.vv-readability-gradient {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+/* ===== SPECIFIC COMPONENT OVERRIDES ===== */
+
+/* Nav capsule */
+.vv-nav-capsule {
+  background: var(--vv-glass-tint);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 999px;
+  box-shadow: var(--vv-glass-shadow);
+}
+
+/* Input fields */
+.vv-glass-input {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 12px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.vv-glass-input:focus {
+  border-color: rgba(67, 213, 255, 0.4);
+  box-shadow: 0 0 0 3px rgba(67, 213, 255, 0.15);
+}
+
+/* Toast notification */
+.vv-glass-toast {
+  background: var(--vv-glass-tint);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+
+/* Dropdown/Popover */
+.vv-glass-dropdown {
+  background: var(--vv-glass-tint);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid var(--vv-glass-border);
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* ===== ACCESSIBILITY ===== */
+@media (prefers-reduced-motion: reduce) {
+  .vv-rgb-rim::before {
+    animation: none;
+  }
+  
+  .vv-focusable {
+    transition: none;
+  }
+  
+  .vv-focusable:hover,
+  .vv-focusable:focus-visible {
+    transform: none;
+  }
+}
+
+/* ===== FEATURE FLAG SUPPORT ===== */
+/* When Glass V3 is disabled, fallback to simpler styles */
+.glass-v3-disabled .vv-glass-v3,
+.glass-v3-disabled [data-glass="true"] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(20, 25, 35, 0.95);
+}
+
+.glass-v3-disabled .vv-glass-v3::before,
+.glass-v3-disabled .vv-glass-v3::after,
+.glass-v3-disabled .vv-rgb-rim::before {
+  display: none;
+}

@@ -55,7 +55,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
     : venue.activeUsers;
 
   return (
-    <div className="ps5-activity-card vv-glass flex flex-col h-full press-scale">
+    <div className="ps5-activity-card vv-glass vv-glass-v3 vv-glass-card vv-focusable flex flex-col h-full press-scale" data-glass="true">
       {/* Venue image */}
       <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
         {venue.imageUrl ? (
@@ -73,7 +73,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
         
         {/* Active users badge - prominent */}
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-          <div data-testid="trending-badge" className="trending-badge">
+          <div data-testid="trending-badge" className="trending-badge vv-glass-v3 vv-glass-pill vv-focusable" data-glass="true">
             <Users className="h-4 w-4 mr-1" />
             <span>{displayUserCount}</span>
           </div>

@@ -1,28 +1,60 @@
+import { useState, useEffect } from 'react';
+
 export const featureFlags = {
   enableGlassV2: true,
+  enableGlassV3: true,
 };
+
+export type FeatureFlagKey = keyof typeof featureFlags;
+
+export function useFeatureFlag(flag: FeatureFlagKey): boolean {
+  const [enabled, setEnabled] = useState(featureFlags[flag]);
+  
+  useEffect(() => {
+    const stored = localStorage.getItem(`ff_${flag}`);
+    if (stored !== null) {
+      setEnabled(stored === 'true');
+    }
+  }, [flag]);
+  
+  return enabled;
+}
+
+export function setFeatureFlag(flag: FeatureFlagKey, value: boolean): void {
+  featureFlags[flag] = value;
+  localStorage.setItem(`ff_${flag}`, String(value));
+  window.dispatchEvent(new CustomEvent('featureFlagChange', { detail: { flag, value } }));
+}
 
 export function getDebugParams(): {
   freezeAnimations: boolean;
   uiAudit: boolean;
+  disableGlassV3: boolean;
 } {
   if (typeof window === 'undefined') {
-    return { freezeAnimations: false, uiAudit: false };
+    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false };
   }
   
   const params = new URLSearchParams(window.location.search);
   return {
     freezeAnimations: params.get('freezeAnimations') === '1',
     uiAudit: params.get('uiAudit') === '1',
+    disableGlassV3: params.get('disableGlassV3') === '1',
   };
 }
 
 export function applyDebugModes() {
-  const { freezeAnimations } = getDebugParams();
+  const { freezeAnimations, disableGlassV3 } = getDebugParams();
   
   if (freezeAnimations) {
     document.documentElement.classList.add('freeze-animations');
   } else {
     document.documentElement.classList.remove('freeze-animations');
+  }
+  
+  if (disableGlassV3) {
+    document.documentElement.classList.add('glass-v3-disabled');
+  } else {
+    document.documentElement.classList.remove('glass-v3-disabled');
   }
 }

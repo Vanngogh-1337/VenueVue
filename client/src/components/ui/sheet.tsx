@@ -61,7 +61,8 @@ const SheetContent = React.forwardRef<
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
-      className={cn(sheetVariants({ side }), className)}
+      className={cn(sheetVariants({ side }), "vv-glass-v3 vv-glass-sheet", className)}
+      data-glass="true"
       {...props}
     >
       {children}
