@@ -175,9 +175,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Header spacer to push content below fixed header */}
       <div className={`header-spacer ${showNavigation ? 'md:with-nav' : ''}`} />
 
-      {/* Desktop Navigation tabs - PS5 style */}
+      {/* Desktop Navigation tabs - Glass Folder Panel Style */}
       {showNavigation && (
-        <nav className="ps5-desktop-nav vv-glass-v3 vv-glass-nav" data-glass="true">
+        <nav className="ps5-desktop-nav">
           <div className="app-shell-nav-container">
             <div className="flex justify-center">
               {desktopNavItems.map((item) => {
@@ -215,9 +215,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation - PS5 style, icon-only */}
+      {/* Mobile Bottom Navigation - Glass Folder Panel Style */}
       {showNavigation && (
-        <nav className="md:hidden ps5-bottom-nav vv-glass-v3 vv-glass-nav" data-glass="true">
+        <nav className="md:hidden ps5-bottom-nav">
           <div className="ps5-nav-container">
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item);
