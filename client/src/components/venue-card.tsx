@@ -127,7 +127,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
             <Users className="h-4 w-4 mr-1" /> See People
           </Button>
           <Button
-            className="flex-1 bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md transition-transform hover:scale-105 press-scale"
+            className="flex-1 vv-bubble-btn bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md press-scale"
             onClick={checkIntoVenue}
           >
             Check In
