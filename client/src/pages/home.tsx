@@ -457,7 +457,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
-      <div className="ps5-card-glass w-full max-w-md relative overflow-hidden">
+      <div className="vv-glass-v3 vv-glass-card w-full max-w-md relative overflow-hidden" data-glass="true">
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <img 
             src={logoImage} 
