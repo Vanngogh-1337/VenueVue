@@ -206,6 +206,10 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   funFact: true,
   relationshipStatus: true,
   followerApprovalRequired: true,
+  email: true,
+  profileVisibility: true,
+  ghostMode: true,
+  username: true,
 }).partial();
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

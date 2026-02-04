@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles } from "lucide-react";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus } from "lucide-react";
+import { CameraOverlay } from "@/features/camera/CameraOverlay";
+import { queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,7 @@ export default function Stories() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedStoryIndex, setSelectedStoryIndex] = useState<number | null>(null);
   const [showViewer, setShowViewer] = useState(false);
+  const [showCameraOverlay, setShowCameraOverlay] = useState(false);
 
   const { data: allStories = [], isLoading, error } = useQuery<EnrichedStory[]>({
     queryKey: ['/api/stories'],
@@ -318,29 +321,62 @@ export default function Stories() {
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
           <p className="text-gray-500 dark:text-gray-400 mt-2">Please try again later</p>
         </div>
-      ) : filteredStories.length === 0 ? (
-        <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
-          <span className="text-6xl mb-4 block">✨</span>
-          <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No stories found</p>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">
-            {hasActiveFilters 
-              ? "Try adjusting your filters" 
-              : "Check back later to see what everyone's wearing tonight"}
-          </p>
-          {hasActiveFilters && (
-            <Button variant="outline" className="mt-4" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          )}
-        </div>
       ) : (
         <>
           <div className="flex items-center justify-between mb-4">
             <p className="text-caption">
-              Showing {filteredStories.length} story{filteredStories.length !== 1 ? 's' : ''}
+              {filteredStories.length === 0 
+                ? (hasActiveFilters ? "No stories match your filters" : "No stories yet")
+                : `Showing ${filteredStories.length} story${filteredStories.length !== 1 ? 's' : ''}`}
             </p>
+            {hasActiveFilters && filteredStories.length === 0 && (
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-stagger">
+            {/* Post Story CTA Tile - Always visible */}
+            <div
+              data-testid="post-story-cta"
+              className="animate-slide-up cursor-pointer group"
+              onClick={() => setShowCameraOverlay(true)}
+            >
+              <div 
+                className="vv-glass-v3 overflow-hidden h-full border-2 border-dashed border-cyan-400/50 hover:border-cyan-400 hover:shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all duration-300 rounded-2xl"
+                data-glass="true"
+              >
+                <div className="relative h-56 bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-pink-500/10 flex flex-col items-center justify-center gap-4">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border-2 border-dashed border-cyan-400/50 group-hover:border-cyan-400 group-hover:shadow-[0_0_15px_rgba(0,255,255,0.4)] transition-all duration-300">
+                    <Plus className="w-8 h-8 text-cyan-400 group-hover:scale-110 transition-transform duration-200" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-lg font-semibold text-white/90 group-hover:text-cyan-300 transition-colors">
+                      Post Story
+                    </p>
+                    <p className="text-sm text-white/50 mt-1">
+                      Share your look
+                    </p>
+                  </div>
+                </div>
+                <div className="p-4 bg-black/20">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border border-cyan-400/30">
+                      <Sparkles className="w-5 h-5 text-cyan-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-white/70 text-sm">
+                        Create a new story
+                      </p>
+                      <p className="text-xs text-white/40">
+                        Capture or upload
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {filteredStories.map((story, index) => {
               const displayName = story.authorDisplayName || story.user?.displayName || story.user?.username || 'Unknown';
               return (
@@ -536,6 +572,15 @@ export default function Stories() {
           })()}
         </DialogContent>
       </Dialog>
+
+      {/* Camera Overlay for posting stories */}
+      <CameraOverlay
+        isOpen={showCameraOverlay}
+        onClose={() => setShowCameraOverlay(false)}
+        onStoryCreated={() => {
+          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+        }}
+      />
     </div>
   );
 }

@@ -1188,6 +1188,132 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check username availability
+  app.get('/api/user/check-username', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { username } = req.query;
+      
+      if (!username || typeof username !== 'string') {
+        return res.status(400).json({ message: 'Username is required', available: false });
+      }
+      
+      if (username.length < 3) {
+        return res.json({ available: false, reason: 'too_short' });
+      }
+      
+      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+        return res.json({ available: false, reason: 'invalid_characters' });
+      }
+      
+      const existingUser = await storage.getUserByUsername(username);
+      
+      if (existingUser && existingUser.id !== req.user?.id) {
+        return res.json({ available: false, reason: 'taken' });
+      }
+      
+      res.json({ available: true });
+    } catch (error) {
+      console.error('Error checking username:', error);
+      res.status(500).json({ message: 'Failed to check username', available: false });
+    }
+  });
+
+  // Get managed venues for current user
+  app.get('/api/user/managed-venues', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const allVenues = await storage.getVenues();
+      
+      // Filter venues where user is owner
+      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
+      
+      // Also check venue staff/members for managed venues
+      const venueMembers = await storage.getVenueMembersByUserId(userId);
+      const managedVenueIds = venueMembers
+        .filter(m => m.role === 'manager' || m.role === 'owner')
+        .map(m => m.venueId);
+      
+      const managedVenues = allVenues.filter(v => 
+        v.ownerId === userId || managedVenueIds.includes(v.id)
+      );
+      
+      // Remove duplicates
+      const uniqueVenues = Array.from(new Map(managedVenues.map(v => [v.id, v])).values());
+      
+      res.json({ venues: uniqueVenues });
+    } catch (error) {
+      console.error('Error fetching managed venues:', error);
+      res.status(500).json({ message: 'Failed to fetch managed venues', venues: [] });
+    }
+  });
+
+  // Update user email
+  app.put('/api/user/email', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { email } = req.body;
+      
+      if (!email || typeof email !== 'string') {
+        return res.status(400).json({ message: 'Email is required' });
+      }
+      
+      // Basic email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return res.status(400).json({ message: 'Invalid email format' });
+      }
+      
+      // Check if email is already in use
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser && existingUser.id !== req.user.id) {
+        return res.status(400).json({ message: 'Email already in use' });
+      }
+      
+      const updatedUser = await storage.updateUserProfile(req.user.id, { email });
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      const { password, ...safeUser } = updatedUser;
+      res.json({ success: true, user: safeUser });
+    } catch (error) {
+      console.error('Error updating email:', error);
+      res.status(500).json({ message: 'Failed to update email' });
+    }
+  });
+
+  // Deactivate account
+  app.post('/api/user/deactivate', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      // Set profile visibility to hidden and ghost mode to true
+      const updatedUser = await storage.updateUserProfile(req.user.id, {
+        profileVisibility: 'hidden',
+        ghostMode: true
+      });
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      res.json({ success: true, message: 'Account deactivated' });
+    } catch (error) {
+      console.error('Error deactivating account:', error);
+      res.status(500).json({ message: 'Failed to deactivate account' });
+    }
+  });
+
   app.post('/api/user/photos', requireAuth, upload.array('photos', 10), async (req: AuthRequest, res) => {
     try {
       if (!req.user || !req.user.id) {
@@ -3920,12 +4046,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check 8: Events section exists on Explore
       try {
-        const events = await storage.getEvents ? await storage.getEvents() : [];
+        const venues = await storage.getAllVenues();
+        let eventCount = 0;
+        for (const venue of venues.slice(0, 5)) {
+          const venueEvents = await storage.getEventsByVenue(venue.id);
+          eventCount += venueEvents.length;
+        }
         checks.push({
           name: 'Events Section Exists',
           status: 'pass',
-          message: `GET /api/events returns array (${events.length} events)`,
-          details: { endpoint: '/api/events', count: events.length }
+          message: `Events available (${eventCount} events found in sample)`,
+          details: { endpoint: '/api/venues/:id/events', count: eventCount }
         });
       } catch {
         checks.push({

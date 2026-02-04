@@ -23,6 +23,12 @@ import UserProfile from "@/pages/user-profile";
 import VenueDashboard from "@/pages/venue-dashboard";
 import VenueOps from "@/pages/venue-ops";
 import Settings from "@/pages/settings";
+import AccountSettings from "@/pages/settings/account";
+import PrivacySettings from "@/pages/settings/privacy";
+import NotificationSettings from "@/pages/settings/notifications";
+import SecuritySettings from "@/pages/settings/security";
+import AppearanceSettings from "@/pages/settings/appearance";
+import DataSettings from "@/pages/settings/data";
 import Following from "@/pages/following";
 import ForgotPassword from "@/pages/forgot-password";
 import ResetPassword from "@/pages/reset-password";
@@ -95,6 +101,42 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute>
           <Settings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/account">
+        <ProtectedRoute>
+          <AccountSettings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/privacy">
+        <ProtectedRoute>
+          <PrivacySettings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/notifications">
+        <ProtectedRoute>
+          <NotificationSettings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/security">
+        <ProtectedRoute>
+          <SecuritySettings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/appearance">
+        <ProtectedRoute>
+          <AppearanceSettings />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/settings/data">
+        <ProtectedRoute>
+          <DataSettings />
         </ProtectedRoute>
       </Route>
 

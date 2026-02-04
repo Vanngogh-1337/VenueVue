@@ -24,9 +24,12 @@ import {
   Clock,
   Eye,
   Users,
-  Lock
+  Lock,
+  Settings,
+  Grid3X3,
+  FlipHorizontal
 } from 'lucide-react';
-import { useCameraStream } from './hooks/useCameraStream';
+import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
 import { FILTER_PRESETS, applyFilterPreset, getFilterById, type FilterPreset } from './utils/filters';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { getVenues } from '@/lib/api';
@@ -46,7 +49,10 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(FILTER_PRESETS[0]);
   const [showFilters, setShowFilters] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [flashEnabled, setFlashEnabled] = useState(false);
+  const [gridEnabled, setGridEnabled] = useState(false);
+  const [mirrorSelfie, setMirrorSelfie] = useState(true);
   const [caption, setCaption] = useState('');
   const [venueId, setVenueId] = useState<string>('');
   const [privacy, setPrivacy] = useState<PrivacySetting>('public');
@@ -61,9 +67,11 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     error: cameraError,
     permissionDenied,
     currentFacing,
+    quality,
     startCamera,
     stopCamera,
     switchCamera,
+    setQuality,
     captureFrame
   } = useCameraStream();
 
@@ -109,6 +117,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setCapturedImage(null);
     setSelectedFilter(FILTER_PRESETS[0]);
     setShowFilters(false);
+    setShowSettings(false);
     setCaption('');
     setVenueId('');
     setPrivacy('public');
@@ -121,16 +130,22 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     onClose();
   };
 
+  const getFilterCssString = (filter: FilterPreset): string => {
+    const style = applyFilterPreset(filter);
+    return style.filter || 'none';
+  };
+
   const handleCapture = useCallback(() => {
     if (videoRef.current) {
-      const dataUrl = captureFrame(videoRef.current);
+      const filterCss = getFilterCssString(selectedFilter);
+      const dataUrl = captureFrame(videoRef.current, filterCss);
       if (dataUrl) {
         stopCamera();
         setCapturedImage(dataUrl);
         setMode('preview');
       }
     }
-  }, [captureFrame, stopCamera]);
+  }, [captureFrame, stopCamera, selectedFilter]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -172,6 +187,123 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setSelectedFilter(filter);
   };
 
+  const handleQualityChange = (newQuality: CameraQuality) => {
+    setQuality(newQuality);
+  };
+
+  const shouldMirror = currentFacing === 'user' && mirrorSelfie;
+
+  const renderGridOverlay = () => (
+    <div className="absolute inset-0 pointer-events-none z-10">
+      <div className="w-full h-full grid grid-cols-3 grid-rows-3">
+        <div className="border-r border-b border-cyan-400/40" />
+        <div className="border-r border-b border-cyan-400/40" />
+        <div className="border-b border-cyan-400/40" />
+        <div className="border-r border-b border-cyan-400/40" />
+        <div className="border-r border-b border-cyan-400/40" />
+        <div className="border-b border-cyan-400/40" />
+        <div className="border-r border-cyan-400/40" />
+        <div className="border-r border-cyan-400/40" />
+        <div />
+      </div>
+    </div>
+  );
+
+  const renderSettingsPanel = () => (
+    <div 
+      data-testid="camera-settings"
+      className="absolute inset-x-4 top-16 z-30 vv-glass backdrop-blur-xl rounded-2xl p-4 border border-cyan-500/30 shadow-[0_0_20px_rgba(0,255,255,0.15)]"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-sm font-semibold text-white">Camera Settings</h3>
+        <button
+          onClick={() => setShowSettings(false)}
+          className="p-1 rounded-full hover:bg-white/10 transition-colors"
+        >
+          <X className="w-4 h-4 text-white/70" />
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label className="text-xs text-white/70 mb-2 block">Quality</label>
+          <div className="flex gap-2">
+            {(['balanced', 'high', 'data-saver'] as CameraQuality[]).map((q) => (
+              <button
+                key={q}
+                onClick={() => handleQualityChange(q)}
+                className={`flex-1 py-2 px-3 rounded-lg text-xs font-medium transition-all ${
+                  quality === q
+                    ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-500/50 shadow-[0_0_10px_rgba(0,255,255,0.2)]'
+                    : 'bg-white/5 text-white/60 border border-white/10 hover:bg-white/10'
+                }`}
+              >
+                {q === 'balanced' ? 'Balanced' : q === 'high' ? 'High' : 'Data Saver'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between py-2 border-t border-white/10">
+          <div className="flex items-center gap-2">
+            <Grid3X3 className="w-4 h-4 text-white/70" />
+            <span className="text-xs text-white/70">Grid Lines</span>
+          </div>
+          <button
+            onClick={() => setGridEnabled(!gridEnabled)}
+            className={`w-10 h-6 rounded-full transition-all ${
+              gridEnabled 
+                ? 'bg-cyan-500/50 shadow-[0_0_10px_rgba(0,255,255,0.3)]' 
+                : 'bg-white/10'
+            }`}
+          >
+            <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+              gridEnabled ? 'translate-x-5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between py-2 border-t border-white/10">
+          <div className="flex items-center gap-2">
+            <FlipHorizontal className="w-4 h-4 text-white/70" />
+            <span className="text-xs text-white/70">Mirror Selfie</span>
+          </div>
+          <button
+            onClick={() => setMirrorSelfie(!mirrorSelfie)}
+            className={`w-10 h-6 rounded-full transition-all ${
+              mirrorSelfie 
+                ? 'bg-cyan-500/50 shadow-[0_0_10px_rgba(0,255,255,0.3)]' 
+                : 'bg-white/10'
+            }`}
+          >
+            <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+              mirrorSelfie ? 'translate-x-5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between py-2 border-t border-white/10">
+          <div className="flex items-center gap-2">
+            {flashEnabled ? <Zap className="w-4 h-4 text-yellow-400" /> : <ZapOff className="w-4 h-4 text-white/70" />}
+            <span className="text-xs text-white/70">Flash</span>
+          </div>
+          <button
+            onClick={() => setFlashEnabled(!flashEnabled)}
+            className={`w-10 h-6 rounded-full transition-all ${
+              flashEnabled 
+                ? 'bg-yellow-500/50 shadow-[0_0_10px_rgba(255,200,0,0.3)]' 
+                : 'bg-white/10'
+            }`}
+          >
+            <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+              flashEnabled ? 'translate-x-5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderCaptureMode = () => (
     <>
       <div className="relative flex-1 bg-black rounded-2xl overflow-hidden">
@@ -191,21 +323,26 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             </Button>
           </div>
         ) : (
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full h-full object-cover"
-            style={{
-              transform: currentFacing === 'user' ? 'scaleX(-1)' : 'none',
-              ...applyFilterPreset(selectedFilter)
-            }}
-          />
+          <>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover"
+              style={{
+                transform: shouldMirror ? 'scaleX(-1)' : 'none',
+                ...applyFilterPreset(selectedFilter)
+              }}
+            />
+            {gridEnabled && renderGridOverlay()}
+          </>
         )}
 
-        {showFilters && (
-          <div className="absolute bottom-4 left-0 right-0 px-4">
+        {showSettings && renderSettingsPanel()}
+
+        {showFilters && !showSettings && (
+          <div data-testid="filter-selector" className="absolute bottom-4 left-0 right-0 px-4">
             <div className="camera-overlay-filters-bar">
               {FILTER_PRESETS.map((filter) => (
                 <button
@@ -262,7 +399,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         )}
 
         {showFilters && (
-          <div className="absolute bottom-4 left-0 right-0 px-4">
+          <div data-testid="filter-selector" className="absolute bottom-4 left-0 right-0 px-4">
             <div className="camera-overlay-filters-bar">
               {FILTER_PRESETS.map((filter) => (
                 <button
@@ -437,10 +574,10 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           {mode === 'capture' && isActive && (
             <>
               <button
-                className={`camera-overlay-icon-btn ${flashEnabled ? 'active' : ''}`}
-                onClick={() => setFlashEnabled(!flashEnabled)}
+                className={`camera-overlay-icon-btn ${showSettings ? 'active' : ''}`}
+                onClick={() => setShowSettings(!showSettings)}
               >
-                {flashEnabled ? <Zap className="w-5 h-5" /> : <ZapOff className="w-5 h-5" />}
+                <Settings className="w-5 h-5" />
               </button>
 
               <button

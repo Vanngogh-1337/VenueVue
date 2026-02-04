@@ -1,0 +1,301 @@
+import { useState, useEffect, useRef } from "react";
+import { Link, useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/components/theme-provider";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { checkOut } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import {
+  User,
+  Settings,
+  Shield,
+  HelpCircle,
+  LogOut,
+  Sun,
+  Moon,
+  Radio,
+  ChevronRight,
+  Building2,
+  X
+} from "lucide-react";
+import type { Venue } from "@shared/schema";
+
+interface UserMenuPopoverProps {
+  isOpen: boolean;
+  onClose: () => void;
+  triggerRef: React.RefObject<HTMLElement>;
+}
+
+export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopoverProps) {
+  const [, setLocation] = useLocation();
+  const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { toast } = useToast();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [beaconing, setBeaconing] = useState(false);
+
+  const { data: userVenues = [] } = useQuery<Venue[]>({
+    queryKey: ['/api/user/managed-venues'],
+    enabled: !!user && (user.userType === 'venue' || user.isAdmin),
+  });
+
+  const [activeVenue, setActiveVenue] = useState<Venue | null>(null);
+  const [showVenueSelector, setShowVenueSelector] = useState(false);
+
+  useEffect(() => {
+    if (userVenues.length > 0 && !activeVenue) {
+      setActiveVenue(userVenues[0]);
+    }
+  }, [userVenues, activeVenue]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(event.target as Node)
+      ) {
+        onClose();
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen, onClose, triggerRef]);
+
+  const handleLogout = async () => {
+    try {
+      await checkOut();
+      await logout();
+      toast({
+        title: "Signed out",
+        description: "You have been signed out successfully",
+      });
+      onClose();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to sign out",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleNavigation = (path: string) => {
+    setLocation(path);
+    onClose();
+  };
+
+  const getRoleBadge = () => {
+    if (user?.isAdmin) return { label: "Admin", className: "bg-red-500/20 text-red-400 border-red-500/30" };
+    if (user?.userType === "venue") return { label: "Venue Owner", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" };
+    return { label: "User", className: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" };
+  };
+
+  const roleBadge = getRoleBadge();
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      ref={menuRef}
+      className="absolute right-0 top-full mt-2 w-80 vv-glass rounded-2xl border border-[var(--border-soft)] shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+      data-testid="user-menu"
+      role="menu"
+      aria-label="User menu"
+    >
+      {/* Header - Account Summary */}
+      <div className="p-4 border-b border-[var(--border-soft)] bg-gradient-to-r from-[var(--neon-cyan)]/5 to-[var(--neon-magenta)]/5">
+        <div className="flex items-start gap-3">
+          <Avatar className="h-12 w-12 border-2 border-[var(--neon-cyan)]/30">
+            <AvatarImage src={user?.profilePictureUrl || undefined} alt={user?.username || "User"} />
+            <AvatarFallback className="bg-gradient-to-br from-[var(--neon-cyan)] to-[var(--neon-magenta)] text-white font-bold">
+              {(user?.username || "U").charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-[var(--text-1)] truncate">
+              {(user as any)?.displayName || user?.username || "User"}
+            </p>
+            <p className="text-sm text-[var(--text-muted)] truncate">
+              @{user?.username || "user"}
+            </p>
+            <Badge variant="outline" className={`mt-1.5 text-xs ${roleBadge.className}`}>
+              {roleBadge.label}
+            </Badge>
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Items */}
+      <div className="p-2">
+        <button
+          onClick={() => handleNavigation("/profile")}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--text-1)] hover:bg-[var(--surface-3)] transition-colors text-left"
+          role="menuitem"
+        >
+          <User className="h-5 w-5 text-[var(--neon-cyan)]" />
+          <span className="flex-1">Profile</span>
+          <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+        </button>
+
+        <button
+          onClick={() => handleNavigation("/settings/account")}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--text-1)] hover:bg-[var(--surface-3)] transition-colors text-left"
+          role="menuitem"
+          data-testid="settings-nav"
+        >
+          <Settings className="h-5 w-5 text-[var(--neon-cyan)]" />
+          <span className="flex-1">Settings</span>
+          <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+        </button>
+
+        <button
+          onClick={() => handleNavigation("/settings/privacy")}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--text-1)] hover:bg-[var(--surface-3)] transition-colors text-left"
+          role="menuitem"
+        >
+          <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
+          <span className="flex-1">Privacy & Safety</span>
+          <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+        </button>
+
+        <button
+          onClick={() => handleNavigation("/about")}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--text-1)] hover:bg-[var(--surface-3)] transition-colors text-left"
+          role="menuitem"
+        >
+          <HelpCircle className="h-5 w-5 text-[var(--neon-cyan)]" />
+          <span className="flex-1">Help / About</span>
+          <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+        </button>
+      </div>
+
+      {/* Divider */}
+      <div className="h-px bg-[var(--border-soft)] mx-4" />
+
+      {/* Quick Toggles */}
+      <div className="p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {theme === "dark" ? (
+              <Moon className="h-5 w-5 text-[var(--neon-cyan)]" />
+            ) : (
+              <Sun className="h-5 w-5 text-amber-400" />
+            )}
+            <span className="text-sm text-[var(--text-1)]">Dark Mode</span>
+          </div>
+          <Switch
+            checked={theme === "dark"}
+            onCheckedChange={toggleTheme}
+            aria-label="Toggle dark mode"
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Radio className={`h-5 w-5 ${beaconing ? "text-green-400" : "text-[var(--text-muted)]"}`} />
+            <span className="text-sm text-[var(--text-1)]">Beaconing</span>
+          </div>
+          <Switch
+            checked={beaconing}
+            onCheckedChange={setBeaconing}
+            aria-label="Toggle beaconing"
+          />
+        </div>
+
+        {/* Mode chips */}
+        <div className="flex flex-wrap gap-2">
+          {["Social", "Dating", "Business"].map((mode) => (
+            <button
+              key={mode}
+              className={`px-3 py-1 text-xs rounded-full border transition-colors ${
+                (user as any)?.profileModes?.includes(mode)
+                  ? "bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30"
+                  : "bg-[var(--surface-3)] text-[var(--text-muted)] border-[var(--border-soft)] hover:border-[var(--neon-cyan)]/30"
+              }`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Venue Context (for venue owners) */}
+      {(user?.userType === "venue" || user?.isAdmin) && userVenues.length > 0 && (
+        <>
+          <div className="h-px bg-[var(--border-soft)] mx-4" />
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[var(--neon-magenta)]" />
+                <span className="text-xs text-[var(--text-muted)]">Active Venue</span>
+              </div>
+              <button
+                onClick={() => setShowVenueSelector(!showVenueSelector)}
+                className="text-xs text-[var(--neon-cyan)] hover:underline"
+              >
+                Change
+              </button>
+            </div>
+            <p className="text-sm font-medium text-[var(--text-1)] mt-1 truncate">
+              {activeVenue?.name || "Select venue"}
+            </p>
+
+            {showVenueSelector && (
+              <div className="mt-2 space-y-1 max-h-32 overflow-y-auto">
+                {userVenues.map((venue) => (
+                  <button
+                    key={venue.id}
+                    onClick={() => {
+                      setActiveVenue(venue);
+                      setShowVenueSelector(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-colors ${
+                      activeVenue?.id === venue.id
+                        ? "bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)]"
+                        : "hover:bg-[var(--surface-3)] text-[var(--text-2)]"
+                    }`}
+                  >
+                    {venue.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Sign Out */}
+      <div className="p-2 border-t border-[var(--border-soft)]">
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors text-left"
+          role="menuitem"
+        >
+          <LogOut className="h-5 w-5" />
+          <span className="flex-1">Sign Out</span>
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -19,43 +19,34 @@ export const FILTER_PRESETS: FilterPreset[] = [
     css: {}
   },
   {
-    name: "Neon Night",
-    id: "neon-night",
+    name: "Neon Pop",
+    id: "neon-pop",
     css: {
-      brightness: 1.1,
-      contrast: 1.2,
-      saturate: 1.5,
-      hueRotate: -10
+      brightness: 1.15,
+      contrast: 1.25,
+      saturate: 1.6,
+      hueRotate: -5
     }
   },
   {
-    name: "Warm Lounge",
-    id: "warm-lounge",
+    name: "Warm Night",
+    id: "warm-night",
     css: {
       brightness: 1.05,
       contrast: 1.1,
-      saturate: 1.2,
-      sepia: 0.25,
-      hueRotate: 5
+      saturate: 1.15,
+      sepia: 0.3,
+      hueRotate: 10
     }
   },
   {
-    name: "Film Grain",
-    id: "film-grain",
+    name: "Cool Night",
+    id: "cool-night",
     css: {
       brightness: 0.95,
       contrast: 1.15,
-      saturate: 0.9,
-      sepia: 0.1
-    }
-  },
-  {
-    name: "Crisp Day",
-    id: "crisp-day",
-    css: {
-      brightness: 1.1,
-      contrast: 1.05,
-      saturate: 1.1
+      saturate: 1.1,
+      hueRotate: -15
     }
   },
   {
@@ -71,10 +62,10 @@ export const FILTER_PRESETS: FilterPreset[] = [
     name: "Soft Glow",
     id: "soft-glow",
     css: {
-      brightness: 1.15,
-      contrast: 0.95,
-      saturate: 1.05,
-      blur: 0.5
+      brightness: 1.2,
+      contrast: 0.9,
+      saturate: 1.1,
+      blur: 0.8
     }
   }
 ];

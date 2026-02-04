@@ -1,3 +1,4 @@
+import { useState, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/components/theme-provider";
+import { UserMenuPopover } from "@/components/UserMenuPopover";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -17,6 +19,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { toast } = useToast();
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const userAvatarRef = useRef<HTMLButtonElement>(null);
   
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
@@ -132,9 +136,17 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 {user?.username || (currentUser && currentUser.displayName)}
               </span>
               
-              {/* Profile avatar */}
-              <Link href="/profile">
-                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale overflow-hidden">
+              {/* Profile avatar - User Menu Trigger */}
+              <div className="relative">
+                <button
+                  ref={userAvatarRef}
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  data-testid="user-menu-trigger"
+                  aria-label="Open user menu"
+                  aria-expanded={showUserMenu}
+                  aria-haspopup="true"
+                  className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale overflow-hidden focus:outline-none focus:ring-2 focus:ring-[var(--neon-cyan)] focus:ring-offset-2 focus:ring-offset-transparent"
+                >
                   {user?.profilePictureUrl ? (
                     <img 
                       src={user.profilePictureUrl} 
@@ -148,18 +160,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   ) : (
                     <User className="h-5 w-5" />
                   )}
-                </div>
-              </Link>
-              
-              {/* Logout button - desktop only */}
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={handleLogout}
-                className="hidden md:flex text-white/90 hover:text-white hover:bg-white/20 press-scale"
-              >
-                <LogOut className="h-4 w-4 mr-1" /> Log out
-              </Button>
+                </button>
+                <UserMenuPopover 
+                  isOpen={showUserMenu} 
+                  onClose={() => setShowUserMenu(false)}
+                  triggerRef={userAvatarRef}
+                />
+              </div>
             </div>
           )}
         </div>

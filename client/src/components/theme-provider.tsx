@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = "dark" | "light";
+type Theme = "dark" | "light" | "system";
+type ResolvedTheme = "dark" | "light";
 
 interface ThemeContextType {
   theme: Theme;
+  resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
 }
@@ -11,6 +13,13 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const STORAGE_KEY = "venuevue-theme";
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window !== "undefined") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "dark";
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -21,16 +30,57 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return "dark";
   });
 
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      if (stored === "system") {
+        return getSystemTheme();
+      }
+      return (stored as ResolvedTheme) || "dark";
+    }
+    return "dark";
+  });
+
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-testid", "theme-root");
-    root.setAttribute("data-theme", theme);
-    if (theme === "dark") {
+    
+    let activeTheme: ResolvedTheme;
+    if (theme === "system") {
+      activeTheme = getSystemTheme();
+    } else {
+      activeTheme = theme;
+    }
+    
+    setResolvedTheme(activeTheme);
+    root.setAttribute("data-theme", activeTheme);
+    
+    if (activeTheme === "dark") {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
     localStorage.setItem(STORAGE_KEY, theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (theme !== "system") return;
+    
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => {
+      const newTheme = getSystemTheme();
+      setResolvedTheme(newTheme);
+      const root = document.documentElement;
+      root.setAttribute("data-theme", newTheme);
+      if (newTheme === "dark") {
+        root.classList.add("dark");
+      } else {
+        root.classList.remove("dark");
+      }
+    };
+    
+    mediaQuery.addEventListener("change", handleChange);
+    return () => mediaQuery.removeEventListener("change", handleChange);
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
@@ -42,7 +92,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
