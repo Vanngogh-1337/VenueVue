@@ -55,7 +55,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
     : venue.activeUsers;
 
   return (
-    <div className="ps5-activity-card flex flex-col h-full press-scale">
+    <div className="ps5-activity-card vv-glass flex flex-col h-full press-scale">
       {/* Venue image */}
       <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
         {venue.imageUrl ? (
