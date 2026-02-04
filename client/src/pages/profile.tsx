@@ -255,7 +255,7 @@ export default function Profile() {
           {/* (2) ProfileIdentityCard */}
           <div 
             data-testid="profile-identity"
-            className="vv-glass-v3 vv-glass-card p-5"
+            className="vv-glass vv-glass-v3 vv-glass-card p-5"
             data-glass="true"
           >
             <div className="flex items-start gap-4">
@@ -353,7 +353,7 @@ export default function Profile() {
           {/* (3) ModeToggleCard */}
           <div 
             data-testid="profile-mode-toggle"
-            className="vv-glass-v3 vv-glass-card p-4"
+            className="vv-glass vv-glass-v3 vv-glass-card p-4"
             data-glass="true"
           >
             <div className="flex items-center justify-between mb-3">
@@ -370,7 +370,7 @@ export default function Profile() {
                     onClick={() => toggleProfileMode(mode.id)}
                     disabled={profileModeMutation.isPending}
                     aria-pressed={isActive}
-                    className={`vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active' : ''}`}
+                    className={`vv-badge-neon vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active vv-rgb-animate' : ''}`}
                     data-mode={mode.id.toLowerCase()}
                   >
                     <Icon className="h-4 w-4" />
@@ -478,7 +478,7 @@ function TonightsLookCard({
       />
       <div 
         data-testid="profile-tonights-look"
-        className="vv-glass-v3 vv-card vv-card-glow p-4"
+        className="vv-glass vv-glass-v3 vv-card vv-card-glow p-4"
         data-glass="true"
       >
         <div className="flex items-center justify-between mb-4">
@@ -629,7 +629,7 @@ function PhotoGalleryCard({
   return (
     <div 
       data-testid="user-gallery-card"
-      className="vv-glass-v3 vv-glass-card p-4"
+      className="vv-glass vv-glass-v3 vv-glass-card p-4"
       data-glass="true"
     >
       <div className="flex items-center justify-between mb-3">
@@ -805,7 +805,7 @@ function AboutMeCard({
   return (
     <div 
       data-testid="profile-about-me"
-      className="vv-card vv-card-glow p-4"
+      className="vv-glass vv-card vv-card-glow p-4"
     >
       <h3 className="font-semibold text-white mb-4">About Me</h3>
       
@@ -856,7 +856,7 @@ function LikedVenuesCard() {
   
   if (isLoading) {
     return (
-      <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+      <div data-testid="profile-liked-venues" className="vv-glass vv-card vv-card-glow p-4">
         <div className="flex items-center gap-2 mb-4">
           <Heart className="h-5 w-5 text-red-500" />
           <h3 className="font-semibold text-foreground">Liked Venues</h3>
@@ -872,7 +872,7 @@ function LikedVenuesCard() {
   
   if (likedVenues.length === 0) {
     return (
-      <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+      <div data-testid="profile-liked-venues" className="vv-glass vv-card vv-card-glow p-4">
         <div className="flex items-center gap-2 mb-4">
           <Heart className="h-5 w-5 text-red-500" />
           <h3 className="font-semibold text-foreground">Liked Venues</h3>
@@ -885,7 +885,7 @@ function LikedVenuesCard() {
   }
   
   return (
-    <div data-testid="profile-liked-venues" className="vv-card vv-card-glow p-4">
+    <div data-testid="profile-liked-venues" className="vv-glass vv-card vv-card-glow p-4">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Heart className="h-5 w-5 text-red-500 fill-red-500" />

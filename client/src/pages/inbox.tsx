@@ -356,7 +356,7 @@ export default function InboxPage() {
         <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
-            className={`w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
+            className={`vv-glass w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
               isMobileThreadView ? '-translate-x-full md:translate-x-0 absolute md:relative' : 'translate-x-0'
             }`}
           >
@@ -588,7 +588,7 @@ export default function InboxPage() {
                             </p>
                           </div>
                           {conversation.unreadCount > 0 && (
-                            <span className="flex-shrink-0 bg-[var(--neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
+                            <span className="vv-badge-neon flex-shrink-0 bg-[var(--neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
                               {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
                             </span>
                           )}

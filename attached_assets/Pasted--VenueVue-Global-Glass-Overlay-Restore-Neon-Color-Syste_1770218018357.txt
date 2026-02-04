@@ -1,0 +1,306 @@
+# VenueVue – Global Glass Overlay + Restore Neon Color System (DO NOT BREAK EXISTING LAYOUT)
+You are working inside the existing VenueVue codebase. The app already has a PS5 × PixelOS aesthetic and a working glass effect, but the new glass styling has muted/stripped neon colors (cyan/magenta/purple) on bubbles, borders, chips, and key interactive accents. Your job: KEEP the new glass look, but RESTORE the full neon color language everywhere.
+
+## Non-negotiable constraints
+- Do NOT redesign layouts or move major sections. This is a visual + component layering fix, not a UI re-architecture.
+- Keep all existing routes, page structure, and component hierarchy.
+- No breaking changes: if you touch shared components, update usages safely.
+- MUST preserve the “VenueVue formula” we already cracked:
+  - dark space gradient background
+  - glass panels with soft blur
+  - neon accent borders
+  - subtle RGB rotation / PS5-style glow on specific bubbles and badges
+  - clear typography + contrast
+
+---
+
+# PHASE 1 — Build a proper “Glass + Neon” token system (global, centralized)
+## 1. Create/Update Design Tokens
+In the main global stylesheet (likely `src/styles/globals.css` or `src/index.css`) define/ensure these CSS variables:
+
+:root {
+  /* Base surfaces */
+  --vv-bg-0: #05070c;
+  --vv-bg-1: #070a12;
+  --vv-surface: rgba(15, 20, 32, 0.38);
+  --vv-surface-strong: rgba(15, 20, 32, 0.58);
+  --vv-surface-weak: rgba(15, 20, 32, 0.22);
+
+  /* Glass */
+  --vv-glass-blur: 18px;
+  --vv-glass-sat: 1.25;
+  --vv-glass-bright: 1.05;
+
+  /* Borders */
+  --vv-border: rgba(255,255,255,0.10);
+  --vv-border-strong: rgba(255,255,255,0.16);
+
+  /* Neon accents */
+  --vv-cyan: #18f1ff;
+  --vv-magenta: #ff4fd8;
+  --vv-purple: #7a5cff;
+  --vv-lime: #a6ff4d;
+  --vv-orange: #ff9b3d;
+
+  /* RGB gradient used for neon rings/badges */
+  --vv-rgb: linear-gradient(90deg,
+    rgba(24,241,255,1),
+    rgba(122,92,255,1),
+    rgba(255,79,216,1),
+    rgba(24,241,255,1)
+  );
+
+  /* Shadow glow recipes */
+  --vv-glow-cyan: 0 0 0.8rem rgba(24,241,255,0.35), 0 0 2.2rem rgba(24,241,255,0.18);
+  --vv-glow-magenta: 0 0 0.8rem rgba(255,79,216,0.32), 0 0 2.0rem rgba(255,79,216,0.16);
+  --vv-glow-rgb: 0 0 0.9rem rgba(24,241,255,0.20), 0 0 1.6rem rgba(122,92,255,0.18), 0 0 2.4rem rgba(255,79,216,0.16);
+
+  /* Typography contrast */
+  --vv-text: rgba(255,255,255,0.92);
+  --vv-text-dim: rgba(255,255,255,0.66);
+  --vv-text-mute: rgba(255,255,255,0.48);
+}
+
+## 2. Implement a single canonical “Glass Panel” class (layered correctly)
+Add a reusable class `.vv-glass` that ALWAYS uses a pseudo-element border glow ABOVE the fill.
+IMPORTANT: The neon border MUST be a pseudo-element so it doesn’t get washed out by the frosted fill.
+
+.vv-glass {
+  position: relative;
+  border-radius: 22px;
+  background: var(--vv-surface);
+  border: 1px solid var(--vv-border);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
+  overflow: hidden;
+  isolation: isolate; /* crucial so blend modes don’t leak */
+}
+
+/* Subtle inner highlight */
+.vv-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,0.10), transparent 55%),
+    radial-gradient(80% 60% at 100% 0%, rgba(24,241,255,0.10), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(255,79,216,0.08), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Neon border ring ABOVE fill */
+.vv-glass::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--vv-rgb);
+  opacity: 0.42;              /* tune for visibility */
+  filter: blur(0.25px);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Ensure content always sits above layers */
+.vv-glass > * {
+  position: relative;
+  z-index: 2;
+}
+
+## 3. Make a dedicated “Neon Bubble / Badge” class that survives glass
+Neon badges must not rely only on box-shadow; they must have their own gradient + border ring.
+
+.vv-badge-neon {
+  position: relative;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: var(--vv-text);
+  background: rgba(10, 14, 24, 0.42);
+  border: 1px solid rgba(255,255,255,0.10);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: var(--vv-glow-rgb);
+  overflow: hidden;
+  isolation: isolate;
+}
+.vv-badge-neon::after {
+  content:"";
+  position:absolute;
+  inset:-1px;
+  border-radius: inherit;
+  background: var(--vv-rgb);
+  opacity: 0.65;
+  filter: blur(0.0px);
+  pointer-events:none;
+  z-index:0;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.vv-badge-neon > * { position:relative; z-index:1; }
+
+## 4. Add “PS5 RGB rotation” animation (only on certain elements)
+@keyframes vv-rgb-shift {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+.vv-rgb-animate {
+  animation: vv-rgb-shift 6s linear infinite;
+}
+
+---
+
+# PHASE 2 — Apply glass + restore neon BY SECTION (do not skip)
+You will now walk the app section-by-section and ensure the correct classes are applied. The goal is: every panel is glassy AND the neon accents remain vivid.
+
+## A) Global App Shell / Background
+- Confirm the background still uses the dark space gradient with subtle color bloom.
+- If a new “wash” overlay was added, reduce it; do NOT place a uniform gray scrim over the whole page.
+
+Implementation:
+- The page background can have bloom using pseudo-elements, but NEVER cover content with a flat translucent gray.
+
+## B) Top Navigation Bar (tabs: Explore/Map/Stories/Following/Messages/Profile/Admin)
+Problem: glass effect reduces neon highlight and the active tab “Explore” sizing/placement looks off.
+
+Fix:
+1) Nav container must use `.vv-glass` (not a separate random glass style).
+2) Active tab should have:
+   - consistent height (match other tabs)
+   - pill background (glass)
+   - neon underline OR neon border
+3) Fix sizing bug:
+   - ensure the nav label area has consistent padding & line-height.
+   - if the “Explore” pill is taller/shorter than others, normalize using a shared class.
+
+Acceptance:
+- All tabs have identical vertical alignment.
+- Active tab highlight is neon-cyan (with soft glow), not muted gray.
+
+## C) Explore Page
+Targets:
+- Search bar, “Trending Now” section, venue cards carousel, events carousel.
+
+Apply:
+- Wrap the main content container panels with `.vv-glass`.
+- Each venue card stays glass but MUST regain neon badges (Trending badge, people count bubble, QR check-in chip).
+- “Trending” bubble must use `.vv-badge-neon` + optional `.vv-rgb-animate`.
+
+Critical:
+- Do NOT remove the gradient badge colors. If they’re gone, re-add var(--vv-rgb) ring via pseudo-element.
+
+Acceptance:
+- Trending badge is clearly neon again (cyan/magenta/purple).
+- People count bubble is neon again.
+- QR chip has subtle neon border.
+- The “Explore Venues” header remains readable with correct contrast.
+
+## D) Profile Page
+Targets:
+- Profile header card, mode toggles (Dating/Business/Academic/Social), Tonight’s Look, About Me, Photo Gallery.
+
+Apply:
+- All primary cards: `.vv-glass`
+- Mode toggle pills:
+  - inactive: glass + subtle border
+  - active: neon ring + glow (cyan for Social, magenta for Dating, purple for Business, etc.)
+- Tonight’s Look:
+  - upload tile should have neon dashed border (cyan) on top of glass tile (not washed out)
+
+Acceptance:
+- Mode toggle looks like PS5 bubbles again (color + glow visible).
+- Card outlines show faint RGB ring (not gray).
+- Accent text (cyan highlights) remains bright.
+
+## E) Messages / Inbox Page
+Problem: inbox looks “stripped” (flat gray) after glass.
+
+Fix:
+- Left conversation list container: `.vv-glass` + preserve subtle gradients.
+- Each conversation row:
+  - on hover: slightly brighter glass + thin neon edge
+  - unread badge: `.vv-badge-neon` (cyan or magenta)
+- Empty state panel: `.vv-glass` with center icon + text contrast.
+
+Acceptance:
+- Inbox regains neon accents (badges, hover edges, active conversation highlight).
+
+## F) Stories Viewer
+- Story frame: glass chrome UI must remain neon.
+- Any timers/text overlays must not become dull gray.
+- Ensure badges, reaction chips, and controls use `.vv-badge-neon` variants.
+
+## G) Admin Dashboard + Venue Ops
+- Sidebar: `.vv-glass` (but not overly opaque; keep it sleek)
+- Stat cards: `.vv-glass` with a faint RGB ring
+- Buttons: primary should keep cyan glow
+- Tabs (Overview/Profile/Media/Controls) must have neon highlight (active tab uses `.vv-badge-neon` but shaped as a pill)
+
+Acceptance:
+- Admin looks “Tenable/ADUC inspired” but still VenueVue neon glass.
+- No section looks “flat gray”.
+
+---
+
+# PHASE 3 — Verification gates (cannot be false-passed)
+You MUST add a “Visual Contract Checklist” in code and ensure it is enforced by simple DOM checks.
+
+## 1) Add a lightweight UI contract test (Playwright if present, otherwise DOM assertions)
+Create a test that navigates to:
+- /venues (Explore)
+- /profile
+- /messages
+- /admin
+
+For each page:
+- Assert at least ONE element with class `.vv-glass` exists.
+- Assert at least ONE `.vv-badge-neon` exists on Explore + Profile.
+- Assert active nav tab has the active class and computed height matches other tabs (no “Explore” sizing bug).
+
+DOM requirements example:
+- Explore: find `[data-testid="trending-badge"]` and ensure it has `.vv-badge-neon`.
+- Nav: compare boundingClientRect().height for each nav pill; all must be equal.
+
+If Playwright exists:
+- screenshot each page and save to /tests/artifacts/ for review.
+
+## 2) Manual smoke checklist (must print to console on dev startup)
+On app load in dev mode, log:
+- “VV GLASS OK” if `.vv-glass` count > 10
+- “VV NEON OK” if `.vv-badge-neon` count > 3
+- “VV NAV OK” if nav items all same height
+
+If any fail:
+- log clearly as “FAILED: ...” so it cannot be overlooked.
+
+---
+
+# Implementation instructions (do this carefully)
+- Prefer updating shared components (GlassCard/NeonBorder equivalents) instead of rewriting 50 pages.
+- Replace old glass styles with `.vv-glass` instead of stacking multiple conflicting glass rules.
+- Any time you add a semi-opaque overlay, ensure neon borders are on a pseudo-element ABOVE it.
+
+Deliverables:
+1) Updated global CSS tokens + `.vv-glass` + `.vv-badge-neon` + `.vv-rgb-animate`
+2) Updated components and page-level class usage section-by-section
+3) Added verification gates (tests or DOM checks)
+4) Confirm Explore tab sizing bug is fixed
+
+Do not end the session until:
+- You can show evidence in code that `.vv-badge-neon` exists on Explore + Profile.
+- Nav tab sizing is normalized by shared class and validated.

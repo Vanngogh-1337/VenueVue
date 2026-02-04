@@ -55,7 +55,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
     : venue.activeUsers;
 
   return (
-    <div className="vv-glass-v3 vv-glass-card vv-focusable flex flex-col h-full press-scale" data-glass="true">
+    <div className="vv-glass vv-glass-v3 vv-glass-card vv-focusable flex flex-col h-full press-scale" data-glass="true">
       {/* Venue image */}
       <div className="h-56 bg-[hsl(225,14%,11%)] relative overflow-hidden rounded-t-[1.25rem]">
         {venue.imageUrl ? (
@@ -73,12 +73,12 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
         
         {/* Active users badge - prominent */}
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-          <div data-testid="trending-badge" className="trending-badge vv-glass-v3 vv-glass-pill vv-focusable" data-glass="true">
+          <div data-testid="trending-badge" className="trending-badge vv-badge-neon vv-glass-v3 vv-glass-pill vv-focusable" data-glass="true">
             <Users className="h-4 w-4 mr-1" />
             <span>{displayUserCount}</span>
           </div>
           {venue.checkInCode && (
-            <div className="bg-[hsl(225,14%,11%)] backdrop-blur-sm text-[hsl(220,14%,92%)] text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md border border-[hsl(225,10%,18%)]">
+            <div className="vv-badge-neon bg-[hsl(225,14%,11%)] backdrop-blur-sm text-[hsl(220,14%,92%)] text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md border border-[hsl(225,10%,18%)]">
               <QrCode className="h-3 w-3 mr-1 text-primary" />
               QR Check-in
             </div>

@@ -151,7 +151,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "vv-glass-v3 vv-glass-card hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
+          "vv-glass vv-glass-v3 vv-glass-card hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
@@ -184,7 +184,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
                   "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
-                  isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30",
+                  isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30",
                   collapsed && "justify-center"
                 )}
               >
@@ -247,7 +247,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
                       "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
-                      isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
+                      isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
                     )}
                   >
                     {item.icon}

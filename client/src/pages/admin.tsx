@@ -385,7 +385,7 @@ export default function Admin() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Venues</CardTitle>
             <BarChart3 className="h-4 w-4 text-[hsl(217,91%,60%)]" />
@@ -394,7 +394,7 @@ export default function Admin() {
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{venues?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Active Check-ins</CardTitle>
             <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />
@@ -403,7 +403,7 @@ export default function Admin() {
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{checkIns?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="ps5-card-elevated border-[hsl(225,10%,18%)]">
+        <Card className="vv-glass ps5-card-elevated border-[hsl(225,10%,18%)]">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-[hsl(225,14%,11%)]">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Active Users</CardTitle>
             <Users className="h-4 w-4 text-[hsl(217,91%,60%)]" />

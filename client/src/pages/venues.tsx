@@ -146,13 +146,13 @@ export default function Venues() {
   };
 
   return (
-    <div className="animate-fade-in vv-glass-v3 vv-glass-card" data-glass="true">
+    <div className="animate-fade-in vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
       <div className="mb-8">
         <h2 className="text-display mb-2">Explore Venues</h2>
         <p className="text-caption mb-6">Discover what's happening around you</p>
         
         <div className="space-y-4">
-          <div className="flex gap-2">
+          <div className="flex gap-2 vv-glass vv-glass-nav" data-glass="true">
             <div className="relative flex-1">
               <Search 
                 data-testid="explore-search-icon"
@@ -161,7 +161,7 @@ export default function Venues() {
               <Input
                 data-testid="explore-search-input"
                 placeholder="Search venues, locations, cities..."
-                className="ps5-input pl-10 vv-glass-v3 vv-glass-input"
+                className="ps5-input pl-10 vv-glass vv-glass-v3 vv-glass-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
@@ -286,7 +286,7 @@ export default function Venues() {
             {trendingVenues.slice(0, 3).map((venue) => (
               <div key={venue.id} className="relative">
                 <div className="absolute -top-2 -right-2 z-10">
-                  <div className="trending-badge vv-trending-badge vv-neon-glow" data-testid="trending-badge" data-glass="true">
+                  <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
                     <Flame className="h-3 w-3" />
                     Trending
                   </div>
@@ -494,7 +494,7 @@ export default function Venues() {
               >
                 {venue.isTrending && !trendingVenues.slice(0, 3).find(v => v.id === venue.id) && (
                   <div className="absolute -top-2 -right-2 z-10">
-                    <div className="trending-badge vv-trending-badge vv-neon-glow" data-testid="trending-badge" data-glass="true">
+                    <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
                       <Flame className="h-3 w-3" />
                       Hot
                     </div>
