@@ -370,7 +370,7 @@ export default function Profile() {
                     onClick={() => toggleProfileMode(mode.id)}
                     disabled={profileModeMutation.isPending}
                     aria-pressed={isActive}
-                    className={`vv-badge-neon vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active vv-rgb-animate' : ''}`}
+                    className={`vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active' : ''}`}
                     data-mode={mode.id.toLowerCase()}
                   >
                     <Icon className="h-4 w-4" />
