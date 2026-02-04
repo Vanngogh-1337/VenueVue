@@ -255,10 +255,11 @@ export default function Profile() {
           {/* (2) ProfileIdentityCard */}
           <div 
             data-testid="profile-identity"
-            className="vv-card vv-card-glow p-5"
+            className="vv-glass-v3 vv-glass-card p-5"
+            data-glass="true"
           >
             <div className="flex items-start gap-4">
-              <div className={`profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
+              <div className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
                 {userProfile?.profilePictureUrl ? (
                   <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
                 ) : (
@@ -352,7 +353,8 @@ export default function Profile() {
           {/* (3) ModeToggleCard */}
           <div 
             data-testid="profile-mode-toggle"
-            className="vv-card vv-card-glow p-4"
+            className="vv-glass-v3 vv-glass-card p-4"
+            data-glass="true"
           >
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-semibold text-foreground text-sm">Mode Toggle</h3>
@@ -368,7 +370,7 @@ export default function Profile() {
                     onClick={() => toggleProfileMode(mode.id)}
                     disabled={profileModeMutation.isPending}
                     aria-pressed={isActive}
-                    className={`profile-mode-chip ${isActive ? 'active' : ''}`}
+                    className={`vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active' : ''}`}
                     data-mode={mode.id.toLowerCase()}
                   >
                     <Icon className="h-4 w-4" />
@@ -476,7 +478,8 @@ function TonightsLookCard({
       />
       <div 
         data-testid="profile-tonights-look"
-        className="vv-card vv-card-glow p-4"
+        className="vv-glass-v3 vv-card vv-card-glow p-4"
+        data-glass="true"
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
@@ -626,7 +629,8 @@ function PhotoGalleryCard({
   return (
     <div 
       data-testid="user-gallery-card"
-      className="vv-card vv-card-glow p-4"
+      className="vv-glass-v3 vv-glass-card p-4"
+      data-glass="true"
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">

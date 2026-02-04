@@ -1,0 +1,487 @@
+REPLIT MEGA PROMPT — “Global Glass Overlay + Preserve Neon Accents + Explore Tab Fix (Section-by-Section)”
+
+You are working inside an existing VenueVue web app that already uses a PS5 × Pixel OS aesthetic (dark theme, neon cyan/magenta accents, glass cards, neon borders, animated bubbles). We recently added a stronger glass effect, but it washed out / stripped the neon color effects (especially on badges/bubbles and UI accents), and there is a layout sizing issue on Explore where the word “Explore” appears mis-sized/misaligned.
+
+Your job: apply a consistent, premium “PS5-grade glass overlay” across the entire UI while preserving all existing color accents, neon glows, and RGB rotations. Do this section by section (not “global hand-wave”). Do not break existing layout, interactions, routing, or admin flows.
+
+Hard constraints
+
+No layout regressions: spacing, alignment, card sizes, navbar height, page paddings must remain stable (within 1–2px tolerance).
+
+Do not remove existing neon accents: trending badges, mode toggles, pill borders, glow rings, verification dots, active-tab indicator, neon buttons must still look neon.
+
+Glass must be real: use backdrop-filter: blur() and layered translucent gradients; also support fallback (when backdrop-filter unsupported).
+
+Preserve the “formula” we cracked:
+
+dark gradient background
+
+glass surfaces (cards/panels)
+
+neon/gradient outline accents
+
+subtle noise/texture
+
+PS5-like pill/tabs + clean hierarchy
+
+Fix Explore header/tab sizing: the “Explore” label and active highlight sizing must match other nav items and not shift baseline or clip.
+
+PHASE 0 — BASELINE & SAFETY (DO NOT SKIP)
+0.1 Create a “UI Freeze Snapshot”
+
+Add a dev-only route or toggle (if already exists) called /_ui-baseline that renders:
+
+Top nav
+
+Explore page (with Trending + Events)
+
+Profile page (with mode toggles + Tonight’s Look + gallery)
+
+Messages page (list + empty state)
+
+Admin overview + Admin venue detail panel
+
+This is used for quick visual regression checks.
+
+0.2 Add a single source of truth for glass + neon tokens
+
+Create or extend a design tokens file (where your theme lives) to include:
+
+CSS variables (example naming, adapt to your existing theme system):
+
+--glass-bg: base translucent fill
+
+--glass-bg-strong: stronger fill for nav/sheets
+
+--glass-border: subtle border color
+
+--glass-highlight: top highlight specular line
+
+--glass-shadow: drop shadow
+
+--glass-blur: blur amount
+
+--neon-cyan, --neon-magenta, --neon-violet
+
+--neon-glow-cyan, --neon-glow-magenta (box-shadow presets)
+
+--rgb-rotating-gradient (for animated ring/border cases)
+
+--noise-opacity (texture layer)
+
+--text-primary, --text-secondary, --text-muted
+
+Important: If you already have tokens, don’t duplicate. Extend them.
+
+PHASE 1 — BUILD A “REAL GLASS” FOUNDATION (WITHOUT KILLING NEON)
+1.1 Introduce 2 primitives (must be used everywhere)
+A) GlassSurface
+
+A reusable component/class that provides:
+
+background fill (translucent)
+
+backdrop-filter: blur(var(--glass-blur)) saturate(1.2)
+
+layered gradients to create PS5 specular sheen
+
+subtle border and highlight edge
+
+does NOT apply neon by default (neon is a separate layer)
+
+Must include 3 layers:
+
+base translucent background
+
+specular highlight gradient (top-left to center)
+
+noise texture overlay (very subtle)
+
+B) NeonEdge
+
+A reusable component/class used to apply neon accents on top of glass:
+
+gradient border / glow ring / animated rgb
+
+can be applied as:
+
+a pseudo-element ring (::before) with blur
+
+or an outline-like shadow
+
+must not be flattened by the new glass overlay
+
+Key requirement: NeonEdge must render above GlassSurface layers.
+
+1.2 Ensure layering order is correct (this is why neon got stripped)
+
+In many apps, devs apply glass using opacity or a single overlay that sits above everything. That kills neon.
+Fix layering with this rule:
+
+GlassSurface:
+
+background + blur + inner highlight
+
+z-index: 0
+
+Content inside GlassSurface:
+
+z-index: 1
+
+NeonEdge:
+
+pseudo-element on the container
+
+z-index: 2 (or pointer-events:none if overlay)
+
+Never apply a global opacity to parent containers (that will wash everything).
+
+1.3 Provide fallback when blur unsupported
+
+Use:
+
+@supports (backdrop-filter: blur(1px)) { ... }
+
+Else fallback to a more opaque gradient background with same border/highlight.
+
+PHASE 2 — APPLY GLASS SECTION-BY-SECTION (NO GUESSING)
+
+Now apply the new GlassSurface + NeonEdge patterns to each page area.
+
+SECTION A — Global App Shell
+A1) App background
+
+Keep your existing dark gradient + vignette + ambient color bloom.
+
+Add a subtle “spatial” texture layer (noise) behind everything.
+
+Make sure it does not reduce contrast.
+
+A2) Top Navigation Bar
+
+Convert top nav container into GlassSurface using strong glass (--glass-bg-strong).
+
+Keep active-tab indicator neon cyan and keep the underline glow.
+
+Ensure nav height stays identical to before.
+
+Ensure icons + labels baseline align.
+
+Explore label sizing bug fix (MANDATORY):
+
+Normalize nav item typography:
+
+font-size, line-height, padding-block, display:flex, align-items:center
+
+Verify “Explore” doesn’t have a different class or inherited scaling.
+
+Check for:
+
+transform: scale(...) on active tab
+
+line-height mismatch
+
+padding-top drift
+
+font-weight change causing visual shift
+
+Fix by enforcing a consistent NavItem style.
+
+Acceptance check:
+
+In /_ui-baseline, every nav label (Explore/Map/Stories/Following/Messages/Profile/Admin) has:
+
+same computed font-size
+
+same computed line-height
+
+same vertical centering
+
+Active state changes only color/glow, not layout.
+
+SECTION B — Explore Page
+B1) Search bar
+
+Convert the search bar container into GlassSurface (medium strength).
+
+Keep magnifying glass icon and input text crisp.
+
+Prevent the “magnifying glass under text” glitch:
+
+Ensure input has padding-left > icon width + margin.
+
+Ensure icon is absolutely positioned and input text area respects it.
+
+B2) “Trending Now” venue cards row
+
+Each venue card must be:
+
+a GlassSurface card with:
+
+image stays vibrant
+
+overlay gradient behind title text
+
+NeonEdge only for special states:
+
+trending badge ring
+
+QR check-in pill
+
+“people count” bubble
+
+Ensure “Trending” badge still uses neon/gradient border and is not flattened.
+
+B3) Events Near Me section
+
+Event cards also GlassSurface.
+
+Keep “Weekly” pill neon but slightly toned (not hot pink). Use a balanced neon (cyan/violet) and ensure legibility.
+
+Acceptance checks:
+
+Trending badge still “glows”
+
+Card borders still show neon edge where expected
+
+Images are not over-dimmed (avoid global overlay)
+
+SECTION C — Profile Page
+
+Apply glass upgrades to these blocks:
+
+C1) “Currently at” / check-in header pill (if present)
+
+Must become a premium PS5 glass pill: strong blur + specular highlight.
+
+Keep the CTA (View) as a neon-accented button inside the pill.
+
+C2) Profile header card (avatar + name + stats + actions)
+
+GlassSurface for card
+
+NeonEdge around avatar ring (rgb rotation preserved)
+
+Buttons (Edit Profile / Customize / Message) keep neon hover states
+
+C3) Mode Toggle Bubble (Dating/Business/Academic/Social)
+
+Keep pill group as GlassSurface container.
+
+Each toggle: a mini glass pill
+
+Active toggle: neon edge + subtle interior glow
+
+The rgb rotation on active pill border must remain (do not remove animation)
+
+C4) Tonight’s Look (24h)
+
+The container is GlassSurface
+
+Story tiles remain vibrant
+
+“Upload” tile has dashed neon border (NeonEdge style)
+
+Keep “Long-press for preview” text crisp.
+
+C5) Photo Gallery Card
+
+GlassSurface
+
+Tabs inside as mini-glass pills
+
+Media grid tiles remain unchanged except unify border + hover glow.
+
+Ensure delete buttons and admin controls remain visible on hover.
+
+C6) Liked Venues section
+
+GlassSurface list with mini venue cards
+
+Add subtle neon accent on “liked” icon state.
+
+Acceptance checks:
+
+Neon rings (avatar, trending, mode toggles) still glow + rotate
+
+Text contrast remains readable on glass
+
+No “milky fog” that hides content
+
+SECTION D — Messages
+
+Messages is currently under-glassed in the left panel vs right empty state.
+
+D1) Left conversation list panel
+
+Convert whole panel to GlassSurface (stronger than cards)
+
+Each conversation row:
+
+hover highlight = subtle glass brighten + neon left-edge indicator
+
+Search bar as GlassSurface
+
+Tabs (All/Unread/Requests) as glass pills with neon active state
+
+D2) Right conversation panel
+
+Empty state panel becomes GlassSurface with centered content.
+
+When a conversation is selected:
+
+header becomes glass
+
+message bubbles remain distinct:
+
+incoming: soft glass bubble
+
+outgoing: neon-tinted glass bubble
+
+composer bar is glass with neon send button
+
+Acceptance checks:
+
+The left panel doesn’t look “flat grey”
+
+All tabs consistent with profile toggles style
+
+SECTION E — Stories Viewer
+
+Top overlay controls: glass bar
+
+Reaction row: glass pill tray
+
+Ensure fonts match the app’s PS5-like type scale (no default “plain” system look)
+
+SECTION F — Venue Page
+
+Venue header hero overlay: glass gradient layer
+
+“Who’s Here” chips: mini glass pills with neon outline on hover
+
+Reservation widget: glass card with neon CTA
+
+SECTION G — Venue Ops
+
+This page must match admin-grade glass + controls density.
+
+Convert the main panels to GlassSurface
+
+Side filters / saved views are glass
+
+Add neon focus ring states on dropdowns
+
+Ensure density = “enterprise dashboard” but still VenueVue aesthetic
+
+SECTION H — Admin Dashboard + Admin Detail Panel
+
+Your admin dashboard already looks good; do not change layout.
+
+Apply “strong glass” to:
+
+sidebar container
+
+metric cards
+
+tables/panels
+
+Keep neon accents for status chips (pending, verified, error).
+
+Ensure forms (dropdowns/inputs) have glass input style with neon focus ring.
+
+Acceptance checks:
+
+Admin page still feels like “ADUC/ACAS-inspired” control center
+
+Neon isn’t washed out
+
+PHASE 3 — VALIDATION (MUST BE HARD TO FALSE-PASS)
+
+Replit tends to “pass tests while failing visually.” Add checks that can’t be hand-waved.
+
+3.1 DOM & computed-style checks (Playwright)
+
+Add Playwright E2E tests that assert computed CSS values on key selectors.
+
+Minimum assertions:
+
+Top nav container has:
+
+backdrop-filter contains blur
+
+background-color alpha < 1
+
+A known neon badge still has a box-shadow containing neon glow.
+
+A known rgb ring still has animation running:
+
+computed animation-name not none
+
+Explore nav item computed:
+
+font-size equals other nav items
+
+line-height equals other nav items
+
+bounding box height identical within tolerance
+
+Search input padding-left > icon width + 12px
+
+At least 10 GlassSurface instances exist:
+
+query [data-glass="true"] (add this attr to GlassSurface root)
+
+3.2 Screenshot-based sanity test (optional but recommended)
+
+Take screenshots of /_ui-baseline and compare pixel diff threshold low.
+
+If screenshot tool not available, log “layout metrics”:
+
+element bounding boxes
+
+computed style summary
+
+counts of glass surfaces
+
+3.3 “No global opacity” guard
+
+Add a test to ensure opacity < 1 is not applied to root app wrapper or major page containers.
+
+IMPLEMENTATION NOTES (DO THIS CLEANLY)
+
+Don’t randomly edit dozens of files. Implement primitives, then migrate sections.
+
+Prefer:
+
+GlassSurface component
+
+shared CSS module / tailwind utilities (whatever the app uses)
+
+Tag each migrated area with a comment:
+
+// GLASS-MIGRATION: <section>
+
+Ensure performance:
+
+avoid applying heavy blur to huge full-page wrappers; blur on panels/cards, not entire viewport
+
+DELIVERABLES
+
+When done, output:
+
+A brief change summary grouped by sections A–H
+
+A list of new/modified files
+
+How to run tests (and ensure they fail if glass/neon regresses)
+
+Confirm Explore label sizing issue is fixed with computed-style evidence.
+
+DO NOT END THE SESSION UNTIL:
+
+all sections A–H are migrated
+
+Playwright checks are added and passing
+
+Explore label sizing issue is fixed and validated

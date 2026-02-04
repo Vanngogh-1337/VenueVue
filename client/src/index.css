@@ -756,9 +756,14 @@
 }
 
 .ps5-desktop-nav-item {
-  @apply relative py-3 px-5 text-center font-medium text-sm transition-all duration-200;
+  @apply relative flex items-center justify-center font-medium transition-all duration-200;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  padding: 0.75rem 1.25rem;
   color: hsl(var(--muted-foreground));
   flex: 0 0 auto;
+  white-space: nowrap;
+  gap: 0.5rem;
 }
 
 .dark .ps5-desktop-nav-item {
@@ -803,6 +808,28 @@
   box-shadow: 
     0 0 8px hsla(187, 92%, 49%, 0.6),
     0 0 16px hsla(187, 92%, 49%, 0.3);
+}
+
+/* Desktop Nav Item Content Container */
+.ps5-nav-item-content {
+  @apply flex items-center justify-center gap-2;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Desktop Nav Item Icon */
+.ps5-nav-item-icon {
+  @apply h-4 w-4 flex-shrink-0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Desktop Nav Item Label */
+.ps5-nav-item-label {
+  @apply font-medium text-sm;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: nowrap;
 }
 
 /* ============================================

@@ -146,7 +146,7 @@ export default function Venues() {
   };
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in vv-glass-v3 vv-glass-card" data-glass="true">
       <div className="mb-8">
         <h2 className="text-display mb-2">Explore Venues</h2>
         <p className="text-caption mb-6">Discover what's happening around you</p>
@@ -161,7 +161,7 @@ export default function Venues() {
               <Input
                 data-testid="explore-search-input"
                 placeholder="Search venues, locations, cities..."
-                className="ps5-input pl-10"
+                className="ps5-input pl-10 vv-glass-v3 vv-glass-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
@@ -176,7 +176,7 @@ export default function Venues() {
           </div>
           
           {showFilters && (
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+            <div className="vv-glass-v3 vv-glass-card space-y-4" data-glass="true">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-gray-900 dark:text-white">Filters</h3>
                 {hasActiveFilters && (
@@ -286,7 +286,7 @@ export default function Venues() {
             {trendingVenues.slice(0, 3).map((venue) => (
               <div key={venue.id} className="relative">
                 <div className="absolute -top-2 -right-2 z-10">
-                  <div className="trending-badge" data-testid="trending-badge">
+                  <div className="trending-badge vv-trending-badge vv-neon-glow" data-testid="trending-badge" data-glass="true">
                     <Flame className="h-3 w-3" />
                     Trending
                   </div>
@@ -334,7 +334,7 @@ export default function Venues() {
           <div className="flex gap-4 overflow-hidden">
             {[...Array(3)].map((_, i) => (
               <div key={i} className="flex-shrink-0 w-[300px]">
-                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden animate-pulse">
+                <div className="vv-glass-v3 vv-glass-card overflow-hidden animate-pulse" data-glass="true">
                   <Skeleton className="h-40 w-full" />
                   <div className="p-4">
                     <Skeleton className="h-5 w-3/4 mb-2" />
@@ -361,7 +361,7 @@ export default function Venues() {
                 data-testid={`explore-event-card-${event.id}`}
                 className="flex-shrink-0 w-[300px] snap-start"
               >
-                <div className="relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden border border-gray-100 dark:border-gray-700 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group">
+                <div className="relative vv-glass-v3 vv-glass-card overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group vv-focusable" data-glass="true">
                   {/* Cover Image */}
                   <div className="relative h-40 overflow-hidden">
                     {event.coverImageUrl ? (
@@ -433,7 +433,7 @@ export default function Venues() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-8 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+          <div className="text-center py-8 vv-glass-v3 vv-glass-card" data-glass="true">
             <Calendar className="h-12 w-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
             <p className="text-gray-500 dark:text-gray-400">No events scheduled yet</p>
             <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Check back soon for exciting weekly events!</p>
@@ -444,7 +444,7 @@ export default function Venues() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-white dark:bg-gray-800 rounded-2xl shadow-md overflow-hidden h-full animate-pulse">
+            <div key={i} className="vv-glass-v3 vv-glass-card overflow-hidden h-full animate-pulse" data-glass="true">
               <Skeleton className="h-56 w-full" />
               <div className="p-5">
                 <Skeleton className="h-7 w-2/3 mb-3" />
@@ -462,13 +462,13 @@ export default function Venues() {
           ))}
         </div>
       ) : error ? (
-        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+        <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading venues</p>
           <p className="text-gray-400 mt-2">Please try again later</p>
         </div>
       ) : filteredVenues?.length === 0 ? (
-        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm">
+        <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">🔍</span>
           <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No venues found</p>
           <p className="text-gray-400 mt-2">Try adjusting your search or filters</p>
@@ -494,7 +494,7 @@ export default function Venues() {
               >
                 {venue.isTrending && !trendingVenues.slice(0, 3).find(v => v.id === venue.id) && (
                   <div className="absolute -top-2 -right-2 z-10">
-                    <div className="trending-badge" data-testid="trending-badge">
+                    <div className="trending-badge vv-trending-badge vv-neon-glow" data-testid="trending-badge" data-glass="true">
                       <Flame className="h-3 w-3" />
                       Hot
                     </div>

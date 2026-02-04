@@ -182,10 +182,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
                     key={item.id}
                     href={item.href} 
                     className={`ps5-desktop-nav-item ${isActive ? 'active' : ''}`}
+                    data-nav-item={item.id}
                   >
-                    <span className="relative inline-flex items-center">
-                      <Icon className="inline-block mr-2 h-4 w-4" />
-                      {item.label}
+                    <span className="ps5-nav-item-content">
+                      <Icon className="ps5-nav-item-icon" />
+                      <span className="ps5-nav-item-label">{item.label}</span>
                       {badge > 0 && (
                         <span className="ps5-nav-badge">
                           {badge > 99 ? '99+' : badge}
@@ -220,6 +221,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   key={item.id}
                   href={item.href}
                   className={`ps5-nav-item ${isActive ? 'active' : ''}`}
+                  data-nav-item={item.id}
                 >
                   <Icon className="ps5-nav-icon" />
                   {badge > 0 && (
