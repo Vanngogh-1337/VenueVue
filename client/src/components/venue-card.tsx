@@ -73,7 +73,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
         
         {/* Active users badge - prominent */}
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-          <div data-testid="trending-badge" className="trending-badge bg-gradient-to-r from-cyan-500 to-amber-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
+          <div data-testid="trending-badge" className="trending-badge">
             <Users className="h-4 w-4 mr-1" />
             <span>{displayUserCount}</span>
           </div>
