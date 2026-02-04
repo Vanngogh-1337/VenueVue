@@ -1,0 +1,197 @@
+REPLIT PROMPT (VenueVue) — “Glassier Overlay + Smooth PS5 RGB Rotation”, using our proven UI formula
+
+GOAL
+We keep the current layout + flows exactly as-is (do NOT redesign pages). We only enhance the *surface layer*:
+1) A more premium “spatial glass” overlay across the whole app (cards, sheets, panels, nav).
+2) A smoother, PS5-style RGB color rotation for bubbles/rings that already glow (Trending badge, story rings, mode toggles, counters), without looking “neon cheap”.
+3) Preserve accessibility + readability (text must remain crisp). Preserve performance (no lag, no giant GPU blur everywhere).
+
+NON-NEGOTIABLES
+- DO NOT change route structure, component hierarchy, or page layout spacing.
+- DO NOT remove any existing features.
+- All changes must be behind a Feature Flag: `featureFlags.enableGlassV2 = true` (default ON in dev, OFF in prod until toggled).
+- Any existing “home page is fire” layouts must remain pixel-identical in spacing and positioning.
+- No “partial pass”: every phase must include hard checks that cannot false-pass.
+
+VISUAL REFERENCES (translate to implementation)
+- “Spatial Glass UI Overlay”: stronger frosted blur, subtle noise grain, edge highlights, depth.
+- “PS5 Activity Cards”: floating panels not touching edges, soft glow, subtle gradient borders, selected state brightens.
+- “Smooth RGB rotation”: not rainbow flashing; slow, premium hue shift (cyan→blue→purple→magenta→back), ~10–14s per cycle.
+
+IMPLEMENTATION STRATEGY
+We implement a centralized design layer and then apply it via classnames + shared components:
+- `GlassSurface` class set (panel/card/sheet/nav)
+- `RGBHalo` (ring/badge) with controlled hue-rotate animation
+- `NoiseOverlay` (SVG/PNG data URL or CSS noise) at extremely low opacity
+- “Edge specular” highlight via inset shadow + subtle border gradient
+- Keep blur limited to key surfaces (don’t blur the entire page container at high radius)
+
+========================================================
+PHASE 1 — ADD THE GLASS V2 DESIGN SYSTEM (NO UI WIRES MOVED)
+========================================================
+1) Add tokens (single source of truth)
+Create/extend: `src/styles/tokens.css` (or existing tokens file)
+Add:
+- `--glass-bg: rgba(16,18,24,0.50)` (dark glass)
+- `--glass-bg-strong: rgba(16,18,24,0.62)`
+- `--glass-border: rgba(255,255,255,0.10)`
+- `--glass-border-strong: rgba(255,255,255,0.16)`
+- `--glass-shadow: 0 18px 60px rgba(0,0,0,0.55)`
+- `--glass-inset: inset 0 1px 0 rgba(255,255,255,0.08)`
+- `--glass-blur: 18px` (base)
+- `--glass-blur-strong: 26px` (sheets/modals only)
+- `--specular: rgba(255,255,255,0.10)`
+- `--noise-opacity: 0.05` (cap)
+- `--halo-opacity: 0.55` (cap)
+- `--halo-sat: 115%` and `--halo-bright: 112%`
+
+2) Add a reusable CSS module for Glass V2
+Create: `src/styles/glass-v2.css`
+Define a minimal set of classes that can be applied anywhere:
+
+- `.vv-glass` (default card/panel glass)
+- `.vv-glass--strong` (modal/sheet)
+- `.vv-glass--nav` (top/bottom nav)
+- `.vv-glass--interactive` (hover/focus glow)
+- `.vv-noise` (applied via pseudo-element)
+- `.vv-edge` (specular edge)
+- `.vv-depth` (shadow + float)
+
+Example CSS (use this as baseline, adjust to match our existing colors):
+- Use `backdrop-filter: blur(var(--glass-blur)) saturate(120%)`
+- Use `background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))` on top of `--glass-bg`
+- Use border as gradient: `border: 1px solid var(--glass-border)` plus a gradient overlay with pseudo-element
+- Add `::before` edge highlight, `::after` noise overlay
+
+3) Add the noise overlay safely
+Create: `src/ui/NoiseOverlay.tsx` or do pure CSS using an embedded SVG noise:
+- Must be subtle and not “dirty”.
+- Apply ONLY to glass surfaces, not full-page background.
+- Ensure it doesn’t reduce text readability: keep opacity <= 0.05.
+
+4) Feature Flag wiring
+- Add `enableGlassV2` to existing featureFlags.
+- Wrap application of `vv-glass` classes so we can toggle it.
+
+PHASE 1 HARD CHECKS (MUST IMPLEMENT)
+- Add a “Visual Parity Snapshot Mode” dev route or toggle:
+  - When `?uiAudit=1`, render a small fixed overlay showing:
+    - `enableGlassV2` state
+    - active blur radius
+    - halo cycle duration
+- Provide a DOM assertion script (Playwright/Cypress or a simple test harness):
+  - Confirms that the Home Explore cards still have identical bounding boxes (x,y,width,height) before/after enableGlassV2.
+  - Confirms only computed styles changed (background/border/shadow), not layout.
+
+========================================================
+PHASE 2 — SMOOTH PS5 RGB ROTATION HALOS (BUBBLES/RINGS ONLY)
+========================================================
+We only apply animated RGB halos to existing “bubble” UI:
+- Trending badge bubble
+- Story ring/Today’s Look ring indicators
+- Mode toggle selected ring (Dating/Business/Academic/Social)
+- Small counters (people count bubble)
+
+Create: `src/ui/RGBHalo.tsx` (or CSS utility)
+Requirements:
+- animation uses `filter: hue-rotate()` on a gradient layer (NOT cycling multiple keyframes that jump)
+- single slow cycle: 12s linear infinite (default), allow override per use
+- keep it premium: low saturation, soft blur, no harsh neon
+
+Implementation details:
+- Use a pseudo-element or extra div behind the bubble:
+  - `background: conic-gradient(from 180deg, #43d5ff, #6f7cff, #b06cff, #ff4fd8, #43d5ff)`
+  - Apply `filter: blur(10px) saturate(var(--halo-sat)) brightness(var(--halo-bright))`
+  - Then animate with `filter: hue-rotate(360deg)` over 12s
+- Keep opacity restrained: `opacity: min(var(--halo-opacity), 0.55)`
+- For accessibility: if `prefers-reduced-motion: reduce`, disable rotation and keep a static gradient.
+
+Where to apply:
+- Replace any current “neon pink” bubble with `RGBHalo` wrapper:
+  - trending bubble should be “cyan/teal focus”, not hot pink.
+  - selected state: slightly brighter edge + small scale (1.02) like PS5 focus.
+- Add “Focus State”:
+  - On hover/focus-visible: increase border alpha slightly, increase halo opacity slightly, but do NOT change layout.
+
+PHASE 2 HARD CHECKS (MUST IMPLEMENT)
+- Add a deterministic “animation freeze” debug mode:
+  - `?freezeAnimations=1` sets animation-play-state: paused
+  - This allows screenshot diff tests to pass reliably.
+- Add automated checks:
+  - Trending badge computed color is not neon pink (validate final computed border color not #ff00ff-ish; use approximate threshold).
+  - Halo wrapper exists on each targeted element (DOM query by data-testid).
+
+========================================================
+PHASE 3 — APPLY GLASS V2 CONSISTENTLY (POLISH PASS, NO BREAKAGE)
+========================================================
+Now apply the new classes/components across the app *without changing layout*.
+
+Targets:
+A) Cards/panels:
+- Explore venue cards
+- Events cards
+- Profile cards
+- Admin dashboard tiles
+- Venue ops panels
+Apply: `.vv-glass vv-depth vv-edge vv-noise` (or component wrapper)
+
+B) Sheets/modals:
+- Story viewer overlay
+- Profile mini card
+- Any “peek and pop” / long-press preview container
+Apply: `.vv-glass--strong` + stronger blur + stronger depth shadow
+
+C) Navigation:
+- Top nav bar and side rails
+- Bottom tab bar on mobile layout
+Apply: `.vv-glass--nav` with slightly lower blur for performance
+
+D) Inputs and search bars:
+- Fix the search bar icon/text overlap (do not move layout; fix padding)
+- Standardize:
+  - left padding accounts for magnifier icon width
+  - placeholder color uses `rgba(255,255,255,0.55)` in dark mode
+- Ensure light/dark mode tokens are respected.
+
+E) Text rendering:
+- Use the same “PS5-ish” font style you already set in stories across all overlay titles:
+  - headings slightly wider tracking, semi-bold
+  - ensure fallback fonts defined
+- No “plain default” story font: apply `--font-display` tokens to story UI.
+
+PHASE 3 HARD CHECKS (MUST IMPLEMENT)
+- “No Layout Drift” test:
+  - Run a script that captures bounding boxes for key selectors on these pages:
+    Explore, Profile, Admin Overview, Venue page, Stories viewer
+  - Assert delta <= 1px for x,y,w,h compared to baseline.
+- “Performance guard”:
+  - Ensure no element applies blur > 26px except strong sheets.
+  - Ensure no full-screen container has high blur; only panels.
+
+DELIVERABLES
+1) New/updated files:
+- src/styles/tokens.css (or existing tokens)
+- src/styles/glass-v2.css
+- src/ui/RGBHalo.tsx
+- src/ui/NoiseOverlay.tsx (optional)
+- featureFlags updated + debug query toggles implemented
+2) Applied class changes across targeted components (minimal diffs).
+3) Tests or audit scripts that prove:
+- layout unchanged
+- halo exists where required
+- animations can be frozen
+- reduced motion supported
+
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+- Home/Explore UI layout positions unchanged (verified by bounding-box test).
+- Trending badge visible AND no longer neon pink; uses RGBHalo with smooth rotation.
+- Story rings/selected toggles have smooth PS5-style halo rotation.
+- Glass surfaces show stronger blur + subtle noise + edge specular.
+- Dark/light mode still works: text readable in both modes.
+- `prefers-reduced-motion` disables halo rotation.
+- `?freezeAnimations=1` freezes all UI animations.
+
+IMPORTANT: DO NOT MODIFY BUSINESS LOGIC
+This is purely a visual layer + minor UI padding fixes. Any failing tests or missing data must not be “fixed” by removing components—only by correcting styling and wrappers.
+
+Start Phase 1 now. Do not proceed to Phase 2 until Phase 1 hard checks pass. Do not proceed to Phase 3 until Phase 2 hard checks pass.
