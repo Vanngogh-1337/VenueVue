@@ -1207,22 +1207,52 @@
 
 .trending-badge {
   @apply inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full;
-  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.15), hsla(35, 100%, 50%, 0.15));
-  color: hsl(187, 100%, 40%);
-  border: 1px solid hsla(187, 100%, 50%, 0.4);
-  animation: pulse-subtle 2s ease-in-out infinite;
+  background: rgba(10, 10, 15, 0.9);
+  color: #ff0000;
+  border: 2px solid transparent;
+  position: relative;
+  z-index: 1;
+  animation: rgb-text 3s linear infinite;
 }
 
-.dark .trending-badge {
-  background: linear-gradient(135deg, hsla(187, 100%, 50%, 0.2), hsla(35, 100%, 50%, 0.2));
-  color: hsl(187, 100%, 55%);
-  border: 1px solid hsla(187, 100%, 50%, 0.5);
-  box-shadow: 0 0 12px hsla(187, 100%, 50%, 0.3);
+.trending-badge::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8b00ff, #ff0000);
+  background-size: 400% 100%;
+  animation: rgb-border 3s linear infinite;
+  z-index: -1;
 }
 
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 0.85; }
-  50% { opacity: 1; }
+.trending-badge::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.95);
+  z-index: -1;
+}
+
+.dark .trending-badge::after {
+  background: rgba(10, 10, 15, 0.95);
+}
+
+@keyframes rgb-border {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 400% 50%; }
+}
+
+@keyframes rgb-text {
+  0% { color: #ff0000; text-shadow: 0 0 8px rgba(255, 0, 0, 0.5); }
+  14% { color: #ff7f00; text-shadow: 0 0 8px rgba(255, 127, 0, 0.5); }
+  28% { color: #ffff00; text-shadow: 0 0 8px rgba(255, 255, 0, 0.5); }
+  42% { color: #00ff00; text-shadow: 0 0 8px rgba(0, 255, 0, 0.5); }
+  57% { color: #00ffff; text-shadow: 0 0 8px rgba(0, 255, 255, 0.5); }
+  71% { color: #0000ff; text-shadow: 0 0 8px rgba(0, 0, 255, 0.5); }
+  85% { color: #8b00ff; text-shadow: 0 0 8px rgba(139, 0, 255, 0.5); }
+  100% { color: #ff0000; text-shadow: 0 0 8px rgba(255, 0, 0, 0.5); }
 }
 
 /* ============================================
