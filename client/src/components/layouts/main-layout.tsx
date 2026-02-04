@@ -110,7 +110,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             <img 
               src={logoImage} 
               alt="VenueVue" 
-              className="h-12 md:h-14 w-auto object-contain"
+              className="h-14 md:h-16 w-auto object-contain"
             />
           </Link>
           
@@ -122,12 +122,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 size="icon"
                 onClick={toggleTheme}
                 data-testid="theme-toggle"
-                className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm text-white border-2 border-white/30 transition-transform hover:scale-105 hover:bg-white/30 press-scale"
+                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-sm text-white border-2 border-white/25 transition-transform hover:scale-105 hover:bg-white/25 press-scale"
               >
                 {theme === "dark" ? (
-                  <Sun className="h-5 w-5" />
+                  <Sun className="h-6 w-6" />
                 ) : (
-                  <Moon className="h-5 w-5" />
+                  <Moon className="h-6 w-6" />
                 )}
               </Button>
               
@@ -136,7 +136,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 {user?.username || (currentUser && currentUser.displayName)}
               </span>
               
-              {/* Profile avatar - User Menu Trigger */}
+              {/* Profile avatar - User Menu Trigger - Fixed position top right */}
               <div className="relative">
                 <button
                   ref={userAvatarRef}
@@ -145,7 +145,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   aria-label="Open user menu"
                   aria-expanded={showUserMenu}
                   aria-haspopup="true"
-                  className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/30 transition-transform hover:scale-105 press-scale overflow-hidden focus:outline-none focus:ring-2 focus:ring-[var(--neon-cyan)] focus:ring-offset-2 focus:ring-offset-transparent"
+                  className="w-12 h-12 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center text-white border-2 border-white/25 transition-transform hover:scale-105 press-scale overflow-hidden focus:outline-none focus:ring-2 focus:ring-[var(--neon-cyan)] focus:ring-offset-2 focus:ring-offset-transparent"
                 >
                   {user?.profilePictureUrl ? (
                     <img 
@@ -154,11 +154,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
                       className="w-full h-full object-cover"
                     />
                   ) : user?.username ? (
-                    <span className="font-bold text-sm uppercase">
+                    <span className="font-bold text-base uppercase">
                       {user.username.charAt(0)}
                     </span>
                   ) : (
-                    <User className="h-5 w-5" />
+                    <User className="h-6 w-6" />
                   )}
                 </button>
                 <UserMenuPopover 

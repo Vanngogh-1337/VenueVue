@@ -457,22 +457,26 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
-      <div className="vv-glass-v3 vv-glass-card w-full max-w-md relative overflow-hidden" data-glass="true">
+      <div className="w-full max-w-md relative overflow-hidden rounded-2xl border border-[hsla(187,92%,49%,0.12)]" style={{
+          background: 'hsla(225, 20%, 10%, 0.6)',
+          backdropFilter: 'blur(20px) saturate(1.4)',
+          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+        }}>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <img 
             src={logoImage} 
             alt="" 
-            className="w-[1536px] h-[1536px] object-contain opacity-[0.08]"
+            className="w-[800px] h-[800px] object-contain opacity-[0.06]"
           />
         </div>
-        <CardHeader className="text-center relative z-10">
+        <CardHeader className="text-center relative z-10 pt-6 pb-2">
           <img 
             src={logoImage} 
             alt="VenueVue" 
-            className="h-[600px] w-auto mx-auto -mb-[200px] object-contain pointer-events-none"
+            className="h-32 w-auto mx-auto mb-2 object-contain pointer-events-none"
           />
-          <CardTitle className="text-display">Welcome to VenueVue</CardTitle>
-          <CardDescription className="text-caption mt-2">Connect with people at real places</CardDescription>
+          <CardTitle className="text-display text-2xl">Welcome to VenueVue</CardTitle>
+          <CardDescription className="text-caption mt-1">Connect with people at real places</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login" className="w-full">
