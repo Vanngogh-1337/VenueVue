@@ -141,7 +141,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <button
                   ref={userAvatarRef}
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  data-testid="user-menu-trigger"
+                  data-testid="user-settings-bubble"
                   aria-label="Open user menu"
                   aria-expanded={showUserMenu}
                   aria-haspopup="true"
@@ -177,7 +177,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* Desktop Navigation tabs - Glass Folder Panel Style */}
       {showNavigation && (
-        <nav className="ps5-desktop-nav">
+        <nav className="ps5-desktop-nav" data-testid="top-nav-tabs">
           <div className="app-shell-nav-container">
             <div className="flex justify-center">
               {desktopNavItems.map((item) => {

@@ -457,10 +457,13 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
-      <div className="w-full max-w-md relative overflow-hidden rounded-2xl border border-[hsla(187,92%,49%,0.12)]" style={{
-          background: 'hsla(225, 20%, 10%, 0.6)',
-          backdropFilter: 'blur(20px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+      <div 
+        className="w-full max-w-md relative overflow-hidden rounded-[22px] vv-glass-surface vv-neon-card" 
+        data-testid="login-card"
+        style={{
+          background: 'rgba(18, 22, 33, 0.46)',
+          backdropFilter: 'blur(18px) saturate(1.4)',
+          WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
         }}>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <img 

@@ -118,13 +118,13 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   return (
     <div
       ref={menuRef}
-      className="fixed right-4 top-[72px] w-80 rounded-2xl border border-[hsla(187,92%,49%,0.15)] shadow-2xl z-[200] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+      className="fixed right-4 top-[72px] w-80 rounded-[20px] border border-[hsla(187,92%,49%,0.15)] shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-surface"
       style={{
-        background: 'hsla(225, 20%, 10%, 0.75)',
-        backdropFilter: 'blur(20px) saturate(1.4)',
-        WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+        background: 'hsla(225, 20%, 10%, 0.54)',
+        backdropFilter: 'blur(18px) saturate(1.4)',
+        WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
       }}
-      data-testid="user-menu"
+      data-testid="user-settings-dropdown"
       role="menu"
       aria-label="User menu"
     >
