@@ -1,0 +1,291 @@
+# VENUEVUE ULTIMATE MEGA PROMPT — “FUTURISTIC GLASS TABLET OS” GLOBAL UI SYSTEM (APPLY EVERYWHERE)
+READ CAREFULLY. DO NOT SHORTCUT. DO NOT CLAIM SUCCESS WITHOUT PASSING THE VALIDATORS.
+
+## INPUTS / CANONICAL REFERENCES
+- Canonical Visual Spec: VenueVue_Glass_UI_Complete_Prompt.md (attached in project)
+- Additional photo reference doc: Google Keep Document.docx (attached)
+- GREEN-marked screenshots = GOLDEN (perfect, must be preserved)
+- RED-marked screenshots = TARGET (must be edited)
+
+## HIGH-LEVEL OBJECTIVE
+Transform VenueVue into a unified “Glass Tablet” UI language across the entire app:
+- Futuristic glass surfaces (tablet-grade, not generic blur)
+- Machined neon trims and RGB halo accents that remain vivid under glass
+- PS5-like “Activity Cards” overlay behavior for lists, stories, previews (floating cards over blurred background)
+- Pixel OS clarity: crisp typography, calm spacing, friendly rounded controls
+- DO NOT change app routes, business logic, or core layout spacing.
+- DO NOT regress the already-perfect areas.
+
+---
+
+# SECTION 0 — NON-NEGOTIABLES (FAIL IF VIOLATED)
+0.1 No layout redesign:
+- Do NOT change route structure, component hierarchy, or page spacing.
+- Only refactor to extract reusable primitives if and ONLY if output remains identical.
+
+0.2 GOLDEN MODULES MUST BE LOCKED (PIXEL-IDENTICAL):
+You stated these are perfect:
+A) Admin navigation panel left-hand side — PERFECT
+B) User settings bubble top-right corner — PERFECT glass transparency
+C) Explore page venue bubbles — PERFECT
+D) User profile page bubbles — PERFECT
+
+Lock rules:
+- Must remain pixel-identical in layout + behavior (hover/press/focus/animations).
+- Add `data-golden="true"` on each golden module root.
+- Any change to these areas must be prevented by validator gates.
+
+0.3 Feature flag
+All UI-system changes must be behind:
+`featureFlags.enableGlassTabletUI = true`
+Dev default ON, Prod default OFF unless already aligned.
+
+0.4 Blur budget + performance rules
+- Backdrop blur on surfaces ONLY, not full-screen overlays.
+- Hard max blur: 26px.
+- Never animate `backdrop-filter` or large blurred panels.
+- Use GPU sparingly; prefer static halos and small animations on borders only.
+
+0.5 Accessibility
+- Text must remain crisp and pass contrast (AA).
+- `prefers-reduced-motion` disables RGB animation.
+- Focus rings visible on keyboard navigation.
+
+---
+
+# SECTION 1 — OVERALL GRAPHICAL VISION (THE “GLASS TABLET OS” DNA)
+Your intended design is a hybrid:
+- PS5 Control Center / Activity Cards: floating cards that do NOT touch screen edges; selected card intensifies border glow; background dims/blurred but content stays crisp.
+- Peek & Pop (long-press preview): long press shows preview card; release dismisses; tap opens full.
+- Pixel OS clarity: clean typography, friendly chips, calm hierarchy.
+- Futuristic tablet hardware: glass refraction band, edge highlight, machined trim with soft neon bloom.
+
+This must become a consistent “visual physics” system across ALL pages:
+- Surfaces float
+- Neon trim lives ABOVE glass fill (separate layer)
+- Text/icons always above everything (no blur)
+- Background bloom is subtle; never mutes neon
+
+---
+
+# SECTION 2 — BUILD A SINGLE SOURCE OF TRUTH DESIGN SYSTEM (NO MORE STYLE DRIFT)
+## 2.1 Create/Verify global tokens (ONE file)
+Create or verify a canonical token file:
+`src/styles/venuevue.tokens.css` (or existing tokens file)
+
+Include tokens:
+- Surfaces: base/weak/strong (rgba)
+- Blur levels: 10/14/18/22/26
+- Trim gradient: cyan→purple→magenta
+- Halo glows (cyan/magenta/rgb)
+- Corner radius system (sm/md/lg/xl)
+- Typography scale + line-heights (PS5/Pixel vibe)
+- Motion curves (ease-out cubic) and durations
+
+Hard rule:
+- Never use `opacity:` on containers containing neon and text. Use RGBA backgrounds.
+
+## 2.2 Define 6 canonical primitives (components/classes) that ALL UI must use
+Extract these EXACTLY from the GOLDEN modules so they match your “perfect” look:
+
+P1) VVGlassPill (from user settings bubble)
+- The exact transparency/blur/sheen behavior.
+- Used for: bubble menus, small trays, chip stacks, chat composer, mini panels.
+
+P2) VVNeonBubble (from Explore/Profile bubbles)
+- The exact ring + chip style.
+- Used for: mode toggles, “Trending”, counters, filters, status chips.
+
+P3) VVTrimFrame (outer machined trim outline)
+- A frame that draws neon trim ABOVE glass fill using pseudo-element + mask.
+- Trim intensity: subtle/med/high
+- Tone: rgb/cyan/magenta/purple
+
+P4) VVGlassPanel (admin nav style)
+- The “enterprise glass” variant for sidebars and admin surfaces.
+
+P5) VVActivityCard (PS5-style floating card)
+- Card floats with margin from edges.
+- Image fills card, text overlays with bottom gradient.
+- Selected state: slightly larger + brighter trim.
+
+P6) VVSheetOverlay (glass modal / preview overlay)
+- Backdrop dims with subtle blur (NOT huge blur).
+- Sheet floats, never touches edges, uses VVTrimFrame + VVGlassSurface.
+
+NOTE:
+If these primitives already exist under different names (GlassCard/NeonBorder/FloatingSheet/etc),
+DO NOT recreate. Instead, map them to these roles and standardize usage.
+
+---
+
+# SECTION 3 — THE CRITICAL LAYER STACK (THIS IS WHY WE “LOST COLOR” BEFORE)
+Every “glass element” MUST follow this layer order:
+
+LAYER 4 (top): Content (text/icons/buttons) — crisp
+LAYER 3: Controls (hover/focus rings)
+LAYER 2: Neon trim / halo / ring (pseudo-element ABOVE the glass)
+LAYER 1: Glass fill (backdrop blur + tint + sheen)
+LAYER 0: Background (gradient + bloom + noise)
+
+Implementation constraints:
+- Neon border MUST be on pseudo-element of outer wrapper or sibling overlay.
+- Glass fill MUST be on inner element.
+- Parent wrappers must not have opacity.
+- Page-level wrappers must not clip neon (no overflow hidden on app shell).
+
+---
+
+# SECTION 4 — APPLY THIS SYSTEM EVERYWHERE (GLOBAL ROLL-OUT PLAN)
+We are not “editing random pages”.
+We are converting the entire app to use the primitives while preserving golden outputs.
+
+## 4.1 AppShell / Global background (tablet stage)
+- Add a global background: deep space gradient + subtle cyan/magenta bloom + micro noise.
+- NO flat gray scrims on top of content.
+- Any background overlays must be z-index BELOW nav/content and `pointer-events:none`.
+
+## 4.2 Global navigation rails (top/bottom)
+- Must remain clearly visible (previously got washed out).
+- Wrap with VVGlassPill or VVGlassPanel depending on design.
+- Active tab: uses VVNeonBubble highlight and clear focus state.
+- Ensure z-index > overlays and not clipped.
+
+## 4.3 Page containers
+- Every page container uses consistent padding and “floating” panels.
+- Panels never touch edges; always leave “air” like PS5 cards.
+
+## 4.4 Cards / lists / items
+- Convert all cards to VVTrimFrame + VVGlassSurface.
+- Convert badges/chips/counters to VVNeonBubble.
+- Ensure your Explore/Profile bubble visuals remain unchanged (they are the template).
+
+## 4.5 Stories & Previews (Activity Cards + Peek/Pop)
+- Story tiles are Activity Cards: image fills card; text overlays; neon trim.
+- Story viewer opens in VVSheetOverlay with “Peek & Pop” behavior:
+  - Long press on story tile -> Peek preview card
+  - Release -> dismiss
+  - Tap -> full viewer
+- Add hold-to-pause on viewer and quick reactions row (emoji chips using VVNeonBubble).
+
+## 4.6 In-Venue Chat MUST match user settings bubble glass
+- Chat header, chat container, composer bar, reaction tray must use VVGlassPill and VVTrimFrame.
+- Preserve existing message logic.
+- Make it feel lively:
+  - message reactions (small neon chips)
+  - hover/long-press message actions (reply/react)
+  - unread badge uses VVNeonBubble
+
+---
+
+# SECTION 5 — DO NOT REGRESS “PERFECT” AREAS: GOLDEN LOCK + CONTRACT TESTS
+Replit has been “passing” while the app is wrong. This ends now.
+
+## 5.1 Add a UI Contract Validator tool in Admin:
+Route: `/admin/validator/ui-contract`
+This page must:
+- Identify all golden modules: `[data-golden="true"]`
+- Run 3 validations:
+
+V1) DOM Order Lock (prevents layout drift)
+- For each golden module, compute a stable signature:
+  - count of descendants by tag/class
+  - ordered list of key test-ids
+  - bounding boxes of key elements
+If changed beyond tolerance -> FAIL
+
+V2) Computed Style Lock (prevents “looks different” regressions)
+- Compare computed styles for golden primitives:
+  - backdrop-filter blur amount
+  - background rgba alpha
+  - border alpha
+  - box-shadow glow presence
+If drift beyond thresholds -> FAIL
+
+V3) Coverage Check (ensures new system applies everywhere)
+- Assert minimum counts across app:
+  - `.vv-trim-frame` >= N
+  - `.vv-glass-surface` >= N
+  - `.vv-neon-bubble` >= N
+  - `.vv-activity-card` >= N on stories/explore
+If not met -> FAIL
+
+## 5.2 Visual Snapshot (if Playwright exists)
+- Add Playwright E2E tests with screenshot snapshots for:
+  - Explore
+  - Profile
+  - Messages
+  - In-venue chat
+  - Admin dashboard
+- Tests must fail if DOM missing required primitives.
+
+## 5.3 Build-stop rule
+If validator fails ANY check:
+- Build must STOP and print a clear fail report.
+- No “completed” response allowed.
+
+---
+
+# SECTION 6 — IMPLEMENTATION DETAILS (CODING + GRAPHICAL CODING)
+Use these implementation patterns (you may adapt naming to match codebase, but structure MUST remain):
+
+## 6.1 Trim frame pattern (pseudo-code + CSS concept)
+OUTER: VVTrimFrame (no blur, only trim + halo)
+INNER: VVGlassSurface (has blur)
+
+Graphical coding:
+[VVTrimFrame]
+  ├─ ::before = trim gradient ring (mask to border only)
+  ├─ ::after  = soft halo bloom (blurred radial)
+  └─ [VVGlassSurface]
+       ├─ ::before = specular highlight sheen
+       └─ content slot (crisp)
+
+## 6.2 Glass surface pattern
+- background: rgba(...) tint, no opacity on container
+- backdrop-filter: blur + saturate (+ slight brightness)
+- noise overlay as tiny PNG or CSS noise (very low alpha)
+- inner stroke line (subtle border)
+
+## 6.3 Neon bubble pattern
+- pill + ring
+- active state increases glow and border alpha
+- optional slow RGB rotation (hue rotate OR gradient-position shift)
+- respects reduced-motion
+
+---
+
+# SECTION 7 — EXECUTION ORDER (DO THIS IN STEPS; DO NOT “BIG BANG” WITHOUT VALIDATION)
+Implement in this exact order, running validator after each:
+
+STEP A: Extract primitives from GOLDEN modules (must remain identical).
+- Tag golden modules
+- Create primitives P1–P6
+- Run validator (DOM/style lock) — must PASS
+
+STEP B: Apply primitives to global AppShell + nav rails without muting neon
+- Ensure nav visible and z-index correct
+- Run validator — must PASS
+
+STEP C: Apply primitives to non-golden pages one-by-one:
+- Messages/Inbox
+- In-venue chat (must match user settings bubble)
+- Login/Auth card trim (must match Explore trim)
+- Stories viewer (Activity Card + Peek/Pop)
+After each: run validator — must PASS
+
+STEP D: Coverage pass
+- Scan all pages and replace ad-hoc glass/neon styles with primitives
+- Confirm the entire app feels like one OS
+
+---
+
+# SECTION 8 — DELIVERABLES (YOU MUST OUTPUT THESE)
+At the end, output:
+1) List of files changed
+2) Which components are now the canonical primitives P1–P6
+3) Validator results with PASS/FAIL rows
+4) Which pages were updated and which were locked as GOLDEN
+5) A short “how to enable/disable GlassTabletUI” instruction
+
+DO NOT END UNTIL VALIDATOR PASSES AND GOLDEN MODULES ARE UNCHANGED.
