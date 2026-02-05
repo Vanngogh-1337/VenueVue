@@ -2155,6 +2155,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Get sent message requests (outgoing requests from current user)
+  app.get('/api/message-requests/sent', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const sentRequests = await storage.getSentMessageRequests(req.user.id);
+      
+      const requestsWithUserInfo = await Promise.all(
+        sentRequests.map(async (request) => {
+          const toUser = await storage.getUser(request.toUserId);
+          return {
+            id: request.id,
+            toUserId: request.toUserId,
+            toUsername: toUser?.username || toUser?.displayName || `User #${request.toUserId}`,
+            toProfilePicture: toUser?.profilePictureUrl || null,
+            status: request.status,
+            createdAt: request.createdAt,
+          };
+        })
+      );
+      
+      res.json(requestsWithUserInfo);
+    } catch (error) {
+      console.error('Error fetching sent message requests:', error);
+      res.status(500).json({ message: 'Failed to fetch sent message requests' });
+    }
+  });
+  
   app.put('/api/message-requests/:id/accept', requireAuth, async (req: AuthRequest, res) => {
     try {
       if (!req.user || !req.user.id) {

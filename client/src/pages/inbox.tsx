@@ -6,6 +6,7 @@ import {
   markNotificationRead, 
   getUnreadMessageCount, 
   getMessageRequests, 
+  getSentMessageRequests,
   acceptMessageRequest, 
   declineMessageRequest, 
   blockUser, 
@@ -16,7 +17,8 @@ import {
   followUser,
   unfollowUser,
   getFollowStatus,
-  type MessageRequestWithUser 
+  type MessageRequestWithUser,
+  type SentMessageRequest
 } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,7 +64,7 @@ interface Conversation {
   isMuted?: boolean;
 }
 
-type FilterType = "all" | "unread" | "requests";
+type FilterType = "all" | "unread" | "requests" | "sent";
 
 const notificationIcons: Record<string, React.ReactNode> = {
   message: <MessageCircle className="h-5 w-5 text-blue-500" />,
@@ -103,6 +105,11 @@ export default function InboxPage() {
   const { data: messageRequests, isLoading: loadingRequests } = useQuery<MessageRequestWithUser[]>({
     queryKey: ['/api/message-requests'],
     queryFn: getMessageRequests,
+  });
+
+  const { data: sentRequests, isLoading: loadingSentRequests } = useQuery<SentMessageRequest[]>({
+    queryKey: ['/api/message-requests/sent'],
+    queryFn: getSentMessageRequests,
   });
 
   const { data: threadMessages, isLoading: loadingMessages } = useQuery<DirectMessage[]>({
@@ -415,6 +422,7 @@ export default function InboxPage() {
                   { id: "all" as FilterType, label: "All", count: conversations?.length || 0, testId: "inbox-filter-chip-all" },
                   { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount, testId: "inbox-filter-chip-unread" },
                   { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount, testId: "inbox-filter-chip-requests" },
+                  { id: "sent" as FilterType, label: "Sent", count: sentRequests?.filter(r => r.status === 'pending').length || 0, testId: "inbox-filter-chip-sent" },
                 ].map((filter) => (
                   <button
                     key={filter.id}
@@ -448,7 +456,73 @@ export default function InboxPage() {
             {/* Conversation List */}
             <ScrollArea className="flex-1" data-testid="inbox-list">
               <div className="p-2">
-                {activeFilter === "requests" ? (
+                {activeFilter === "sent" ? (
+                  loadingSentRequests ? (
+                    <div className="space-y-2 p-2">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="vv-glass-pill flex items-center gap-3 p-3">
+                          <Skeleton className="w-12 h-12 rounded-full" />
+                          <div className="flex-1">
+                            <Skeleton className="h-4 w-24 mb-2" />
+                            <Skeleton className="h-3 w-32" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : !sentRequests || sentRequests.length === 0 ? (
+                    <div className="text-center py-12 px-4">
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                        <Send className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-base font-medium text-foreground mb-1">No sent requests</h3>
+                      <p className="text-sm text-muted-foreground">Message requests you send will appear here</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {sentRequests.map((request) => (
+                        <div
+                          key={request.id}
+                          data-testid={`sent-request-${request.id}`}
+                          className="vv-glass-pill group p-3 border-blue-500/30 hover:border-blue-500/50 hover:shadow-[0_0_16px_rgba(59,130,246,0.15)] transition-all duration-200 cursor-pointer"
+                          onClick={() => setLocation(`/u/${request.toUserId}`)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0 ring-2 ring-blue-500/30">
+                              {request.toProfilePicture ? (
+                                <img 
+                                  src={request.toProfilePicture} 
+                                  alt={request.toUsername}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <User className="h-6 w-6 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-semibold text-foreground truncate">
+                                {request.toUsername}
+                              </h4>
+                              <p className="text-xs text-muted-foreground">
+                                Sent request • {formatTime(request.createdAt)}
+                              </p>
+                            </div>
+                            <div className={`text-xs px-2 py-1 rounded-full font-medium ${
+                              request.status === 'pending' 
+                                ? 'bg-yellow-500/20 text-yellow-500' 
+                                : request.status === 'accepted' 
+                                  ? 'bg-green-500/20 text-green-500' 
+                                  : 'bg-red-500/20 text-red-500'
+                            }`}>
+                              {request.status === 'pending' ? 'Pending' : request.status === 'accepted' ? 'Accepted' : 'Declined'}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : activeFilter === "requests" ? (
                   loadingRequests ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3].map((i) => (

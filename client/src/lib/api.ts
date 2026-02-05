@@ -527,10 +527,25 @@ export interface MessageRequestWithUser {
   fromProfilePicture: string | null;
 }
 
+export interface SentMessageRequest {
+  id: number;
+  toUserId: number;
+  toUsername: string;
+  toProfilePicture: string | null;
+  status: string;
+  createdAt: string;
+}
+
 export async function getMessageRequests() {
   const res = await fetch('/api/message-requests', { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch message requests');
   return res.json() as Promise<MessageRequestWithUser[]>;
+}
+
+export async function getSentMessageRequests() {
+  const res = await fetch('/api/message-requests/sent', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch sent message requests');
+  return res.json() as Promise<SentMessageRequest[]>;
 }
 
 export async function acceptMessageRequest(requestId: number) {

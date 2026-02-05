@@ -252,6 +252,7 @@ export interface IStorage {
   createMessageRequest(request: InsertMessageRequest): Promise<MessageRequest>;
   getMessageRequest(id: number): Promise<MessageRequest | undefined>;
   getMessageRequestsByUser(userId: number): Promise<MessageRequest[]>;
+  getSentMessageRequests(userId: number): Promise<MessageRequest[]>;
   getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined>;
   updateMessageRequestStatus(id: number, status: 'pending' | 'accepted' | 'declined'): Promise<MessageRequest | undefined>;
   hasAcceptedMessageRequest(userId1: number, userId2: number): Promise<boolean>;
@@ -1974,6 +1975,16 @@ export class MemStorage implements IStorage {
       });
   }
 
+  async getSentMessageRequests(userId: number): Promise<MessageRequest[]> {
+    return Array.from(this.messageRequestsMap.values())
+      .filter(req => req.fromUserId === userId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+
   async getMessageRequestBetweenUsers(fromUserId: number, toUserId: number): Promise<MessageRequest | undefined> {
     return Array.from(this.messageRequestsMap.values()).find(
       req => req.fromUserId === fromUserId && req.toUserId === toUserId
@@ -3310,6 +3321,13 @@ export class DatabaseStorage implements IStorage {
         eq(messageRequests.toUserId, userId),
         eq(messageRequests.status, 'pending')
       ),
+      orderBy: desc(messageRequests.createdAt)
+    });
+  }
+
+  async getSentMessageRequests(userId: number): Promise<MessageRequest[]> {
+    return db.query.messageRequests.findMany({
+      where: eq(messageRequests.fromUserId, userId),
       orderBy: desc(messageRequests.createdAt)
     });
   }
