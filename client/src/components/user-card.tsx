@@ -88,7 +88,7 @@ export default function UserCard({
   };
 
   const handleReaction = async (type: string) => {
-    if (!isCheckedIn || user.id === currentUserId) return;
+    if (!isCheckedIn || targetUserId === currentUserId) return;
     
     setIsReacting(true);
     
@@ -99,6 +99,7 @@ export default function UserCard({
     }
     
     try {
+      // Note: toUserId is actually the check-in ID (the server extracts the real user ID from it)
       await createReaction({
         toUserId: user.id,
         type,

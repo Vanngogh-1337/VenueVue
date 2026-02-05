@@ -33,7 +33,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { data: unreadData } = useQuery({
     queryKey: ['/api/dm/unread-count'],
     queryFn: () => getUnreadMessageCount(),
-    enabled: isAuthenticated && user?.datingMode,
+    enabled: isAuthenticated,
     refetchInterval: 10000,
   });
 
@@ -44,9 +44,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 10000,
   });
 
+  const { data: messageRequestsData } = useQuery<{ length: number }>({
+    queryKey: ['/api/message-requests'],
+    enabled: isAuthenticated,
+    refetchInterval: 10000,
+  });
+
   const unreadCount = unreadData?.count || 0;
   const unreadNotificationCount = notificationCountData?.count || 0;
-  const totalInboxBadge = unreadCount + unreadNotificationCount;
+  const pendingRequestsCount = Array.isArray(messageRequestsData) ? messageRequestsData.length : 0;
+  const totalInboxBadge = unreadCount + unreadNotificationCount + pendingRequestsCount;
 
   const handleLogout = async () => {
     try {
