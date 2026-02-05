@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { getVenueMessages, sendVenueMessage, toggleMessageReaction } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,7 @@ interface VenueChatProps {
 export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const [message, setMessage] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -134,23 +136,34 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                 return (
                   <div key={msg.id} className="group flex items-start gap-3">
                     {msg.senderProfilePictureUrl ? (
-                      <img 
-                        src={msg.senderProfilePictureUrl} 
-                        alt="" 
-                        className="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5"
-                      />
+                      <button 
+                        onClick={() => setLocation(`/u/${msg.senderId}`)}
+                        className="focus:outline-none focus:ring-2 focus:ring-cyan-400 rounded-full"
+                      >
+                        <img 
+                          src={msg.senderProfilePictureUrl} 
+                          alt="" 
+                          className="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 cursor-pointer hover:ring-2 hover:ring-cyan-400 transition-all"
+                        />
+                      </button>
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <button 
+                        onClick={() => setLocation(`/u/${msg.senderId}`)}
+                        className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer hover:ring-2 hover:ring-cyan-400 transition-all focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      >
                         <span className="text-sm font-bold text-primary">
                           {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
                         </span>
-                      </div>
+                      </button>
                     )}
                     <div className="flex flex-col flex-1 min-w-0">
                       <div className="flex items-baseline space-x-2">
-                        <span className="font-semibold text-base text-primary truncate">
+                        <button 
+                          onClick={() => setLocation(`/u/${msg.senderId}`)}
+                          className="font-semibold text-base text-primary truncate hover:text-cyan-400 cursor-pointer transition-colors focus:outline-none"
+                        >
                           {msg.senderUsername || `User #${msg.senderId}`}
-                        </span>
+                        </button>
                         <span className="text-xs text-gray-400 flex-shrink-0">
                           {formatTime(msg.createdAt)}
                         </span>
