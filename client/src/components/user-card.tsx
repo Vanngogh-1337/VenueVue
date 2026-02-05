@@ -27,6 +27,13 @@ const modeConfig = {
   explore: { emoji: '🧭', label: 'Explore', bgColor: 'bg-orange-500 dark:bg-orange-600', lightBg: 'bg-orange-100 dark:bg-orange-900/40' },
 } as const;
 
+const beaconModeConfig = {
+  dating: { emoji: '💕', label: 'Dating', color: 'text-pink-400', bg: 'bg-pink-500/20', border: 'border-pink-500/40' },
+  business: { emoji: '💼', label: 'Networking', color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500/40' },
+  academic: { emoji: '📚', label: 'Academic', color: 'text-green-400', bg: 'bg-green-500/20', border: 'border-green-500/40' },
+  social: { emoji: '🎉', label: 'Social', color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500/40' },
+} as const;
+
 export default function UserCard({ 
   user, 
   isCheckedIn, 
@@ -231,6 +238,23 @@ export default function UserCard({
                 </TooltipTrigger>
                 <TooltipContent>
                   <p className="text-xs font-medium">{modeConfig[user.mode as keyof typeof modeConfig].label}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          
+          {/* Beacon mode indicator */}
+          {user.beaconEnabled && user.beaconMode && beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig] && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-help border ${beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig].bg} ${beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig].color} ${beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig].border}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                    <span>{beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig].emoji}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-xs font-medium">Beacon: {beaconModeConfig[user.beaconMode as keyof typeof beaconModeConfig].label}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

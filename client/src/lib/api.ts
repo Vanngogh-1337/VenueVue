@@ -1,8 +1,12 @@
 import { apiRequest } from "./queryClient";
 import type { Venue, CheckIn, InsertVenue, InsertCheckIn, InsertReaction, UpdateUserProfile, UpdateUserPrivacy, BlockedUser, Report } from "@shared/schema";
 
-// Extended type for venue users with profile picture
-export type CheckInWithProfile = CheckIn & { profilePictureUrl: string | null };
+// Extended type for venue users with profile picture and beacon status
+export type CheckInWithProfile = CheckIn & { 
+  profilePictureUrl: string | null;
+  beaconEnabled?: boolean;
+  beaconMode?: string | null;
+};
 
 // Venue API
 export async function getVenues() {

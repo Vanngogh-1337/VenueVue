@@ -799,10 +799,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (user?.ghostMode) {
             return null;
           }
-          // Include profile picture URL from user data
+          // Include profile picture URL and beacon status from user data
           return {
             ...checkIn,
-            profilePictureUrl: user?.profilePictureUrl || null
+            profilePictureUrl: user?.profilePictureUrl || null,
+            beaconEnabled: user?.beaconEnabled || false,
+            beaconMode: user?.beaconMode || null
           };
         })
       );
