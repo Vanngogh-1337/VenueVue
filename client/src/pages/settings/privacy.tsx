@@ -234,7 +234,7 @@ export default function PrivacySettings() {
           </div>
         </div>
 
-        <div className="ps5-card-elevated p-6 rounded-2xl">
+        <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl" data-glass="true" data-testid="blocked-users-section">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Ban className="h-5 w-5 text-red-500" />
             Blocked Users

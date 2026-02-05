@@ -389,32 +389,46 @@ export default function InboxPage() {
               </div>
 
               {/* Search Bar */}
-              <div className="relative mb-3">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+              <div 
+                className="relative mb-3 vv-glass-pill"
+                data-testid="inbox-search-surface"
+                style={{
+                  background: 'hsla(225, 20%, 10%, 0.54)',
+                  border: '1px solid hsla(187, 92%, 49%, 0.3)',
+                  backdropFilter: 'blur(12px) saturate(1.3)',
+                  WebkitBackdropFilter: 'blur(12px) saturate(1.3)',
+                }}
+              >
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--neon-cyan)]" />
                 <Input
                   placeholder="Search conversations..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--neon-cyan)] focus:ring-[var(--neon-cyan)]/20"
+                  className="pl-10 bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  style={{ boxShadow: 'none' }}
                 />
               </div>
 
               {/* Filter Pills */}
               <div className="flex gap-2">
                 {[
-                  { id: "all" as FilterType, label: "All", count: conversations?.length || 0 },
-                  { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount },
-                  { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount },
+                  { id: "all" as FilterType, label: "All", count: conversations?.length || 0, testId: "inbox-filter-chip-all" },
+                  { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount, testId: "inbox-filter-chip-unread" },
+                  { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount, testId: "inbox-filter-chip-requests" },
                 ].map((filter) => (
                   <button
                     key={filter.id}
                     onClick={() => setActiveFilter(filter.id)}
-                    data-testid={filter.id === "requests" ? "inbox-request-tab" : undefined}
-                    className={`vv-glass-pill px-3 py-1.5 text-xs font-medium transition-all duration-200 flex items-center gap-1.5 ${
+                    data-testid={filter.testId}
+                    className={`vv-neon-bubble px-3 py-1.5 text-xs font-medium transition-all duration-200 flex items-center gap-1.5 ${
                       activeFilter === filter.id
-                        ? 'text-[var(--neon-cyan)] border-[var(--neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(45,226,230,0.35)]'
+                        : 'text-muted-foreground hover:text-foreground opacity-70 hover:opacity-100'
                     }`}
+                    style={activeFilter === filter.id ? {
+                      border: '1px solid hsla(187, 92%, 49%, 0.5)',
+                      boxShadow: '0 0 16px rgba(45, 226, 230, 0.35), inset 0 0 8px rgba(45, 226, 230, 0.1)'
+                    } : {}}
                   >
                     {filter.label}
                     {filter.count > 0 && (
@@ -618,9 +632,15 @@ export default function InboxPage() {
           {/* Right Column - Thread View */}
           <div 
             data-testid="inbox-thread"
-            className={`flex-1 flex flex-col bg-gradient-to-b from-[var(--app-bg-solid)] to-[var(--app-bg-solid)] transition-transform duration-300 ease-out ${
+            data-testid-surface="inbox-thread-surface"
+            className={`flex-1 flex flex-col transition-transform duration-300 ease-out ${
               isMobileThreadView ? 'translate-x-0' : 'translate-x-full md:translate-x-0 absolute md:relative inset-0 md:inset-auto'
             }`}
+            style={{
+              background: 'hsla(225, 20%, 10%, 0.54)',
+              backdropFilter: 'blur(18px) saturate(1.4)',
+              WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
+            }}
           >
             {selectedConversation ? (
               <>
@@ -764,16 +784,32 @@ export default function InboxPage() {
                 </ScrollArea>
 
                 {/* Composer Bar */}
-                <div className="p-4 border-t border-border vv-glass-v3 vv-glass-nav" data-glass="true">
-                  <div className="flex items-center gap-2">
+                <div 
+                  className="p-4 border-t border-border/30"
+                  data-testid="inbox-composer-surface"
+                  style={{
+                    background: 'hsla(225, 20%, 10%, 0.54)',
+                    backdropFilter: 'blur(18px) saturate(1.4)',
+                    WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
+                    borderTop: '1px solid hsla(187, 92%, 49%, 0.15)',
+                  }}
+                >
+                  <div 
+                    className="flex items-center gap-2 vv-glass-pill"
+                    style={{
+                      background: 'hsla(225, 20%, 12%, 0.6)',
+                      border: '1px solid hsla(187, 92%, 49%, 0.2)',
+                      padding: '6px 8px',
+                    }}
+                  >
                     <Button
                       variant="ghost"
                       size="icon"
                       disabled
-                      className="text-muted-foreground hover:text-foreground hover:bg-muted"
+                      className="text-muted-foreground hover:text-foreground hover:bg-white/5 h-8 w-8"
                       title="Attachments coming soon"
                     >
-                      <Paperclip className="h-5 w-5" />
+                      <Paperclip className="h-4 w-4" />
                     </Button>
                     <Input
                       ref={inputRef}
@@ -783,16 +819,24 @@ export default function InboxPage() {
                       onChange={(e) => setMessage(e.target.value)}
                       onKeyPress={handleKeyPress}
                       disabled={sendMutation.isPending}
-                      className="flex-1 bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus:border-[var(--neon-cyan)] focus:ring-[var(--neon-cyan)]/20"
+                      className="flex-1 bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 h-8"
+                      style={{ 
+                        boxShadow: 'none',
+                        background: 'rgba(255, 255, 255, 0.03)'
+                      }}
                     />
-                    <Button
+                    <button
                       data-testid="inbox-send-button"
                       onClick={handleSend}
                       disabled={!message.trim() || sendMutation.isPending}
-                      className="bg-gradient-to-r from-[var(--neon-cyan)] to-[var(--neon-purple)] hover:opacity-90 text-white"
+                      className="vv-neon-bubble h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 hover:shadow-[0_0_16px_rgba(45,226,230,0.4)]"
+                      style={{
+                        background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
+                        border: '1px solid hsla(187, 92%, 49%, 0.4)',
+                      }}
                     >
-                      <Send className="h-4 w-4" />
-                    </Button>
+                      <Send className="h-4 w-4 text-white" />
+                    </button>
                   </div>
                 </div>
               </>

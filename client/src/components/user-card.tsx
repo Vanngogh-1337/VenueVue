@@ -119,16 +119,25 @@ export default function UserCard({
       }
       
       toast({
-        title: "Reaction Sent",
+        title: type === 'wave' ? "👋 Wave Sent!" : type === 'message' ? "💬 Said Hi!" : "👍 Liked!",
         description: `You ${reactionText.toLowerCase()} ${user.displayName}`,
         variant: "default",
       });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to send reaction",
-        variant: "destructive",
-      });
+    } catch (error: any) {
+      // Check if this is a cooldown error (429 status)
+      if (error?.message?.includes('hour')) {
+        toast({
+          title: "Cooldown Active",
+          description: error.message,
+          variant: "default",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: error?.message || "Failed to send reaction",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsReacting(false);
     }
@@ -234,40 +243,48 @@ export default function UserCard({
         </div>
         <p className="text-gray-500 dark:text-gray-400 text-sm mt-1 truncate">{user.status}</p>
         
-        {/* Interaction buttons - PS5 design system */}
+        {/* Interaction buttons - VV Neon Bubble styling */}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
+            data-testid="interax-wave-btn"
             variant="ghost"
             size="sm"
             onClick={() => handleReaction('wave')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
-              (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
+            className={`vv-neon-bubble press-scale text-sm rounded-full px-3 py-1.5 transition-all duration-200 ${
+              (!isCheckedIn || user.id === currentUserId) 
+                ? 'opacity-50 cursor-not-allowed' 
+                : 'text-cyan-400 hover:text-cyan-300 border-cyan-500/40 hover:border-cyan-400/60 hover:shadow-[0_0_12px_rgba(45,226,230,0.3)]'
             }`}
           >
             <span className={isWaving ? 'animate-wave' : ''}>👋</span> Wave
+          </Button>
+          <Button
+            data-testid="interax-hi-btn"
+            variant="ghost"
+            size="sm"
+            onClick={() => handleReaction('message')}
+            disabled={!isCheckedIn || isReacting || user.id === currentUserId}
+            className={`vv-neon-bubble press-scale text-sm rounded-full px-3 py-1.5 transition-all duration-200 ${
+              (!isCheckedIn || user.id === currentUserId) 
+                ? 'opacity-50 cursor-not-allowed' 
+                : 'text-fuchsia-400 hover:text-fuchsia-300 border-fuchsia-500/40 hover:border-fuchsia-400/60 hover:shadow-[0_0_12px_rgba(217,70,239,0.3)]'
+            }`}
+          >
+            💬 Say Hi
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleReaction('like')}
             disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
-              (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
+            className={`vv-neon-bubble press-scale text-sm rounded-full px-3 py-1.5 transition-all duration-200 ${
+              (!isCheckedIn || user.id === currentUserId) 
+                ? 'opacity-50 cursor-not-allowed' 
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             👍 Like
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleReaction('message')}
-            disabled={!isCheckedIn || isReacting || user.id === currentUserId}
-            className={`press-scale text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground text-sm rounded-full bg-[hsl(225,12%,15%)] dark:bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] dark:hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)] dark:border-[hsl(225,10%,18%)] px-3 transition-colors ${
-              (!isCheckedIn || user.id === currentUserId) ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
-          >
-            💬 Say Hi
           </Button>
           
           {isValidUserId && (

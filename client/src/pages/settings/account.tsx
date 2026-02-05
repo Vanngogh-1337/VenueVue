@@ -498,7 +498,7 @@ export default function AccountSettings() {
         </div>
 
         {/* Account Actions Section */}
-        <div className="ps5-card-elevated p-6 border border-red-500/30 rounded-2xl">
+        <div className="vv-glass-v3 vv-glass-card p-6 border border-red-500/30 rounded-2xl" data-glass="true" data-testid="account-actions-section">
           <h2 className="text-lg font-semibold text-red-500 flex items-center gap-2 mb-5">
             <AlertTriangle className="h-5 w-5" />
             Account Actions

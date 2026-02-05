@@ -1,15 +1,17 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus } from "lucide-react";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2 } from "lucide-react";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -17,6 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import type { Story, User, Venue } from "@shared/schema";
 
 interface EnrichedStory extends Story {
@@ -38,12 +42,56 @@ export default function Stories() {
   const [selectedStoryIndex, setSelectedStoryIndex] = useState<number | null>(null);
   const [showViewer, setShowViewer] = useState(false);
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: allStories = [], isLoading, error } = useQuery<EnrichedStory[]>({
     queryKey: ['/api/stories'],
     queryFn: () => getStories(),
     refetchInterval: 60000,
   });
+
+  const deleteStoryMutation = useMutation({
+    mutationFn: async (storyId: number) => {
+      const res = await apiRequest('DELETE', `/api/stories/${storyId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Story deleted",
+        description: "The story has been removed",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+      handleCloseViewer();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete story",
+        description: error.message || "An error occurred",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const canDeleteStory = (story: EnrichedStory): boolean => {
+    if (!user) return false;
+    if (user.isAdmin) return true;
+    if (story.userId === user.id) return true;
+    return false;
+  };
+
+  const handleDeleteClick = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (selectedStory) {
+      deleteStoryMutation.mutate(selectedStory.id);
+    }
+    setShowDeleteConfirm(false);
+  };
 
   // Filter out expired stories
   const activeStories = useMemo(() => {
@@ -590,14 +638,39 @@ export default function Stories() {
                       </div>
                     </div>
                   </button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleCloseViewer}
-                    className="text-white hover:bg-white/20 rounded-full h-10 w-10 p-0"
-                  >
-                    <X className="h-5 w-5" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    {canDeleteStory(selectedStory) && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-white hover:bg-white/20 rounded-full h-10 w-10 p-0"
+                            data-testid="story-delete-btn"
+                          >
+                            <MoreVertical className="h-5 w-5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="vv-glass-v3">
+                          <DropdownMenuItem 
+                            onClick={handleDeleteClick}
+                            className="text-red-500 focus:text-red-500 cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete Story
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleCloseViewer}
+                      className="text-white hover:bg-white/20 rounded-full h-10 w-10 p-0"
+                    >
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Animated Progress bar */}
@@ -686,6 +759,28 @@ export default function Stories() {
           queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
         }}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent className="vv-glass-v3">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Story</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this story? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-red-500 hover:bg-red-600 text-white"
+              data-testid="story-delete-confirm-btn"
+            >
+              {deleteStoryMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

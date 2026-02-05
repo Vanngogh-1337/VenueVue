@@ -157,7 +157,7 @@ export default function Settings() {
 
       <div className="space-y-6">
         {/* Privacy Settings */}
-        <div className="ps5-card-elevated p-5">
+        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="privacy-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Eye className="h-5 w-5 text-cyan-400" />
             Privacy
@@ -193,7 +193,7 @@ export default function Settings() {
         </div>
 
         {/* Follow Requests */}
-        <div className="ps5-card-elevated p-5">
+        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="follow-requests-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <UserPlus className="h-5 w-5 text-cyan-400" />
             Follow Requests
@@ -255,7 +255,7 @@ export default function Settings() {
         </div>
 
         {/* Security Settings */}
-        <div className="ps5-card-elevated p-5">
+        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="security-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Lock className="h-5 w-5 text-cyan-400" />
             Security
@@ -274,7 +274,7 @@ export default function Settings() {
         </div>
 
         {/* Notifications */}
-        <div className="ps5-card-elevated p-5">
+        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="notifications-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Bell className="h-5 w-5 text-cyan-400" />
             Notifications
@@ -291,7 +291,7 @@ export default function Settings() {
         </div>
 
         {/* Danger Zone */}
-        <div className="ps5-card-elevated p-5 border border-red-500/30">
+        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">
           <h3 className="text-title text-red-500 flex items-center gap-2 mb-4">
             <AlertTriangle className="h-5 w-5" />
             Danger Zone

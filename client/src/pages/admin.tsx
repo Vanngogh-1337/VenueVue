@@ -267,7 +267,7 @@ export default function Admin() {
   if (!user?.isAdmin) {
     return (
       <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
-        <Card className="vv-glass vv-glass-v3 vv-glass-card w-full max-w-md ps5-card-elevated" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card w-full max-w-md" data-glass="true">
           <CardHeader className="text-center bg-transparent">
             <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center vv-neon-border--magenta">
               <ShieldX className="h-8 w-8 text-red-400" />
@@ -385,7 +385,7 @@ export default function Admin() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-glass="true">
-        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Venues</CardTitle>
             <BarChart3 className="h-4 w-4 vv-neon-text" />
@@ -394,7 +394,7 @@ export default function Admin() {
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{venues?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Active Check-ins</CardTitle>
             <Users className="h-4 w-4 vv-neon-text" />
@@ -403,7 +403,7 @@ export default function Admin() {
             <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{checkIns?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card-elevated border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Active Users</CardTitle>
             <Users className="h-4 w-4 vv-neon-text" />

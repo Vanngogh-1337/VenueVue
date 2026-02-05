@@ -60,15 +60,16 @@ export default function CheckIn() {
   const venueId = params?.id ? parseInt(params.id) : 0;
 
   const { data: venue, isLoading: venueLoading } = useQuery({
-    queryKey: [`/api/venues/${venueId}`],
+    queryKey: ['/api/venues', venueId],
     queryFn: () => getVenue(venueId),
     enabled: !!venueId,
   });
 
   const { data: users, isLoading: usersLoading, refetch: refetchUsers } = useQuery({
-    queryKey: [`/api/venue/${venueId}/users`],
+    queryKey: ['/api/venue', venueId, 'users'],
     queryFn: () => getVenueUsers(venueId),
     enabled: !!venueId,
+    refetchInterval: 15000,
   });
 
   const { data: currentUser, isLoading: currentUserLoading, refetch: refetchCurrentUser } = useQuery({
@@ -116,6 +117,8 @@ export default function CheckIn() {
         setCheckInCodeInput("");
         setLocation(`/venue/${result.venue.id}`);
         queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/venue', result.venue.id, 'users'] });
         toast({
           title: "Checked In!",
           description: `You're now checked in to ${result.venue.name}`,
@@ -200,8 +203,10 @@ export default function CheckIn() {
 
   const handleCheckInSuccess = () => {
     setShowCheckInModal(false);
-    refetchUsers();
-    refetchCurrentUser();
+    queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'users'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/venues', venueId] });
     toast({
       title: "Checked In!",
       description: `You're now checked in to ${venue?.name}`,
@@ -233,9 +238,9 @@ export default function CheckIn() {
     try {
       await checkOut();
       queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
-      queryClient.invalidateQueries({ queryKey: [`/api/venue/${venueId}/users`] });
-      refetchCurrentUser();
-      refetchUsers();
+      queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', venueId] });
       toast({
         title: "Left Venue",
         description: `You've checked out from ${venue?.name}`,
@@ -284,7 +289,7 @@ export default function CheckIn() {
           content: `🔔 STAFF CALL: ${message}`,
         }),
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/venue/${venueId}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'messages'] });
       setShowCallStaffModal(false);
       setStaffCallMessage("");
       toast({

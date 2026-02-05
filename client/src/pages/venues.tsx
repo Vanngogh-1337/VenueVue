@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getVenues } from "@/lib/api";
+import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus } from "lucide-react";
 import VenueCard from "@/components/venue-card";
@@ -80,6 +80,12 @@ export default function Venues() {
   const { data: venues, isLoading, error } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
+    refetchInterval: 15000,
+  });
+
+  const { data: currentUser } = useQuery({
+    queryKey: ['/api/user/current'],
+    queryFn: getCurrentUser,
   });
 
   const { data: venueEvents, isLoading: eventsLoading } = useQuery<EnrichedVenueEvent[]>({
@@ -291,7 +297,7 @@ export default function Venues() {
                     Trending
                   </div>
                 </div>
-                <VenueCard venue={venue} showActiveCount />
+                <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
               </div>
             ))}
           </div>
@@ -500,7 +506,7 @@ export default function Venues() {
                     </div>
                   </div>
                 )}
-                <VenueCard venue={venue} showActiveCount />
+                <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
               </div>
             ))}
           </div>

@@ -81,6 +81,7 @@ export interface IStorage {
   createReaction(reaction: InsertReaction): Promise<Reaction>;
   getReactions(userId: number): Promise<Reaction[]>;
   getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined>;
+  getRecentReactionByType(fromUserId: number, toUserId: number, type: string, hoursAgo: number): Promise<Reaction | undefined>;
   getReactionsByVenueAndType(venueId: number, type: string, hoursAgo: number): Promise<Reaction[]>;
   
   // Match operations (dating mode)
@@ -934,13 +935,17 @@ export class MemStorage implements IStorage {
   }
   
   async getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined> {
+    return this.getRecentReactionByType(fromUserId, toUserId, 'wave', hoursAgo);
+  }
+  
+  async getRecentReactionByType(fromUserId: number, toUserId: number, type: string, hoursAgo: number): Promise<Reaction | undefined> {
     const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
     
     return Array.from(this.reactions.values()).find(
       (reaction) =>
         reaction.fromUserId === fromUserId.toString() &&
         reaction.toUserId === toUserId &&
-        reaction.type === 'wave' &&
+        reaction.type === type &&
         reaction.createdAt &&
         reaction.createdAt > cutoffTime
     );
@@ -2316,13 +2321,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRecentWave(fromUserId: number, toUserId: number, hoursAgo: number): Promise<Reaction | undefined> {
+    return this.getRecentReactionByType(fromUserId, toUserId, 'wave', hoursAgo);
+  }
+  
+  async getRecentReactionByType(fromUserId: number, toUserId: number, type: string, hoursAgo: number): Promise<Reaction | undefined> {
     const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
     
     return db.query.reactions.findFirst({
       where: and(
         eq(reactions.fromUserId, fromUserId.toString()),
         eq(reactions.toUserId, toUserId),
-        eq(reactions.type, 'wave'),
+        eq(reactions.type, type),
         gt(reactions.createdAt, cutoffTime)
       )
     });

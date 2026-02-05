@@ -81,7 +81,7 @@ function MapUnavailablePanel() {
       data-testid="map-unavailable-panel"
       className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] flex items-center justify-center"
     >
-      <Card className="max-w-md mx-4 ps5-card-elevated">
+      <Card className="max-w-md mx-4 vv-glass-v3 vv-glass-card" data-glass="true">
         <CardContent className="pt-8 pb-8 text-center">
           <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-gradient-to-br from-amber-500/20 to-orange-500/20 flex items-center justify-center">
             <MapPinOff className="h-8 w-8 text-amber-500" />
@@ -142,7 +142,7 @@ function VenueCard({ venue, onClose }: VenueCardProps) {
   return (
     <Card 
       data-testid="map-venue-card"
-      className="absolute bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 z-10 ps5-card-elevated shadow-xl"
+      className="absolute bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 z-10 vv-glass-v3 vv-glass-card shadow-xl"
     >
       <CardContent className="p-0">
         {venue.imageUrl && (

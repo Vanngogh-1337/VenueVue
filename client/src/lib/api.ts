@@ -63,7 +63,18 @@ export async function checkOut() {
 
 // Reaction API
 export async function createReaction(reaction: Omit<InsertReaction, "fromUserId">) {
-  const res = await apiRequest('POST', '/api/reaction', reaction);
+  const res = await fetch('/api/reaction', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(reaction),
+    credentials: 'include',
+  });
+  
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({ message: 'Failed to send reaction' }));
+    throw new Error(data.message || 'Failed to send reaction');
+  }
+  
   return res.json();
 }
 

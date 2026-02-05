@@ -87,7 +87,7 @@ export default function Profile() {
   });
   
   const { data: currentVenue } = useQuery({
-    queryKey: [`/api/venues/${currentCheckIn?.venueId}`],
+    queryKey: ['/api/venues', currentCheckIn?.venueId],
     queryFn: () => getVenue(currentCheckIn!.venueId),
     enabled: !!currentCheckIn?.venueId,
   });

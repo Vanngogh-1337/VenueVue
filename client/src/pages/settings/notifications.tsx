@@ -336,7 +336,7 @@ export default function NotificationSettings() {
 
         {/* Developer Section (dev-only) */}
         {import.meta.env.DEV && (
-          <div className="ps5-card-elevated p-6 rounded-2xl border border-purple-500/30">
+          <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl border border-purple-500/30" data-glass="true" data-testid="developer-tools-section">
             <h2 className="text-lg font-semibold text-purple-400 flex items-center gap-2 mb-5">
               <Zap className="h-5 w-5" />
               Developer Tools

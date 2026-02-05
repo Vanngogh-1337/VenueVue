@@ -428,7 +428,7 @@ export default function SecuritySettings() {
         </div>
 
         {/* Two-Factor Authentication Section */}
-        <div className="ps5-card-elevated p-6 rounded-2xl">
+        <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl" data-glass="true" data-testid="2fa-section">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
             Two-Factor Authentication
@@ -467,7 +467,7 @@ export default function SecuritySettings() {
         </div>
 
         {/* Active Sessions Section */}
-        <div className="ps5-card-elevated p-6 rounded-2xl">
+        <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl" data-glass="true" data-testid="sessions-section">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-semibold text-white flex items-center gap-2">
               <Monitor className="h-5 w-5 text-[var(--neon-cyan)]" />

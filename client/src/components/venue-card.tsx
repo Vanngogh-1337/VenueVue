@@ -11,9 +11,10 @@ interface VenueCardProps {
   venue: VenueWithActiveCount;
   showActiveCount?: boolean;
   showLikeButton?: boolean;
+  userCheckedInVenueId?: number | null;
 }
 
-export default function VenueCard({ venue, showActiveCount = false, showLikeButton = true }: VenueCardProps) {
+export default function VenueCard({ venue, showActiveCount = false, showLikeButton = true, userCheckedInVenueId }: VenueCardProps) {
   const [_, setLocation] = useLocation();
   
   const { data: likeStatus } = useQuery<{ success: boolean; liked: boolean }>({
@@ -41,6 +42,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
   };
   
   const isLiked = likeStatus?.liked ?? false;
+  const isCheckedInHere = userCheckedInVenueId === venue.id;
 
   const viewVenueUsers = () => {
     setLocation(`/venue/${venue.id}`);
@@ -126,12 +128,21 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
           >
             <Users className="h-4 w-4 mr-1" /> See People
           </Button>
-          <Button
-            className="flex-1 vv-bubble-btn bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md press-scale"
-            onClick={checkIntoVenue}
-          >
-            Check In
-          </Button>
+          {isCheckedInHere ? (
+            <Button
+              className="flex-1 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-full shadow-md press-scale"
+              onClick={viewVenueUsers}
+            >
+              ✓ Checked In
+            </Button>
+          ) : (
+            <Button
+              className="flex-1 vv-bubble-btn bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md press-scale"
+              onClick={checkIntoVenue}
+            >
+              Check In
+            </Button>
+          )}
         </div>
       </div>
     </div>

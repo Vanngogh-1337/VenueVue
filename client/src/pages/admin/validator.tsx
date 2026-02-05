@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,10 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   CheckSquare, Play, CheckCircle, XCircle, RefreshCw, AlertTriangle, 
   Download, FileText, Camera, Filter, Users, Building2, 
-  MessageSquare, MapPin, Shield, Palette, Zap, Clock, Sun, Moon
+  MessageSquare, MapPin, Shield, Palette, Zap, Clock, Sun, Moon,
+  ChevronDown, ChevronRight, Database, Server, Radio, Bell, Search, RotateCcw
 } from "lucide-react";
 
 interface ValidationCheck {
@@ -117,6 +120,14 @@ interface ValidationLayerResult {
   failedChecks: number;
 }
 
+// Service interfaces
+interface SystemService {
+  name: string;
+  status: 'up' | 'down' | 'degraded';
+  latencyMs: number;
+  lastChecked: string;
+}
+
 // UI Contract Validator Component - Validates Glass Tablet OS primitives
 function UIContractValidator() {
   const [isScanning, setIsScanning] = useState(false);
@@ -127,6 +138,69 @@ function UIContractValidator() {
   const [layerResults, setLayerResults] = useState<ValidationLayerResult[]>([]);
   const [lastScan, setLastScan] = useState<Date | null>(null);
   const [overallPass, setOverallPass] = useState<boolean | null>(null);
+  const [expandedFailures, setExpandedFailures] = useState<Set<string>>(new Set());
+  const [highlightedLayer, setHighlightedLayer] = useState<string | null>(null);
+  
+  const v1Ref = useRef<HTMLDivElement>(null);
+  const v2Ref = useRef<HTMLDivElement>(null);
+  const v3Ref = useRef<HTMLDivElement>(null);
+  const v4Ref = useRef<HTMLDivElement>(null);
+  
+  const queryClient = useQueryClient();
+  
+  const { data: services = [], isLoading: servicesLoading } = useQuery<SystemService[]>({
+    queryKey: ['/api/admin/services'],
+  });
+  
+  const restartServiceMutation = useMutation({
+    mutationFn: async (serviceName: string) => {
+      const response = await fetch(`/api/admin/services/${serviceName}/restart`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to restart service');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/services'] });
+    },
+  });
+  
+  const scrollToLayer = (layer: 'V1' | 'V2' | 'V3' | 'V4') => {
+    const refs = { V1: v1Ref, V2: v2Ref, V3: v3Ref, V4: v4Ref };
+    const ref = refs[layer];
+    if (ref.current) {
+      ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightedLayer(layer);
+      setTimeout(() => setHighlightedLayer(null), 2000);
+    }
+  };
+  
+  const toggleFailureExpand = (id: string) => {
+    setExpandedFailures(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+  
+  const getServiceIcon = (name: string) => {
+    const icons: Record<string, typeof Server> = {
+      auth: Shield,
+      db: Database,
+      storage: Server,
+      stories: Camera,
+      realtime: Radio,
+      notifications: Bell,
+      search: Search,
+      maps: MapPin,
+    };
+    return icons[name] || Server;
+  };
 
   const computeDOMSignature = (el: Element): DOMSignature => {
     const descendants = el.querySelectorAll('*');
@@ -503,15 +577,17 @@ function UIContractValidator() {
         </Card>
       )}
 
-      {/* Layer Summary Cards */}
+      {/* Layer Summary Cards - Clickable */}
       {lastScan && layerResults.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {layerResults.map((layer) => (
             <Card 
               key={layer.layer}
-              className={`vv-glass-v3 vv-glass-card border ${layer.pass 
-                ? 'border-green-500/30' 
-                : 'border-red-500/30'}`}
+              data-testid={`validator-layer-${layer.layer.toLowerCase()}`}
+              onClick={() => scrollToLayer(layer.layer)}
+              className={`vv-glass-v3 vv-glass-card border cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg ${layer.pass 
+                ? 'border-green-500/30 hover:border-green-500/50' 
+                : 'border-red-500/30 hover:border-red-500/50'} ${highlightedLayer === layer.layer ? 'ring-2 ring-[var(--neon-cyan)]' : ''}`}
             >
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-2">
@@ -541,6 +617,7 @@ function UIContractValidator() {
                   value={layer.totalChecks > 0 ? (layer.passedChecks / layer.totalChecks) * 100 : 100} 
                   className="h-2 mt-3"
                 />
+                <p className="text-xs text-[var(--text-muted)] mt-2 opacity-60">Click to view details</p>
               </CardContent>
             </Card>
           ))}
@@ -595,8 +672,9 @@ function UIContractValidator() {
       )}
 
       {/* V1: Golden Modules with DOM Signatures */}
-      {goldenModules.length > 0 && (
-        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+      <div ref={v1Ref}>
+        {goldenModules.length > 0 && (
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V1' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
               <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -663,82 +741,111 @@ function UIContractValidator() {
               ))}
             </div>
           </CardContent>
-        </Card>
-      )}
+          </Card>
+        )}
+      </div>
 
       {/* V2: Style Lock with Detailed Checks */}
-      {styleResults.length > 0 && (
-        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
-          <CardHeader>
-            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
-              <Palette className="h-5 w-5 text-[var(--neon-purple)]" />
-              V2: Computed Style Lock
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Validates computed CSS properties match Glass Tablet OS requirements
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="max-h-[400px]">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[120px]">Module</TableHead>
-                    <TableHead>Property</TableHead>
-                    <TableHead>Expected</TableHead>
-                    <TableHead>Actual</TableHead>
-                    <TableHead className="w-[80px]">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {styleResults.map((s, idx) => (
-                    <TableRow key={idx} className={!s.pass ? 'bg-red-900/5' : ''}>
-                      <TableCell className="font-mono text-sm">{s.module}</TableCell>
-                      <TableCell className="font-mono text-sm">{s.property}</TableCell>
-                      <TableCell className="text-sm text-[var(--text-muted)]">{s.expected}</TableCell>
-                      <TableCell className="font-mono text-xs max-w-[200px] truncate">{s.actual}</TableCell>
-                      <TableCell>
-                        {s.pass ? (
-                          <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">PASS</Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">FAIL</Badge>
-                        )}
-                      </TableCell>
+      <div ref={v2Ref}>
+        {styleResults.length > 0 && (
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V2' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+            <CardHeader>
+              <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+                <Palette className="h-5 w-5 text-[var(--neon-purple)]" />
+                V2: Computed Style Lock
+              </CardTitle>
+              <CardDescription className="text-[var(--text-muted)]">
+                Validates computed CSS properties match Glass Tablet OS requirements
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="max-h-[400px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[120px]">Module</TableHead>
+                      <TableHead>Property</TableHead>
+                      <TableHead>Expected</TableHead>
+                      <TableHead>Actual</TableHead>
+                      <TableHead className="w-[80px]">Status</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollArea>
-            
-            {/* Failed Style Checks with Actionable Messages */}
-            {styleResults.filter(s => !s.pass).length > 0 && (
-              <div className="mt-4 p-4 rounded-lg bg-red-900/10 border border-red-500/30">
-                <p className="text-sm font-semibold text-red-400 mb-2">
-                  ⚠ Actionable Fixes Required ({styleResults.filter(s => !s.pass).length})
-                </p>
-                <div className="space-y-2">
-                  {styleResults.filter(s => !s.pass).map((s, idx) => (
-                    <div key={idx} className="text-xs text-red-300/80">
-                      <span className="font-mono text-red-400">{s.module}</span> → {s.errorMessage}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+                  </TableHeader>
+                  <TableBody>
+                    {styleResults.map((s, idx) => (
+                      <Collapsible key={idx} open={expandedFailures.has(`v2-${idx}`)} onOpenChange={() => !s.pass && toggleFailureExpand(`v2-${idx}`)}>
+                        <CollapsibleTrigger asChild disabled={s.pass}>
+                          <TableRow 
+                            data-testid={!s.pass ? `validator-failure-item-${idx}` : undefined}
+                            className={`${!s.pass ? 'bg-red-900/5 cursor-pointer hover:bg-red-900/10' : ''}`}
+                          >
+                            <TableCell className="font-mono text-sm">{s.module}</TableCell>
+                            <TableCell className="font-mono text-sm flex items-center gap-2">
+                              {!s.pass && (expandedFailures.has(`v2-${idx}`) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />)}
+                              {s.property}
+                            </TableCell>
+                            <TableCell className="text-sm text-[var(--text-muted)]">{s.expected}</TableCell>
+                            <TableCell className="font-mono text-xs max-w-[200px] truncate">{s.actual}</TableCell>
+                            <TableCell>
+                              {s.pass ? (
+                                <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">PASS</Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">FAIL</Badge>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        </CollapsibleTrigger>
+                        {!s.pass && (
+                          <CollapsibleContent>
+                            <TableRow className="bg-red-900/10 border-t-0">
+                              <TableCell colSpan={5} className="py-3">
+                                <div className="p-3 rounded bg-[var(--surface-3)]/50 space-y-2">
+                                  <div className="grid grid-cols-2 gap-4 text-xs">
+                                    <div>
+                                      <span className="text-green-400 font-semibold">Expected:</span>
+                                      <div className="font-mono mt-1 p-2 bg-green-900/20 rounded border border-green-500/20">{s.expected}</div>
+                                    </div>
+                                    <div>
+                                      <span className="text-red-400 font-semibold">Actual:</span>
+                                      <div className="font-mono mt-1 p-2 bg-red-900/20 rounded border border-red-500/20">{s.actual}</div>
+                                    </div>
+                                  </div>
+                                  {s.errorMessage && (
+                                    <div className="text-xs text-yellow-400 mt-2">
+                                      <span className="font-semibold">Fix hint:</span> {s.errorMessage}
+                                    </div>
+                                  )}
+                                  {lastScan && (
+                                    <div className="text-xs text-[var(--text-muted)] mt-2">
+                                      <Clock className="h-3 w-3 inline mr-1" />
+                                      Last scanned: {lastScan.toLocaleString()}
+                                    </div>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          </CollapsibleContent>
+                        )}
+                      </Collapsible>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {/* V3: Coverage Check with Required Counts */}
-      {coverageResults.length > 0 && (
-        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
-          <CardHeader>
-            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
-              <CheckSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
-              V3: Primitive Coverage Check
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Validates minimum usage of canonical Glass Tablet OS primitives
+      <div ref={v3Ref}>
+        {coverageResults.length > 0 && (
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V3' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+            <CardHeader>
+              <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+                <CheckSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
+                V3: Primitive Coverage Check
+              </CardTitle>
+              <CardDescription className="text-[var(--text-muted)]">
+                Validates minimum usage of canonical Glass Tablet OS primitives
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -784,22 +891,24 @@ function UIContractValidator() {
               </div>
             )}
           </CardContent>
-        </Card>
-      )}
+          </Card>
+        )}
+      </div>
 
       {/* V4: Glass Tablet OS Phase Checks */}
-      {phaseResults.length > 0 && (
-        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
-          <CardHeader>
-            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
-              <Zap className="h-5 w-5 text-[var(--neon-magenta)]" />
-              V4: Glass Tablet OS Phase Checks
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Validates feature implementations for Phases A, B, C, and D (Hard Gates)
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+      <div ref={v4Ref}>
+        {phaseResults.length > 0 && (
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V4' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+            <CardHeader>
+              <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+                <Zap className="h-5 w-5 text-[var(--neon-magenta)]" />
+                V4: Glass Tablet OS Phase Checks
+              </CardTitle>
+              <CardDescription className="text-[var(--text-muted)]">
+                Validates feature implementations for Phases A, B, C, and D (Hard Gates)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
             {/* Group by Phase */}
             {(['A', 'B', 'C', 'D'] as const).map(phase => {
               const phaseItems = phaseResults.filter(p => p.phase === phase);
@@ -875,9 +984,86 @@ function UIContractValidator() {
                 <strong>Note:</strong> Phase checks are page-specific. Navigate to each page (Inbox, Stories, Settings popover, Venue Ops) and re-run the scan to validate all phases.
               </p>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* System Services Panel */}
+      <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]" data-testid="services-panel">
+        <CardHeader>
+          <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+            <Server className="h-5 w-5 text-[var(--neon-cyan)]" />
+            System Services
+          </CardTitle>
+          <CardDescription className="text-[var(--text-muted)]">
+            Monitor and manage core system services
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {servicesLoading ? (
+            <div className="text-center py-8 text-[var(--text-muted)]">
+              <RefreshCw className="h-8 w-8 mx-auto mb-2 animate-spin opacity-50" />
+              <p>Loading services...</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {services.map((service) => {
+                const Icon = getServiceIcon(service.name);
+                const statusColors = {
+                  up: 'bg-green-900/20 text-green-400 border-green-500/30',
+                  down: 'bg-red-900/20 text-red-400 border-red-500/30',
+                  degraded: 'bg-yellow-900/20 text-yellow-400 border-yellow-500/30',
+                };
+                const dotColors = {
+                  up: 'bg-green-400',
+                  down: 'bg-red-400',
+                  degraded: 'bg-yellow-400',
+                };
+                return (
+                  <div
+                    key={service.name}
+                    className="p-4 rounded-lg border border-[var(--border-soft)] bg-[var(--surface-3)]/30"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <Icon className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span className="font-medium text-[var(--text-1)] capitalize">{service.name}</span>
+                      </div>
+                      <Badge 
+                        variant="outline" 
+                        className={statusColors[service.status]}
+                        data-testid={`service-${service.name}-status`}
+                      >
+                        <span className={`w-2 h-2 rounded-full mr-1.5 ${dotColors[service.status]}`} />
+                        {service.status.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-[var(--text-muted)] mb-3">
+                      <span className="font-mono">{service.latencyMs}ms</span> latency
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full vv-neon-bubble border-[var(--neon-cyan)]/30 text-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/10"
+                      onClick={() => restartServiceMutation.mutate(service.name)}
+                      disabled={restartServiceMutation.isPending}
+                      data-testid={`service-${service.name}-restart-btn`}
+                    >
+                      {restartServiceMutation.isPending ? (
+                        <RefreshCw className="h-3 w-3 mr-1.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-3 w-3 mr-1.5" />
+                      )}
+                      Restart
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* No Golden Modules Warning */}
       {lastScan && goldenModules.length === 0 && (
