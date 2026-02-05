@@ -53,7 +53,8 @@ import {
   UserCheck,
   MapPin,
   Eye,
-  EyeOff
+  EyeOff,
+  Radio
 } from "lucide-react";
 import {
   Select,
@@ -75,6 +76,7 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest, VenueEvent } from "@shared/schema";
+import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 
 type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media";
 
@@ -750,8 +752,68 @@ export default function VenueOps() {
     );
   }
 
+  const { enabled: beaconEnabled, setEnabled: setBeaconEnabled, mode: beaconMode, setMode: setBeaconMode } = useBeaconStore();
+
   const renderOverviewModule = () => (
     <div data-testid="venue-ops-module-overview" className="space-y-6">
+      {/* Broadcast / Beacon Panel */}
+      <div 
+        className="vv-glass-v3 vv-glass-pill p-4"
+        data-glass="true"
+        data-testid="beacon-panel-mvu"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <div 
+              className="p-2 rounded-lg"
+              style={{ background: beaconEnabled ? "rgba(52, 211, 153, 0.2)" : "rgba(255, 255, 255, 0.05)" }}
+            >
+              <Radio 
+                className={`h-5 w-5 ${beaconEnabled ? "text-green-400" : "text-[var(--text-muted)]"}`}
+              />
+            </div>
+            <div>
+              <h3 className="font-semibold" style={{ color: "var(--text-1)" }}>Broadcast</h3>
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                {beaconEnabled 
+                  ? "Broadcasting your presence at this venue"
+                  : "Enable to broadcast at this venue"
+                }
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={beaconEnabled}
+            onCheckedChange={setBeaconEnabled}
+            aria-label="Toggle beaconing"
+            data-testid="beacon-toggle-mvu"
+          />
+        </div>
+        
+        <div className="flex flex-wrap gap-2">
+          {(["social", "dating", "business", "academic"] as BeaconMode[]).map((mode) => (
+            <button
+              key={mode}
+              data-testid={`beacon-mode-chip-${mode}`}
+              onClick={() => setBeaconMode(mode)}
+              className={`vv-neon-bubble px-3 py-1.5 text-xs rounded-full border transition-all capitalize ${
+                beaconMode === mode
+                  ? "bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/40 shadow-[0_0_8px_rgba(24,241,255,0.3)]"
+                  : "bg-[var(--surface-3)] text-[var(--text-muted)] border-[var(--border-soft)] hover:border-[var(--neon-cyan)]/30 hover:text-[var(--text-1)]"
+              }`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+        
+        {!beaconEnabled && (
+          <p className="mt-3 text-xs italic" style={{ color: "var(--neon-magenta)" }}>
+            Tip: Enable beaconing to let others see you're here
+          </p>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="vv-glass-v3 vv-glass-card p-4" data-testid="stat-today-reservations" data-glass="true">
           <div className="flex items-center gap-3 mb-2">

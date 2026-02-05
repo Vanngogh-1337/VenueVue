@@ -27,10 +27,13 @@ interface EnrichedStory extends Story {
   authorProfilePictureUrl?: string | null;
 }
 
+type CategoryFilter = "all" | "users" | "venues" | "hot";
+
 export default function Stories() {
   const [searchQuery, setSearchQuery] = useState("");
   const [venueFilter, setVenueFilter] = useState<string | null>(null);
   const [userFilter, setUserFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [selectedStoryIndex, setSelectedStoryIndex] = useState<number | null>(null);
   const [showViewer, setShowViewer] = useState(false);
@@ -83,17 +86,27 @@ export default function Stories() {
         const matchesVenue = !venueFilter || story.venueId === parseInt(venueFilter);
         const matchesUser = !userFilter || story.userId === parseInt(userFilter);
         
-        return matchesSearch && matchesVenue && matchesUser;
+        // Category filter logic
+        let matchesCategory = true;
+        if (categoryFilter === "users") {
+          matchesCategory = story.userId !== null;
+        } else if (categoryFilter === "venues") {
+          matchesCategory = story.venueId !== null && story.userId === null;
+        }
+        // "hot" and "all" show everything (sorted by recency)
+        
+        return matchesSearch && matchesVenue && matchesUser && matchesCategory;
       })
       .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-  }, [activeStories, searchQuery, venueFilter, userFilter]);
+  }, [activeStories, searchQuery, venueFilter, userFilter, categoryFilter]);
 
-  const hasActiveFilters = venueFilter || userFilter || searchQuery;
+  const hasActiveFilters = venueFilter || userFilter || searchQuery || categoryFilter !== "all";
 
   const clearFilters = () => {
     setVenueFilter(null);
     setUserFilter(null);
     setSearchQuery("");
+    setCategoryFilter("all");
   };
 
   const formatTimeAgo = (date: Date) => {
@@ -194,9 +207,21 @@ export default function Stories() {
                 className="ps5-input pl-12"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  borderColor: 'hsla(187, 92%, 49%, 0.3)',
+                  background: 'hsla(225, 20%, 10%, 0.54)',
+                }}
+                onFocus={(e) => {
+                  e.target.style.boxShadow = '0 0 12px rgba(45, 226, 230, 0.3), 0 0 4px rgba(45, 226, 230, 0.2)';
+                  e.target.style.borderColor = 'hsla(187, 92%, 49%, 0.5)';
+                }}
+                onBlur={(e) => {
+                  e.target.style.boxShadow = 'none';
+                  e.target.style.borderColor = 'hsla(187, 92%, 49%, 0.3)';
+                }}
               />
-              <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
-                <Search className="text-gray-400 dark:text-gray-500 h-5 w-5" />
+              <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none z-10">
+                <Search className="text-cyan-400/70 h-5 w-5" />
               </div>
             </div>
             <Button
@@ -207,6 +232,59 @@ export default function Stories() {
             >
               <SlidersHorizontal className="h-5 w-5" />
             </Button>
+          </div>
+          
+          {/* Category Filter Chips */}
+          <div className="flex gap-2 flex-wrap">
+            <button
+              data-testid="category-chip-all"
+              onClick={() => setCategoryFilter("all")}
+              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+                categoryFilter === "all"
+                  ? "text-cyan-300 border-cyan-400/50"
+                  : "text-white/70 hover:text-white/90"
+              }`}
+              style={categoryFilter === "all" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
+            >
+              <span className="relative z-10">All</span>
+            </button>
+            <button
+              data-testid="category-chip-users"
+              onClick={() => setCategoryFilter("users")}
+              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+                categoryFilter === "users"
+                  ? "text-cyan-300 border-cyan-400/50"
+                  : "text-white/70 hover:text-white/90"
+              }`}
+              style={categoryFilter === "users" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
+            >
+              <span className="relative z-10">Users</span>
+            </button>
+            <button
+              data-testid="category-chip-venues"
+              onClick={() => setCategoryFilter("venues")}
+              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+                categoryFilter === "venues"
+                  ? "text-cyan-300 border-cyan-400/50"
+                  : "text-white/70 hover:text-white/90"
+              }`}
+              style={categoryFilter === "venues" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
+            >
+              <span className="relative z-10">Venues</span>
+            </button>
+            <button
+              data-testid="category-chip-hot"
+              onClick={() => setCategoryFilter("hot")}
+              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+                categoryFilter === "hot"
+                  ? "text-cyan-300 border-cyan-400/50"
+                  : "text-white/70 hover:text-white/90"
+              }`}
+              style={categoryFilter === "hot" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
+            >
+              <Sparkles className="w-4 h-4 inline-block mr-1 relative z-10" />
+              <span className="relative z-10">Hot Now</span>
+            </button>
           </div>
           
           {showFilters && (
@@ -298,11 +376,38 @@ export default function Stories() {
                   />
                 </Badge>
               )}
+              {categoryFilter !== "all" && (
+                <Badge variant="secondary" className="gap-1">
+                  Category: {categoryFilter === "hot" ? "Hot Now" : categoryFilter.charAt(0).toUpperCase() + categoryFilter.slice(1)}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => setCategoryFilter("all")}
+                  />
+                </Badge>
+              )}
             </div>
           )}
         </div>
       </div>
 
+      {/* Glass Tablet Rim Frame */}
+      <div 
+        className="vv-trim-frame vv-trim-frame--cyan" 
+        data-testid="stories-rim"
+        style={{ overflow: 'visible' }}
+      >
+        <div 
+          className="vv-glass-v3 p-4 md:p-6"
+          style={{
+            background: 'hsla(225, 20%, 10%, 0.54)',
+            backdropFilter: 'blur(18px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
+            border: '1px solid hsla(187, 92%, 49%, 0.15)',
+            borderRadius: '20px',
+            overflow: 'visible',
+          }}
+          data-glass="true"
+        >
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
@@ -440,6 +545,8 @@ export default function Stories() {
           </div>
         </>
       )}
+        </div>
+      </div>
 
       {/* Story Viewer Modal - PS5 Style */}
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>

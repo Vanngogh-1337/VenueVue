@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { checkOut } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
+import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 import {
   User,
   Settings,
@@ -37,7 +38,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const menuRef = useRef<HTMLDivElement>(null);
-  const [beaconing, setBeaconing] = useState(false);
+  const { enabled: beaconing, setEnabled: setBeaconing, mode: beaconMode, setMode: setBeaconMode } = useBeaconStore();
 
   const { data: userVenues = [] } = useQuery<Venue[]>({
     queryKey: ['/api/user/managed-venues'],
@@ -226,16 +227,19 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             checked={beaconing}
             onCheckedChange={setBeaconing}
             aria-label="Toggle beaconing"
+            data-testid="beacon-toggle-settings"
           />
         </div>
 
         {/* Mode chips */}
         <div className="flex flex-wrap gap-2">
-          {["Social", "Dating", "Business"].map((mode) => (
+          {(["social", "dating", "business", "academic"] as BeaconMode[]).map((mode) => (
             <button
               key={mode}
-              className={`px-3 py-1 text-xs rounded-full border transition-colors ${
-                (user as any)?.profileModes?.includes(mode)
+              data-testid={`beacon-mode-chip-${mode}`}
+              onClick={() => setBeaconMode(mode)}
+              className={`px-3 py-1 text-xs rounded-full border transition-colors capitalize ${
+                beaconMode === mode
                   ? "bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30"
                   : "bg-[var(--surface-3)] text-[var(--text-muted)] border-[var(--border-soft)] hover:border-[var(--neon-cyan)]/30"
               }`}
