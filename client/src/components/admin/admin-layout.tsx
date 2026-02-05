@@ -151,7 +151,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "vv-glass vv-glass-v3 vv-glass-card vv-glass-panel hidden lg:flex flex-col border-r border-[var(--border-soft)] bg-[var(--surface-1)] transition-all duration-300",
+          "vv-glass vv-glass-v3 vv-glass-card vv-glass-panel hidden lg:flex flex-col border-r border-[var(--border-soft)] transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
