@@ -1,7 +1,9 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useEffect } from "react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useBeaconStore } from "@/lib/beaconStore";
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   AUTH_INVALID: "Incorrect email or password.",
@@ -24,6 +26,8 @@ interface AuthUser {
   datingMode: boolean;
   userType: string;
   profilePictureUrl?: string | null;
+  beaconEnabled?: boolean | null;
+  beaconMode?: string | null;
 }
 
 interface AuthState {
@@ -39,6 +43,7 @@ export function useAuth(): AuthState & {
 } {
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
+  const initFromUser = useBeaconStore(state => state.initFromUser);
 
   // Get current authenticated user
   const { 
@@ -69,6 +74,13 @@ export function useAuth(): AuthState & {
     retry: false,
     refetchOnWindowFocus: true
   });
+
+  // Initialize beacon state from user data
+  useEffect(() => {
+    if (data?.success && data?.user) {
+      initFromUser(data.user.beaconEnabled, data.user.beaconMode);
+    }
+  }, [data?.success, data?.user?.beaconEnabled, data?.user?.beaconMode, initFromUser]);
 
   // Login mutation - uses fetch directly to handle 401 responses without throwing
   const loginMutation = useMutation({

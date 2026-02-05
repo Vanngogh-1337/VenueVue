@@ -253,6 +253,11 @@ export async function updateUserProfile(profile: UpdateUserProfile) {
   return res.json();
 }
 
+export async function updateBeaconState(enabled: boolean, mode: 'dating' | 'business' | 'academic' | 'social') {
+  const res = await apiRequest('PUT', '/api/user/beacon', { enabled, mode });
+  return res.json() as Promise<{ success: boolean; beaconEnabled: boolean; beaconMode: string }>;
+}
+
 export async function getUserById(userId: number) {
   const res = await fetch(`/api/user/${userId}`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch user');
