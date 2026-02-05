@@ -768,14 +768,18 @@
 .ps5-header {
   @apply fixed top-0 left-0 right-0;
   z-index: 100;
-  background: hsla(var(--card), 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  /* Glass Plate style - matching UserMenuPopover GOLDEN reference */
+  background: hsla(220, 16%, 96%, 0.54);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid hsla(187, 92%, 49%, 0.12);
   padding-top: env(safe-area-inset-top, 0);
 }
 
 .dark .ps5-header {
-  background: hsla(225, 14%, 11%, 0.85);
+  /* Glass Plate style - matching UserMenuPopover GOLDEN reference */
+  background: hsla(225, 20%, 10%, 0.54);
+  border-bottom: 1px solid hsla(187, 92%, 49%, 0.15);
 }
 
 .ps5-header-content {

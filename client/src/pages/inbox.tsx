@@ -352,8 +352,22 @@ export default function InboxPage() {
       data-testid="inbox-container"
       className="animate-fade-in h-[calc(100vh-180px)] md:h-[calc(100vh-200px)]"
     >
-      <div className="vv-glass-v3 vv-glass-card h-full overflow-hidden" data-glass="true">
-        <div className="flex h-full">
+      {/* Glass Plate wrapper with neon trim - matching GOLDEN UserMenuPopover */}
+      <div 
+        className="vv-trim-frame vv-trim-frame--cyan h-full"
+        data-testid="inbox-trim"
+      >
+        <div 
+          className="vv-glass-v3 vv-glass-card h-full overflow-hidden" 
+          data-testid="inbox-surface"
+          data-glass="true"
+          style={{
+            background: 'hsla(225, 20%, 10%, 0.54)',
+            backdropFilter: 'blur(18px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
+          }}
+        >
+          <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
             className={`vv-glass-v3 vv-glass-card w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
@@ -795,6 +809,7 @@ export default function InboxPage() {
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>
