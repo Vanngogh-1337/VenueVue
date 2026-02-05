@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
@@ -1185,6 +1185,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating user profile:', error);
       res.status(500).json({ message: 'Failed to update profile' });
+    }
+  });
+
+  // Update user beacon state
+  app.put('/api/user/beacon', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const parseResult = updateBeaconStateSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          message: 'Invalid beacon state', 
+          errors: parseResult.error.errors 
+        });
+      }
+      
+      const { enabled, mode } = parseResult.data;
+      
+      const updatedUser = await storage.updateUserProfile(req.user.id, {
+        beaconEnabled: enabled,
+        beaconMode: mode
+      });
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      res.json({ 
+        success: true, 
+        beaconEnabled: updatedUser.beaconEnabled,
+        beaconMode: updatedUser.beaconMode
+      });
+    } catch (error) {
+      console.error('Error updating beacon state:', error);
+      res.status(500).json({ message: 'Failed to update beacon state' });
     }
   });
 

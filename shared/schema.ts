@@ -213,7 +213,14 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   profileVisibility: true,
   ghostMode: true,
   username: true,
+  beaconEnabled: true,
+  beaconMode: true,
 }).partial();
+
+export const updateBeaconStateSchema = z.object({
+  enabled: z.boolean(),
+  mode: z.enum(['dating', 'business', 'academic', 'social']),
+});
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertVenueUser = z.infer<typeof insertVenueUserSchema>;
