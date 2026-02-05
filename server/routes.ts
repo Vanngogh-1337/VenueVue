@@ -1449,7 +1449,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
-      const parseResult = insertReactionSchema.safeParse(req.body);
+      // Validate only the fields the client sends (fromUserId is added server-side)
+      const clientReactionSchema = insertReactionSchema.omit({ fromUserId: true });
+      const parseResult = clientReactionSchema.safeParse(req.body);
       
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -1514,13 +1516,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      const reaction = await storage.createReaction(parseResult.data);
+      const reaction = await storage.createReaction({
+        ...parseResult.data,
+        fromUserId: senderId.toString()
+      });
       
       // For "Say Hi" (message type), also create a message request in the inbox
       if (reactionType === 'message') {
         try {
           // Check if a message request already exists between these users
-          const existingRequest = await storage.getMessageRequestBetween(senderId, receiverUserId);
+          const existingRequest = await storage.getMessageRequestBetweenUsers(senderId, receiverUserId);
           if (!existingRequest) {
             await storage.createMessageRequest({
               fromUserId: senderId,
