@@ -255,8 +255,9 @@ export default function Profile() {
           {/* (2) ProfileIdentityCard */}
           <div 
             data-testid="profile-identity"
-            className="vv-glass vv-glass-v3 vv-glass-card p-5"
+            className="vv-glass vv-glass-v3 vv-glass-card vv-neon-bubble p-5"
             data-glass="true"
+            data-golden="true"
           >
             <div className="flex items-start gap-4">
               <div className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>

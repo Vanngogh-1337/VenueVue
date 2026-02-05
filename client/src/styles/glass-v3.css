@@ -623,3 +623,353 @@
     opacity: 0.5;
   }
 }
+
+/* ============================================
+   VENUEVUE GLASS TABLET OS — 6 CANONICAL PRIMITIVES
+   Extracted from golden modules for app-wide consistency
+   ============================================ */
+
+/* ===== P1: VVGlassPill ===== 
+   From User Settings Bubble (GOLDEN)
+   Used for: bubble menus, small trays, chip stacks, chat composer, mini panels
+*/
+.vv-glass-pill {
+  position: relative;
+  border-radius: 20px;
+  background: hsla(225, 20%, 10%, 0.54);
+  border: 1px solid hsla(187, 92%, 49%, 0.15);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vv-glass-pill > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== P2: VVNeonBubble ===== 
+   From Explore/Profile Bubbles (GOLDEN)
+   Used for: mode toggles, "Trending", counters, filters, status chips
+*/
+.vv-neon-bubble {
+  position: relative;
+  border-radius: 22px;
+  background: var(--vv-surface);
+  border: 1px solid var(--vv-border);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
+  box-shadow: var(--vv-glow-rgb);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vv-neon-bubble::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--vv-rgb);
+  opacity: 0.42;
+  filter: blur(0.25px);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vv-neon-bubble > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== P3: VVTrimFrame ===== 
+   Outer machined trim outline pattern
+   Trim draws ABOVE glass fill using pseudo-element + mask
+   Used for: Cards with prominent neon accent borders
+*/
+.vv-trim-frame {
+  position: relative;
+  border-radius: 24px;
+  isolation: isolate;
+}
+
+/* Neon trim rendered ABOVE glass */
+.vv-trim-frame::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple), var(--neon-magenta));
+  -webkit-mask: 
+    linear-gradient(#fff 0 0) content-box, 
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.65;
+}
+
+/* Soft halo bloom */
+.vv-trim-frame::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+  filter: blur(14px);
+  opacity: 0.18;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Trim intensity variants */
+.vv-trim-frame--subtle::before { opacity: 0.35; }
+.vv-trim-frame--medium::before { opacity: 0.55; }
+.vv-trim-frame--high::before { opacity: 0.80; }
+
+/* Trim tone variants */
+.vv-trim-frame--cyan::before { background: var(--neon-cyan); }
+.vv-trim-frame--magenta::before { background: var(--neon-magenta); }
+.vv-trim-frame--purple::before { background: var(--neon-purple); }
+.vv-trim-frame--rgb::before { 
+  background: var(--rgb-gradient); 
+  background-size: 300% 100%;
+  animation: vvRgbShift 6s linear infinite;
+}
+
+/* ===== P4: VVGlassPanel ===== 
+   From Admin Navigation (GOLDEN)
+   Enterprise glass variant for sidebars and admin surfaces
+*/
+.vv-glass-panel {
+  position: relative;
+  background: var(--vv-surface-strong);
+  border: 1px solid var(--vv-border);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vv-glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(100% 100% at 0% 0%, rgba(255, 255, 255, 0.06), transparent 50%),
+    radial-gradient(80% 80% at 100% 0%, rgba(24, 241, 255, 0.04), transparent 45%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vv-glass-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== P5: VVActivityCard ===== 
+   PS5-style floating card for stories, venue cards, previews
+   Card floats with margin from edges, image fills card, text overlays
+*/
+.vv-activity-card {
+  position: relative;
+  border-radius: 22px;
+  background: var(--vv-surface);
+  border: 1px solid var(--vv-border);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+/* Activity Card selected/active state */
+.vv-activity-card[data-selected="true"],
+.vv-activity-card:focus-visible,
+.vv-activity-card.vv-activity-card--selected {
+  transform: translateY(-2px) scale(1.015);
+  border-color: rgba(45, 226, 230, 0.35);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.50), 0 0 20px rgba(45, 226, 230, 0.18);
+}
+
+/* Neon accent on hover */
+.vv-activity-card:hover {
+  border-color: rgba(45, 226, 230, 0.25);
+  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.48), 0 0 14px rgba(45, 226, 230, 0.12);
+}
+
+/* Readability gradient for image overlays */
+.vv-activity-card .vv-activity-gradient {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 65%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vv-activity-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== P6: VVSheetOverlay ===== 
+   Glass modal / preview overlay (Peek & Pop behavior)
+   Backdrop dims with subtle blur, sheet floats, never touches edges
+*/
+.vv-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Backdrop - subtle blur, not heavy */
+.vv-sheet-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 0;
+}
+
+/* Sheet panel - uses VVTrimFrame + VVGlassSurface */
+.vv-sheet-panel {
+  position: relative;
+  z-index: 1;
+  max-width: 480px;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 28px;
+  background: hsla(225, 20%, 10%, 0.75);
+  border: 1px solid hsla(187, 92%, 49%, 0.18);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  animation: vvSheetIn 200ms ease-out;
+}
+
+@keyframes vvSheetIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Neon trim on sheet */
+.vv-sheet-panel::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+  -webkit-mask: 
+    linear-gradient(#fff 0 0) content-box, 
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.45;
+}
+
+.vv-sheet-panel > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== GLASS SURFACE UTILITY ===== 
+   Generic glass fill that pairs with VVTrimFrame
+*/
+.vv-glass-surface {
+  position: relative;
+  background: var(--vv-glass-tint);
+  border: 1px solid var(--vv-glass-border);
+  backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
+  box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+
+.vv-glass-surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== NEON CARD UTILITY ===== 
+   Pairs with vv-glass-surface for consistent trim
+*/
+.vv-neon-card {
+  position: relative;
+}
+
+.vv-neon-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 50%, var(--neon-magenta) 100%);
+  -webkit-mask: 
+    linear-gradient(#fff 0 0) content-box, 
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.55;
+}
+
+/* ===== GOLDEN MODULE PROTECTION ===== 
+   Elements marked data-golden="true" are locked modules
+   These must remain pixel-identical
+*/
+[data-golden="true"] {
+  /* Marker for validator identification */
+}
+
+/* ===== ACCESSIBILITY: Reduced Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  .vv-trim-frame--rgb::before,
+  .vv-neon-edge--rgb::after {
+    animation: none;
+  }
+  
+  .vv-activity-card {
+    transition: none;
+  }
+  
+  @keyframes vvSheetIn {
+    from, to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

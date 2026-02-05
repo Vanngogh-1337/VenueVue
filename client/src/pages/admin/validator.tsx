@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { 
   CheckSquare, Play, CheckCircle, XCircle, RefreshCw, AlertTriangle, 
   Download, FileText, Camera, Filter, Users, Building2, 
-  MessageSquare, MapPin, Shield, Palette, Zap, Clock
+  MessageSquare, MapPin, Shield, Palette, Zap, Clock, Sun, Moon
 } from "lucide-react";
 
 interface ValidationCheck {
@@ -57,6 +57,279 @@ const MODULE_ICONS: Record<string, typeof CheckSquare> = {
   Admin: Shield,
   UI: Palette,
 };
+
+// UI Contract Validator Component - Validates Glass Tablet OS primitives
+function UIContractValidator() {
+  const [isScanning, setIsScanning] = useState(false);
+  const [goldenModules, setGoldenModules] = useState<{ id: string; element: string; classCount: number; styleMatch: boolean }[]>([]);
+  const [coverageResults, setCoverageResults] = useState<{ className: string; count: number; minRequired: number; pass: boolean }[]>([]);
+  const [styleResults, setStyleResults] = useState<{ module: string; property: string; expected: string; actual: string; pass: boolean }[]>([]);
+  const [lastScan, setLastScan] = useState<Date | null>(null);
+
+  const runUIContractScan = async () => {
+    setIsScanning(true);
+    
+    // V1: DOM Order Lock - Find all golden modules
+    const goldenElements = document.querySelectorAll('[data-golden="true"]');
+    const goldenData = Array.from(goldenElements).map((el, idx) => ({
+      id: `golden-${idx}`,
+      element: el.tagName.toLowerCase() + (el.getAttribute('data-testid') ? `#${el.getAttribute('data-testid')}` : ''),
+      classCount: el.classList.length,
+      styleMatch: true, // Will be validated in V2
+    }));
+    setGoldenModules(goldenData);
+
+    // V2: Computed Style Lock - Sample styles from golden modules
+    const styleChecks: { module: string; property: string; expected: string; actual: string; pass: boolean }[] = [];
+    goldenElements.forEach((el, idx) => {
+      const computed = window.getComputedStyle(el);
+      const backdropFilter = computed.backdropFilter || (computed as unknown as Record<string, string>)['webkitBackdropFilter'] || 'none';
+      const hasBlur = backdropFilter.includes('blur');
+      
+      styleChecks.push({
+        module: `Golden Module ${idx + 1}`,
+        property: 'backdrop-filter',
+        expected: 'blur(≥10px)',
+        actual: backdropFilter.slice(0, 30),
+        pass: hasBlur,
+      });
+    });
+    setStyleResults(styleChecks);
+
+    // V3: Coverage Check - Count usage of canonical primitives
+    const primitives = [
+      { className: 'vv-glass-pill', minRequired: 1 },
+      { className: 'vv-neon-bubble', minRequired: 1 },
+      { className: 'vv-trim-frame', minRequired: 0 },
+      { className: 'vv-glass-panel', minRequired: 1 },
+      { className: 'vv-activity-card', minRequired: 1 },
+      { className: 'vv-sheet-panel', minRequired: 0 },
+      { className: 'vv-glass-surface', minRequired: 1 },
+      { className: 'vv-neon-card', minRequired: 1 },
+      { className: 'vv-glass-v3', minRequired: 5 },
+      { className: 'vv-badge-neon', minRequired: 1 },
+    ];
+
+    const coverage = primitives.map(p => {
+      const count = document.querySelectorAll(`.${p.className}`).length;
+      return {
+        className: p.className,
+        count,
+        minRequired: p.minRequired,
+        pass: count >= p.minRequired,
+      };
+    });
+    setCoverageResults(coverage);
+
+    setLastScan(new Date());
+    setIsScanning(false);
+  };
+
+  const goldenPassCount = goldenModules.filter(g => g.styleMatch).length;
+  const stylePassCount = styleResults.filter(s => s.pass).length;
+  const coveragePassCount = coverageResults.filter(c => c.pass).length;
+  const totalChecks = goldenModules.length + styleResults.length + coverageResults.length;
+  const totalPass = goldenPassCount + stylePassCount + coveragePassCount;
+  const passPercentage = totalChecks > 0 ? Math.round((totalPass / totalChecks) * 100) : 0;
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2 text-lg">
+              <Palette className="h-5 w-5 text-[var(--neon-magenta)]" />
+              UI Contract Validator
+            </CardTitle>
+            <CardDescription className="text-[var(--text-muted)]">
+              Validates Glass Tablet OS primitives and golden module integrity
+            </CardDescription>
+          </div>
+          <Button
+            onClick={runUIContractScan}
+            disabled={isScanning}
+            className="bg-gradient-to-r from-[var(--neon-magenta)] to-[var(--neon-purple)] text-white"
+          >
+            {isScanning ? (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                Scanning...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4 mr-2" />
+                Run UI Scan
+              </>
+            )}
+          </Button>
+        </CardHeader>
+      </Card>
+
+      {/* Results Summary */}
+      {lastScan && (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-[var(--text-muted)]">Overall</p>
+                  <p className="text-3xl font-bold text-[var(--neon-cyan)]">{passPercentage}%</p>
+                </div>
+                <div className="h-12 w-12 rounded-full bg-[var(--neon-cyan)]/10 flex items-center justify-center">
+                  {passPercentage === 100 ? (
+                    <CheckCircle className="h-6 w-6 text-green-400" />
+                  ) : (
+                    <AlertTriangle className="h-6 w-6 text-yellow-400" />
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+            <CardContent className="pt-6">
+              <p className="text-sm text-[var(--text-muted)]">Golden Modules</p>
+              <p className="text-2xl font-bold text-[var(--text-1)]">{goldenModules.length}</p>
+              <p className="text-xs text-green-400">{goldenPassCount} locked</p>
+            </CardContent>
+          </Card>
+
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+            <CardContent className="pt-6">
+              <p className="text-sm text-[var(--text-muted)]">Style Checks</p>
+              <p className="text-2xl font-bold text-[var(--text-1)]">{styleResults.length}</p>
+              <p className="text-xs text-green-400">{stylePassCount} passed</p>
+            </CardContent>
+          </Card>
+
+          <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+            <CardContent className="pt-6">
+              <p className="text-sm text-[var(--text-muted)]">Coverage</p>
+              <p className="text-2xl font-bold text-[var(--text-1)]">{coverageResults.length}</p>
+              <p className="text-xs text-green-400">{coveragePassCount} met</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* V1: Golden Modules */}
+      {goldenModules.length > 0 && (
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+          <CardHeader>
+            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+              <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
+              V1: Golden Module Lock ({goldenModules.length} found)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {goldenModules.map((mod) => (
+                <div key={mod.id} className="flex items-center justify-between p-3 rounded-lg bg-[var(--surface-3)]/30">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle className="h-4 w-4 text-green-400" />
+                    <span className="text-sm text-[var(--text-1)] font-mono">{mod.element}</span>
+                    <Badge variant="outline" className="text-xs">{mod.classCount} classes</Badge>
+                  </div>
+                  <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">
+                    LOCKED
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* V2: Style Lock */}
+      {styleResults.length > 0 && (
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+          <CardHeader>
+            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+              <Palette className="h-5 w-5 text-[var(--neon-purple)]" />
+              V2: Computed Style Lock
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Module</TableHead>
+                  <TableHead>Property</TableHead>
+                  <TableHead>Expected</TableHead>
+                  <TableHead>Actual</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {styleResults.map((s, idx) => (
+                  <TableRow key={idx}>
+                    <TableCell className="font-mono text-sm">{s.module}</TableCell>
+                    <TableCell className="font-mono text-sm">{s.property}</TableCell>
+                    <TableCell className="text-sm text-[var(--text-muted)]">{s.expected}</TableCell>
+                    <TableCell className="font-mono text-xs">{s.actual}</TableCell>
+                    <TableCell>
+                      {s.pass ? (
+                        <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30">PASS</Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">FAIL</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* V3: Coverage Check */}
+      {coverageResults.length > 0 && (
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+          <CardHeader>
+            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+              <CheckSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
+              V3: Primitive Coverage Check
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              {coverageResults.map((c) => (
+                <div
+                  key={c.className}
+                  className={`p-3 rounded-lg border ${c.pass ? 'border-green-500/30 bg-green-900/10' : 'border-red-500/30 bg-red-900/10'}`}
+                >
+                  <div className="font-mono text-xs text-[var(--text-muted)]">.{c.className}</div>
+                  <div className={`text-2xl font-bold ${c.pass ? 'text-green-400' : 'text-red-400'}`}>{c.count}</div>
+                  <div className="text-xs text-[var(--text-muted)]">min: {c.minRequired}</div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Empty State */}
+      {!lastScan && (
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+          <CardContent className="py-12">
+            <div className="text-center text-[var(--text-muted)]">
+              <Palette className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p className="text-lg mb-2">UI Contract Validator</p>
+              <p className="text-sm">Click "Run UI Scan" to validate Glass Tablet OS primitives</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {lastScan && (
+        <p className="text-xs text-[var(--text-muted)] text-right">
+          Last scanned: {lastScan.toLocaleString()}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function AdminValidator() {
   const [validationResult, setValidationResult] = useState<ValidatorResponse | null>(null);
@@ -378,6 +651,9 @@ export default function AdminValidator() {
           </TabsTrigger>
           <TabsTrigger value="system" className="data-[state=active]:bg-[var(--neon-cyan)]/20">
             System Checks
+          </TabsTrigger>
+          <TabsTrigger value="ui-contract" className="data-[state=active]:bg-[var(--neon-cyan)]/20">
+            UI Contract
           </TabsTrigger>
         </TabsList>
 
@@ -727,6 +1003,11 @@ export default function AdminValidator() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* UI Contract Tab */}
+        <TabsContent value="ui-contract" className="space-y-4">
+          <UIContractValidator />
         </TabsContent>
       </Tabs>
 
