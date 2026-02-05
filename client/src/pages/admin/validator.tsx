@@ -96,9 +96,20 @@ interface CoverageResult {
   errorMessage: string | null;
 }
 
+// V4: Glass Tablet Phase Check Result
+interface PhaseCheckResult {
+  phase: 'A' | 'B' | 'C' | 'D';
+  name: string;
+  testId: string;
+  found: boolean;
+  hasGlassStyle: boolean;
+  pass: boolean;
+  errorMessage: string | null;
+}
+
 // Overall validation result
 interface ValidationLayerResult {
-  layer: 'V1' | 'V2' | 'V3';
+  layer: 'V1' | 'V2' | 'V3' | 'V4';
   name: string;
   pass: boolean;
   totalChecks: number;
@@ -112,6 +123,7 @@ function UIContractValidator() {
   const [goldenModules, setGoldenModules] = useState<GoldenModuleResult[]>([]);
   const [coverageResults, setCoverageResults] = useState<CoverageResult[]>([]);
   const [styleResults, setStyleResults] = useState<StyleCheckResult[]>([]);
+  const [phaseResults, setPhaseResults] = useState<PhaseCheckResult[]>([]);
   const [layerResults, setLayerResults] = useState<ValidationLayerResult[]>([]);
   const [lastScan, setLastScan] = useState<Date | null>(null);
   const [overallPass, setOverallPass] = useState<boolean | null>(null);
@@ -305,6 +317,65 @@ function UIContractValidator() {
     });
     setCoverageResults(v3Results);
 
+    // V4: Glass Tablet OS Phase Checks - Validates specific feature implementations
+    const phaseChecks: { phase: 'A' | 'B' | 'C' | 'D'; name: string; testId: string; selector?: string }[] = [
+      // Phase A: Header glassification (uses CSS selector, not testId)
+      { phase: 'A', name: 'PS5 Header Glass', testId: 'ps5-header', selector: '.ps5-header' },
+      // Phase B: Inbox styling
+      { phase: 'B', name: 'Inbox Trim Frame', testId: 'inbox-trim' },
+      { phase: 'B', name: 'Inbox Glass Surface', testId: 'inbox-surface' },
+      // Phase C: Beacon controls
+      { phase: 'C', name: 'Beacon Toggle (Settings)', testId: 'beacon-toggle-settings' },
+      { phase: 'C', name: 'Beacon Toggle (MVU)', testId: 'beacon-toggle-mvu' },
+      { phase: 'C', name: 'Beacon Mode - Dating', testId: 'beacon-mode-chip-dating' },
+      { phase: 'C', name: 'Beacon Mode - Business', testId: 'beacon-mode-chip-business' },
+      { phase: 'C', name: 'Beacon Mode - Academic', testId: 'beacon-mode-chip-academic' },
+      { phase: 'C', name: 'Beacon Mode - Social', testId: 'beacon-mode-chip-social' },
+      // Phase D: Stories page
+      { phase: 'D', name: 'Stories Rim Frame', testId: 'stories-rim' },
+      { phase: 'D', name: 'Category Chip - All', testId: 'category-chip-all' },
+      { phase: 'D', name: 'Category Chip - Users', testId: 'category-chip-users' },
+      { phase: 'D', name: 'Category Chip - Venues', testId: 'category-chip-venues' },
+      { phase: 'D', name: 'Category Chip - Hot', testId: 'category-chip-hot' },
+    ];
+
+    const v4Results: PhaseCheckResult[] = phaseChecks.map(check => {
+      // Use custom selector if provided, otherwise use data-testid
+      const selector = check.selector || `[data-testid="${check.testId}"]`;
+      const el = document.querySelector(selector);
+      const found = !!el;
+      
+      let hasGlassStyle = false;
+      if (el) {
+        const computed = window.getComputedStyle(el);
+        const backdropFilter = computed.backdropFilter || (computed as unknown as Record<string, string>)['webkitBackdropFilter'] || 'none';
+        const hasBlur = parseBlurValue(backdropFilter) > 0;
+        const classList = Array.from(el.classList);
+        const hasGlassClass = classList.some(c => c.includes('glass') || c.includes('vv-') || c.includes('neon'));
+        hasGlassStyle = hasBlur || hasGlassClass;
+      }
+      
+      const pass = found;
+      let errorMessage: string | null = null;
+      
+      if (!found) {
+        errorMessage = `Element [data-testid="${check.testId}"] not found. Navigate to the relevant page and re-scan.`;
+      } else if (!hasGlassStyle) {
+        errorMessage = `Warning: Element found but may not have glass styling applied.`;
+      }
+      
+      return {
+        phase: check.phase,
+        name: check.name,
+        testId: check.testId,
+        found,
+        hasGlassStyle,
+        pass,
+        errorMessage: pass ? (hasGlassStyle ? null : errorMessage) : errorMessage,
+      };
+    });
+    setPhaseResults(v4Results);
+
     // Compute layer summaries
     const v1Pass = v1Results.filter(r => r.pass).length;
     const v1Total = v1Results.length;
@@ -312,6 +383,8 @@ function UIContractValidator() {
     const v2Total = v2Results.length;
     const v3Pass = v3Results.filter(r => r.pass).length;
     const v3Total = v3Results.length;
+    const v4Pass = v4Results.filter(r => r.pass).length;
+    const v4Total = v4Results.length;
     
     const layers: ValidationLayerResult[] = [
       {
@@ -338,6 +411,14 @@ function UIContractValidator() {
         passedChecks: v3Pass,
         failedChecks: v3Total - v3Pass,
       },
+      {
+        layer: 'V4',
+        name: 'Glass Tablet Phases',
+        pass: v4Total === 0 || v4Pass === v4Total, // Hard validation gate: ALL checks must pass
+        totalChecks: v4Total,
+        passedChecks: v4Pass,
+        failedChecks: v4Total - v4Pass,
+      },
     ];
     setLayerResults(layers);
     
@@ -351,8 +432,9 @@ function UIContractValidator() {
   const goldenPassCount = goldenModules.filter(g => g.pass).length;
   const stylePassCount = styleResults.filter(s => s.pass).length;
   const coveragePassCount = coverageResults.filter(c => c.pass).length;
-  const totalChecks = goldenModules.length + styleResults.length + coverageResults.length;
-  const totalPass = goldenPassCount + stylePassCount + coveragePassCount;
+  const phasePassCount = phaseResults.filter(p => p.pass).length;
+  const totalChecks = goldenModules.length + styleResults.length + coverageResults.length + phaseResults.length;
+  const totalPass = goldenPassCount + stylePassCount + coveragePassCount + phasePassCount;
   const passPercentage = totalChecks > 0 ? Math.round((totalPass / totalChecks) * 100) : 0;
 
   return (
@@ -705,6 +787,98 @@ function UIContractValidator() {
         </Card>
       )}
 
+      {/* V4: Glass Tablet OS Phase Checks */}
+      {phaseResults.length > 0 && (
+        <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]">
+          <CardHeader>
+            <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+              <Zap className="h-5 w-5 text-[var(--neon-magenta)]" />
+              V4: Glass Tablet OS Phase Checks
+            </CardTitle>
+            <CardDescription className="text-[var(--text-muted)]">
+              Validates feature implementations for Phases A, B, C, and D (Hard Gates)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Group by Phase */}
+            {(['A', 'B', 'C', 'D'] as const).map(phase => {
+              const phaseItems = phaseResults.filter(p => p.phase === phase);
+              if (phaseItems.length === 0) return null;
+              
+              const phaseNames: Record<string, string> = {
+                'A': 'Header Glassification',
+                'B': 'Inbox Glass Styling',
+                'C': 'Beacon Two-Way Sync',
+                'D': 'Stories Rim & Categories'
+              };
+              
+              const passCount = phaseItems.filter(p => p.pass).length;
+              const allPass = passCount === phaseItems.length;
+              
+              return (
+                <div key={phase} className="mb-4 last:mb-0">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-sm font-semibold text-[var(--text-1)]">
+                      Phase {phase}: {phaseNames[phase]}
+                    </h4>
+                    <Badge variant="outline" className={allPass ? 'text-green-400 border-green-500/30' : 'text-yellow-400 border-yellow-500/30'}>
+                      {passCount}/{phaseItems.length}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    {phaseItems.map((item) => (
+                      <div
+                        key={item.testId}
+                        className={`p-3 rounded-lg border ${item.pass 
+                          ? 'border-green-500/30 bg-green-900/10' 
+                          : 'border-red-500/30 bg-red-900/10'}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="text-xs font-medium text-[var(--text-1)] truncate pr-2">
+                            {item.name}
+                          </div>
+                          {item.pass ? (
+                            <CheckCircle className="h-3 w-3 text-green-400 flex-shrink-0" />
+                          ) : (
+                            <XCircle className="h-3 w-3 text-red-400 flex-shrink-0" />
+                          )}
+                        </div>
+                        <div className="font-mono text-[10px] text-[var(--text-muted)] mt-1">
+                          [{item.testId}]
+                        </div>
+                        {item.hasGlassStyle && item.pass && (
+                          <div className="text-[10px] text-green-400 mt-1">✓ Glass styled</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  
+                  {/* Failed items with actionable messages */}
+                  {phaseItems.filter(p => !p.pass).length > 0 && (
+                    <div className="mt-2 p-3 rounded-lg bg-red-900/10 border border-red-500/30">
+                      <div className="space-y-1">
+                        {phaseItems.filter(p => !p.pass).map((item) => (
+                          <div key={item.testId} className="text-xs text-red-300/80">
+                            {item.errorMessage}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            
+            {/* Instructions */}
+            <div className="mt-4 p-3 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)]">
+              <p className="text-xs text-[var(--text-muted)]">
+                <strong>Note:</strong> Phase checks are page-specific. Navigate to each page (Inbox, Stories, Settings popover, Venue Ops) and re-run the scan to validate all phases.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* No Golden Modules Warning */}
       {lastScan && goldenModules.length === 0 && (
         <Card className="border border-yellow-500/30 bg-yellow-900/10">
@@ -734,6 +908,7 @@ function UIContractValidator() {
                 <p><strong>V1:</strong> DOM Order Lock - Validates structure of [data-golden] modules</p>
                 <p><strong>V2:</strong> Computed Style Lock - Validates glass effects (blur, alpha, glow)</p>
                 <p><strong>V3:</strong> Coverage Check - Validates minimum primitive usage</p>
+                <p><strong>V4:</strong> Phase Checks - Validates Inbox, Beacon, Stories implementations</p>
               </div>
             </div>
           </CardContent>
