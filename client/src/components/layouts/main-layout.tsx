@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/components/theme-provider";
+import { useFeatureFlag } from "@/lib/featureFlags";
 import { UserMenuPopover } from "@/components/UserMenuPopover";
 
 interface MainLayoutProps {
@@ -21,6 +22,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { theme, toggleTheme } = useTheme();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userAvatarRef = useRef<HTMLButtonElement>(null);
+  const glassTabletUIEnabled = useFeatureFlag('enableGlassTabletUI');
   
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
@@ -102,7 +104,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   };
 
   return (
-    <div className="ps5-background min-h-screen flex flex-col">
+    <div className={`ps5-background min-h-screen flex flex-col ${glassTabletUIEnabled ? 'glass-tablet-ui' : ''}`}>
       {/* PS5 Header */}
       <header className="ps5-header">
         <div className="ps5-header-content">
@@ -175,11 +177,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Header spacer to push content below fixed header */}
       <div className={`header-spacer ${showNavigation ? 'md:with-nav' : ''}`} />
 
-      {/* Desktop Navigation tabs - Glass Folder Panel Style */}
+      {/* Desktop Navigation tabs - Glass Tablet OS Style */}
       {showNavigation && (
-        <nav className="ps5-desktop-nav" data-testid="top-nav-tabs">
-          <div className="app-shell-nav-container">
-            <div className="flex justify-center">
+        <nav className="ps5-desktop-nav" data-testid="top-nav-tabs" style={{ overflow: 'visible' }}>
+          <div className="app-shell-nav-container vv-glass-pill" style={{ overflow: 'visible' }}>
+            <div className="flex justify-center" style={{ overflow: 'visible' }}>
               {desktopNavItems.map((item) => {
                 const isActive = isActiveRoute(item);
                 const Icon = item.icon;
@@ -188,15 +190,15 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <Link 
                     key={item.id}
                     href={item.href} 
-                    className={`ps5-desktop-nav-item ${isActive ? 'active' : ''}`}
+                    className={`ps5-desktop-nav-item ${isActive ? 'active vv-neon-bubble' : ''}`}
                     data-nav-item={item.id}
                   >
                     <span className="ps5-nav-item-content">
                       <Icon className="ps5-nav-item-icon" />
                       <span className="ps5-nav-item-label">{item.label}</span>
                       {badge > 0 && (
-                        <span className="ps5-nav-badge">
-                          {badge > 99 ? '99+' : badge}
+                        <span className="ps5-nav-badge vv-badge-neon">
+                          <span>{badge > 99 ? '99+' : badge}</span>
                         </span>
                       )}
                     </span>
@@ -215,10 +217,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation - Glass Folder Panel Style */}
+      {/* Mobile Bottom Navigation - Glass Tablet OS Style */}
       {showNavigation && (
-        <nav className="md:hidden ps5-bottom-nav">
-          <div className="ps5-nav-container">
+        <nav className="md:hidden ps5-bottom-nav" style={{ overflow: 'visible' }}>
+          <div className="ps5-nav-container vv-nav-capsule" style={{ overflow: 'visible' }}>
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
@@ -227,13 +229,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <Link 
                   key={item.id}
                   href={item.href}
-                  className={`ps5-nav-item ${isActive ? 'active' : ''}`}
+                  className={`ps5-nav-item ${isActive ? 'vv-neon-bubble' : ''}`}
                   data-nav-item={item.id}
                 >
                   <Icon className="ps5-nav-icon" />
                   {badge > 0 && (
-                    <span className="ps5-nav-badge">
-                      {badge > 99 ? '99+' : badge}
+                    <span className="ps5-nav-badge vv-badge-neon">
+                      <span>{badge > 99 ? '99+' : badge}</span>
                     </span>
                   )}
                 </Link>

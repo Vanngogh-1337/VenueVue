@@ -641,13 +641,15 @@
   padding: 0 0.5rem;
   padding-bottom: env(safe-area-inset-bottom, 0);
   background: transparent;
+  overflow: visible;
 }
 
-/* Folder tabs container - transparent, tabs only */
+/* Folder tabs container - Glass Tablet OS nav capsule style */
 .ps5-nav-container {
   @apply flex justify-around items-end py-0 px-1 max-w-md mx-auto w-full;
   background: transparent;
   gap: 0.25rem;
+  overflow: visible;
 }
 
 /* Individual folder tab with neon trim */
@@ -787,18 +789,20 @@
 .ps5-desktop-nav {
   @apply fixed left-0 right-0 hidden md:flex justify-center;
   top: 56px;
-  z-index: 95;
+  z-index: 100;
   padding: 0;
   background: transparent;
+  overflow: visible;
 }
 
-/* Folder tabs container - transparent, tabs merge into top */
+/* Folder tabs container - Glass Tablet OS style */
 .ps5-desktop-nav .app-shell-nav-container {
   background: transparent;
   padding: 0;
   display: flex;
   justify-content: center;
   gap: 2px;
+  overflow: visible;
 }
 
 /* Individual folder tab - more transparent, merge into background */

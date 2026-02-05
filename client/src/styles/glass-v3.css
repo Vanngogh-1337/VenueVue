@@ -955,6 +955,53 @@
   /* Marker for validator identification */
 }
 
+/* ===== FEATURE FLAG GATING: GLASS TABLET UI ===== 
+   When enableGlassTabletUI flag is ON, the .glass-tablet-ui class is applied to the app root
+   This allows us to conditionally disable glass effects when the flag is OFF
+   The glass styles work globally by default, but can be gated by this feature flag
+*/
+
+/* When glass-tablet-ui class is NOT present, disable the glass effects */
+:not(.glass-tablet-ui) .vv-glass-v3,
+:not(.glass-tablet-ui) .vv-glass,
+:not(.glass-tablet-ui) .vv-badge-neon,
+:not(.glass-tablet-ui) .vv-glass-pill,
+:not(.glass-tablet-ui) .vv-glass-card,
+:not(.glass-tablet-ui) .vv-glass-sheet,
+:not(.glass-tablet-ui) .vv-glass-nav {
+  /* Disable glass blur effect - use solid background instead */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  /* Keep the structure but with fallback appearance */
+  background: rgba(20, 25, 35, 0.95);
+}
+
+/* Disable neon effects when flag is OFF */
+:not(.glass-tablet-ui) .vv-neon-bubble,
+:not(.glass-tablet-ui) .vv-neon-edge,
+:not(.glass-tablet-ui) .vv-neon-glow {
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  text-shadow: none;
+}
+
+/* Disable neon animations when flag is OFF */
+:not(.glass-tablet-ui) .vv-rgb-animate {
+  animation: none;
+}
+
+:not(.glass-tablet-ui) .vv-neon-edge::after,
+:not(.glass-tablet-ui) .vv-neon-edge--rgb::after,
+:not(.glass-tablet-ui) .vv-neon-edge--cyan::after,
+:not(.glass-tablet-ui) .vv-neon-edge--magenta::after,
+:not(.glass-tablet-ui) .vv-neon-edge--purple::after {
+  display: none;
+}
+
+:not(.glass-tablet-ui) .vv-neon-glow::before {
+  display: none;
+}
+
 /* ===== ACCESSIBILITY: Reduced Motion ===== */
 @media (prefers-reduced-motion: reduce) {
   .vv-trim-frame--rgb::before,

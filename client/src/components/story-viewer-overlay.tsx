@@ -282,7 +282,7 @@ export default function StoryViewerOverlay({
         {isPaused && (
           <div 
             data-testid="story-paused-pill"
-            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-sm border border-white/20"
+            className="vv-glass-pill absolute top-16 left-1/2 -translate-x-1/2 z-30"
           >
             <span className="text-white/90 text-sm font-medium">Paused</span>
           </div>
@@ -338,10 +338,10 @@ export default function StoryViewerOverlay({
                       followMutation.mutate();
                     }}
                     disabled={followMutation.isPending}
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                    className={`vv-neon-bubble inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium transition-colors ${
                       followStatus?.isFollowing
-                        ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-400/50'
-                        : 'bg-white/20 text-white hover:bg-white/30'
+                        ? ''
+                        : ''
                     }`}
                   >
                     {followMutation.isPending ? (
@@ -449,7 +449,7 @@ export default function StoryViewerOverlay({
                   handleReaction(emoji);
                 }}
                 disabled={reactionMutation.isPending}
-                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
               >
                 <span className="text-xl">{emoji}</span>
               </button>
@@ -467,7 +467,7 @@ export default function StoryViewerOverlay({
                 onKeyDown={handleReplyKeyDown}
                 onFocus={handlePause}
                 onBlur={handleResume}
-                className="flex-1 bg-white/10 border-white/20 text-white placeholder:text-white/50 rounded-full px-4"
+                className="vv-glass-pill flex-1 text-white placeholder:text-white/50"
               />
               <Button
                 data-testid="story-reply-send"

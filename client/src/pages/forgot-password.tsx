@@ -31,7 +31,7 @@ export default function ForgotPassword() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      <Card className="w-full max-w-md shadow-2xl border-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none vv-glass-v3 vv-glass-card vv-trim-frame">
         <CardHeader className="text-center pb-4">
           <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
           <CardDescription className="text-muted-foreground">
@@ -66,7 +66,7 @@ export default function ForgotPassword() {
                     placeholder="Enter your email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 vv-glass-input"
                     data-testid="forgot-email-input"
                     required
                   />
@@ -74,7 +74,7 @@ export default function ForgotPassword() {
               </div>
               <Button
                 type="submit"
-                className="w-full"
+                className="w-full vv-neon-bubble"
                 disabled={requestResetMutation.isPending}
                 data-testid="forgot-submit"
               >

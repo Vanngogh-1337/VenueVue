@@ -73,7 +73,7 @@ export default function ResetPassword() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      <Card className="w-full max-w-md shadow-2xl border-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none vv-glass-v3 vv-glass-card vv-trim-frame">
         <CardHeader className="text-center pb-4">
           <CardTitle className="text-2xl font-bold">Set New Password</CardTitle>
           <CardDescription className="text-muted-foreground">
@@ -129,7 +129,7 @@ export default function ResetPassword() {
                     placeholder="Enter new password (min 8 characters)"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 vv-glass-input"
                     data-testid="reset-password-input"
                     required
                     minLength={8}
@@ -146,7 +146,7 @@ export default function ResetPassword() {
                     placeholder="Confirm new password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 vv-glass-input"
                     data-testid="reset-confirm-input"
                     required
                   />
@@ -154,7 +154,7 @@ export default function ResetPassword() {
               </div>
               <Button
                 type="submit"
-                className="w-full"
+                className="w-full vv-neon-bubble"
                 disabled={resetPasswordMutation.isPending}
                 data-testid="reset-submit"
               >

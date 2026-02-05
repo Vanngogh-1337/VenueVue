@@ -458,13 +458,8 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
       <div 
-        className="w-full max-w-md relative overflow-hidden rounded-[22px] vv-glass-surface vv-neon-card" 
-        data-testid="login-card"
-        style={{
-          background: 'rgba(18, 22, 33, 0.46)',
-          backdropFilter: 'blur(18px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-        }}>
+        className="w-full max-w-md relative overflow-hidden rounded-[24px] vv-glass-v3 vv-glass-card vv-trim-frame" 
+        data-testid="login-card">
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <img 
             src={logoImage} 
@@ -503,7 +498,7 @@ export default function Home() {
                     placeholder="Enter your username (e.g., timmy)"
                     value={loginForm.username}
                     onChange={handleChange}
-                    className={`ps5-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
+                    className={`ps5-input vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
                     data-testid="login-username-input"
                     autoComplete="username"
                   />
@@ -517,14 +512,14 @@ export default function Home() {
                     placeholder="Enter your password"
                     value={loginForm.password}
                     onChange={handleChange}
-                    className={`ps5-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
+                    className={`ps5-input vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
                     data-testid="login-password-input"
                     autoComplete="current-password"
                   />
                 </div>
                 <button 
                   type="submit"
-                  className={`ps5-btn-primary press-scale w-full ${loginError ? 'auth-error-glow' : ''}`}
+                  className={`ps5-btn-primary press-scale w-full vv-neon-bubble ${loginError ? 'auth-error-glow' : ''}`}
                   disabled={isLoading}
                   data-testid="login-submit"
                 >
@@ -590,7 +585,7 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={registerForm.username}
                       onChange={handleRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-username-input"
                     />
                     {registerErrors.username && (
@@ -607,7 +602,7 @@ export default function Home() {
                       placeholder="Enter your email"
                       value={registerForm.email}
                       onChange={handleRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-email-input"
                     />
                     {registerErrors.email && (
@@ -624,7 +619,7 @@ export default function Home() {
                       placeholder="Choose a password (min 8 characters)"
                       value={registerForm.password}
                       onChange={handleRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-password-input"
                     />
                     {registerErrors.password && (
@@ -641,12 +636,12 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={registerForm.confirmPassword}
                       onChange={handleRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   <button 
                     type="submit"
-                    className="ps5-btn-primary press-scale w-full"
+                    className="ps5-btn-primary press-scale w-full vv-neon-bubble"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >
@@ -679,7 +674,7 @@ export default function Home() {
                       placeholder="Enter your venue name"
                       value={venueRegisterForm.venueName}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   
@@ -693,7 +688,7 @@ export default function Home() {
                       value={venueRegisterForm.venueDescription}
                       onChange={handleVenueRegisterChange}
                       rows={3}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   
@@ -723,7 +718,7 @@ export default function Home() {
                       placeholder="Street address"
                       value={venueRegisterForm.venueAddress}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   
@@ -752,7 +747,7 @@ export default function Home() {
                       placeholder="City"
                       value={venueRegisterForm.venueCity}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   
@@ -783,7 +778,7 @@ export default function Home() {
                         type="file"
                         accept="image/*"
                         onChange={handleVenueImageChange}
-                        className="ps5-input file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30"
+                        className="ps5-input vv-glass-input file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30"
                       />
                     </div>
                   </div>
@@ -802,7 +797,7 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={venueRegisterForm.username}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-username-input"
                     />
                     {venueRegisterErrors.username && (
@@ -820,7 +815,7 @@ export default function Home() {
                       placeholder="Enter your email"
                       value={venueRegisterForm.email}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-email-input"
                     />
                     {venueRegisterErrors.email && (
@@ -838,7 +833,7 @@ export default function Home() {
                       placeholder="Choose a password (min 8 characters)"
                       value={venueRegisterForm.password}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                       data-testid="register-password-input"
                     />
                     {venueRegisterErrors.password && (
@@ -856,13 +851,13 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={venueRegisterForm.confirmPassword}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input"
+                      className="ps5-input vv-glass-input"
                     />
                   </div>
                   
                   <button 
                     type="submit"
-                    className="ps5-btn-primary press-scale w-full"
+                    className="ps5-btn-primary press-scale w-full vv-neon-bubble"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >

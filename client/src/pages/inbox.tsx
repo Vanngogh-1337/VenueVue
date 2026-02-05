@@ -356,7 +356,7 @@ export default function InboxPage() {
         <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
-            className={`vv-glass w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
+            className={`vv-glass-v3 vv-glass-card w-full md:w-[380px] lg:w-[420px] flex-shrink-0 border-r border-border flex flex-col transition-transform duration-300 ease-out ${
               isMobileThreadView ? '-translate-x-full md:translate-x-0 absolute md:relative' : 'translate-x-0'
             }`}
           >
@@ -396,10 +396,10 @@ export default function InboxPage() {
                     key={filter.id}
                     onClick={() => setActiveFilter(filter.id)}
                     data-testid={filter.id === "requests" ? "inbox-request-tab" : undefined}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all duration-200 flex items-center gap-1.5 ${
+                    className={`vv-glass-pill px-3 py-1.5 text-xs font-medium transition-all duration-200 flex items-center gap-1.5 ${
                       activeFilter === filter.id
-                        ? 'bg-[var(--neon-cyan)]/15 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
-                        : 'bg-muted text-muted-foreground border border-border hover:bg-accent hover:text-foreground'
+                        ? 'text-[var(--neon-cyan)] border-[var(--neon-cyan)]/40 shadow-[0_0_12px_rgba(45,226,230,0.2)]'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {filter.label}
@@ -424,7 +424,7 @@ export default function InboxPage() {
                   loadingRequests ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3].map((i) => (
-                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-muted">
+                        <div key={i} className="vv-glass-pill flex items-center gap-3 p-3">
                           <Skeleton className="w-12 h-12 rounded-full" />
                           <div className="flex-1">
                             <Skeleton className="h-4 w-24 mb-2" />
@@ -447,7 +447,7 @@ export default function InboxPage() {
                         <div
                           key={request.id}
                           data-testid={`message-request-${request.id}`}
-                          className="group p-3 rounded-xl bg-yellow-500/5 border border-yellow-500/20 hover:bg-yellow-500/10 transition-all duration-200"
+                          className="vv-glass-pill group p-3 border-yellow-500/30 hover:border-yellow-500/50 hover:shadow-[0_0_16px_rgba(234,179,8,0.15)] transition-all duration-200"
                         >
                           <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0 ring-2 ring-yellow-500/30">
@@ -511,7 +511,7 @@ export default function InboxPage() {
                   loadingConversations ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-muted">
+                        <div key={i} className="vv-glass-pill flex items-center gap-3 p-3">
                           <Skeleton className="w-12 h-12 rounded-full" />
                           <div className="flex-1">
                             <Skeleton className="h-4 w-24 mb-2" />
@@ -540,13 +540,13 @@ export default function InboxPage() {
                           key={conversation.id}
                           onClick={() => handleConversationSelect(conversation)}
                           data-testid={`inbox-convo-row-${conversation.id}`}
-                          className={`w-full p-3 rounded-xl flex items-center gap-3 transition-all duration-200 text-left group ${
+                          className={`vv-glass-pill w-full px-3 py-3 flex items-center gap-3 transition-all duration-200 text-left group ${
                             selectedConversation?.id === conversation.id
-                              ? 'bg-[var(--neon-cyan)]/10 border border-[var(--neon-cyan)]/30'
+                              ? 'border-[var(--neon-cyan)]/40 shadow-[0_0_20px_rgba(45,226,230,0.15)]'
                               : conversation.unreadCount > 0
-                                ? 'bg-muted hover:bg-accent border border-transparent hover:border-border'
-                                : 'bg-transparent hover:bg-muted border border-transparent hover:border-border'
-                          } hover:shadow-[0_0_20px_rgba(45,226,230,0.1)]`}
+                                ? 'hover:border-[var(--neon-cyan)]/20 hover:shadow-[0_0_12px_rgba(45,226,230,0.08)]'
+                                : 'hover:shadow-[0_0_12px_rgba(45,226,230,0.06)]'
+                          }`}
                         >
                           <div className="relative">
                             <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
@@ -588,7 +588,7 @@ export default function InboxPage() {
                             </p>
                           </div>
                           {conversation.unreadCount > 0 && (
-                            <span className="vv-badge-neon flex-shrink-0 bg-[var(--neon-cyan)] text-black text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1.5">
+                            <span className="vv-neon-bubble flex-shrink-0 text-[10px] font-bold h-5 min-w-5 flex items-center justify-center px-1.5">
                               {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
                             </span>
                           )}
@@ -604,7 +604,7 @@ export default function InboxPage() {
           {/* Right Column - Thread View */}
           <div 
             data-testid="inbox-thread"
-            className={`flex-1 flex flex-col bg-[var(--app-bg-solid)] transition-transform duration-300 ease-out ${
+            className={`flex-1 flex flex-col bg-gradient-to-b from-[var(--app-bg-solid)] to-[var(--app-bg-solid)] transition-transform duration-300 ease-out ${
               isMobileThreadView ? 'translate-x-0' : 'translate-x-full md:translate-x-0 absolute md:relative inset-0 md:inset-auto'
             }`}
           >
@@ -698,7 +698,7 @@ export default function InboxPage() {
                       {groupMessagesByDate(threadMessages).map((group, groupIndex) => (
                         <div key={groupIndex}>
                           <div className="flex items-center justify-center mb-4">
-                            <span className="px-3 py-1 text-[10px] text-muted-foreground bg-muted rounded-full">
+                            <span className="vv-glass-pill px-3 py-1 text-[10px] text-muted-foreground">
                               {group.date}
                             </span>
                           </div>

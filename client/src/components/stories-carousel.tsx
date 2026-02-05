@@ -187,7 +187,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
       </div>
 
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="max-w-lg p-0 bg-black border-0 overflow-hidden" data-testid="story-viewer">
+        <DialogContent className="max-w-lg p-0 border-0 overflow-hidden vv-sheet-panel" data-testid="story-viewer">
           {selectedStory && (() => {
             const storyDisplayName = selectedStory.authorDisplayName || selectedStory.user?.displayName || selectedStory.user?.username || 'User';
             return (
@@ -266,7 +266,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
               {selectedStoryIndex !== null && selectedStoryIndex > 0 && (
                 <button
                   onClick={handlePrevStory}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                  className="vv-glass-pill absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 p-0 flex items-center justify-center text-white transition-colors"
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </button>
@@ -275,7 +275,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
               {selectedStoryIndex !== null && selectedStoryIndex < allStoriesFlat.length - 1 && (
                 <button
                   onClick={handleNextStory}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-white transition-colors"
+                  className="vv-glass-pill absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 p-0 flex items-center justify-center text-white transition-colors"
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>

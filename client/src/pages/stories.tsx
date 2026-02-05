@@ -210,7 +210,7 @@ export default function Stories() {
           </div>
           
           {showFilters && (
-            <div className="vv-glass-v3 vv-glass-card space-y-4" data-glass="true">
+            <div className="vv-sheet-panel space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-title">Filters</h3>
                 {hasActiveFilters && (
@@ -343,8 +343,7 @@ export default function Stories() {
               onClick={() => setShowCameraOverlay(true)}
             >
               <div 
-                className="vv-glass-v3 overflow-hidden h-full border-2 border-dashed border-cyan-400/50 hover:border-cyan-400 hover:shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all duration-300 rounded-2xl"
-                data-glass="true"
+                className="vv-activity-card vv-trim-frame overflow-hidden h-full transition-all duration-300"
               >
                 <div className="relative h-56 bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-pink-500/10 flex flex-col items-center justify-center gap-4">
                   <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border-2 border-dashed border-cyan-400/50 group-hover:border-cyan-400 group-hover:shadow-[0_0_15px_rgba(0,255,255,0.4)] transition-all duration-300">
@@ -387,14 +386,15 @@ export default function Stories() {
                   style={{ animationDelay: `${index * 50}ms` }}
                   onClick={() => handleStoryClick(index)}
                 >
-                  <div className="vv-glass-v3 vv-glass-card overflow-hidden h-full" data-glass="true">
+                  <div className="vv-activity-card vv-trim-frame overflow-hidden h-full" data-selected={index === selectedStoryIndex}>
                     <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                       <img
                         src={story.imageUrl}
                         alt={`${displayName}'s story`}
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
                       />
-                      <div data-testid="story-timer" className="vv-glass-v3 vv-glass-pill absolute top-3 right-3 text-white text-xs font-medium flex items-center gap-1" data-glass="true">
+                      <div className="vv-activity-gradient"></div>
+                      <div data-testid="story-timer" className="vv-glass-pill absolute top-3 right-3 text-white text-xs font-medium flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {formatTimeRemaining(story.expiresAt)}
                       </div>
@@ -443,13 +443,13 @@ export default function Stories() {
 
       {/* Story Viewer Modal - PS5 Style */}
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
-        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl vv-glass-v3" data-testid="story-viewer" data-glass="true">
+        <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl vv-sheet-panel" data-testid="story-viewer">
           {selectedStory && (() => {
             const viewerDisplayName = selectedStory.authorDisplayName || selectedStory.user?.displayName || selectedStory.user?.username || 'User';
             return (
             <div className="relative h-[85vh] max-h-[700px] flex flex-col bg-black">
               {/* Header with user info and close - glass bar styling */}
-              <div className="absolute top-0 left-0 right-0 z-10 p-4 vv-glass-v3 vv-glass-nav" data-glass="true">
+              <div className="absolute top-0 left-0 right-0 z-10 p-4 vv-glass-pill">
                 <div className="flex items-center justify-between">
                   <button 
                     className="flex items-center gap-3 hover:opacity-80 transition-opacity"
@@ -535,8 +535,7 @@ export default function Stories() {
               {selectedStoryIndex !== null && selectedStoryIndex > 0 && (
                 <button
                   onClick={handlePrevStory}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-v3 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
-                  data-glass="true"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </button>
@@ -545,8 +544,7 @@ export default function Stories() {
               {selectedStoryIndex !== null && selectedStoryIndex < filteredStories.length - 1 && (
                 <button
                   onClick={handleNextStory}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-v3 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
-                  data-glass="true"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 vv-glass-pill flex items-center justify-center text-white transition-colors hover:border-cyan-400/50"
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>

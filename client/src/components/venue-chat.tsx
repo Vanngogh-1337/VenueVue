@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenueMessages, sendVenueMessage, toggleMessageReaction } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -109,14 +108,12 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
   }
 
   return (
-    <Card className="mt-6">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center text-lg">
-          <MessageCircle className="h-5 w-5 mr-2" />
-          Venue Chat
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+    <div className="vv-glass-pill mt-6">
+      <div className="vv-glass-pill pb-3 flex items-center">
+        <MessageCircle className="h-5 w-5 mr-2" />
+        <span className="text-lg font-semibold">Venue Chat</span>
+      </div>
+      <div className="px-4 py-4">
         <ScrollArea className="h-64 pr-4" ref={scrollAreaRef}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full text-gray-500">
@@ -169,15 +166,15 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                               <button
                                 key={emoji}
                                 onClick={() => handleReaction(msg.id, emoji)}
-                                className={`px-1.5 py-0.5 rounded-full text-xs flex items-center gap-1 transition-colors ${
+                                className={`vv-neon-bubble px-1.5 py-0.5 text-xs flex items-center gap-1 transition-colors ${
                                   user?.id && users.includes(user.id)
-                                    ? 'bg-primary/20 text-primary'
-                                    : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                    ? 'border-cyan-400 dark:border-cyan-400'
+                                    : ''
                                 }`}
                                 title={`${users.length} ${users.length === 1 ? 'reaction' : 'reactions'}`}
                               >
                                 <span>{emoji}</span>
-                                <span className="font-medium">{users.length}</span>
+                                <span className="font-medium text-white dark:text-white">{users.length}</span>
                               </button>
                             ))}
                           </div>
@@ -189,7 +186,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                             <button
                               key={emoji}
                               onClick={() => handleReaction(msg.id, emoji)}
-                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-sm transition-colors"
+                              className="vv-neon-bubble p-1 text-sm transition-colors"
                               disabled={reactionMutation.isPending}
                               title={`React with ${emoji}`}
                             >
@@ -206,23 +203,25 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
           )}
         </ScrollArea>
 
-        <div className="flex items-center space-x-2 mt-4">
+        <div className="vv-glass-pill flex items-center space-x-2 mt-4">
           <Input
             placeholder="Type a message..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyPress={handleKeyPress}
             disabled={sendMutation.isPending}
+            className="bg-transparent border-0 text-white placeholder-gray-400"
           />
           <Button
             onClick={handleSend}
             disabled={!message.trim() || sendMutation.isPending}
             size="icon"
+            className="bg-cyan-500 hover:bg-cyan-600 text-white"
           >
             <Send className="h-4 w-4" />
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
