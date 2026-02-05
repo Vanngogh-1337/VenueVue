@@ -154,6 +154,9 @@ export const users = pgTable("users", {
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
   followerApprovalRequired: boolean("follower_approval_required").default(false),
+  // Beacon state (for showing beaconing status to other users)
+  beaconEnabled: boolean("beacon_enabled").default(false),
+  beaconMode: text("beacon_mode").default("social"), // 'dating', 'business', 'academic', 'social'
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
