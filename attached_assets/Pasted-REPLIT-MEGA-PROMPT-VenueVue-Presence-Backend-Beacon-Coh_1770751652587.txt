@@ -1,0 +1,314 @@
+REPLIT MEGA PROMPT (VenueVue) — “Presence Backend + Beacon Cohorts Fix (Expo + Web)”
+House style: phased execution, hard acceptance gates, deterministic debug modes, zero false passes.
+Scope: Implement REAL physical beaconing (no simulation), backed by Supabase presence_sessions table.
+Do not redesign layouts. Do not change routes. Fix In Your VUE cohort matching.
+
+========================================================
+ROLE
+========================================================
+You are a senior full-stack engineer (Expo/React Native + Web React/Next/Vite) implementing a shared presence backend
+for VenueVue beaconing. This MUST work with two physical phones in the same venue, same mode, and they must see each other.
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure, navigation, or component hierarchy.
+2) DO NOT redesign pages. Only add minimal UI for audit/debug (dev only).
+3) DO NOT break existing beaconing toggle UI or existing “new view” settings.
+4) All new behavior behind feature flag:
+   - featureFlags.enablePresenceBackendV1 = true
+   - default ON in dev, OFF in prod.
+5) NO virtual simulation. This must work using real device location and a real backend.
+6) Must fix the cohort mismatch bug:
+   - In Your VUE must show only users beaconing SAME mode (dating with dating, etc).
+7) Proximity rule must use product owner’s requirement:
+   - 60km radius (60000 meters).
+   - Must be a constant: VUE_RADIUS_METERS = 60000
+8) Must implement a presence heartbeat (15–30 seconds) while beaconing is ON.
+9) Must implement robust debug overlays to prove on-device state and server state are correct.
+
+========================================================
+PRE-REQS YOU MUST ASSUME (AND VALIDATE IN CODE)
+========================================================
+- Supabase Project exists and user has set environment variables:
+  - SUPABASE_URL
+  - SUPABASE_ANON_KEY
+- Supabase SQL has been run by the user (table exists). If not, provide a clear console warning and show SQL in logs.
+- Maps API already exists but is NOT sufficient for user proximity; we use Supabase presence rows.
+
+========================================================
+DATABASE CONTRACT (MUST MATCH SUPABASE SQL)
+========================================================
+We assume Supabase has this table (presence_sessions):
+- user_id TEXT PRIMARY KEY
+- beacon_on BOOLEAN
+- mode TEXT or enum (dating/business/social/academic)
+- presence TEXT (checked_in/out_and_about/off_grid)
+- venue_id TEXT NULL
+- lat DOUBLE PRECISION NULL
+- lng DOUBLE PRECISION NULL
+- accuracy_m DOUBLE PRECISION NULL
+- boost_active BOOLEAN
+- updated_at TIMESTAMPTZ
+
+If your code detects missing columns, log a clear error and fail safely (no crash).
+
+========================================================
+KEY BEHAVIOR (LOCKED)
+========================================================
+A) Presence Upsert (Heartbeat)
+- When beacon toggled ON/OFF
+- When beacon mode changes
+- When check-in venue changes (venueId changes)
+- Every 20 seconds while beaconing is ON (configurable) to keep updated_at fresh
+
+Upsert payload:
+- user_id
+- beacon_on
+- mode (MUST be normalized enum: 'dating'|'business'|'social'|'academic')
+- presence ('checked_in'|'out_and_about'|'off_grid')
+- venue_id (nullable)
+- lat/lng (required for discoverability)
+- accuracy_m
+- updated_at = now()
+
+B) Nearby Query (In Your VUE)
+- Fetch presence rows where:
+  - beacon_on = true
+  - mode == currentUser.mode (same-mode only)
+  - updated_at >= now() - TTL (TTL default: 5 minutes)
+  - lat/lng not null
+- Compute distance client-side using Haversine (no PostGIS required initially)
+- Filter to VUE_RADIUS_METERS = 60000
+
+C) Cohort Bug Fix
+- The most likely bug is mode mismatch (e.g., 'Dating' vs 'dating').
+- Implement normalizeBeaconMode() at all boundaries:
+  - UI state => domain enum => API payload => query filters.
+
+D) Label Fix
+- User-facing label MUST be:
+  - “In Your VUE: Dating” (etc)
+NOT “In Your View”.
+
+========================================================
+REPO SHAPE (MUST SUPPORT EXPO + WEB)
+========================================================
+Assume monorepo patterns:
+- /mobile (Expo RN) OR /apps/mobile
+- /web (React/Next/Vite) OR /apps/web
+- optional /packages/shared
+
+If shared package exists, place shared presence logic there.
+If not, create minimal shared folder:
+- /src/shared/presence or /packages/shared/presence
+and import from both.
+
+========================================================
+DEBUG MODES (REQUIRED)
+========================================================
+- ?uiAudit=1 => show debug overlay panel (dev only) on BOTH web and mobile
+- ?seed=123 => deterministic ordering jitter (stable list)
+- ?freezeAnimations=1 => pause any animations (for diffs)
+
+Debug overlay MUST display:
+- feature flag state enablePresenceBackendV1
+- current user_id
+- beacon_on, beacon_mode, presence_state, venue_id
+- local device lat/lng + accuracy + location timestamp
+- last presence upsert attempt time
+- last upsert success/failure + error message
+- last server updated_at readback for your own row
+- nearby query raw row count (same-mode, TTL filtered)
+- nearby after Haversine count
+- reason counters for exclusions:
+  MODE_MISMATCH, NO_LOCATION, STALE, OUT_OF_RADIUS, BEACON_OFF
+
+========================================================
+PHASE 0 — DISCOVERY + SAFETY HARNESS (NO BEHAVIOR CHANGE)
+========================================================
+1) Add feature flag:
+   featureFlags.enablePresenceBackendV1
+   - default ON in dev, OFF in prod
+
+2) Add debug overlay scaffolding to web + mobile:
+   - web reads query params from router/location
+   - mobile reads query params or an in-app debug toggle (dev only) with same effect
+
+3) Add a logger utility:
+   - logPresence(eventName, payload) with timestamps
+   - never logs secrets
+
+HARD GATE PHASE 0:
+- App builds and runs both web and mobile with no functional changes when flag OFF
+- Debug overlay appears only when uiAudit enabled
+
+========================================================
+PHASE 1 — SUPABASE CLIENT + ENV WIRING (WEB + MOBILE)
+========================================================
+1) Install supabase-js in the workspace if not present.
+2) Create a shared Supabase client module:
+   - src/shared/supabaseClient.ts (or packages/shared)
+   - reads SUPABASE_URL and SUPABASE_ANON_KEY from env for web and from app config for mobile
+   - if missing, show clear error in debug overlay and disable backend calls safely
+
+3) Add a runtime sanity check function:
+   - verify presence_sessions table exists by doing a lightweight select limit 1
+   - if fails, report the exact error in debug overlay
+
+HARD GATE PHASE 1:
+- With uiAudit=1, you can see:
+  - “Supabase connected: true/false”
+  - error string if false
+- No crashes if env missing; presence backend simply stays inactive
+
+========================================================
+PHASE 2 — DOMAIN NORMALIZATION (FIX MODE MISMATCH ROOT CAUSE)
+========================================================
+Create shared domain types:
+- BeaconMode: 'dating'|'business'|'social'|'academic'
+- PresenceState: 'checked_in'|'out_and_about'|'off_grid'
+
+Create normalization functions (shared):
+- normalizeBeaconMode(input): BeaconMode
+  - accepts 'Dating','dating','DATE','business', etc
+  - maps strictly to enum
+- normalizePresenceState(input): PresenceState
+
+Add invariant checks:
+- if beacon_on == true, require mode defined and normalized
+- if presence_state == off_grid, force beacon_on false at API boundary (do not silently “on”)
+
+HARD GATE PHASE 2:
+- Add unit tests (or minimal test harness) proving:
+  - normalizeBeaconMode('Dating') === 'dating'
+  - normalizeBeaconMode('BUSINESS') === 'business'
+- Debug overlay must show normalized mode and raw mode to verify mapping
+
+========================================================
+PHASE 3 — PRESENCE UPSERT (HEARTBEAT) + LOCATION CAPTURE
+========================================================
+A) Mobile (Expo)
+1) Ensure location permission request exists (foreground minimum).
+2) Implement getDeviceLocation():
+   - returns { lat,lng,accuracy_m, timestamp }
+   - if denied, presence_state becomes off_grid and beacon is forced off for dating
+
+B) Web
+1) Implement geolocation capture using browser Geolocation API.
+2) Provide fallback if denied (off_grid).
+
+C) PresenceService (shared)
+Create functions:
+- upsertPresence(session: BeaconSessionInput): Promise<{ ok, error?, serverUpdatedAt? }>
+- getNearbyPresence({ mode, lat, lng, ttlSeconds, seed }): Promise<PresenceRow[]>
+
+Upsert rules:
+- always normalize mode/presence
+- always set updated_at via Supabase update (server time). If using client time, still set now() and read back.
+- if lat/lng missing, upsert still allowed but user becomes undiscoverable; debug overlay must warn.
+
+Heartbeat:
+- startHeartbeat() when beacon_on becomes true
+- runs every 20 seconds
+- stops immediately when beacon_off
+
+HARD GATE PHASE 3:
+- With two devices, uiAudit must show:
+  - last upsert success = true
+  - server updated_at advancing every heartbeat interval
+- If upsert fails, overlay shows full error message and request payload summary
+
+========================================================
+PHASE 4 — NEARBY QUERY + HAVERSINE FILTER (60km) + TTL
+========================================================
+1) Implement TTL:
+- ttlSeconds = 300 (5 minutes default)
+- query only rows where updated_at >= now() - interval '5 minutes'
+- if exact SQL interval is hard via supabase client, fetch and filter by updated_at client-side using server timestamps
+
+2) Implement Haversine distance (shared, tested)
+- distanceMeters(aLat,aLng,bLat,bLng)
+- Filter candidates <= VUE_RADIUS_METERS (60000)
+
+3) Exclude self from results.
+
+4) Sorting:
+- boost_active first
+- then distance asc
+- then updated_at desc
+- then deterministic jitter using seed + user_id
+
+HARD GATE PHASE 4:
+- Debug overlay must show:
+  - nearbyRawCount (same-mode + ttl) and nearbyAfterDistanceCount
+  - and list of first 3 candidate IDs + distances
+- Unit test harness proving:
+  - two users at same coordinates are included
+  - users with different modes never included
+
+========================================================
+PHASE 5 — WIRE INTO “IN YOUR VUE” UI (DO NOT REDESIGN)
+========================================================
+1) Fix label spelling everywhere:
+- “In Your VUE: <Mode>”
+
+2) Wire the actual list data source:
+- Replace any stub/placeholder array used by In Your VUE with getNearbyPresence results.
+- Ensure the query uses current user’s normalized mode.
+
+3) Ensure the list refreshes:
+- on beacon on/off
+- on mode changes
+- on check-in changes
+- on heartbeat tick (optional: refresh every 20–30 seconds)
+
+4) Add testIDs:
+- inYourVue.section
+- inYourVue.title
+- inYourVue.card.<userId>
+- inYourVue.emptyState
+
+Empty state must be informative in dev:
+- show “0 nearby” plus debug reason hint (not in prod)
+
+HARD GATE PHASE 5:
+- Two phones, same venue, same mode (dating), both beacon_on:
+  - each must appear in the other’s In Your VUE list within 30 seconds
+- If not, overlay must show which of these is failing:
+  - location missing, mode mismatch, stale updated_at, query not returning rows, distance filter
+
+========================================================
+PHASE 6 — GUARDED PRODUCTION SAFETY
+========================================================
+1) When featureFlags.enablePresenceBackendV1 is OFF:
+- app behaves exactly as before
+- no Supabase writes
+- no Supabase reads
+
+2) Add safe throttling:
+- Avoid spamming queries; upsert heartbeat 20s, nearby refresh 20–30s max.
+
+3) Add minimal privacy: do not log lat/lng in production logs; only show in uiAudit mode.
+
+HARD GATE PHASE 6:
+- Flag OFF => zero network calls to Supabase confirmed by logs
+- Flag ON in dev => calls happen and are visible in uiAudit overlay
+
+========================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+========================================================
+1) “In Your VUE” spelled correctly everywhere.
+2) Two physical devices in same real-world location, same venue, beaconing Dating:
+   - they appear in each other’s In Your VUE list
+3) Different modes do not cross-contaminate:
+   - dating sees only dating, etc.
+4) VUE_RADIUS_METERS = 60000 is applied and visible in overlay.
+5) Presence upsert heartbeat is working (server updated_at advances).
+6) TTL filtering works (stale users drop out after TTL).
+7) Feature flag OFF restores exact previous behavior.
+8) Web and Mobile both use the same shared presence logic.
+
+START PHASE 0 NOW.
+DO NOT PROCEED TO NEXT PHASE UNTIL CURRENT HARD GATE PASSES.
+========================================================
