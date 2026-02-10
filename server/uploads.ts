@@ -46,3 +46,35 @@ export const upload = multer({
     fileSize: MAX_FILE_SIZE,
   },
 });
+
+const MEDIA_ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+];
+
+const MEDIA_MAX_FILE_SIZE = 60 * 1024 * 1024;
+
+const mediaFileFilter = (
+  _req: Express.Request,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback
+) => {
+  if (MEDIA_ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error("Only image (jpeg, png, gif, webp) and video (mp4, webm, quicktime) files are allowed"));
+  }
+};
+
+export const mediaUpload = multer({
+  storage,
+  fileFilter: mediaFileFilter,
+  limits: {
+    fileSize: MEDIA_MAX_FILE_SIZE,
+  },
+});

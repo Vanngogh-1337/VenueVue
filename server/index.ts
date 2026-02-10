@@ -5,6 +5,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
+import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
 
 const app = express();
 
@@ -119,6 +120,18 @@ app.use((req, res, next) => {
 (async () => {
   await initStripe();
   
+  if (isMediaStorageAvailable()) {
+    console.log('[MediaStorage] Supabase client available, checking media tables...');
+    const mediaCheck = await checkMediaTables();
+    if (mediaCheck.ok) {
+      console.log('[MediaStorage] Media tables ready');
+    } else {
+      console.warn('[MediaStorage] Media tables not ready:', mediaCheck.error);
+    }
+  } else {
+    console.log('[MediaStorage] Supabase not configured, media storage disabled');
+  }
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

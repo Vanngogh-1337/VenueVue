@@ -10,6 +10,7 @@ export const featureFlags = {
   enablePresenceBackendV1: true,
   enableMatchEngineV1: true,
   enableAIRankingV1: true,
+  enableMediaStackV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

@@ -1,0 +1,377 @@
+REPLIT PROMPT (VenueVue) — “Media Stack V1 MAX (Supabase-first, Google-ready): Video Uploads (Profile 120s / Story 60s) + IG Story Controls + Filters/Editing + Hold-to-Pause + Timers + Storage Abstraction”
+House style: phased execution, hard acceptance gates, deterministic audit toggles, zero false passes.
+Scope: Fix and maximize media capabilities now using Supabase Storage (free tier) while making a later switch to Google Cloud Storage easy.
+Must work on Expo (mobile) and Web if present. Must NOT redesign layouts or change routes.
+
+========================================================
+ROLE
+========================================================
+You are a senior Expo/React Native + Web TypeScript engineer specializing in media pipelines, storage abstractions, and story UX parity.
+You will implement a complete media pipeline: pick → validate → edit → compress/trim → upload → persist metadata → play with IG-like controls.
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure, navigation config, or major component hierarchy.
+2) DO NOT redesign screens. Only add media controls as overlays on existing media containers.
+3) Enforce video limits:
+   - Profile video uploads max duration = 120 seconds
+   - Story video uploads max duration = 60 seconds
+4) Enforce limits at:
+   - selection time (pre-check)
+   - pre-upload pipeline (hard guard)
+   - storage upload guard (server/edge function if present)
+5) Copy Instagram Story behavior (controls + gestures):
+   - tap right/left to advance/back
+   - hold to pause (video + progress freezes instantly)
+   - release resumes
+   - buffering pauses progress
+   - segmented progress bars for multiple items
+   - timers/remaining time accurate
+6) Fix broken hold-to-view, hold-to-pause, and all adjacent timers.
+7) Improve photo editing + filters significantly (free-first).
+8) Must remain “free scalable”:
+   - client-side compression/transcode where feasible
+   - posters/thumbnails always
+   - avoid expensive server transcoding
+9) All changes behind feature flag:
+   - featureFlags.enableMediaStackV1 = true (ON dev, OFF prod)
+10) Add deterministic debug tooling:
+   - ?uiAudit=1 media overlay
+   - ?freezeAnimations=1 story progress freeze
+   - ?seed=123 stable ordering
+11) Make storage provider swappable:
+   - MediaStorageProvider interface
+   - SupabaseStorageProvider now
+   - GCSStorageProvider stub later (no rewrite of app logic)
+
+========================================================
+ENV / SECRETS (REQUIRED)
+========================================================
+Replit secrets:
+- SUPABASE_URL
+- SUPABASE_ANON_KEY
+Optional:
+- SUPABASE_SERVICE_ROLE_KEY (ONLY if using server/edge functions; NEVER ship to client)
+- MEDIA_STORAGE_PROVIDER = "supabase" (default)
+- MEDIA_BUCKET = "venuevue-media"
+- MEDIA_PUBLIC_BASE_URL (optional; computed from supabase if absent)
+
+========================================================
+HIGH-LEVEL APPROACH (LOCKED)
+========================================================
+We build a storage abstraction and store media metadata in DB. Storage remains provider-agnostic:
+- App calls MediaService.uploadMedia()
+- MediaService uses provider strategy:
+   - SupabaseStorageProvider now
+   - Later switch to GCSStorageProvider by flipping MEDIA_STORAGE_PROVIDER
+- DB stores canonical URLs + provider path keys:
+   - storage_provider
+   - object_path
+   - public_url (or signed_url on demand)
+This makes migration to Google later “mostly data + provider swap”, not UI rewrite.
+
+========================================================
+PHASE 0 — INVENTORY + SAFETY HARNESS
+========================================================
+1) Detect repo structure:
+- locate Expo app root (mobile) and Web app root (web) if present
+- locate shared folder; if absent create: src/shared/media/
+
+2) Add feature flag:
+- featureFlags.enableMediaStackV1
+- ON in dev, OFF in prod
+
+3) Add debug overlay (?uiAudit=1) showing:
+- provider (supabase)
+- bucket
+- selected media type
+- duration detected
+- enforced max duration
+- file size before/after compression
+- poster generation status
+- upload status + latency
+- playback state (playing/paused/buffering)
+- story progress ms + remaining time
+- hold-to-pause active true/false
+- freezeAnimations active true/false
+
+HARD GATE (PHASE 0):
+- Flag OFF => behavior unchanged
+- Flag ON + uiAudit => overlay appears
+- freezeAnimations pauses story progress animations deterministically
+
+========================================================
+PHASE 1 — SUPABASE STORAGE SETUP (CODE) + MIGRATION-FRIENDLY METADATA
+========================================================
+1) Implement MediaStorageProvider interface:
+src/shared/media/storage/MediaStorageProvider.ts
+- uploadFile({ objectPath, data, contentType, cacheControl }): Promise<{ objectPath, publicUrl, bytes }>
+- deleteFile({ objectPath }): Promise<void>
+- getPublicUrl({ objectPath }): string
+- getSignedUrl({ objectPath, expiresIn }): Promise<string> (optional)
+
+2) Implement SupabaseStorageProvider:
+src/shared/media/storage/SupabaseStorageProvider.ts
+- uses supabase-js with SUPABASE_URL/SUPABASE_ANON_KEY
+- bucket from env MEDIA_BUCKET (default venuevue-media)
+- objectPath conventions:
+   - profiles/{userId}/{mediaId}.{ext}
+   - stories/{userId}/{storyId}.{ext}
+   - thumbs/{userId}/{mediaId}.jpg
+
+3) Implement provider selector:
+src/shared/media/storage/providerFactory.ts
+- reads MEDIA_STORAGE_PROVIDER
+- returns SupabaseStorageProvider now
+- includes stub for GCSStorageProvider (not active) with TODO + interface parity
+
+4) Add DB metadata model with provider fields:
+- storage_provider: 'supabase'|'gcs'
+- object_path: string
+- public_url: string
+- poster_object_path: string|null
+- poster_url: string|null
+
+HARD GATE (PHASE 1):
+- Upload a test image returns publicUrl and stores object_path/provider fields
+- No hardcoded Supabase calls outside provider classes (grep check)
+
+========================================================
+PHASE 2 — SUPABASE SQL (DB TABLES FOR MEDIA) + STORY EXPIRATION
+========================================================
+Create SQL migration file in repo:
+- supabase/migrations/media_stack_v1.sql (or scripts/media_stack_v1.sql)
+Also print the SQL into console logs for the developer to run in Supabase SQL editor.
+
+SQL must create:
+A) profile_media
+- id uuid primary key default gen_random_uuid()
+- user_id text not null
+- type text check (type in ('image','video')) not null
+- storage_provider text not null default 'supabase'
+- object_path text not null
+- public_url text not null
+- poster_object_path text null
+- poster_url text null
+- duration_s int null
+- width int null
+- height int null
+- bytes int null
+- created_at timestamptz not null default now()
+
+B) stories
+- id uuid primary key default gen_random_uuid()
+- user_id text not null
+- type text check (type in ('image','video')) not null
+- storage_provider text not null default 'supabase'
+- object_path text not null
+- public_url text not null
+- poster_object_path text null
+- poster_url text null
+- duration_s int null
+- bytes int null
+- created_at timestamptz not null default now()
+- expires_at timestamptz not null default (now() + interval '24 hours')
+- venue_tag text null
+
+Indexes:
+- profile_media(user_id, created_at desc)
+- stories(user_id, created_at desc)
+- stories(expires_at)
+
+Optional helper view:
+- active_stories where expires_at > now()
+
+HARD GATE (PHASE 2):
+- SQL file exists
+- App runs even if tables not created; logs a clear “DB tables missing” warning and disables new uploads safely
+
+========================================================
+PHASE 3 — MEDIA PICKER + HARD LIMIT ENFORCEMENT (120/60) + FILE SIZE GUARDS
+========================================================
+1) Implement MediaPicker unified:
+- Select image or video
+- Extract metadata:
+  - duration (video)
+  - width/height
+  - file size bytes
+- Determine context:
+  - profile upload => max 120s
+  - story upload => max 60s
+
+2) Enforce duration:
+- If duration > max:
+  - show “Trim to fit” option (required)
+  - if user refuses, block upload
+- Always re-check duration in upload pipeline before sending.
+
+3) Add file size guardrails (free-first):
+- Target max sizes:
+  - story video <= 20–35MB after compression (configurable)
+  - profile video <= 35–60MB after compression (configurable)
+- If too large, force compression or block with clear error.
+
+HARD GATE (PHASE 3):
+- A 70s story video cannot be uploaded unless trimmed to <=60
+- A 140s profile video cannot be uploaded unless trimmed to <=120
+- Upload pipeline refuses any oversized duration even if UI tries
+
+========================================================
+PHASE 4 — CLIENT-SIDE TRIM/COMPRESS + POSTER GENERATION
+========================================================
+1) Implement poster thumbnail generation for every video:
+- generate at t=1s (or nearest)
+- upload poster to thumbs/ path
+- store poster_url in DB
+
+2) Video trim/compress strategy:
+Mobile (Expo):
+- Use expo-video-thumbnails for poster
+- If ffmpeg is available in project, use it for trim/compress; otherwise:
+  - implement “trim by limiting playback segment” ONLY as fallback for MVP
+  - but still enforce upload duration via actual file trim where possible
+Web:
+- Use browser APIs where feasible:
+  - <video> metadata + canvas poster
+  - (Optional) ffmpeg.wasm only if already present; otherwise avoid heavy dependency.
+
+3) Image compression/edit base:
+- compress images (resize + quality)
+- keep EXIF orientation correct
+
+HARD GATE (PHASE 4):
+- Every uploaded video has a working poster_url
+- Profile grid and story tiles use poster images (fast) instead of blank frames
+
+========================================================
+PHASE 5 — IG-STYLE STORY VIEWER ENGINE (HOLD-TO-PAUSE + TIMERS FIX)
+========================================================
+Implement StoryPlayer engine (shared where possible):
+src/ui/stories/StoryPlayer.tsx
+
+Required behavior:
+A) Segmented progress bars:
+- one segment per story item
+- filled segments for completed items
+- active segment fills over time
+- freeze on hold and while buffering
+
+B) Navigation:
+- tap right => next
+- tap left => previous
+- edge cases: first/last item
+
+C) Hold-to-pause:
+- on press in => pause video + freeze progress/timers immediately
+- on release => resume
+- ensure no timer drift; keep progress derived from playback time for video
+
+D) Video timer correctness:
+- show remaining time mm:ss for video
+- for images use fixed duration (e.g. 6s), and remaining time counts down
+- ensure “adjacent timers” stay consistent:
+  - top progress segment fill
+  - on-screen remaining time
+
+E) Buffering:
+- if buffering => pause progress and show subtle spinner
+- resume when playing
+
+F) Story tile long-press preview (“hold to view”):
+- long press on story tile opens preview overlay WITHOUT navigation
+- release closes
+- tap opens full viewer
+
+HARD GATE (PHASE 5):
+- Hold-to-pause stops progress and video instantly
+- Release resumes without jumping
+- Tap next/prev works
+- Timers are correct and stable across pauses/buffering
+- freezeAnimations pauses progress deterministically for QA screenshots
+
+========================================================
+PHASE 6 — PHOTO EDITING + FILTERS UPGRADE (FREE-FIRST)
+========================================================
+Implement a lightweight editor pipeline:
+Images:
+- crop (freeform + presets 1:1, 4:5, 9:16)
+- rotate
+- brightness/contrast/saturation
+- 6–10 tasteful filter presets (no brand names)
+- non-destructive preview; export edited image for upload
+
+Videos:
+- minimum: trim + choose cover frame
+- optional: simple LUT-like overlay only if already supported and performant; otherwise skip video filters
+
+HARD GATE (PHASE 6):
+- User can apply filter + adjustments and preview before upload
+- Uploaded image reflects edits (not only UI preview)
+- No major performance regressions
+
+========================================================
+PHASE 7 — UI WIRING (NO REDESIGN)
+========================================================
+1) Profile:
+- allow video tiles in the existing gallery grid
+- show poster + play icon overlay
+- enforce max 120s
+- upload button supports video
+
+2) Stories:
+- allow video stories
+- enforce max 60s
+- show poster on story ring/tile
+- viewer uses new StoryPlayer engine
+
+3) Data:
+- persist to profile_media and stories tables
+- load from DB on app start and when refreshed
+
+HARD GATE (PHASE 7):
+- Profile: can upload and view a 90s video
+- Stories: can upload and view a 30s video with correct controls and timers
+- Expired stories are hidden after expires_at
+
+========================================================
+PHASE 8 — GOOGLE SWITCH-READY (NO BEHAVIOR CHANGE NOW)
+========================================================
+Implement the “future migration hooks” now:
+1) StorageProvider supports:
+- provider name string
+- object_path canonical
+- getSignedUrl optional
+
+2) Store provider + object_path for all media in DB.
+3) Add a migration-friendly resolver:
+- MediaURLResolver.resolve(mediaRow):
+  - if provider == supabase => use public_url or signed url
+  - if provider == gcs => call GCS provider (stub)
+4) Add a single env switch:
+- MEDIA_STORAGE_PROVIDER
+and ensure all uploads go through factory.
+
+HARD GATE (PHASE 8):
+- No direct bucket logic in UI components (only via resolver/service)
+- A single switch point exists for future provider swap
+
+========================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+========================================================
+1) Profile supports video uploads up to 120 seconds; hard enforced.
+2) Stories support video uploads up to 60 seconds; hard enforced.
+3) Story viewer behaves like Instagram:
+   - tap nav
+   - hold-to-pause freezes video + progress immediately
+   - release resumes
+   - buffering freezes progress
+   - segmented progress bars correct
+4) All timers (including adjacent timers) are correct and stable (no drift).
+5) Photo editing/filter capabilities significantly improved (crop/rotate/sliders/presets).
+6) Every video has a poster thumbnail and uses it in grids.
+7) All behind featureFlags.enableMediaStackV1; OFF restores previous behavior.
+8) Storage provider is abstracted: switching to Google later requires only implementing GCSStorageProvider + env switch (no UI rewrite).
+
+START PHASE 0 NOW. Proceed sequentially only after each HARD GATE passes.
+========================================================
