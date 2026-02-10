@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +13,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { featureFlags } from "@/lib/featureFlags";
+import { useBeaconStore } from "@/lib/beaconStore";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +45,7 @@ export default function Settings() {
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
+  const { mode: beaconMode } = useBeaconStore();
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
     queryKey: ['/api/auth/user'],
@@ -70,6 +73,25 @@ export default function Settings() {
       toast({
         title: "Error",
         description: "Failed to update settings.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateDatingSettingsMutation = useMutation({
+    mutationFn: (data: { datingAgeMin?: number; datingAgeMax?: number; datingDistanceStrict?: boolean }) =>
+      updateUserProfile(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: "Settings Updated",
+        description: "Your dating preferences have been saved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update dating settings.",
         variant: "destructive",
       });
     },
@@ -190,6 +212,66 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+        {beaconMode === 'dating' && featureFlags.enableMatchEngineV1 && (
+          <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="dating-in-section">
+            <h3 className="text-title flex items-center gap-2 mb-4">
+              <Heart className="h-5 w-5 text-pink-400" />
+              DatingIn
+            </h3>
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="flex-1">
+                  <Label htmlFor="dating-age-min" className="text-sm font-medium text-foreground">Min Age</Label>
+                  <Input
+                    id="dating-age-min"
+                    type="number"
+                    min={18}
+                    max={99}
+                    value={userProfile?.datingAgeMin ?? 18}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!isNaN(val) && val >= 18 && val <= 99) {
+                        updateDatingSettingsMutation.mutate({ datingAgeMin: val });
+                      }
+                    }}
+                    className="mt-1"
+                    disabled={updateDatingSettingsMutation.isPending}
+                  />
+                </div>
+                <div className="flex-1">
+                  <Label htmlFor="dating-age-max" className="text-sm font-medium text-foreground">Max Age</Label>
+                  <Input
+                    id="dating-age-max"
+                    type="number"
+                    min={18}
+                    max={99}
+                    value={userProfile?.datingAgeMax ?? 99}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!isNaN(val) && val >= 18 && val <= 99) {
+                        updateDatingSettingsMutation.mutate({ datingAgeMax: val });
+                      }
+                    }}
+                    className="mt-1"
+                    disabled={updateDatingSettingsMutation.isPending}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Strict Distance</p>
+                  <p className="text-xs text-muted-foreground">Only show users within a tighter radius</p>
+                </div>
+                <Switch
+                  checked={userProfile?.datingDistanceStrict || false}
+                  onCheckedChange={(checked) => updateDatingSettingsMutation.mutate({ datingDistanceStrict: checked })}
+                  disabled={updateDatingSettingsMutation.isPending}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="follow-requests-section">
           <h3 className="text-title flex items-center gap-2 mb-4">

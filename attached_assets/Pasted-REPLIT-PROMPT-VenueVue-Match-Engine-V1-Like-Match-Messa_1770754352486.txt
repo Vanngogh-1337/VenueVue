@@ -1,0 +1,323 @@
+REPLIT PROMPT (VenueVue) — “Match Engine V1: Like→Match→Message Unlock + DatingIn Settings + Inbox Matchbox + Notification Clearing”
+House style: phased execution, hard acceptance gates, deterministic debug, no false passes.
+Scope: Beaconing already works; matching configuration is broken. Fix the pipeline end-to-end.
+
+========================================================
+ROLE
+========================================================
+You are a senior Expo/React Native + Web TypeScript engineer implementing the Match Engine, Matchbox UI, and Notification hygiene.
+You MUST preserve existing routes, screen layouts, and current beaconing behavior.
+You MUST NOT redesign pages; only add minimal UI components where explicitly required (Matchbox tab + DatingIn settings).
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure or navigation configuration.
+2) DO NOT remove existing features or flows.
+3) Beaconing logic is already working — DO NOT regress it.
+4) All changes behind feature flag:
+   - featureFlags.enableMatchEngineV1 = true
+   - ON in dev, OFF in prod until toggled.
+5) No “partial pass”: every phase must include hard gates that cannot false-pass.
+6) Ensure actions are server-authoritative (or shared backend authoritative) where applicable:
+   - Like writes must persist
+   - Mutual match must be deterministically computed
+   - Message gating must be enforced by data state, not just UI hiding.
+7) Notifications must be current; viewed notifications must clear.
+
+========================================================
+PRODUCT REQUIREMENTS (LOCKED)
+========================================================
+A) LIKE → MATCH → MESSAGE UNLOCK (Dating Mode)
+- In Dating mode:
+  - Tapping a user from In Your VUE mini-card shows Like and Pass.
+  - When user A likes user B => record a LIKE edge.
+  - A “MATCH” is created ONLY when both like each other (mutual).
+  - AFTER match creation:
+    - UI must immediately update to show “Message” option.
+    - A Matchbox entry appears in Inbox.
+    - Notification is sent to both users: “It’s a match”.
+  - Messaging must be impossible without a match (enforce in UI AND in message send handler).
+
+B) LIMITED DatingIn SETTINGS (Minimal, flexible)
+- Add “DatingIn” settings (within user profile beaconing settings):
+  - Age range (required)
+  - ONE optional additional criterion ONLY (choose one and implement exactly one):
+    - intent OR language OR distanceStrictness
+- Keep it minimal. No sexual preference filters.
+- DatingIn settings apply only to Dating discovery and match eligibility.
+
+C) NON-ROMANTIC MATCHING FOR BUSINESS/SOCIAL/ACADEMIC
+- Business/Social/Academic should also allow mutual matching, but it is NOT romantic:
+  - Age-based only (no sexual preference, no romantic criteria)
+  - Liberal exchange (messaging can unlock on mutual match, or optionally immediate connect; BUT REQUIREMENT: still “matching feature” exists)
+- Implement as:
+  - “Connect” action recorded like a Like edge but mode-tagged.
+  - Mutual connect => “Connection Match” and unlocks messaging (or unlocks a “Connect chat”).
+- Keep UI labels mode-appropriate (e.g., “Connect” instead of “Like” outside Dating).
+
+D) INBOX MATCHBOX
+- Inbox must gain a sub-tab called “Matchbox”.
+- Visible only when featureFlags.enableMatchEngineV1 is ON.
+- Matchbox contains matched threads:
+  - Dating matches
+  - Business/Social/Academic connections (if mutual)
+- Matchbox entries show:
+  - user avatar + name
+  - mode badge (Dating/Business/Social/Academic)
+  - match time
+  - “Message” button
+- If match exists but no messages yet, show a “Start chat” state.
+
+E) NOTIFICATION HYGIENE (CURRENT + CLEARED)
+- Notifications must be current (no stale repeats)
+- Notifications that have been viewed must be cleared:
+  - mark as seen
+  - remove badge counts
+  - optionally archive (server) so they don’t reappear
+- Notifications required for:
+  - new like/connect received (optional, but recommended)
+  - new match created (required)
+  - new message received (existing logic, ensure consistent)
+- Ensure notification badge counts reconcile with unseen notifications count.
+
+========================================================
+DATA MODEL (MINIMUM REQUIRED)
+========================================================
+We implement these primitives with whatever backend exists (Supabase presence backend likely exists; extend it or add minimal tables).
+If no backend tables exist, create them and wire via shared service layer.
+If backend not present, still implement with mock provider BUT DO NOT break real usage; prefer real persistence.
+
+Tables/collections (suggested for Supabase/Postgres; adapt if different):
+1) likes_edges
+- id (uuid)
+- from_user_id (text)
+- to_user_id (text)
+- mode (text enum: dating|business|social|academic)
+- created_at (timestamptz)
+- unique constraint (from_user_id, to_user_id, mode)
+
+2) matches
+- id (uuid)
+- user_a (text)
+- user_b (text)
+- mode (text enum)
+- created_at (timestamptz)
+- status (active|blocked|archived)
+- unique constraint on (least(user_a,user_b), greatest(user_a,user_b), mode)
+
+3) threads
+- id (uuid)
+- participants (or user_a/user_b)
+- kind (direct|request|matchbox)
+- mode (text)
+- match_id (nullable)
+- created_at, updated_at
+
+4) notifications
+- id (uuid)
+- user_id
+- type (match|message|like|connect)
+- payload json
+- created_at
+- seen_at (nullable)
+- cleared_at (nullable)
+
+========================================================
+DESIGN/UX RULES (NO REDESIGN)
+========================================================
+- Do not change existing layouts except:
+  - Inbox: add “Matchbox” tab/sub-tab in the existing tab row.
+  - Profile/Beacon settings: add “DatingIn” minimal controls.
+- Mini-profile overlays:
+  - Dating: Like/Pass
+  - Non-dating: Connect/Pass (or Connect/Skip)
+- After match: show “Message” option in the mini-card immediately.
+- Use the established glass UI theme for any new UI controls.
+
+========================================================
+DEBUG MODES (REQUIRED)
+========================================================
+- ?uiAudit=1 => show Match debug info:
+  - currentUserId
+  - mode
+  - likes sent/received counts
+  - match count
+  - message gating state
+  - last match creation event
+- ?seed=123 => deterministic ordering for lists
+- ?freezeAnimations=1 => freeze UI animations
+
+========================================================
+PHASE 0 — SAFE HARNESS + FEATURE FLAG
+========================================================
+1) Add featureFlags.enableMatchEngineV1
+- ON in dev, OFF in prod
+
+2) Add debug overlay section for matching (uiAudit):
+- show like edges and match edges counts
+
+HARD GATE (PHASE 0):
+- Flag OFF => app behavior unchanged
+- Flag ON => debug overlay visible but no behavioral changes yet
+
+========================================================
+PHASE 1 — LIKE/CONNECT EDGE WRITE + NORMALIZATION
+========================================================
+Implement a single canonical function:
+recordAffinity({
+  fromUserId,
+  toUserId,
+  mode,
+  kind: 'like'|'connect',
+  createdAt
+})
+
+Rules:
+- Dating mode uses kind='like'
+- Business/Social/Academic uses kind='connect'
+- Normalize mode to strict enum everywhere to avoid mismatch.
+- Enforce uniqueness (no duplicate spam edges).
+
+HARD GATE (PHASE 1):
+- Pressing Like/Connect creates exactly one edge.
+- Duplicate taps do not create duplicates.
+- Debug overlay shows sent edges count incrementing.
+
+========================================================
+PHASE 2 — MUTUAL DETECTION + MATCH CREATION (SERVER-AUTH)
+========================================================
+Implement:
+tryCreateMatch(fromUserId, toUserId, mode)
+
+Logic:
+- When A likes B, check whether B has already liked A in same mode.
+- If yes:
+  - create match record (unique)
+  - create/ensure a thread of kind 'matchbox' linked to match_id
+  - emit notifications for both users: type='match'
+
+Important:
+- Must be atomic-ish to avoid double creation.
+- Use backend constraint (unique) to prevent duplicates.
+
+HARD GATE (PHASE 2):
+- In dev harness, simulate:
+  - A likes B => no match yet
+  - B likes A => match created exactly once
+- Debug overlay shows match count increments
+- Notification records created for both users
+
+========================================================
+PHASE 3 — MESSAGE UNLOCK GATING (UI + HARD GUARD)
+========================================================
+1) UI gating:
+- In mini-card:
+  - If match exists => show “Message”
+  - Else hide/disable “Message”
+
+2) Hard guard:
+- In sendMessage handler:
+  - If mode==dating AND no match => BLOCK send + show error
+  - If non-dating AND no mutual connect match => BLOCK send (unless product wants immediate messaging; by requirement we gate to match)
+
+3) After a match is created:
+- mini-card updates immediately (optimistic + re-fetch)
+- “Message” becomes available without app restart
+
+HARD GATE (PHASE 3):
+- Attempt to message without match => fails every time
+- After mutual match => messaging allowed
+- Works on both web + mobile
+
+========================================================
+PHASE 4 — DATINGIN SETTINGS (MINIMAL)
+========================================================
+In Profile > Beacon settings (dating mode only):
+Add DatingIn settings:
+- ageRangeMin/ageRangeMax (required)
+- ONE optional criterion (choose one and implement):
+  - intent (dropdown) OR language (dropdown) OR distanceStrictness (toggle)
+Do NOT add sexual preference filters.
+
+Apply DatingIn criteria to:
+- discovery list filtering
+- eligibility for liking (optional)
+- matching (must respect age range)
+
+HARD GATE (PHASE 4):
+- DatingIn values save and persist
+- Discovery filters respect age range
+- Debug overlay shows active criteria
+
+========================================================
+PHASE 5 — INBOX “MATCHBOX” TAB + THREADING
+========================================================
+1) Add sub-tab to Inbox:
+- Direct
+- Requests
+- Matchbox (NEW)
+
+2) Matchbox list:
+- Render all match-linked threads (kind='matchbox')
+- Sort by match created_at desc
+- Show avatar, name, mode badge, match time, “Message” CTA
+
+3) Ensure:
+- Opening a matchbox thread uses existing chat screen route (no new routes)
+- Chat screen receives context (matchId, mode)
+
+HARD GATE (PHASE 5):
+- After match creation, match appears in Matchbox without restart
+- Tapping Matchbox entry opens chat and “Message” works
+
+========================================================
+PHASE 6 — NON-DATING “CONNECTION MATCHING” BEHAVIOR
+========================================================
+For business/social/academic:
+- Use Connect edges and mutual connect => creates match of that mode.
+- Unlock messaging same way (but label is non-romantic).
+- Keep it liberal: only age-based gating; no other constraints.
+
+HARD GATE (PHASE 6):
+- Mutual connect creates match for that mode
+- Appears in Matchbox with correct mode badge
+- Messaging allowed only after mutual connect match
+
+========================================================
+PHASE 7 — NOTIFICATIONS (CURRENT + VIEWED CLEARED)
+========================================================
+Implement notification lifecycle:
+- create notification on:
+  - match created (required)
+  - message received (existing, ensure consistent)
+  - like/connect received (optional, behind a minor flag if needed)
+
+Notification UI rules:
+- When user views notifications screen (or opens the notification drawer/list):
+  - mark visible notifications as seen_at
+- When user dismisses/clears:
+  - set cleared_at
+- Badge count = count of notifications where seen_at is null AND cleared_at is null
+- Ensure notifications do not reappear after seen/cleared.
+
+HARD GATE (PHASE 7):
+- Viewing notifications clears badge count correctly
+- Cleared notifications do not reappear
+- New match notifications appear exactly once
+
+========================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+========================================================
+1) Dating Like → Mutual Match → Message unlock works without restart.
+2) Message cannot be sent in Dating without match (UI + server guard).
+3) DatingIn settings exist (age + one optional criterion), persist, and filter discovery.
+4) Inbox has Matchbox tab and it populates on match creation.
+5) Business/Social/Academic have mutual connect matching (age-based only) and use Matchbox.
+6) Notifications are current; viewed notifications clear; badge count reconciles correctly.
+7) Feature flag OFF restores exact previous behavior (no new tabs, no new match gating).
+
+IMPORTANT:
+- Do not refactor unrelated systems.
+- Minimal diffs, maximum correctness.
+- Start PHASE 0 now and proceed only after each HARD GATE passes.

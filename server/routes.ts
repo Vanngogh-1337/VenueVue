@@ -1258,10 +1258,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
       candidates = candidates.filter(c => !blockedIds.has(c.id));
       
-      if (mode === 'dating' && user.age) {
+      if (mode === 'dating') {
+        const ageMin = user.datingAgeMin ?? 18;
+        const ageMax = user.datingAgeMax ?? 99;
         candidates = candidates.filter(c => {
-          if (!c.age) return false;
-          return c.age >= (user.age! - 10) && c.age <= (user.age! + 10);
+          if (!c.age) return true;
+          return c.age >= ageMin && c.age <= ageMax;
         });
       }
       
@@ -1337,21 +1339,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       let matched = false;
+      let matchId: number | null = null;
       
-      if (mode === 'dating' && action === 'like') {
-        const reciprocal = await storage.getBeaconLike(toUserId, userId, 'dating');
+      if (action === 'like') {
+        const reciprocal = await storage.getBeaconLike(toUserId, userId, mode);
         if (reciprocal && reciprocal.action === 'like') {
-          const existingMatch = await storage.getMatchByUsers(userId, toUserId);
+          const existingMatch = await storage.getMatchByUsersAndMode(userId, toUserId, mode);
+          let createdMatchId: number;
           if (!existingMatch) {
-            await storage.createMatch({
+            const newMatch = await storage.createMatch({
               userId1: userId,
               userId2: toUserId,
+              mode,
               status: 'matched',
             });
-          } else if (existingMatch.status !== 'matched') {
-            await storage.updateMatchStatus(existingMatch.id, 'matched');
+            createdMatchId = newMatch.id;
+            const existingThread = await storage.getMatchThread(newMatch.id);
+            if (!existingThread) {
+              await storage.createMatchThread({
+                matchId: newMatch.id,
+                userA: userId,
+                userB: toUserId,
+                mode,
+              });
+            }
+          } else {
+            createdMatchId = existingMatch.id;
+            if (existingMatch.status !== 'matched') {
+              await storage.updateMatchStatus(existingMatch.id, 'matched');
+            }
           }
           matched = true;
+          matchId = createdMatchId;
+          
+          const isDating = mode === 'dating';
+          const matchLabel = isDating ? 'Match' : 'Connection';
+          const notifTitle = isDating ? "It's a Match!" : 'New Connection!';
           
           const currentUser = await storage.getUser(userId);
           const targetUser = await storage.getUser(toUserId);
@@ -1359,22 +1382,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.createNotification({
               userId: toUserId,
               type: 'match',
-              title: 'New Match!',
-              message: `You matched with ${currentUser.displayName || currentUser.username}!`,
-              payload: JSON.stringify({ matchedUserId: userId }),
+              title: notifTitle,
+              message: `You ${isDating ? 'matched' : 'connected'} with ${currentUser.displayName || currentUser.username}!`,
+              payload: JSON.stringify({ matchedUserId: userId, mode, matchId: createdMatchId }),
             });
             await storage.createNotification({
               userId,
               type: 'match',
-              title: 'New Match!',
-              message: `You matched with ${targetUser.displayName || targetUser.username}!`,
-              payload: JSON.stringify({ matchedUserId: toUserId }),
+              title: notifTitle,
+              message: `You ${isDating ? 'matched' : 'connected'} with ${targetUser.displayName || targetUser.username}!`,
+              payload: JSON.stringify({ matchedUserId: toUserId, mode, matchId: createdMatchId }),
             });
           }
         }
       }
       
-      res.json({ success: true, action, matched });
+      res.json({ success: true, action, matched, matchId });
     } catch (error) {
       console.error('Error in beacon like:', error);
       res.status(500).json({ message: 'Failed to process like/pass' });
@@ -1437,6 +1460,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching beacon matches:', error);
       res.status(500).json({ message: 'Failed to fetch matches' });
+    }
+  });
+
+  // ============================================================
+  // MATCH ENGINE V1 — Matchbox Threads + Match Check
+  // ============================================================
+
+  app.get('/api/match-threads', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const threads = await storage.getMatchThreadsByUser(userId);
+      const enriched = await Promise.all(threads.map(async (thread) => {
+        const otherUserId = thread.userA === userId ? thread.userB : thread.userA;
+        const otherUser = await storage.getUser(otherUserId);
+        return {
+          id: thread.id,
+          matchId: thread.matchId,
+          mode: thread.mode,
+          otherUserId,
+          otherUsername: otherUser?.displayName || otherUser?.username || `User #${otherUserId}`,
+          otherProfilePicture: otherUser?.profilePictureUrl || null,
+          lastMessageAt: thread.lastMessageAt,
+          createdAt: thread.createdAt,
+        };
+      }));
+      res.json({ threads: enriched });
+    } catch (error) {
+      console.error('Error fetching match threads:', error);
+      res.status(500).json({ message: 'Failed to fetch match threads' });
+    }
+  });
+
+  app.get('/api/match-check/:otherUserId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const otherUserId = parseInt(req.params.otherUserId);
+      if (isNaN(otherUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      const modes = ['dating', 'business', 'social', 'academic'];
+      const results: { mode: string; matched: boolean; matchId: number | null }[] = [];
+      for (const mode of modes) {
+        const match = await storage.getMatchByUsersAndMode(userId, otherUserId, mode);
+        results.push({
+          mode,
+          matched: !!match && match.status === 'matched',
+          matchId: match?.id ?? null,
+        });
+      }
+      const anyMatch = results.some(r => r.matched);
+      res.json({ hasMatch: anyMatch, modes: results });
+    } catch (error) {
+      console.error('Error checking match:', error);
+      res.status(500).json({ message: 'Failed to check match status' });
     }
   });
 
@@ -4074,6 +4151,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.put('/api/notifications/mark-all-read', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const allNotifs = await storage.getNotifications(userId);
+      const unread = allNotifs.filter(n => !n.read);
+      for (const n of unread) {
+        await storage.markNotificationRead(n.id);
+      }
+      res.json({ success: true, markedCount: unread.length });
+    } catch (error) {
+      console.error('Error marking all notifications read:', error);
+      res.status(500).json({ message: 'Failed to mark all notifications read' });
+    }
+  });
+
   // Recently Met routes
   app.get('/api/recently-met', requireAuth, async (req: AuthRequest, res) => {
     try {

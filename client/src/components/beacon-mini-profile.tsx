@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { sendBeaconLike, type BeaconCandidate } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { featureFlags } from '@/lib/featureFlags';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -23,15 +24,20 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
   const queryClient = useQueryClient();
   const [actionTaken, setActionTaken] = useState<string | null>(null);
   const [matched, setMatched] = useState(false);
+  const [matchId, setMatchId] = useState<number | null>(null);
 
   const likeMutation = useMutation({
     mutationFn: (action: 'like' | 'pass') => sendBeaconLike(candidate.id, mode, action),
     onSuccess: (data) => {
       setActionTaken(data.action);
+      if (data.matchId) {
+        setMatchId(data.matchId);
+      }
       if (data.matched) {
         setMatched(true);
+        const matchLabel = mode === 'dating' ? "It's a Match!" : "Connected!";
         toast({
-          title: "It's a Match!",
+          title: matchLabel,
           description: `You and ${candidate.displayName || candidate.username} matched! You can now message each other.`,
         });
       } else if (data.action === 'like') {
@@ -185,7 +191,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
       </Button>
       {matched && (
         <Button
-          onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
+          onClick={() => { window.location.href = '/inbox'; }}
           className="bg-cyan-500 hover:bg-cyan-600 text-white"
           data-testid="miniProfile.actions.message"
         >
@@ -195,77 +201,188 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
     </div>
   );
 
-  const renderBusinessActions = () => (
-    <div className="flex gap-3 pt-2">
-      <Button
-        onClick={() => likeMutation.mutate('like')}
-        disabled={likeMutation.isPending || !!actionTaken}
-        variant="outline"
-        className="flex-1 vv-btn-outline"
-        data-testid="miniProfile.actions.connect"
-      >
-        <UserPlus className="h-4 w-4 mr-1.5" /> Connect
-      </Button>
-      <Button
-        onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
-        className="flex-1 bg-blue-500 hover:bg-blue-600 text-white"
-        data-testid="miniProfile.actions.message"
-      >
-        <MessageCircle className="h-4 w-4 mr-1.5" /> Message
-      </Button>
-    </div>
-  );
+  const renderBusinessActions = () => {
+    if (featureFlags.enableMatchEngineV1) {
+      return (
+        <div className="flex gap-3 pt-2">
+          <Button
+            onClick={() => likeMutation.mutate('pass')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            variant="outline"
+            className="flex-1 vv-btn-outline"
+            data-testid="miniProfile.actions.pass"
+          >
+            <X className="h-4 w-4 mr-1.5" /> Pass
+          </Button>
+          <Button
+            onClick={() => likeMutation.mutate('like')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            className="flex-1 bg-blue-500 hover:bg-blue-600 text-white"
+            data-testid="miniProfile.actions.connect"
+          >
+            <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+          </Button>
+          {matched && (
+            <Button
+              onClick={() => { window.location.href = '/inbox'; }}
+              className="bg-cyan-500 hover:bg-cyan-600 text-white"
+              data-testid="miniProfile.actions.message"
+            >
+              <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+            </Button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="flex gap-3 pt-2">
+        <Button
+          onClick={() => likeMutation.mutate('like')}
+          disabled={likeMutation.isPending || !!actionTaken}
+          variant="outline"
+          className="flex-1 vv-btn-outline"
+          data-testid="miniProfile.actions.connect"
+        >
+          <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+        </Button>
+        <Button
+          onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
+          className="flex-1 bg-blue-500 hover:bg-blue-600 text-white"
+          data-testid="miniProfile.actions.message"
+        >
+          <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+        </Button>
+      </div>
+    );
+  };
 
-  const renderSocialActions = () => (
-    <div className="flex gap-3 pt-2">
-      <Button
-        onClick={() => likeMutation.mutate('like')}
-        disabled={likeMutation.isPending || !!actionTaken}
-        variant="outline"
-        className="flex-1 vv-btn-outline"
-        data-testid="miniProfile.actions.wave"
-      >
-        <HandMetal className="h-4 w-4 mr-1.5" /> Wave
-      </Button>
-      <Button
-        onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
-        className="flex-1 bg-green-500 hover:bg-green-600 text-white"
-        data-testid="miniProfile.actions.message"
-      >
-        <Send className="h-4 w-4 mr-1.5" /> Say Hi
-      </Button>
-      <Button
-        onClick={() => likeMutation.mutate('like')}
-        disabled={likeMutation.isPending || !!actionTaken}
-        variant="outline"
-        className="vv-btn-outline"
-        data-testid="miniProfile.actions.connect"
-      >
-        <UserPlus className="h-4 w-4" />
-      </Button>
-    </div>
-  );
+  const renderSocialActions = () => {
+    if (featureFlags.enableMatchEngineV1) {
+      return (
+        <div className="flex gap-3 pt-2">
+          <Button
+            onClick={() => likeMutation.mutate('pass')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            variant="outline"
+            className="flex-1 vv-btn-outline"
+            data-testid="miniProfile.actions.pass"
+          >
+            <X className="h-4 w-4 mr-1.5" /> Pass
+          </Button>
+          <Button
+            onClick={() => likeMutation.mutate('like')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            variant="outline"
+            className="flex-1 vv-btn-outline"
+            data-testid="miniProfile.actions.wave"
+          >
+            <HandMetal className="h-4 w-4 mr-1.5" /> Wave
+          </Button>
+          <Button
+            onClick={() => likeMutation.mutate('like')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            className="flex-1 bg-green-500 hover:bg-green-600 text-white"
+            data-testid="miniProfile.actions.connect"
+          >
+            <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+          </Button>
+          {matched && (
+            <Button
+              onClick={() => { window.location.href = '/inbox'; }}
+              className="bg-cyan-500 hover:bg-cyan-600 text-white"
+              data-testid="miniProfile.actions.message"
+            >
+              <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+            </Button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="flex gap-3 pt-2">
+        <Button
+          onClick={() => likeMutation.mutate('like')}
+          disabled={likeMutation.isPending || !!actionTaken}
+          variant="outline"
+          className="flex-1 vv-btn-outline"
+          data-testid="miniProfile.actions.wave"
+        >
+          <HandMetal className="h-4 w-4 mr-1.5" /> Wave
+        </Button>
+        <Button
+          onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
+          className="flex-1 bg-green-500 hover:bg-green-600 text-white"
+          data-testid="miniProfile.actions.message"
+        >
+          <Send className="h-4 w-4 mr-1.5" /> Say Hi
+        </Button>
+        <Button
+          onClick={() => likeMutation.mutate('like')}
+          disabled={likeMutation.isPending || !!actionTaken}
+          variant="outline"
+          className="vv-btn-outline"
+          data-testid="miniProfile.actions.connect"
+        >
+          <UserPlus className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  };
 
-  const renderAcademicActions = () => (
-    <div className="flex gap-3 pt-2">
-      <Button
-        onClick={() => likeMutation.mutate('like')}
-        disabled={likeMutation.isPending || !!actionTaken}
-        variant="outline"
-        className="flex-1 vv-btn-outline"
-        data-testid="miniProfile.actions.connect"
-      >
-        <UserPlus className="h-4 w-4 mr-1.5" /> Connect
-      </Button>
-      <Button
-        onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
-        className="flex-1 bg-purple-500 hover:bg-purple-600 text-white"
-        data-testid="miniProfile.actions.message"
-      >
-        <MessageCircle className="h-4 w-4 mr-1.5" /> Message
-      </Button>
-    </div>
-  );
+  const renderAcademicActions = () => {
+    if (featureFlags.enableMatchEngineV1) {
+      return (
+        <div className="flex gap-3 pt-2">
+          <Button
+            onClick={() => likeMutation.mutate('pass')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            variant="outline"
+            className="flex-1 vv-btn-outline"
+            data-testid="miniProfile.actions.pass"
+          >
+            <X className="h-4 w-4 mr-1.5" /> Pass
+          </Button>
+          <Button
+            onClick={() => likeMutation.mutate('like')}
+            disabled={likeMutation.isPending || !!actionTaken}
+            className="flex-1 bg-purple-500 hover:bg-purple-600 text-white"
+            data-testid="miniProfile.actions.connect"
+          >
+            <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+          </Button>
+          {matched && (
+            <Button
+              onClick={() => { window.location.href = '/inbox'; }}
+              className="bg-cyan-500 hover:bg-cyan-600 text-white"
+              data-testid="miniProfile.actions.message"
+            >
+              <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+            </Button>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="flex gap-3 pt-2">
+        <Button
+          onClick={() => likeMutation.mutate('like')}
+          disabled={likeMutation.isPending || !!actionTaken}
+          variant="outline"
+          className="flex-1 vv-btn-outline"
+          data-testid="miniProfile.actions.connect"
+        >
+          <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+        </Button>
+        <Button
+          onClick={() => { window.location.href = `/chat?userId=${candidate.id}`; }}
+          className="flex-1 bg-purple-500 hover:bg-purple-600 text-white"
+          data-testid="miniProfile.actions.message"
+        >
+          <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+        </Button>
+      </div>
+    );
+  };
 
   const contentByMode: Record<string, () => JSX.Element> = {
     dating: renderDatingContent,
@@ -280,6 +397,8 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
     social: renderSocialActions,
     academic: renderAcademicActions,
   };
+
+  const matchLabel = mode === 'dating' ? "It's a Match!" : "Connected!";
 
   return (
     <div 
@@ -349,7 +468,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
             {matched && (
               <div className="text-center py-2 rounded-lg bg-pink-500/10 border border-pink-500/20">
                 <Sparkles className="h-5 w-5 text-pink-400 mx-auto mb-1" />
-                <p className="text-sm font-medium text-pink-400">It's a Match!</p>
+                <p className="text-sm font-medium text-pink-400">{matchLabel}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">You can now message each other</p>
               </div>
             )}

@@ -42,7 +42,8 @@ import {
   opsServiceRequests, type OpsServiceRequest, type InsertOpsServiceRequest,
   orderTickets, type OrderTicket, type InsertOrderTicket,
   opsVenueEvents, type OpsVenueEvent, type InsertOpsVenueEvent,
-  beaconLikes, type BeaconLike, type InsertBeaconLike
+  beaconLikes, type BeaconLike, type InsertBeaconLike,
+  matchThreads, type MatchThread, type InsertMatchThread
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
@@ -93,6 +94,16 @@ export interface IStorage {
   getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined>;
   getDatingCandidates(userId: number, limit?: number): Promise<User[]>;
   
+  // Match operations extended (Match Engine V1)
+  getMatchByUsersAndMode(userId1: number, userId2: number, mode: string): Promise<Match | undefined>;
+  getMatchesByUserAndMode(userId: number, mode: string): Promise<Match[]>;
+
+  // Match Thread operations (Match Engine V1)
+  createMatchThread(thread: InsertMatchThread): Promise<MatchThread>;
+  getMatchThreadsByUser(userId: number): Promise<MatchThread[]>;
+  getMatchThread(matchId: number): Promise<MatchThread | undefined>;
+  updateMatchThreadLastMessage(matchId: number): Promise<MatchThread | undefined>;
+
   // Beacon discovery operations
   getBeaconCandidates(userId: number, mode: string, radiusMeters: number, staleMinutes: number): Promise<User[]>;
   createBeaconLike(like: InsertBeaconLike): Promise<BeaconLike>;
@@ -981,6 +992,7 @@ export class MemStorage implements IStorage {
       id,
       userId1: insertMatch.userId1,
       userId2: insertMatch.userId2,
+      mode: insertMatch.mode ?? 'dating',
       status: insertMatch.status,
       createdAt: now
     };
@@ -1045,6 +1057,41 @@ export class MemStorage implements IStorage {
       .slice(0, limit);
     
     return candidates;
+  }
+
+  async getMatchByUsersAndMode(userId1: number, userId2: number, mode: string): Promise<Match | undefined> {
+    return Array.from(this.matches.values()).find(
+      (match) =>
+        match.mode === mode &&
+        ((match.userId1 === userId1 && match.userId2 === userId2) ||
+         (match.userId1 === userId2 && match.userId2 === userId1))
+    );
+  }
+
+  async getMatchesByUserAndMode(userId: number, mode: string): Promise<Match[]> {
+    return Array.from(this.matches.values()).filter(
+      (match) =>
+        match.mode === mode &&
+        (match.userId1 === userId || match.userId2 === userId)
+    );
+  }
+
+  async createMatchThread(thread: InsertMatchThread): Promise<MatchThread> {
+    const id = this.matchId++;
+    const mt: MatchThread = { id, ...thread, lastMessageAt: null, createdAt: new Date() };
+    return mt;
+  }
+
+  async getMatchThreadsByUser(userId: number): Promise<MatchThread[]> {
+    return [];
+  }
+
+  async getMatchThread(matchId: number): Promise<MatchThread | undefined> {
+    return undefined;
+  }
+
+  async updateMatchThreadLastMessage(matchId: number): Promise<MatchThread | undefined> {
+    return undefined;
   }
   
   // Message methods (venue chat)
@@ -2443,6 +2490,53 @@ export class DatabaseStorage implements IStorage {
     });
     
     return allUsers.filter(user => !interactedUserIds.has(user.id));
+  }
+
+  async getMatchByUsersAndMode(userId1: number, userId2: number, mode: string): Promise<Match | undefined> {
+    return db.query.matches.findFirst({
+      where: and(
+        eq(matches.mode, mode),
+        or(
+          and(eq(matches.userId1, userId1), eq(matches.userId2, userId2)),
+          and(eq(matches.userId1, userId2), eq(matches.userId2, userId1))
+        )
+      )
+    });
+  }
+
+  async getMatchesByUserAndMode(userId: number, mode: string): Promise<Match[]> {
+    return db.query.matches.findMany({
+      where: and(
+        eq(matches.mode, mode),
+        or(eq(matches.userId1, userId), eq(matches.userId2, userId))
+      )
+    });
+  }
+
+  async createMatchThread(thread: InsertMatchThread): Promise<MatchThread> {
+    const [mt] = await db.insert(matchThreads).values(thread).returning();
+    return mt;
+  }
+
+  async getMatchThreadsByUser(userId: number): Promise<MatchThread[]> {
+    return db.query.matchThreads.findMany({
+      where: or(eq(matchThreads.userA, userId), eq(matchThreads.userB, userId)),
+      orderBy: desc(matchThreads.createdAt)
+    });
+  }
+
+  async getMatchThread(matchId: number): Promise<MatchThread | undefined> {
+    return db.query.matchThreads.findFirst({
+      where: eq(matchThreads.matchId, matchId)
+    });
+  }
+
+  async updateMatchThreadLastMessage(matchId: number): Promise<MatchThread | undefined> {
+    const [mt] = await db.update(matchThreads)
+      .set({ lastMessageAt: new Date() })
+      .where(eq(matchThreads.matchId, matchId))
+      .returning();
+    return mt;
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {

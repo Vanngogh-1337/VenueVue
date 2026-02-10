@@ -160,6 +160,10 @@ export const users = pgTable("users", {
   latitude: text("latitude"),
   longitude: text("longitude"),
   lastSeenAt: timestamp("last_seen_at"),
+  // DatingIn settings (Match Engine V1)
+  datingAgeMin: integer("dating_age_min"),
+  datingAgeMax: integer("dating_age_max"),
+  datingDistanceStrict: boolean("dating_distance_strict").default(false),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -221,6 +225,9 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   latitude: true,
   longitude: true,
   lastSeenAt: true,
+  datingAgeMin: true,
+  datingAgeMax: true,
+  datingDistanceStrict: true,
 }).partial();
 
 export const updateBeaconStateSchema = z.object({
@@ -333,12 +340,13 @@ export const insertReactionSchema = createInsertSchema(reactions).omit({
 export type InsertReaction = z.infer<typeof insertReactionSchema>;
 export type Reaction = typeof reactions.$inferSelect;
 
-// Matches Table (for dating mode)
+// Matches Table (for dating mode + all beacon modes)
 export const matches = pgTable("matches", {
   id: serial("id").primaryKey(),
   userId1: integer("user_id_1").notNull(),
   userId2: integer("user_id_2").notNull(),
-  status: text("status").notNull(), // 'pending', 'matched', 'rejected'
+  mode: text("mode").default("dating"),
+  status: text("status").notNull(), // 'pending', 'matched', 'rejected', 'active', 'blocked', 'archived'
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -349,6 +357,26 @@ export const insertMatchSchema = createInsertSchema(matches).omit({
 
 export type InsertMatch = z.infer<typeof insertMatchSchema>;
 export type Match = typeof matches.$inferSelect;
+
+// Match Threads Table (for Matchbox inbox — links matches to messaging threads)
+export const matchThreads = pgTable("match_threads", {
+  id: serial("id").primaryKey(),
+  matchId: integer("match_id").notNull(),
+  userA: integer("user_a").notNull(),
+  userB: integer("user_b").notNull(),
+  mode: text("mode").notNull(),
+  lastMessageAt: timestamp("last_message_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMatchThreadSchema = createInsertSchema(matchThreads).omit({
+  id: true,
+  lastMessageAt: true,
+  createdAt: true,
+});
+
+export type InsertMatchThread = z.infer<typeof insertMatchThreadSchema>;
+export type MatchThread = typeof matchThreads.$inferSelect;
 
 // Beacon Likes Table (for beaconing V1)
 export const beaconLikes = pgTable("beacon_likes", {

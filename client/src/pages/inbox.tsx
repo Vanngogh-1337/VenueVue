@@ -17,9 +17,11 @@ import {
   followUser,
   unfollowUser,
   getFollowStatus,
+  getMatchThreads,
   type MessageRequestWithUser,
   type SentMessageRequest
 } from "@/lib/api";
+import { featureFlags } from "@/lib/featureFlags";
 import { queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -47,7 +49,8 @@ import {
   VolumeX,
   MoreHorizontal,
   UserPlus,
-  UserCheck
+  UserCheck,
+  Sparkles
 } from "lucide-react";
 import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import type { Notification, DirectMessage, User as UserType } from "@shared/schema";
@@ -64,7 +67,7 @@ interface Conversation {
   isMuted?: boolean;
 }
 
-type FilterType = "all" | "unread" | "requests" | "sent";
+type FilterType = "all" | "unread" | "requests" | "sent" | "matchbox";
 
 const notificationIcons: Record<string, React.ReactNode> = {
   message: <MessageCircle className="h-5 w-5 text-blue-500" />,
@@ -110,6 +113,12 @@ export default function InboxPage() {
   const { data: sentRequests, isLoading: loadingSentRequests } = useQuery<SentMessageRequest[]>({
     queryKey: ['/api/message-requests/sent'],
     queryFn: getSentMessageRequests,
+  });
+
+  const { data: matchThreadsData, isLoading: loadingMatchThreads } = useQuery({
+    queryKey: ['/api/match-threads'],
+    queryFn: getMatchThreads,
+    enabled: featureFlags.enableMatchEngineV1,
   });
 
   const { data: threadMessages, isLoading: loadingMessages } = useQuery<DirectMessage[]>({
@@ -407,6 +416,7 @@ export default function InboxPage() {
                   { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount, testId: "inbox-filter-chip-unread" },
                   { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount, testId: "inbox-filter-chip-requests" },
                   { id: "sent" as FilterType, label: "Sent", count: sentRequests?.filter(r => r.status === 'pending').length || 0, testId: "inbox-filter-chip-sent" },
+                  ...(featureFlags.enableMatchEngineV1 ? [{ id: "matchbox" as FilterType, label: "Matchbox", count: matchThreadsData?.threads?.length || 0, testId: "inbox-filter-chip-matchbox" }] : []),
                 ].map((filter) => (
                   <button
                     key={filter.id}
@@ -418,6 +428,7 @@ export default function InboxPage() {
                         : 'text-muted-foreground hover:text-foreground opacity-70 hover:opacity-100'
                     }`}
                   >
+                    {filter.id === 'matchbox' && <Sparkles className="h-3 w-3" />}
                     {filter.label}
                     {filter.count > 0 && (
                       <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${
@@ -436,7 +447,94 @@ export default function InboxPage() {
             {/* Conversation List */}
             <ScrollArea className="flex-1" data-testid="inbox-list">
               <div className="p-2">
-                {activeFilter === "sent" ? (
+                {activeFilter === "matchbox" ? (
+                  loadingMatchThreads ? (
+                    <div className="space-y-2 p-2">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="vv-glass-pill flex items-center gap-3 p-3">
+                          <Skeleton className="w-12 h-12 rounded-full" />
+                          <div className="flex-1">
+                            <Skeleton className="h-4 w-24 mb-2" />
+                            <Skeleton className="h-3 w-32" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : !matchThreadsData?.threads || matchThreadsData.threads.length === 0 ? (
+                    <div className="text-center py-12 px-4">
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                        <Sparkles className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-base font-medium text-foreground mb-1">No matches yet</h3>
+                      <p className="text-sm text-muted-foreground">When you match with someone, they'll appear here</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {matchThreadsData.threads.map((thread) => {
+                        const modeColors: Record<string, string> = {
+                          dating: 'bg-pink-500/20 text-pink-400 border-pink-500/30',
+                          business: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+                          social: 'bg-green-500/20 text-green-400 border-green-500/30',
+                          academic: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
+                        };
+                        const modeClass = modeColors[thread.mode] || 'bg-muted text-muted-foreground';
+                        return (
+                          <div
+                            key={thread.id}
+                            data-testid={`matchbox-thread-${thread.id}`}
+                            className="vv-glass-card vv-glass-v3 group p-3 border-pink-500/20 hover:border-pink-500/40 hover:shadow-[0_0_16px_rgba(236,72,153,0.15)] transition-all duration-200 rounded-xl"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0 ring-2 ring-pink-500/30">
+                                {thread.otherProfilePicture ? (
+                                  <img
+                                    src={thread.otherProfilePicture}
+                                    alt={thread.otherUsername}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center">
+                                    <User className="h-6 w-6 text-gray-400" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-0.5">
+                                  <h4 className="font-semibold text-foreground truncate">
+                                    {thread.otherUsername}
+                                  </h4>
+                                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium border ${modeClass}`}>
+                                    {thread.mode}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  Matched {formatDistanceToNow(new Date(thread.createdAt), { addSuffix: true })}
+                                </p>
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  handleConversationSelect({
+                                    id: thread.matchId,
+                                    otherUserId: thread.otherUserId,
+                                    otherUsername: thread.otherUsername,
+                                    otherProfilePicture: thread.otherProfilePicture,
+                                    lastMessage: '',
+                                    lastMessageAt: thread.lastMessageAt || thread.createdAt,
+                                    unreadCount: 0,
+                                  });
+                                }}
+                                className="bg-pink-500 hover:bg-pink-600 text-white text-xs"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 mr-1" /> Message
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : activeFilter === "sent" ? (
                   loadingSentRequests ? (
                     <div className="space-y-2 p-2">
                       {[1, 2, 3].map((i) => (

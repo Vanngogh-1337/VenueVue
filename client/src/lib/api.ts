@@ -451,6 +451,11 @@ export async function markNotificationRead(notificationId: number) {
   return res.json();
 }
 
+export async function markAllNotificationsRead() {
+  const res = await apiRequest('PUT', '/api/notifications/mark-all-read', {});
+  return res.json() as Promise<{ success: boolean; markedCount: number }>;
+}
+
 // Recently Met API
 export async function getRecentlyMet() {
   const res = await fetch('/api/recently-met', { credentials: 'include' });
@@ -595,7 +600,28 @@ export async function getBeaconCandidates(params?: { radius?: number; seed?: num
 
 export async function sendBeaconLike(toUserId: number, mode: string, action: 'like' | 'pass') {
   const res = await apiRequest('POST', '/api/beacon/like', { toUserId, mode, action });
-  return res.json() as Promise<{ success: boolean; action: string; matched: boolean }>;
+  return res.json() as Promise<{ success: boolean; action: string; matched: boolean; matchId: number | null }>;
+}
+
+export async function getMatchThreads() {
+  const res = await fetch('/api/match-threads', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch match threads');
+  return res.json() as Promise<{ threads: Array<{
+    id: number;
+    matchId: number;
+    mode: string;
+    otherUserId: number;
+    otherUsername: string;
+    otherProfilePicture: string | null;
+    lastMessageAt: string | null;
+    createdAt: string;
+  }> }>;
+}
+
+export async function checkMatchStatus(otherUserId: number) {
+  const res = await fetch(`/api/match-check/${otherUserId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to check match status');
+  return res.json() as Promise<{ hasMatch: boolean; modes: Array<{ mode: string; matched: boolean; matchId: number | null }> }>;
 }
 
 export async function updateBeaconLocation(latitude: number, longitude: number) {

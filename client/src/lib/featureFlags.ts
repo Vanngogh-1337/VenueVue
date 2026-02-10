@@ -8,6 +8,7 @@ export const featureFlags = {
   enableBeaconingV1: true,
   enableVueFixPack: true,
   enablePresenceBackendV1: true,
+  enableMatchEngineV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

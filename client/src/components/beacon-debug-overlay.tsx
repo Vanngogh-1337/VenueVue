@@ -1,15 +1,36 @@
 import { useBeaconStore } from '@/lib/beaconStore';
-import { getDebugParams } from '@/lib/featureFlags';
+import { getDebugParams, featureFlags } from '@/lib/featureFlags';
+import { useQuery } from '@tanstack/react-query';
+import { getBeaconMatches, getMatchThreads } from '@/lib/api';
+import { useAuth } from '@/hooks/useAuth';
 import { PresenceDebugOverlay } from './presence-debug-overlay';
 
 export function BeaconDebugOverlay() {
   const debug = getDebugParams();
   const store = useBeaconStore();
+  const { user } = useAuth();
+  
+  // Fetch match engine data when flag is enabled
+  const { data: matchesData, isLoading: matchesLoading } = useQuery({
+    queryKey: ['/api/beacon/matches'],
+    queryFn: getBeaconMatches,
+    enabled: featureFlags.enableMatchEngineV1 && debug.uiAudit,
+  });
+
+  const { data: threadsData, isLoading: threadsLoading } = useQuery({
+    queryKey: ['/api/match-threads'],
+    queryFn: getMatchThreads,
+    enabled: featureFlags.enableMatchEngineV1 && debug.uiAudit,
+  });
   
   if (!debug.uiAudit) return null;
   
   const session = store.getSession();
   
+  const matchCount = matchesData?.matches?.length ?? 0;
+  const threadCount = threadsData?.threads?.length ?? 0;
+  const lastMatch = matchesData?.matches?.[0];
+
   return (
     <>
     <PresenceDebugOverlay />
@@ -44,6 +65,24 @@ export function BeaconDebugOverlay() {
           <div>seed: <span className="text-white">{debug.seed}</span></div>
         )}
       </div>
+      
+      {featureFlags.enableMatchEngineV1 && (
+        <div className="mt-3 pt-3 border-t border-cyan-500/30">
+          <div className="font-bold text-[11px] uppercase tracking-wider mb-2">Match Engine V1</div>
+          <div className="space-y-1">
+            <div>user: <span className="text-white">{user?.id ?? '-'}</span></div>
+            <div>mode: <span className="text-white">{session.mode}</span></div>
+            <div>matches: <span className="text-white">{matchesLoading ? '...' : matchCount}</span></div>
+            <div>threads: <span className="text-white">{threadsLoading ? '...' : threadCount}</span></div>
+            <div>gating: <span className="text-white">{threadCount > 0 ? 'active' : 'inactive'}</span></div>
+            {lastMatch && (
+              <div className="text-[10px] mt-1 text-cyan-400/80">
+                <div>last: {new Date(lastMatch.matchedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
     </>
   );

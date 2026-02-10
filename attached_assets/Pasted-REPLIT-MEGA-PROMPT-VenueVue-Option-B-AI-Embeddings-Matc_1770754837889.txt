@@ -1,0 +1,312 @@
+REPLIT MEGA PROMPT (VenueVue) — “Option B AI: Embeddings Matchmaking + Venue Recommendations (pgvector)”
+House style: phased execution, hard acceptance gates, deterministic audit, no false passes.
+Goal: Add AI ranking via embeddings for (1) matchmaking and (2) venue recommendations.
+Constraints: DO NOT redesign layouts; DO NOT change routes; preserve beaconing + existing flows.
+
+========================================================
+ROLE
+========================================================
+You are a senior full-stack engineer (Expo RN + Web React + Supabase Postgres + Supabase Edge Functions).
+You will implement an embeddings-based ranking system using pgvector in Supabase.
+This must integrate into existing VenueVue flows without breaking anything.
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure, navigation config, or major component hierarchy.
+2) DO NOT redesign screens. You may ONLY:
+   - add “reason chips” inline on existing cards if a slot already exists, OR
+   - store reasons for later use (no UI changes required).
+3) Beaconing hard gates remain authoritative:
+   - same mode only
+   - within radius (currently 60000m per product)
+   - not stale presence
+   - dating criteria minimal and applied first
+4) AI is used ONLY for ranking within eligible candidates; never bypass hard gates.
+5) All AI behavior behind feature flag:
+   - featureFlags.enableAIRankingV1 = true
+   - default ON in dev, OFF in prod
+6) All secrets must remain server-side. Client must never receive AI provider keys.
+7) Provide debug overlays and deterministic modes (?uiAudit=1, ?seed=123) for verification.
+8) Performance: avoid generating embeddings on every render; use caching + “update triggers”.
+
+========================================================
+HIGH-LEVEL DESIGN (LOCKED)
+========================================================
+We implement:
+- Embeddings store (pgvector) for:
+  - user_profile_embedding
+  - venue_embedding
+- A canonical text builder:
+  - buildUserEmbedText(user, mode)
+  - buildVenueEmbedText(venue)
+- Two ranking endpoints (Edge Functions):
+  - POST /ai/rankMatches
+  - POST /ai/rankVenues
+- A signals-lite schema for reasons:
+  - top “reason chips” (max 2) returned to client
+- Client wiring (Expo + Web):
+  - existing lists request ranked IDs from backend (if flag ON)
+  - fallback to existing ordering if flag OFF or AI fails
+
+========================================================
+REQUIRED SUPABASE SQL (MUST BE PROVIDED IN OUTPUT + LOGS)
+========================================================
+You MUST generate a SQL migration file and also print it clearly in logs for the developer to run in Supabase SQL Editor.
+
+SQL must:
+1) Enable pgvector
+2) Create tables:
+   - user_embeddings
+   - venue_embeddings
+   - ai_rank_cache (optional but recommended)
+3) Create RPC functions for similarity query (optional, but recommended)
+
+Assume embedding dimension = 1536 (common). Make dimension configurable if provider differs.
+
+========================================================
+DATA MODELS (MINIMAL)
+========================================================
+A) user_embeddings
+- user_id TEXT PRIMARY KEY
+- updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+- embed_text TEXT NOT NULL
+- embedding VECTOR(1536) NOT NULL
+- mode TEXT NULL (optional; if mode-specific embeddings are used, then primary key becomes (user_id, mode))
+
+Implementation choice:
+- Start SIMPLE: one embedding per user (mode-agnostic) + small mode weight adjustments in ranking.
+- Optionally add per-mode embeddings later.
+
+B) venue_embeddings
+- venue_id TEXT PRIMARY KEY
+- updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+- embed_text TEXT NOT NULL
+- embedding VECTOR(1536) NOT NULL
+
+C) ai_rank_cache (optional)
+- cache_key TEXT PRIMARY KEY (hash of userId+mode+rounded_location+timeBucket)
+- ranked_ids JSONB
+- reasons JSONB
+- updated_at TIMESTAMPTZ
+- ttl_seconds INT
+
+========================================================
+EMBEDDING TEXT BUILDERS (CANONICAL)
+========================================================
+User embed text MUST include:
+- about me summary
+- interests chips
+- languages
+- music taste
+- “I’m here for” chips
+- for dating: minimal DatingIn criteria (age range + 1 optional field)
+- for business/academic: skills/topics/portfolio tags (if available)
+
+Venue embed text MUST include:
+- venue name + category
+- vibe tags (if available)
+- price tier (if available)
+- typical crowd keywords (if available)
+- location city area (not exact street)
+- “features”: live music, rooftop, cozy, gym class, etc (if available)
+
+The embed text must be stable and normalized:
+- lowercase
+- trimmed
+- joined with separators
+- no giant paragraphs
+
+========================================================
+RANKING BEHAVIOR (LOCKED)
+========================================================
+RankMatches:
+Inputs: userId, mode, lat,lng, radiusMeters, candidateIds[], optional timeOfDay
+Steps:
+1) Apply hard gates (server-side):
+   - candidate presence must be beacon_on
+   - same mode only
+   - within radius (or accept candidateIds already filtered but re-check to be safe)
+   - staleness TTL (e.g., 5 min)
+   - dating criteria: age range + one optional
+2) Compute similarity:
+   - cosine_similarity(user_embedding, candidate_embedding)
+3) Score = weighted sum:
+   - 0.45 similarity
+   - 0.25 proximity (normalized inverse distance)
+   - 0.20 recency (presence updated_at)
+   - 0.10 boostActive
+4) Return rankedCandidateIds + reasonChips:
+   - reason chips are NON-SENSITIVE:
+     - “Near you”
+     - “Shared interests”
+     - “Similar music taste”
+     - “Same vibe”
+     - “Active now”
+   - cap 2 per candidate
+
+RankVenues:
+Inputs: userId, lat,lng, venues[], openNow, liveCount
+Steps:
+1) Hard gates:
+   - within distance limit (use existing venue discovery distance)
+   - openNow boosting
+2) similarity(user_embedding, venue_embedding)
+3) Score =:
+   - 0.55 similarity
+   - 0.25 distance
+   - 0.10 openNow
+   - 0.10 socialEnergy (liveCount normalized)
+4) Return rankedVenueIds + reasonChips:
+   - “Fits your vibe”
+   - “Open now”
+   - “Popular nearby”
+   - “Friends here” (only if you already track it; otherwise omit)
+
+========================================================
+SECURITY + KEY MANAGEMENT
+========================================================
+- AI provider key used ONLY in Edge Functions:
+  - AI_EMBEDDINGS_API_KEY stored in Supabase Function secrets or Replit backend env if proxying
+- Client never sees AI key.
+- If AI fails, fallback to deterministic non-AI ranking.
+
+========================================================
+DEBUG MODES (REQUIRED)
+========================================================
+?uiAudit=1 overlay on web + mobile should show:
+- enableAIRankingV1 state
+- last rankMatches call status + latency
+- last rankVenues call status + latency
+- returned counts
+- top 3 scores (rounded) + reason chips for sanity
+- embedding freshness timestamps for current user (updated_at)
+- fallback reason if AI disabled/fails
+
+?seed=123 deterministic stable ordering when fallback used.
+
+========================================================
+PHASE 0 — INVENTORY + SAFETY HARNESS
+========================================================
+1) Detect repo structure:
+- find Expo app root and Web app root
+- identify shared folder or create src/shared
+
+2) Add feature flag enableAIRankingV1
+- default ON dev, OFF prod
+
+3) Add debug overlay scaffolding (uiAudit) with placeholders.
+
+HARD GATE (PHASE 0):
+- Flag OFF => zero AI calls; app behavior unchanged
+- Debug overlay visible only in uiAudit mode
+
+========================================================
+PHASE 1 — SUPABASE SQL MIGRATION OUTPUT (pgvector + tables)
+========================================================
+Create a file: /supabase/migrations/ai_embeddings.sql (or /scripts/ai_embeddings.sql)
+Include:
+- create extension vector
+- create tables user_embeddings, venue_embeddings, ai_rank_cache
+- indexes:
+  - ivfflat index on embedding columns (optional; start without if not supported)
+- helper function for cosine distance (if needed)
+
+Print the SQL content clearly in console logs AND in a README step.
+
+HARD GATE (PHASE 1):
+- SQL file exists in repo
+- App does not break if tables not yet applied (logs a clear warning)
+
+========================================================
+PHASE 2 — EDGE FUNCTIONS (rankMatches + rankVenues + embedUpsert)
+========================================================
+Implement Supabase Edge Functions (preferred):
+- /supabase/functions/rankMatches/index.ts
+- /supabase/functions/rankVenues/index.ts
+- /supabase/functions/embedUpsert/index.ts
+
+embedUpsert responsibilities:
+- upsert user embedding when profile changes
+- upsert venue embedding when venue metadata changes
+- avoid frequent recompute via hash comparison:
+  - store embed_text hash; only regenerate if changed
+
+rankMatches:
+- validate inputs
+- fetch embeddings for user + candidates
+- apply scoring and return ranked IDs + reasons
+- include latency metrics in response when uiAudit header present
+
+rankVenues:
+- same concept for venues
+
+HARD GATE (PHASE 2):
+- Edge functions compile
+- When called with dummy payload, returns structured JSON
+- Errors are readable and do not leak secrets
+
+========================================================
+PHASE 3 — CLIENT SERVICES (EXPO + WEB) + FALLBACK
+========================================================
+Create shared service module:
+- src/shared/aiRankingService.ts
+Functions:
+- rankMatches(params) -> { rankedIds, reasonsById }
+- rankVenues(params) -> { rankedIds, reasonsById }
+
+Rules:
+- If enableAIRankingV1 false => return null so caller uses existing ordering
+- If network/AI fails => log in uiAudit and fallback gracefully
+- Add timeout (e.g., 1200ms) to avoid UI lag
+
+HARD GATE (PHASE 3):
+- App functions normally even if AI endpoints unavailable
+- uiAudit shows fallback path
+
+========================================================
+PHASE 4 — WIRE MATCHMAKING LISTS (NO UI REDESIGN)
+========================================================
+Integrate into “In Your VUE” candidate ordering:
+- You already have a candidate list (hard gated) from beaconing.
+- BEFORE rendering, optionally call rankMatches() to reorder IDs.
+- Keep the same cards; do not change layout.
+- Optionally add 1–2 “reason chips” if there’s already a chip area.
+  - If no chip area exists, store reasons but don’t render.
+
+HARD GATE (PHASE 4):
+- With AI flag ON: ordering changes and is stable with same inputs
+- With AI flag OFF: ordering is unchanged from current behavior
+- No layout drift
+
+========================================================
+PHASE 5 — WIRE VENUE RECOMMENDATIONS (NO UI REDESIGN)
+========================================================
+Integrate into “Venues Near You” ordering:
+- Use existing venues list (already fetched)
+- Call rankVenues() to reorder
+- Do not change card layout
+
+HARD GATE (PHASE 5):
+- AI reorder works; fallback works; no layout drift
+
+========================================================
+PHASE 6 — EMBEDDING REFRESH TRIGGERS
+========================================================
+Add triggers in code (not DB triggers yet):
+- When user updates profile/about/interests/languages/music:
+  - call embedUpsert for user
+- When DatingIn settings change:
+  - call embedUpsert for user
+- When venue metadata changes (admin):
+  - call embedUpsert for venue
+
+HARD GATE (PHASE 6):
+- Editing profile causes user_embeddings.updated_at to change
+- uiAudit shows embedding freshness timestamp updated
+
+========================================================
+FINAL ACCEPTANCE GATES
+========================================================
+1) AI does not bypass hard gates (mode/radius/stale/dating criteria).
+2) rankMatches orders candidates using embeddings +
