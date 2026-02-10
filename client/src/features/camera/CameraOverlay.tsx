@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogOverlay } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
 import {
   Select,
   SelectContent,
@@ -34,6 +35,9 @@ import { FILTER_PRESETS, applyFilterPreset, getFilterById, type FilterPreset } f
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { getVenues } from '@/lib/api';
 import type { Venue } from '@shared/schema';
+import { featureFlags } from '@/lib/featureFlags';
+import { isVideoFile, validateMedia, formatDuration, formatFileSize } from '@/lib/mediaUtils';
+import { uploadMedia } from '@/lib/mediaService';
 
 export interface CameraOverlayProps {
   isOpen: boolean;
@@ -57,9 +61,14 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [venueId, setVenueId] = useState<string>('');
   const [privacy, setPrivacy] = useState<PrivacySetting>('public');
   const [expiration, setExpiration] = useState('24');
+  const [isVideo, setIsVideo] = useState(false);
+  const [videoDuration, setVideoDuration] = useState<number | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const { toast: showToast } = useToast();
   
   const {
     stream,
@@ -113,6 +122,9 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   }, [isOpen, stopCamera]);
 
   const resetState = () => {
+    if (isVideo && capturedImage) {
+      URL.revokeObjectURL(capturedImage);
+    }
     setMode('capture');
     setCapturedImage(null);
     setSelectedFilter(FILTER_PRESETS[0]);
@@ -122,6 +134,9 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setVenueId('');
     setPrivacy('public');
     setExpiration('24');
+    setIsVideo(false);
+    setVideoDuration(null);
+    setVideoFile(null);
   };
 
   const handleClose = () => {
@@ -147,23 +162,45 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     }
   }, [captureFrame, stopCamera, selectedFilter]);
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        stopCamera();
-        setCapturedImage(reader.result as string);
-        setMode('preview');
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    
+    if (featureFlags.enableMediaStackV1 && isVideoFile(file)) {
+      const result = await validateMedia(file, 'story');
+      if (!result.valid) {
+        showToast({ title: "Invalid Video", description: result.error || "Video validation failed", variant: "destructive" });
+        return;
+      }
+      setIsVideo(true);
+      setVideoDuration(result.duration || null);
+      setVideoFile(file);
+      const url = URL.createObjectURL(file);
+      stopCamera();
+      setCapturedImage(url);
+      setMode('preview');
+      return;
     }
+    
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      stopCamera();
+      setCapturedImage(reader.result as string);
+      setMode('preview');
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleRetake = () => {
+    if (isVideo && capturedImage) {
+      URL.revokeObjectURL(capturedImage);
+    }
     setCapturedImage(null);
     setSelectedFilter(FILTER_PRESETS[0]);
     setMode('capture');
+    setIsVideo(false);
+    setVideoDuration(null);
+    setVideoFile(null);
     startCamera();
   };
 
@@ -173,6 +210,30 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
 
   const handlePost = async () => {
     if (!capturedImage) return;
+
+    if (featureFlags.enableMediaStackV1 && isVideo && videoFile) {
+      try {
+        const mediaResult = await uploadMedia({
+          file: videoFile,
+          context: 'story',
+          caption: caption || undefined,
+          venueId: venueId ? parseInt(venueId) : undefined,
+        });
+        
+        if (mediaResult.success && mediaResult.media) {
+          await createStoryMutation.mutateAsync({
+            imageUrl: mediaResult.media.publicUrl,
+            caption: caption || undefined,
+            venueId: venueId ? parseInt(venueId) : undefined,
+            privacy,
+            expiresInHours: parseInt(expiration)
+          });
+          return;
+        }
+      } catch (error) {
+        console.error('Video upload failed:', error);
+      }
+    }
 
     await createStoryMutation.mutateAsync({
       imageUrl: capturedImage,
@@ -319,7 +380,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               onClick={() => fileInputRef.current?.click()}
             >
               <ImageIcon className="w-4 h-4 mr-2" />
-              Upload Photo Instead
+              {featureFlags.enableMediaStackV1 ? "Upload Media Instead" : "Upload Photo Instead"}
             </Button>
           </div>
         ) : (
@@ -390,12 +451,29 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     <>
       <div className="relative flex-1 bg-black rounded-2xl overflow-hidden">
         {capturedImage && (
-          <img
-            src={capturedImage}
-            alt="Captured"
-            className="w-full h-full object-cover"
-            style={applyFilterPreset(selectedFilter)}
-          />
+          isVideo ? (
+            <video
+              src={capturedImage}
+              className="w-full h-full object-cover"
+              muted
+              playsInline
+              autoPlay
+              loop
+            />
+          ) : (
+            <img
+              src={capturedImage}
+              alt="Captured"
+              className="w-full h-full object-cover"
+              style={applyFilterPreset(selectedFilter)}
+            />
+          )
+        )}
+        {isVideo && videoDuration !== null && (
+          <div className="absolute bottom-4 left-4 bg-black/60 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
+            <span>🎬</span>
+            {formatDuration(Math.ceil(videoDuration))}
+          </div>
         )}
 
         {showFilters && (
@@ -451,12 +529,23 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     <>
       <div className="relative h-48 bg-black rounded-2xl overflow-hidden mb-4">
         {capturedImage && (
-          <img
-            src={capturedImage}
-            alt="Preview"
-            className="w-full h-full object-cover"
-            style={applyFilterPreset(selectedFilter)}
-          />
+          isVideo ? (
+            <video
+              src={capturedImage}
+              className="w-full h-full object-cover"
+              muted
+              playsInline
+              autoPlay
+              loop
+            />
+          ) : (
+            <img
+              src={capturedImage}
+              alt="Preview"
+              className="w-full h-full object-cover"
+              style={applyFilterPreset(selectedFilter)}
+            />
+          )
         )}
       </div>
 
@@ -558,7 +647,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={featureFlags.enableMediaStackV1 ? "image/*,video/mp4,video/webm,video/quicktime" : "image/*"}
           className="hidden"
           onChange={handleFileUpload}
         />

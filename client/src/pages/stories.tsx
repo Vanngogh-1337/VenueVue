@@ -32,6 +32,9 @@ interface EnrichedStory extends Story {
   authorDisplayName?: string;
   authorUsername?: string;
   authorProfilePictureUrl?: string | null;
+  mediaType?: string;
+  posterUrl?: string | null;
+  videoDuration?: number;
 }
 
 type CategoryFilter = "all" | "users" | "venues" | "hot";

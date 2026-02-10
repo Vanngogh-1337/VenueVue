@@ -25,6 +25,8 @@ import type { User as UserType, Story, UserMedia } from "@shared/schema";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Trash2 } from "lucide-react";
+import { featureFlags } from '@/lib/featureFlags';
+import { isVideoFile, validateMedia } from '@/lib/mediaUtils';
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -595,6 +597,19 @@ function PhotoGalleryCard({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     
+    if (featureFlags.enableMediaStackV1) {
+      for (const file of Array.from(files)) {
+        if (isVideoFile(file)) {
+          const result = await validateMedia(file, 'profile');
+          if (!result.valid) {
+            toast({ title: "Invalid video", description: result.error || "Video validation failed", variant: "destructive" });
+            if (galleryUploadRef.current) galleryUploadRef.current.value = '';
+            return;
+          }
+        }
+      }
+    }
+    
     const formData = new FormData();
     Array.from(files).forEach(file => {
       formData.append('photos', file);
@@ -609,7 +624,7 @@ function PhotoGalleryCard({
       if (res.ok) {
         queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
         queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-        toast({ title: "Photos uploaded!", description: "Your gallery has been updated" });
+        toast({ title: featureFlags.enableMediaStackV1 ? "Media uploaded!" : "Photos uploaded!", description: "Your gallery has been updated" });
       }
     } catch (error) {
       toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
@@ -635,7 +650,7 @@ function PhotoGalleryCard({
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-white">Photo Gallery</h3>
+          <h3 className="font-semibold text-white">{featureFlags.enableMediaStackV1 ? "Media Gallery" : "Photo Gallery"}</h3>
           <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">Gallery</Badge>
         </div>
         <button 
@@ -681,11 +696,27 @@ function PhotoGalleryCard({
                   className="w-full h-full"
                   onClick={() => setSelectedPhoto(media.url)}
                 >
-                  <img 
-                    src={media.url} 
-                    alt={`Photo ${media.id}`} 
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                  />
+                  {(media.type === 'video' || media.url?.match(/\.(mp4|webm|mov)$/i)) ? (
+                    <>
+                      <video 
+                        src={media.url} 
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-black/50 flex items-center justify-center">
+                          <div className="w-0 h-0 border-t-[6px] border-t-transparent border-l-[10px] border-l-white border-b-[6px] border-b-transparent ml-1" />
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <img 
+                      src={media.url} 
+                      alt={`Photo ${media.id}`} 
+                      className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                 </button>
                 
@@ -731,12 +762,12 @@ function PhotoGalleryCard({
               className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
             >
               <Plus className="h-5 w-5 text-cyan-400" />
-              <span className="text-[10px] text-cyan-300">Upload</span>
+              <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? "Add" : "Upload"}</span>
             </button>
             <input
               ref={galleryUploadRef}
               type="file"
-              accept="image/*"
+              accept={featureFlags.enableMediaStackV1 ? "image/*,video/mp4,video/webm,video/quicktime" : "image/*"}
               multiple
               onChange={handleGalleryUpload}
               className="hidden"
