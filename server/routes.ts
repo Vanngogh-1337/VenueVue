@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload } from "./uploads";
@@ -10,6 +10,7 @@ import { stripeStorage } from "./stripeStorage";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
+import { z } from "zod";
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -1225,6 +1226,215 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating beacon state:', error);
       res.status(500).json({ message: 'Failed to update beacon state' });
+    }
+  });
+
+  // ===================== BEACON DISCOVERY =====================
+  app.get('/api/beacon/discover', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      
+      if (!user.beaconEnabled) {
+        return res.json({ candidates: [], mode: user.beaconMode });
+      }
+      
+      const mode = user.beaconMode || 'social';
+      const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.DEFAULT_RADIUS_METERS;
+      const seed = req.query.seed ? parseInt(req.query.seed as string) : null;
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      
+      let candidates = await storage.getBeaconCandidates(
+        userId, 
+        mode, 
+        Math.min(radiusMeters, BEACON_CONSTANTS.MAX_RADIUS_METERS),
+        BEACON_CONSTANTS.STALENESS_TTL_MINUTES
+      );
+      
+      const blockedUsers = await storage.getBlockedUsers(userId);
+      const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
+      candidates = candidates.filter(c => !blockedIds.has(c.id));
+      
+      if (mode === 'dating' && user.age) {
+        candidates = candidates.filter(c => {
+          if (!c.age) return false;
+          return c.age >= (user.age! - 10) && c.age <= (user.age! + 10);
+        });
+      }
+      
+      const existingLikes = await storage.getBeaconLikesByUser(userId, mode);
+      const likedIds = new Set(existingLikes.map(l => l.toUserId));
+      
+      // Boost priority: check if candidate has an active boosted check-in
+      // Note: isBoosted on user is set when check-in is boosted; resets on expiry
+      
+      candidates.sort((a, b) => {
+        // Deterministic jitter with seed
+        if (seed !== null) {
+          const hashA = ((seed * 31 + a.id) % 1000) / 1000;
+          const hashB = ((seed * 31 + b.id) % 1000) / 1000;
+          return hashA - hashB;
+        }
+        return 0;
+      });
+      
+      const result = candidates.slice(0, limit).map(c => ({
+        id: c.id,
+        username: c.username,
+        displayName: c.displayName,
+        profilePictureUrl: c.profilePictureUrl,
+        bio: c.bio,
+        age: c.age,
+        city: c.city,
+        interests: c.interests,
+        lookingFor: c.lookingFor,
+        occupation: c.occupation,
+        company: c.company,
+        education: c.education,
+        languages: c.languages,
+        citiesTraveled: c.citiesTraveled,
+        dislikes: c.dislikes,
+        funFact: c.funFact,
+        beaconMode: c.beaconMode,
+        liked: likedIds.has(c.id),
+        photoGallery: c.photoGallery,
+      }));
+      
+      res.json({ candidates: result, mode, radiusMeters });
+    } catch (error) {
+      console.error('Error in beacon discover:', error);
+      res.status(500).json({ message: 'Failed to fetch beacon candidates' });
+    }
+  });
+
+  app.post('/api/beacon/like', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const likeSchema = z.object({
+        toUserId: z.number().int().positive(),
+        mode: z.enum(['dating', 'business', 'social', 'academic']),
+        action: z.enum(['like', 'pass']),
+      });
+      const parsed = likeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid request', errors: parsed.error.flatten().fieldErrors });
+      }
+      const { toUserId, mode, action } = parsed.data;
+      
+      const existing = await storage.getBeaconLike(userId, toUserId, mode);
+      if (existing) {
+        return res.status(409).json({ message: 'Already acted on this user', action: existing.action });
+      }
+      
+      const like = await storage.createBeaconLike({
+        fromUserId: userId,
+        toUserId,
+        mode,
+        action,
+      });
+      
+      let matched = false;
+      
+      if (mode === 'dating' && action === 'like') {
+        const reciprocal = await storage.getBeaconLike(toUserId, userId, 'dating');
+        if (reciprocal && reciprocal.action === 'like') {
+          const existingMatch = await storage.getMatchByUsers(userId, toUserId);
+          if (!existingMatch) {
+            await storage.createMatch({
+              userId1: userId,
+              userId2: toUserId,
+              status: 'matched',
+            });
+          } else if (existingMatch.status !== 'matched') {
+            await storage.updateMatchStatus(existingMatch.id, 'matched');
+          }
+          matched = true;
+          
+          const currentUser = await storage.getUser(userId);
+          const targetUser = await storage.getUser(toUserId);
+          if (currentUser && targetUser) {
+            await storage.createNotification({
+              userId: toUserId,
+              type: 'match',
+              title: 'New Match!',
+              message: `You matched with ${currentUser.displayName || currentUser.username}!`,
+              payload: JSON.stringify({ matchedUserId: userId }),
+            });
+            await storage.createNotification({
+              userId,
+              type: 'match',
+              title: 'New Match!',
+              message: `You matched with ${targetUser.displayName || targetUser.username}!`,
+              payload: JSON.stringify({ matchedUserId: toUserId }),
+            });
+          }
+        }
+      }
+      
+      res.json({ success: true, action, matched });
+    } catch (error) {
+      console.error('Error in beacon like:', error);
+      res.status(500).json({ message: 'Failed to process like/pass' });
+    }
+  });
+
+  app.put('/api/beacon/location', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const locationSchema = z.object({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      });
+      const parsed = locationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid coordinates', errors: parsed.error.flatten().fieldErrors });
+      }
+      const { latitude, longitude } = parsed.data;
+      
+      const updated = await storage.updateUserLocation(userId, String(latitude), String(longitude));
+      if (!updated) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      res.json({ success: true, latitude: updated.latitude, longitude: updated.longitude });
+    } catch (error) {
+      console.error('Error updating beacon location:', error);
+      res.status(500).json({ message: 'Failed to update location' });
+    }
+  });
+
+  app.get('/api/beacon/matches', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const matches = await storage.getMatchesByUser(userId);
+      const mutualMatches = matches.filter(m => m.status === 'matched');
+      
+      const enriched = await Promise.all(mutualMatches.map(async (match) => {
+        const otherUserId = match.userId1 === userId ? match.userId2 : match.userId1;
+        const otherUser = await storage.getUser(otherUserId);
+        if (!otherUser) return null;
+        
+        return {
+          matchId: match.id,
+          matchedAt: match.createdAt,
+          user: {
+            id: otherUser.id,
+            username: otherUser.username,
+            displayName: otherUser.displayName,
+            profilePictureUrl: otherUser.profilePictureUrl,
+            bio: otherUser.bio,
+            age: otherUser.age,
+            city: otherUser.city,
+            beaconEnabled: otherUser.beaconEnabled,
+          },
+        };
+      }));
+      
+      res.json({ matches: enriched.filter(Boolean) });
+    } catch (error) {
+      console.error('Error fetching beacon matches:', error);
+      res.status(500).json({ message: 'Failed to fetch matches' });
     }
   });
 
@@ -3397,6 +3607,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       if (!req.user) {
         return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const { mediaType, videoDuration } = req.body;
+      if (mediaType === 'video' && videoDuration && parseInt(videoDuration) > 60) {
+        return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
       }
       
       let imageUrl = req.body.imageUrl;

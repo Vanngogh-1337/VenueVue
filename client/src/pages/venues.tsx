@@ -17,7 +17,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Venue, VenueEvent } from "@shared/schema";
+import { InYourView } from '@/components/in-your-view';
+import { BeaconMiniProfile } from '@/components/beacon-mini-profile';
+import type { BeaconCandidate } from '@/lib/api';
 import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-modal";
+import { BeaconDebugOverlay } from '@/components/beacon-debug-overlay';
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
@@ -49,6 +53,7 @@ export default function Venues() {
   const [showFilters, setShowFilters] = useState(false);
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [selectedBeaconUser, setSelectedBeaconUser] = useState<BeaconCandidate | null>(null);
   const eventsScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -278,6 +283,8 @@ export default function Venues() {
           )}
         </div>
       </div>
+
+      <InYourView onSelectUser={setSelectedBeaconUser} />
 
       {trendingVenues.length > 0 && (
         <div className="mb-8">
@@ -521,6 +528,13 @@ export default function Venues() {
         show={showOnboardingModal} 
         onClose={handleOnboardingClose} 
       />
+      {selectedBeaconUser && (
+        <BeaconMiniProfile
+          candidate={selectedBeaconUser}
+          onClose={() => setSelectedBeaconUser(null)}
+        />
+      )}
+      <BeaconDebugOverlay />
     </div>
   );
 }

@@ -5,6 +5,7 @@ export const featureFlags = {
   enableGlassV3: true,
   enableGlassTabletUI: true, // Glass Tablet OS UI system - dev ON, prod OFF in production builds
   enableGlassTabletV3: true, // Master flag that supersedes older flags when true
+  enableBeaconingV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;
@@ -32,9 +33,10 @@ export function getDebugParams(): {
   freezeAnimations: boolean;
   uiAudit: boolean;
   disableGlassV3: boolean;
+  seed: number | null;
 } {
   if (typeof window === 'undefined') {
-    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false };
+    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null };
   }
   
   const params = new URLSearchParams(window.location.search);
@@ -42,6 +44,7 @@ export function getDebugParams(): {
     freezeAnimations: params.get('freezeAnimations') === '1',
     uiAudit: params.get('uiAudit') === '1',
     disableGlassV3: params.get('disableGlassV3') === '1',
+    seed: params.get('seed') ? parseInt(params.get('seed')!, 10) : null,
   };
 }
 

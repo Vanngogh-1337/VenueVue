@@ -557,3 +557,67 @@ export async function declineMessageRequest(requestId: number) {
   const res = await apiRequest('PUT', `/api/message-requests/${requestId}/decline`, {});
   return res.json();
 }
+
+// Beacon Discovery API
+export interface BeaconCandidate {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+  bio: string | null;
+  age: number | null;
+  city: string | null;
+  interests: string[] | null;
+  lookingFor: string[] | null;
+  occupation: string | null;
+  company: string | null;
+  education: string | null;
+  languages: string[] | null;
+  citiesTraveled: string[] | null;
+  dislikes: string | null;
+  funFact: string | null;
+  beaconMode: string | null;
+  liked: boolean;
+  photoGallery: string[] | null;
+}
+
+export async function getBeaconCandidates(params?: { radius?: number; seed?: number; limit?: number }) {
+  const searchParams = new URLSearchParams();
+  if (params?.radius) searchParams.set('radius', String(params.radius));
+  if (params?.seed) searchParams.set('seed', String(params.seed));
+  if (params?.limit) searchParams.set('limit', String(params.limit));
+  
+  const url = `/api/beacon/discover${searchParams.toString() ? '?' + searchParams.toString() : ''}`;
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch beacon candidates');
+  return res.json() as Promise<{ candidates: BeaconCandidate[]; mode: string; radiusMeters: number }>;
+}
+
+export async function sendBeaconLike(toUserId: number, mode: string, action: 'like' | 'pass') {
+  const res = await apiRequest('POST', '/api/beacon/like', { toUserId, mode, action });
+  return res.json() as Promise<{ success: boolean; action: string; matched: boolean }>;
+}
+
+export async function updateBeaconLocation(latitude: number, longitude: number) {
+  const res = await apiRequest('PUT', '/api/beacon/location', { latitude, longitude });
+  return res.json() as Promise<{ success: boolean; latitude: string; longitude: string }>;
+}
+
+export async function getBeaconMatches() {
+  const res = await fetch('/api/beacon/matches', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch beacon matches');
+  return res.json() as Promise<{ matches: Array<{
+    matchId: number;
+    matchedAt: string;
+    user: {
+      id: number;
+      username: string;
+      displayName: string | null;
+      profilePictureUrl: string | null;
+      bio: string | null;
+      age: number | null;
+      city: string | null;
+      beaconEnabled: boolean | null;
+    };
+  }> }>;
+}

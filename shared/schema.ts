@@ -157,6 +157,9 @@ export const users = pgTable("users", {
   // Beacon state (for showing beaconing status to other users)
   beaconEnabled: boolean("beacon_enabled").default(false),
   beaconMode: text("beacon_mode").default("social"), // 'dating', 'business', 'academic', 'social'
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  lastSeenAt: timestamp("last_seen_at"),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -215,6 +218,9 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   username: true,
   beaconEnabled: true,
   beaconMode: true,
+  latitude: true,
+  longitude: true,
+  lastSeenAt: true,
 }).partial();
 
 export const updateBeaconStateSchema = z.object({
@@ -343,6 +349,24 @@ export const insertMatchSchema = createInsertSchema(matches).omit({
 
 export type InsertMatch = z.infer<typeof insertMatchSchema>;
 export type Match = typeof matches.$inferSelect;
+
+// Beacon Likes Table (for beaconing V1)
+export const beaconLikes = pgTable("beacon_likes", {
+  id: serial("id").primaryKey(),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  mode: text("mode").notNull(),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBeaconLikeSchema = createInsertSchema(beaconLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertBeaconLike = z.infer<typeof insertBeaconLikeSchema>;
+export type BeaconLike = typeof beaconLikes.$inferSelect;
 
 // Messages Table (for venue chat)
 export const messages = pgTable("messages", {
@@ -1189,3 +1213,11 @@ export const insertOpsVenueEventSchema = createInsertSchema(opsVenueEvents).omit
 
 export type InsertOpsVenueEvent = z.infer<typeof insertOpsVenueEventSchema>;
 export type OpsVenueEvent = typeof opsVenueEvents.$inferSelect;
+
+export const BEACON_CONSTANTS = {
+  MAX_RADIUS_METERS: 2400,
+  DEFAULT_RADIUS_METERS: 1600,
+  STALENESS_TTL_MINUTES: 15,
+  MAX_VIDEO_SECONDS: 60,
+  MAX_VIDEO_BYTES: 100 * 1024 * 1024,
+} as const;

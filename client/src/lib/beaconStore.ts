@@ -3,37 +3,145 @@ import { persist } from 'zustand/middleware';
 import { updateBeaconState } from './api';
 
 export type BeaconMode = 'dating' | 'business' | 'academic' | 'social';
+export type PresenceState = 'checked_in' | 'out_and_about' | 'off_grid';
+
+export interface DatingCriteria {
+  ageMin: number;
+  ageMax: number;
+  optional?: 'intent' | 'language' | 'distanceStrictness';
+  optionalValue?: string;
+}
+
+export interface BeaconSession {
+  mode: BeaconMode;
+  state: 'off' | 'on';
+  presence: PresenceState;
+  startedAt: string | null;
+  lastSeenAt: string | null;
+  radiusMeters: number;
+  boostActive: boolean;
+  criteria?: DatingCriteria;
+  latitude?: number | null;
+  longitude?: number | null;
+  venueId?: number | null;
+}
 
 interface BeaconState {
   enabled: boolean;
   mode: BeaconMode;
   syncing: boolean;
+  presence: PresenceState;
+  latitude: number | null;
+  longitude: number | null;
+  radiusMeters: number;
+  boostActive: boolean;
+  venueId: number | null;
+  datingCriteria: DatingCriteria;
+  lastSeenAt: string | null;
+
   toggleBeacon: () => void;
   setEnabled: (enabled: boolean) => void;
   setMode: (mode: BeaconMode) => void;
+  setPresence: (presence: PresenceState) => void;
+  setLocation: (lat: number, lng: number) => void;
+  setVenueId: (venueId: number | null) => void;
+  setDatingCriteria: (criteria: Partial<DatingCriteria>) => void;
+  setRadiusMeters: (radius: number) => void;
   syncWithServer: (enabled: boolean, mode: BeaconMode) => Promise<void>;
   initFromUser: (beaconEnabled: boolean | null | undefined, beaconMode: string | null | undefined) => void;
+  getSession: () => BeaconSession;
+  enforceInvariants: () => void;
 }
 
 export const useBeaconStore = create<BeaconState>()(
   persist(
     (set, get) => ({
       enabled: false,
-      mode: 'social',
+      mode: 'social' as BeaconMode,
       syncing: false,
+      presence: 'off_grid' as PresenceState,
+      latitude: null,
+      longitude: null,
+      radiusMeters: 1600,
+      boostActive: false,
+      venueId: null,
+      datingCriteria: { ageMin: 18, ageMax: 99 },
+      lastSeenAt: null,
+
       toggleBeacon: () => {
-        const newEnabled = !get().enabled;
-        set({ enabled: newEnabled });
-        get().syncWithServer(newEnabled, get().mode);
+        const state = get();
+        const newEnabled = !state.enabled;
+        
+        if (newEnabled) {
+          if (state.presence === 'off_grid') {
+            return;
+          }
+          if (state.mode === 'dating' && !['checked_in', 'out_and_about'].includes(state.presence)) {
+            return;
+          }
+        }
+        
+        set({ enabled: newEnabled, lastSeenAt: newEnabled ? new Date().toISOString() : null });
+        get().syncWithServer(newEnabled, state.mode);
       },
+
       setEnabled: (enabled) => {
-        set({ enabled });
-        get().syncWithServer(enabled, get().mode);
+        const state = get();
+        if (enabled && state.presence === 'off_grid') {
+          return;
+        }
+        if (enabled && state.mode === 'dating' && !['checked_in', 'out_and_about'].includes(state.presence)) {
+          return;
+        }
+        set({ enabled, lastSeenAt: enabled ? new Date().toISOString() : null });
+        get().syncWithServer(enabled, state.mode);
       },
+
       setMode: (mode) => {
-        set({ mode });
+        const state = get();
+        if (mode === 'dating' && state.enabled && !['checked_in', 'out_and_about'].includes(state.presence)) {
+          set({ enabled: false, mode });
+        } else {
+          set({ mode });
+        }
         get().syncWithServer(get().enabled, mode);
       },
+
+      setPresence: (presence) => {
+        const state = get();
+        if (presence === 'off_grid' && state.enabled) {
+          set({ presence, enabled: false });
+          get().syncWithServer(false, state.mode);
+        } else if (state.mode === 'dating' && state.enabled && !['checked_in', 'out_and_about'].includes(presence)) {
+          set({ presence, enabled: false });
+          get().syncWithServer(false, state.mode);
+        } else {
+          set({ presence });
+        }
+      },
+
+      setLocation: (lat, lng) => {
+        set({ latitude: lat, longitude: lng, lastSeenAt: new Date().toISOString() });
+        if (get().presence === 'off_grid') {
+          set({ presence: 'out_and_about' });
+        }
+      },
+
+      setVenueId: (venueId) => {
+        set({ 
+          venueId,
+          presence: venueId ? 'checked_in' : (get().latitude ? 'out_and_about' : 'off_grid')
+        });
+      },
+
+      setDatingCriteria: (criteria) => {
+        set({ datingCriteria: { ...get().datingCriteria, ...criteria } });
+      },
+
+      setRadiusMeters: (radius) => {
+        set({ radiusMeters: Math.min(radius, 2400) });
+      },
+
       syncWithServer: async (enabled: boolean, mode: BeaconMode) => {
         set({ syncing: true });
         try {
@@ -44,12 +152,42 @@ export const useBeaconStore = create<BeaconState>()(
           set({ syncing: false });
         }
       },
+
       initFromUser: (beaconEnabled, beaconMode) => {
         set({
           enabled: beaconEnabled ?? false,
-          mode: (beaconMode as BeaconMode) ?? 'social'
+          mode: (beaconMode as BeaconMode) ?? 'social',
         });
-      }
+      },
+
+      getSession: (): BeaconSession => {
+        const s = get();
+        return {
+          mode: s.mode,
+          state: s.enabled ? 'on' : 'off',
+          presence: s.presence,
+          startedAt: s.enabled ? s.lastSeenAt : null,
+          lastSeenAt: s.lastSeenAt,
+          radiusMeters: s.radiusMeters,
+          boostActive: s.boostActive,
+          criteria: s.mode === 'dating' ? s.datingCriteria : undefined,
+          latitude: s.latitude,
+          longitude: s.longitude,
+          venueId: s.venueId,
+        };
+      },
+
+      enforceInvariants: () => {
+        const s = get();
+        if (s.presence === 'off_grid' && s.enabled) {
+          set({ enabled: false });
+          get().syncWithServer(false, s.mode);
+        }
+        if (s.mode === 'dating' && s.enabled && !['checked_in', 'out_and_about'].includes(s.presence)) {
+          set({ enabled: false });
+          get().syncWithServer(false, s.mode);
+        }
+      },
     }),
     {
       name: 'venuevue-beacon-state',

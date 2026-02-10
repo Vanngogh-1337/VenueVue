@@ -41,10 +41,11 @@ import {
   opsTables, type OpsTable, type InsertOpsTable,
   opsServiceRequests, type OpsServiceRequest, type InsertOpsServiceRequest,
   orderTickets, type OrderTicket, type InsertOrderTicket,
-  opsVenueEvents, type OpsVenueEvent, type InsertOpsVenueEvent
+  opsVenueEvents, type OpsVenueEvent, type InsertOpsVenueEvent,
+  beaconLikes, type BeaconLike, type InsertBeaconLike
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, asc, sql, gt, lt, isNull, ilike } from "drizzle-orm";
+import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
 
 // This is a memory storage implementation
 export interface IStorage {
@@ -91,6 +92,13 @@ export interface IStorage {
   updateMatchStatus(id: number, status: string): Promise<Match | undefined>;
   getMatchByUsers(userId1: number, userId2: number): Promise<Match | undefined>;
   getDatingCandidates(userId: number, limit?: number): Promise<User[]>;
+  
+  // Beacon discovery operations
+  getBeaconCandidates(userId: number, mode: string, radiusMeters: number, staleMinutes: number): Promise<User[]>;
+  createBeaconLike(like: InsertBeaconLike): Promise<BeaconLike>;
+  getBeaconLike(fromUserId: number, toUserId: number, mode: string): Promise<BeaconLike | undefined>;
+  getBeaconLikesByUser(userId: number, mode: string): Promise<BeaconLike[]>;
+  updateUserLocation(userId: number, latitude: string, longitude: string): Promise<User | undefined>;
   
   // Message operations (venue chat)
   createMessage(message: InsertMessage): Promise<Message>;
@@ -2069,6 +2077,22 @@ export class MemStorage implements IStorage {
   async getAuditLogs(filters?: { actorAdminId?: number; actionType?: string; targetType?: string; limit?: number; offset?: number }): Promise<AdminAuditLog[]> {
     return [];
   }
+
+  async getBeaconCandidates(): Promise<User[]> { return []; }
+  async createBeaconLike(like: InsertBeaconLike): Promise<BeaconLike> { return { ...like, id: 0, createdAt: new Date() } as BeaconLike; }
+  async getBeaconLike(): Promise<BeaconLike | undefined> { return undefined; }
+  async getBeaconLikesByUser(): Promise<BeaconLike[]> { return []; }
+  async updateUserLocation(): Promise<User | undefined> { return undefined; }
+}
+
+function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4060,6 +4084,70 @@ export class DatabaseStorage implements IStorage {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(opsVenueEvents.id, id))
       .returning();
+    return updated;
+  }
+
+  async getBeaconCandidates(userId: number, mode: string, radiusMeters: number, staleMinutes: number): Promise<User[]> {
+    const currentUser = await this.getUser(userId);
+    if (!currentUser?.latitude || !currentUser?.longitude) return [];
+    
+    const staleCutoff = new Date(Date.now() - staleMinutes * 60 * 1000);
+    
+    const candidates = await db.select().from(users)
+      .where(
+        and(
+          ne(users.id, userId),
+          eq(users.beaconEnabled, true),
+          eq(users.beaconMode, mode),
+          sql`${users.latitude} IS NOT NULL`,
+          sql`${users.longitude} IS NOT NULL`,
+          sql`${users.lastSeenAt} IS NULL OR ${users.lastSeenAt} > ${staleCutoff}`
+        )
+      );
+    
+    const userLat = parseFloat(currentUser.latitude);
+    const userLng = parseFloat(currentUser.longitude);
+    
+    return candidates.filter(c => {
+      if (!c.latitude || !c.longitude) return false;
+      const lat = parseFloat(c.latitude);
+      const lng = parseFloat(c.longitude);
+      const distance = haversineDistance(userLat, userLng, lat, lng);
+      return distance <= radiusMeters;
+    });
+  }
+
+  async createBeaconLike(like: InsertBeaconLike): Promise<BeaconLike> {
+    const [created] = await db.insert(beaconLikes).values(like).returning();
+    return created;
+  }
+
+  async getBeaconLike(fromUserId: number, toUserId: number, mode: string): Promise<BeaconLike | undefined> {
+    const [result] = await db.select().from(beaconLikes).where(
+      and(
+        eq(beaconLikes.fromUserId, fromUserId),
+        eq(beaconLikes.toUserId, toUserId),
+        eq(beaconLikes.mode, mode)
+      )
+    );
+    return result;
+  }
+
+  async getBeaconLikesByUser(userId: number, mode: string): Promise<BeaconLike[]> {
+    return db.select().from(beaconLikes).where(
+      and(
+        eq(beaconLikes.fromUserId, userId),
+        eq(beaconLikes.mode, mode)
+      )
+    );
+  }
+
+  async updateUserLocation(userId: number, latitude: string, longitude: string): Promise<User | undefined> {
+    const [updated] = await db.update(users).set({ 
+      latitude, 
+      longitude, 
+      lastSeenAt: new Date() 
+    }).where(eq(users.id, userId)).returning();
     return updated;
   }
 }
