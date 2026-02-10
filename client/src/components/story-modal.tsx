@@ -2,10 +2,14 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Camera, Upload, X, Sparkles, ImagePlus } from "lucide-react";
+import { Camera, Upload, X, Sparkles, ImagePlus, Pencil, Film, Loader2 } from "lucide-react";
 import { createStory } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { featureFlags } from '@/lib/featureFlags';
+import { validateMedia, isVideoFile, formatDuration, formatFileSize } from '@/lib/mediaUtils';
+import { uploadMedia } from '@/lib/mediaService';
+import PhotoEditor from '@/components/photo-editor';
 
 interface StoryModalProps {
   isOpen: boolean;
@@ -18,13 +22,34 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [isVideo, setIsVideo] = useState(false);
+  const [videoDuration, setVideoDuration] = useState<number | null>(null);
+  const [showEditor, setShowEditor] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (featureFlags.enableMediaStackV1 && isVideoFile(file)) {
+        const result = await validateMedia(file, 'story');
+        if (!result.valid) {
+          toast({
+            title: "Invalid File",
+            description: result.error || "File validation failed",
+            variant: "destructive",
+          });
+          return;
+        }
+        setIsVideo(true);
+        setVideoDuration(result.duration || null);
+        setSelectedImage(file);
+        const url = URL.createObjectURL(file);
+        setImagePreview(url);
+        return;
+      }
+
       if (!file.type.startsWith('image/')) {
         toast({
           title: "Invalid File",
@@ -34,6 +59,8 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
         return;
       }
       
+      setIsVideo(false);
+      setVideoDuration(null);
       setSelectedImage(file);
       const reader = new FileReader();
       reader.onload = () => {
@@ -46,9 +73,24 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const handleClearImage = () => {
     setSelectedImage(null);
     setImagePreview(null);
+    setIsVideo(false);
+    setVideoDuration(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  };
+
+  const handleEditorSave = (editedBlob: Blob) => {
+    const editedFile = new File([editedBlob], selectedImage?.name || 'edited.jpg', {
+      type: editedBlob.type || 'image/jpeg',
+    });
+    setSelectedImage(editedFile);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(editedFile);
+    setShowEditor(false);
   };
 
   const handleSubmit = async () => {
@@ -63,6 +105,35 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
 
     setIsUploading(true);
     try {
+      if (featureFlags.enableMediaStackV1) {
+        const mediaResult = await uploadMedia({
+          file: selectedImage,
+          context: 'story',
+          caption: caption || undefined,
+          venueId,
+        });
+
+        if (mediaResult.success && mediaResult.media) {
+          await createStory(mediaResult.media.publicUrl, caption || undefined, venueId);
+
+          toast({
+            title: "Story Posted! ✨",
+            description: "Your Tonight's Look is now live for 24 hours",
+            variant: "default",
+          });
+
+          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+          
+          setSelectedImage(null);
+          setImagePreview(null);
+          setIsVideo(false);
+          setVideoDuration(null);
+          setCaption("");
+          onClose();
+          return;
+        }
+      }
+
       const formData = new FormData();
       formData.append("image", selectedImage);
 
@@ -94,6 +165,8 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       
       setSelectedImage(null);
       setImagePreview(null);
+      setIsVideo(false);
+      setVideoDuration(null);
       setCaption("");
       onClose();
     } catch (error) {
@@ -112,10 +185,26 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
     if (!isUploading) {
       setSelectedImage(null);
       setImagePreview(null);
+      setIsVideo(false);
+      setVideoDuration(null);
       setCaption("");
       onClose();
     }
   };
+
+  if (showEditor && selectedImage && !isVideo) {
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-auto">
+          <PhotoEditor
+            imageFile={selectedImage}
+            onSave={handleEditorSave}
+            onCancel={() => setShowEditor(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
@@ -132,7 +221,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
             type="file"
             ref={fileInputRef}
             onChange={handleFileSelect}
-            accept="image/jpeg,image/png,image/gif,image/webp"
+            accept={featureFlags.enableMediaStackV1 ? "image/*,video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/gif,image/webp"}
             className="hidden"
           />
           <input
@@ -146,11 +235,22 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
 
           {imagePreview ? (
             <div className="relative">
-              <img
-                src={imagePreview}
-                alt="Preview"
-                className="w-full h-64 object-cover rounded-xl"
-              />
+              {isVideo ? (
+                <video
+                  src={imagePreview}
+                  className="w-full h-64 object-cover rounded-xl"
+                  muted
+                  playsInline
+                  autoPlay
+                  loop
+                />
+              ) : (
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="w-full h-64 object-cover rounded-xl"
+                />
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -159,6 +259,27 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
               >
                 <X className="h-4 w-4" />
               </Button>
+              {isVideo && videoDuration !== null && (
+                <div className="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
+                  <Film className="h-3 w-3" />
+                  {formatDuration(Math.ceil(videoDuration))}
+                </div>
+              )}
+              {isVideo && selectedImage && (
+                <div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded-full">
+                  {formatFileSize(selectedImage.size)}
+                </div>
+              )}
+              {!isVideo && featureFlags.enableMediaStackV1 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowEditor(true)}
+                  className="absolute top-2 left-2 bg-black/50 hover:bg-black/70 text-white rounded-full h-8 w-8 p-0"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           ) : (
             <div className="w-full h-64 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center justify-center gap-4">
@@ -186,7 +307,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
                   className="gap-2"
                 >
                   <ImagePlus className="h-4 w-4" />
-                  Choose Photo
+                  {featureFlags.enableMediaStackV1 ? "Choose Media" : "Choose Photo"}
                 </Button>
               </div>
             </div>
@@ -218,7 +339,10 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
               className="flex-1 bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90"
             >
               {isUploading ? (
-                "Posting..."
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Uploading...
+                </span>
               ) : (
                 <>
                   <Upload className="h-4 w-4 mr-2" />

@@ -180,6 +180,10 @@ CREATE OR REPLACE VIEW active_story_media AS
 SELECT * FROM story_media WHERE expires_at > now();
 `;
 
+export function getSupabaseClientForMedia(): SupabaseClient | null {
+  return getSupabaseClient();
+}
+
 export async function checkMediaTables(): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (!client) return { ok: false, error: _supabaseInitError || 'No Supabase client' };

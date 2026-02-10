@@ -8,6 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Story, User } from "@shared/schema";
+import { featureFlags } from '@/lib/featureFlags';
+import StoryPlayer from '@/components/story-player';
+import type { StoryItem } from '@/components/story-player';
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -43,6 +46,24 @@ export default function StoryViewerOverlay({
   onClose,
   onReaction
 }: StoryViewerOverlayProps) {
+  if (featureFlags.enableMediaStackV1) {
+    const storyItems: StoryItem[] = stories.map(s => ({
+      id: s.id,
+      type: ((s as any).mediaType === 'video' ? 'video' : 'image') as 'image' | 'video',
+      url: s.imageUrl,
+      posterUrl: (s as any).posterUrl || null,
+      duration: (s as any).videoDuration || undefined,
+      caption: s.caption,
+      userId: s.userId,
+      authorDisplayName: s.authorDisplayName || s.username,
+      authorUsername: s.authorUsername || s.username,
+      authorProfilePictureUrl: s.authorProfilePictureUrl || s.userProfilePicture,
+      expiresAt: s.expiresAt,
+      venueId: s.venueId ?? undefined,
+    }));
+    return <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} />;
+  }
+
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);

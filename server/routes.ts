@@ -4,7 +4,9 @@ import { storage } from "./storage";
 import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS } from "@shared/schema";
 import session from "express-session";
 import MemoryStore from "memorystore";
-import { upload } from "./uploads";
+import { upload, mediaUpload } from "./uploads";
+import { getMediaStorageProvider, isMediaStorageAvailable, checkMediaTables, getSupabaseClientForMedia } from "./mediaStorage";
+import fs from "fs";
 import QRCode from "qrcode";
 import { stripeStorage } from "./stripeStorage";
 import { stripeService } from "./stripeService";
@@ -4107,6 +4109,363 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // ============================================================
+  // Media Stack V1 Routes (Supabase Storage + Metadata)
+  // ============================================================
+
+  app.get('/api/media/status', async (_req, res) => {
+    try {
+      const available = isMediaStorageAvailable();
+      let tablesReady = false;
+      let tablesError: string | undefined;
+      let providerName = 'unknown';
+
+      if (available) {
+        try {
+          const provider = getMediaStorageProvider();
+          providerName = provider.name;
+        } catch {}
+        const check = await checkMediaTables();
+        tablesReady = check.ok;
+        tablesError = check.error;
+      }
+
+      res.json({ available, providerName, tablesReady, tablesError });
+    } catch (error) {
+      console.error('[Media] Status check error:', error);
+      res.status(500).json({ available: false, error: 'Status check failed' });
+    }
+  });
+
+  app.post('/api/media/upload/story', requireAuth, mediaUpload.single('media'), async (req: AuthRequest, res) => {
+    try {
+      if (!isMediaStorageAvailable()) {
+        return res.status(503).json({ message: 'Media storage is not available' });
+      }
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ message: 'No media file uploaded' });
+      }
+
+      const { caption, venueId, mediaType, durationSeconds, posterData } = req.body;
+      const userId = req.user.id;
+
+      if (mediaType === 'video') {
+        const duration = parseInt(durationSeconds);
+        if (duration && duration > 60) {
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
+        }
+      }
+
+      const fileBuffer = fs.readFileSync(req.file.path);
+      const timestamp = Date.now();
+      const objectPath = `stories/${userId}/${timestamp}-${req.file.filename}`;
+      const provider = getMediaStorageProvider();
+
+      const uploadResult = await provider.uploadFile({
+        objectPath,
+        data: fileBuffer,
+        contentType: req.file.mimetype,
+        cacheControl: '3600',
+      });
+
+      let posterUrl: string | null = null;
+      let posterObjectPath: string | null = null;
+      if (mediaType === 'video' && posterData) {
+        try {
+          const posterBuffer = Buffer.from(posterData, 'base64');
+          posterObjectPath = `thumbs/${userId}/${timestamp}-poster.jpg`;
+          const posterResult = await provider.uploadFile({
+            objectPath: posterObjectPath,
+            data: posterBuffer,
+            contentType: 'image/jpeg',
+            cacheControl: '3600',
+          });
+          posterUrl = posterResult.publicUrl;
+        } catch (posterErr) {
+          console.error('[Media] Poster upload failed:', posterErr);
+        }
+      }
+
+      try { fs.unlinkSync(req.file.path); } catch {}
+
+      const supabase = getSupabaseClientForMedia();
+      if (!supabase) {
+        return res.status(503).json({ message: 'Supabase client unavailable' });
+      }
+
+      const { data: inserted, error: insertError } = await supabase
+        .from('story_media')
+        .insert({
+          user_id: String(userId),
+          type: mediaType || 'image',
+          storage_provider: 'supabase',
+          object_path: objectPath,
+          public_url: uploadResult.publicUrl,
+          poster_object_path: posterObjectPath,
+          poster_url: posterUrl,
+          duration_s: mediaType === 'video' ? parseInt(durationSeconds) || null : null,
+          bytes: uploadResult.bytes,
+          caption: caption ? sanitizeInput(caption) : null,
+          venue_tag: venueId || null,
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('[Media] story_media insert error:', insertError);
+        return res.status(500).json({ message: 'Failed to save media metadata' });
+      }
+
+      res.json({
+        success: true,
+        media: {
+          id: inserted.id,
+          publicUrl: inserted.public_url,
+          posterUrl: inserted.poster_url,
+          type: inserted.type,
+          durationSeconds: inserted.duration_s,
+        },
+      });
+    } catch (error) {
+      console.error('[Media] Story upload error:', error);
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+      res.status(500).json({ message: 'Failed to upload story media' });
+    }
+  });
+
+  app.post('/api/media/upload/profile', requireAuth, mediaUpload.single('media'), async (req: AuthRequest, res) => {
+    try {
+      if (!isMediaStorageAvailable()) {
+        return res.status(503).json({ message: 'Media storage is not available' });
+      }
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ message: 'No media file uploaded' });
+      }
+
+      const { mediaType, durationSeconds, posterData } = req.body;
+      const userId = req.user.id;
+
+      if (mediaType === 'video') {
+        const duration = parseInt(durationSeconds);
+        if (duration && duration > 120) {
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(400).json({ message: 'Profile video duration cannot exceed 120 seconds' });
+        }
+      }
+
+      const fileBuffer = fs.readFileSync(req.file.path);
+      const timestamp = Date.now();
+      const objectPath = `profiles/${userId}/${timestamp}-${req.file.filename}`;
+      const provider = getMediaStorageProvider();
+
+      const uploadResult = await provider.uploadFile({
+        objectPath,
+        data: fileBuffer,
+        contentType: req.file.mimetype,
+        cacheControl: '3600',
+      });
+
+      let posterUrl: string | null = null;
+      let posterObjectPath: string | null = null;
+      if (mediaType === 'video' && posterData) {
+        try {
+          const posterBuffer = Buffer.from(posterData, 'base64');
+          posterObjectPath = `thumbs/${userId}/${timestamp}-poster.jpg`;
+          const posterResult = await provider.uploadFile({
+            objectPath: posterObjectPath,
+            data: posterBuffer,
+            contentType: 'image/jpeg',
+            cacheControl: '3600',
+          });
+          posterUrl = posterResult.publicUrl;
+        } catch (posterErr) {
+          console.error('[Media] Poster upload failed:', posterErr);
+        }
+      }
+
+      try { fs.unlinkSync(req.file.path); } catch {}
+
+      const supabase = getSupabaseClientForMedia();
+      if (!supabase) {
+        return res.status(503).json({ message: 'Supabase client unavailable' });
+      }
+
+      const { data: inserted, error: insertError } = await supabase
+        .from('profile_media')
+        .insert({
+          user_id: String(userId),
+          type: mediaType || 'image',
+          storage_provider: 'supabase',
+          object_path: objectPath,
+          public_url: uploadResult.publicUrl,
+          poster_object_path: posterObjectPath,
+          poster_url: posterUrl,
+          duration_s: mediaType === 'video' ? parseInt(durationSeconds) || null : null,
+          bytes: uploadResult.bytes,
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('[Media] profile_media insert error:', insertError);
+        return res.status(500).json({ message: 'Failed to save media metadata' });
+      }
+
+      res.json({
+        success: true,
+        media: {
+          id: inserted.id,
+          publicUrl: inserted.public_url,
+          posterUrl: inserted.poster_url,
+          type: inserted.type,
+          durationSeconds: inserted.duration_s,
+        },
+      });
+    } catch (error) {
+      console.error('[Media] Profile upload error:', error);
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+      res.status(500).json({ message: 'Failed to upload profile media' });
+    }
+  });
+
+  app.get('/api/media/profile/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!isMediaStorageAvailable()) {
+        return res.status(503).json({ message: 'Media storage is not available' });
+      }
+
+      const supabase = getSupabaseClientForMedia();
+      if (!supabase) {
+        return res.status(503).json({ message: 'Supabase client unavailable' });
+      }
+
+      const targetUserId = req.params.userId;
+      const { data, error } = await supabase
+        .from('profile_media')
+        .select('*')
+        .eq('user_id', targetUserId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('[Media] profile_media query error:', error);
+        return res.status(500).json({ message: 'Failed to fetch profile media' });
+      }
+
+      res.json({ media: data || [] });
+    } catch (error) {
+      console.error('[Media] Get profile media error:', error);
+      res.status(500).json({ message: 'Failed to fetch profile media' });
+    }
+  });
+
+  app.get('/api/media/stories', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!isMediaStorageAvailable()) {
+        return res.status(503).json({ message: 'Media storage is not available' });
+      }
+
+      const supabase = getSupabaseClientForMedia();
+      if (!supabase) {
+        return res.status(503).json({ message: 'Supabase client unavailable' });
+      }
+
+      const { userId, activeOnly } = req.query;
+      const useActive = activeOnly !== 'false';
+      const tableName = useActive ? 'active_story_media' : 'story_media';
+
+      let query = supabase.from(tableName).select('*').order('created_at', { ascending: false });
+
+      if (userId) {
+        query = query.eq('user_id', String(userId));
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error('[Media] story_media query error:', error);
+        return res.status(500).json({ message: 'Failed to fetch stories' });
+      }
+
+      res.json({ stories: data || [] });
+    } catch (error) {
+      console.error('[Media] Get stories error:', error);
+      res.status(500).json({ message: 'Failed to fetch stories' });
+    }
+  });
+
+  app.delete('/api/media/:type/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!isMediaStorageAvailable()) {
+        return res.status(503).json({ message: 'Media storage is not available' });
+      }
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const { type, id } = req.params;
+      if (type !== 'story' && type !== 'profile') {
+        return res.status(400).json({ message: 'Type must be "story" or "profile"' });
+      }
+
+      const tableName = type === 'story' ? 'story_media' : 'profile_media';
+      const supabase = getSupabaseClientForMedia();
+      if (!supabase) {
+        return res.status(503).json({ message: 'Supabase client unavailable' });
+      }
+
+      const { data: record, error: fetchError } = await supabase
+        .from(tableName)
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (fetchError || !record) {
+        return res.status(404).json({ message: 'Media not found' });
+      }
+
+      if (record.user_id !== String(req.user.id)) {
+        return res.status(403).json({ message: 'Not authorized to delete this media' });
+      }
+
+      const provider = getMediaStorageProvider();
+      try {
+        await provider.deleteFile({ objectPath: record.object_path });
+      } catch (delErr) {
+        console.error('[Media] Storage delete error:', delErr);
+      }
+
+      if (record.poster_object_path) {
+        try {
+          await provider.deleteFile({ objectPath: record.poster_object_path });
+        } catch (delErr) {
+          console.error('[Media] Poster delete error:', delErr);
+        }
+      }
+
+      const { error: deleteError } = await supabase
+        .from(tableName)
+        .delete()
+        .eq('id', id);
+
+      if (deleteError) {
+        console.error('[Media] Metadata delete error:', deleteError);
+        return res.status(500).json({ message: 'Failed to delete media metadata' });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[Media] Delete error:', error);
+      res.status(500).json({ message: 'Failed to delete media' });
+    }
+  });
+
   // Notification routes
   app.get('/api/notifications', requireAuth, async (req: AuthRequest, res) => {
     try {

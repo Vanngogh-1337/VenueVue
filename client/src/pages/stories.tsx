@@ -22,6 +22,9 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import type { Story, User, Venue } from "@shared/schema";
+import { featureFlags } from '@/lib/featureFlags';
+import StoryPlayer from '@/components/story-player';
+import type { StoryItem } from '@/components/story-player';
 
 interface EnrichedStory extends Story {
   user?: User & { displayName?: string };
@@ -570,7 +573,33 @@ export default function Stories() {
         </div>
       </div>
 
-      {/* Story Viewer Modal - PS5 Style */}
+      {/* Story Viewer - StoryPlayer when flag ON, Dialog when OFF */}
+      {showViewer && featureFlags.enableMediaStackV1 ? (
+        (() => {
+          const storyItems: StoryItem[] = filteredStories.map(s => ({
+            id: s.id,
+            type: ((s.mediaType || (s as any).mediaType) === 'video' ? 'video' : 'image') as 'image' | 'video',
+            url: s.imageUrl,
+            posterUrl: s.posterUrl || (s as any).posterUrl || null,
+            duration: s.videoDuration || (s as any).videoDuration || undefined,
+            caption: s.caption,
+            userId: s.userId,
+            authorDisplayName: s.authorDisplayName,
+            authorUsername: s.authorUsername,
+            authorProfilePictureUrl: s.authorProfilePictureUrl,
+            expiresAt: s.expiresAt,
+            venueId: s.venueId ?? undefined,
+          }));
+          return (
+            <StoryPlayer
+              stories={storyItems}
+              initialIndex={selectedStoryIndex || 0}
+              currentUser={user}
+              onClose={handleCloseViewer}
+            />
+          );
+        })()
+      ) : (
       <Dialog open={showViewer} onOpenChange={(open) => !open && handleCloseViewer()}>
         <DialogContent className="story-viewer-modal max-w-md p-0 border-0 overflow-hidden rounded-3xl vv-sheet-panel" data-testid="story-viewer">
           {selectedStory && (() => {
@@ -724,6 +753,7 @@ export default function Stories() {
           })()}
         </DialogContent>
       </Dialog>
+      )}
 
       {/* Camera Overlay for posting stories */}
       <CameraOverlay

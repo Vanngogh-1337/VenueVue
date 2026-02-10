@@ -1,9 +1,11 @@
+import { useState, useEffect } from 'react';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getDebugParams, featureFlags } from '@/lib/featureFlags';
 import { useQuery } from '@tanstack/react-query';
 import { getBeaconMatches, getMatchThreads } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { PresenceDebugOverlay } from './presence-debug-overlay';
+import { getMediaStatus } from '@/lib/mediaService';
 
 export function BeaconDebugOverlay() {
   const debug = getDebugParams();
@@ -23,6 +25,14 @@ export function BeaconDebugOverlay() {
     enabled: featureFlags.enableMatchEngineV1 && debug.uiAudit,
   });
   
+  const [mediaStatus, setMediaStatus] = useState<{ available: boolean; provider?: string; tablesReady?: boolean } | null>(null);
+  
+  useEffect(() => {
+    if (debug.uiAudit && featureFlags.enableMediaStackV1) {
+      getMediaStatus().then(setMediaStatus);
+    }
+  }, [debug.uiAudit]);
+
   if (!debug.uiAudit) return null;
   
   const session = store.getSession();
@@ -80,6 +90,19 @@ export function BeaconDebugOverlay() {
                 <div>last: {new Date(lastMatch.matchedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {featureFlags.enableMediaStackV1 && (
+        <div className="mt-3 pt-3 border-t border-cyan-500/30">
+          <div className="font-bold text-[11px] uppercase tracking-wider mb-2">Media Stack V1</div>
+          <div className="space-y-1">
+            <div>flag: <span className="text-white">ON</span></div>
+            <div>provider: <span className="text-white">{mediaStatus?.provider ?? '...'}</span></div>
+            <div>available: <span className="text-white">{mediaStatus?.available ? 'YES' : 'NO'}</span></div>
+            <div>tables: <span className="text-white">{mediaStatus?.tablesReady ? 'ready' : 'not ready'}</span></div>
+            <div>freeze: <span className="text-white">{debug.freezeAnimations ? 'YES' : 'no'}</span></div>
           </div>
         </div>
       )}
