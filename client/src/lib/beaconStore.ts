@@ -72,28 +72,29 @@ export const useBeaconStore = create<BeaconState>()(
         const state = get();
         const newEnabled = !state.enabled;
         
-        if (newEnabled) {
-          if (state.presence === 'off_grid') {
-            return;
-          }
-          if (state.mode === 'dating' && !['checked_in', 'out_and_about'].includes(state.presence)) {
-            return;
-          }
+        const updates: Partial<BeaconState> = {
+          enabled: newEnabled,
+          lastSeenAt: newEnabled ? new Date().toISOString() : null,
+        };
+        if (newEnabled && state.presence === 'off_grid') {
+          updates.presence = 'out_and_about';
         }
         
-        set({ enabled: newEnabled, lastSeenAt: newEnabled ? new Date().toISOString() : null });
+        set(updates);
         get().syncWithServer(newEnabled, state.mode);
       },
 
       setEnabled: (enabled) => {
         const state = get();
+        const updates: Partial<BeaconState> = {
+          enabled,
+          lastSeenAt: enabled ? new Date().toISOString() : null,
+        };
         if (enabled && state.presence === 'off_grid') {
-          return;
+          updates.presence = 'out_and_about';
         }
-        if (enabled && state.mode === 'dating' && !['checked_in', 'out_and_about'].includes(state.presence)) {
-          return;
-        }
-        set({ enabled, lastSeenAt: enabled ? new Date().toISOString() : null });
+        
+        set(updates);
         get().syncWithServer(enabled, state.mode);
       },
 
