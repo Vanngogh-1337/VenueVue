@@ -121,7 +121,7 @@ export default function AdminReports() {
   };
 
   return (
-    <div className="space-y-6" data-testid="admin-reports-page">
+    <div className="space-y-6 vv-trim-frame" data-testid="admin-reports-page">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardContent className="p-4">

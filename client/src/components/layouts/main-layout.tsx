@@ -22,7 +22,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { theme, toggleTheme } = useTheme();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userAvatarRef = useRef<HTMLButtonElement>(null);
-  const glassTabletUIEnabled = useFeatureFlag('enableGlassTabletUI');
+  const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
+  const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
   
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
@@ -111,7 +112,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   };
 
   return (
-    <div className={`ps5-background min-h-screen flex flex-col ${glassTabletUIEnabled ? 'glass-tablet-ui' : ''}`}>
+    <div className={`vv-page-root ps5-background min-h-screen flex flex-col ${glassTabletUIEnabled ? `glass-tablet-ui${glassTabletV3Enabled ? ' glass-tablet-v3' : ''}` : ''}`}>
       {/* PS5 Header */}
       <header className="ps5-header">
         <div className="ps5-header-content">
@@ -219,7 +220,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* Main content with proper spacing for sticky header and bottom nav */}
       <main className={`flex-grow ${showNavigation ? 'pb-24 md:pb-8' : 'pb-6 md:pb-8'}`}>
-        <div className="app-shell-content">
+        <div className="vv-page-content app-shell-content">
           {children}
         </div>
       </main>

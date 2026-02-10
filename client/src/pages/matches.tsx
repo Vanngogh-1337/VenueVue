@@ -83,7 +83,7 @@ export default function Matches() {
   const remainingCandidates = candidates?.slice(currentCardIndex) || [];
 
   return (
-    <div className="min-h-screen ps5-background">
+    <div className="vv-page-root min-h-screen">
       <div className="container mx-auto px-4 py-6 max-w-lg">
         <div className="flex items-center justify-center gap-2 mb-6">
           <Heart className="h-7 w-7" style={{ color: "var(--neon-magenta)" }} />
@@ -93,7 +93,7 @@ export default function Matches() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6" style={{ background: "var(--surface-1)" }}>
+          <TabsList className="vv-glass-v3 grid w-full grid-cols-2 mb-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
             <TabsTrigger 
               value="discover" 
               className="flex items-center gap-2 data-[state=active]:text-[var(--neon-cyan)]"
@@ -130,8 +130,8 @@ export default function Matches() {
               </div>
             ) : remainingCandidates.length === 0 ? (
               <div 
-                className="vv-card p-8 text-center"
-                style={{ background: "var(--surface-2)" }}
+                className="vv-glass-v3 vv-glass-card vv-trim-frame p-8 text-center rounded-2xl"
+                style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
               >
                 <Sparkles 
                   className="h-16 w-16 mx-auto mb-4" 
@@ -172,8 +172,8 @@ export default function Matches() {
 
           <TabsContent value="matches" className="mt-0">
             <div 
-              className="vv-card p-6"
-              style={{ background: "var(--surface-2)" }}
+              className="vv-glass-v3 vv-glass-card vv-trim-frame p-6 rounded-2xl"
+              style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
             >
               {matchesLoading ? (
                 <div className="space-y-4">
@@ -213,10 +213,11 @@ export default function Matches() {
                     return (
                       <div 
                         key={match.id} 
-                        className="flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
+                        className="vv-glass-v3 flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
                         style={{ 
-                          background: "var(--surface-1)",
-                          border: "1px solid var(--border-soft)"
+                          background: "hsla(225, 20%, 12%, 0.6)",
+                          border: "1px solid hsla(187, 92%, 49%, 0.1)",
+                          backdropFilter: "blur(12px) saturate(1.2)"
                         }}
                       >
                         <div 

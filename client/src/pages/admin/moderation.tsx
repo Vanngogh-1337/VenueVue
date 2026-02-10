@@ -158,7 +158,7 @@ export default function AdminModeration() {
   const openReportsCount = reports.filter((r) => r.status === "pending" || r.status === "open").length;
 
   return (
-    <div className="flex gap-6 h-[calc(100vh-12rem)]" data-testid="admin-moderation-page">
+    <div className="flex gap-6 h-[calc(100vh-12rem)] vv-trim-frame" data-testid="admin-moderation-page">
       {/* Left Sidebar - Saved Views */}
       <div className="w-56 shrink-0 space-y-2 vv-glass-v3 vv-glass-card p-4 rounded-2xl" data-glass="true" data-testid="moderation-sidebar">
         <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-3 px-2">

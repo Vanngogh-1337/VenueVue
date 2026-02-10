@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -457,28 +456,39 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
-      <div 
-        className="w-full max-w-md relative overflow-hidden rounded-[24px] vv-glass-v3 vv-glass-card vv-trim-frame" 
-        data-testid="login-card">
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <img 
-            src={logoImage} 
-            alt="" 
-            className="w-[800px] h-[800px] object-contain opacity-[0.06]"
-          />
-        </div>
-        <CardHeader className="text-center relative z-10 pt-6 pb-2">
-          <img 
-            src={logoImage} 
-            alt="VenueVue" 
-            className="h-32 w-auto mx-auto mb-2 object-contain pointer-events-none"
-          />
-          <CardTitle className="text-display text-2xl">Welcome to VenueVue</CardTitle>
-          <CardDescription className="text-caption mt-1">Connect with people at real places</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="w-full max-w-md vv-trim-frame vv-trim-frame--cyan">
+        <div 
+          className="relative overflow-hidden rounded-[24px] vv-glass-v3 vv-glass-card" 
+          style={{
+            background: 'hsla(225, 20%, 10%, 0.54)',
+            backdropFilter: 'blur(18px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
+            border: '1px solid hsla(187, 92%, 49%, 0.15)',
+          }}
+          data-testid="login-card"
+        >
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <img 
+              src={logoImage} 
+              alt="" 
+              className="w-[800px] h-[800px] object-contain opacity-[0.06]"
+            />
+          </div>
+          <div className="text-center relative z-10 pt-6 pb-2 px-6">
+            <img 
+              src={logoImage} 
+              alt="VenueVue" 
+              className="h-32 w-auto mx-auto mb-2 object-contain pointer-events-none"
+            />
+            <h2 className="text-display text-2xl font-semibold" style={{ color: 'var(--vv-text)' }}>Welcome to VenueVue</h2>
+            <p className="text-caption mt-1" style={{ color: 'var(--vv-text-dim)' }}>Connect with people at real places</p>
+          </div>
+          <div className="px-6 pb-2 relative z-10">
           <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-2 vv-glass-pill" style={{
+              background: 'hsla(225, 20%, 12%, 0.6)',
+              border: '1px solid hsla(187, 92%, 49%, 0.2)',
+            }}>
               <TabsTrigger value="login">Login</TabsTrigger>
               <TabsTrigger value="register">Register</TabsTrigger>
             </TabsList>
@@ -490,38 +500,56 @@ export default function Home() {
                 data-testid="login-form"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="username">Username</Label>
-                  <input
-                    id="username"
-                    name="username"
-                    type="text"
-                    placeholder="Enter your username (e.g., timmy)"
-                    value={loginForm.username}
-                    onChange={handleChange}
-                    className={`ps5-input vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
-                    data-testid="login-username-input"
-                    autoComplete="username"
-                  />
+                  <Label htmlFor="username" style={{ color: 'var(--vv-text)' }}>Username</Label>
+                  <div className="vv-glass-pill" style={{
+                    background: 'hsla(225, 20%, 12%, 0.6)',
+                    border: '1px solid hsla(187, 92%, 49%, 0.2)',
+                    padding: '0',
+                  }}>
+                    <input
+                      id="username"
+                      name="username"
+                      type="text"
+                      placeholder="Enter your username (e.g., timmy)"
+                      value={loginForm.username}
+                      onChange={handleChange}
+                      className={`ps5-input vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
+                      style={{ background: 'transparent', border: 'none' }}
+                      data-testid="login-username-input"
+                      autoComplete="username"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    placeholder="Enter your password"
-                    value={loginForm.password}
-                    onChange={handleChange}
-                    className={`ps5-input vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
-                    data-testid="login-password-input"
-                    autoComplete="current-password"
-                  />
+                  <Label htmlFor="password" style={{ color: 'var(--vv-text)' }}>Password</Label>
+                  <div className="vv-glass-pill" style={{
+                    background: 'hsla(225, 20%, 12%, 0.6)',
+                    border: '1px solid hsla(187, 92%, 49%, 0.2)',
+                    padding: '0',
+                  }}>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      placeholder="Enter your password"
+                      value={loginForm.password}
+                      onChange={handleChange}
+                      className={`ps5-input vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
+                      style={{ background: 'transparent', border: 'none' }}
+                      data-testid="login-password-input"
+                      autoComplete="current-password"
+                    />
+                  </div>
                 </div>
                 <button 
                   type="submit"
                   className={`ps5-btn-primary press-scale w-full vv-neon-bubble ${loginError ? 'auth-error-glow' : ''}`}
                   disabled={isLoading}
                   data-testid="login-submit"
+                  style={{
+                    background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
+                    border: '1px solid hsla(187, 92%, 49%, 0.4)',
+                  }}
                 >
                   {isLoading ? (
                     <>
@@ -644,6 +672,10 @@ export default function Home() {
                     className="ps5-btn-primary press-scale w-full vv-neon-bubble"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
+                    style={{
+                      background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
+                      border: '1px solid hsla(187, 92%, 49%, 0.4)',
+                    }}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create User Account"}
                   </button>
@@ -660,8 +692,8 @@ export default function Home() {
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                   </button>
                   
-                  <div className="border-b pb-3 mb-3">
-                    <h3 className="font-semibold text-sm">Venue Information</h3>
+                  <div className="pb-3 mb-3" style={{ borderBottom: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
+                    <h3 className="font-semibold text-sm" style={{ color: 'var(--neon-cyan)' }}>Venue Information</h3>
                   </div>
                   
                   <div className="space-y-2">
@@ -783,8 +815,8 @@ export default function Home() {
                     </div>
                   </div>
                   
-                  <div className="border-b pb-3 mb-3 mt-6">
-                    <h3 className="font-semibold text-sm">Account Credentials</h3>
+                  <div className="pb-3 mb-3 mt-6" style={{ borderBottom: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
+                    <h3 className="font-semibold text-sm" style={{ color: 'var(--neon-cyan)' }}>Account Credentials</h3>
                   </div>
                   
                   <div className="space-y-2">
@@ -860,6 +892,10 @@ export default function Home() {
                     className="ps5-btn-primary press-scale w-full vv-neon-bubble"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
+                    style={{
+                      background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
+                      border: '1px solid hsla(187, 92%, 49%, 0.4)',
+                    }}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create Venue Account"}
                   </button>
@@ -867,26 +903,27 @@ export default function Home() {
               )}
             </TabsContent>
           </Tabs>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-4">
-          <div className="space-y-2 w-full">
-            <p className="text-sm text-gray-500 dark:text-gray-400 text-center font-medium">VenueView Features</p>
-            <div className="grid grid-cols-1 gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <div className="flex items-center">
-                <MapPin className="h-4 w-4 text-primary mr-2" />
-                <span>Check in at venues and see who's there</span>
-              </div>
-              <div className="flex items-center">
-                <Users className="h-4 w-4 text-primary mr-2" />
-                <span>Connect with others at the same location</span>
-              </div>
-              <div className="flex items-center">
-                <Zap className="h-4 w-4 text-primary mr-2" />
-                <span>Boost your profile to stand out in the crowd</span>
+          </div>
+          <div className="px-6 pb-6 pt-2 relative z-10">
+            <div className="space-y-2 w-full">
+              <p className="text-sm text-center font-medium" style={{ color: 'var(--vv-text-dim)' }}>VenueView Features</p>
+              <div className="grid grid-cols-1 gap-2 text-sm" style={{ color: 'var(--vv-text-dim)' }}>
+                <div className="flex items-center">
+                  <MapPin className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <span>Check in at venues and see who's there</span>
+                </div>
+                <div className="flex items-center">
+                  <Users className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <span>Connect with others at the same location</span>
+                </div>
+                <div className="flex items-center">
+                  <Zap className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <span>Boost your profile to stand out in the crowd</span>
+                </div>
               </div>
             </div>
           </div>
-        </CardFooter>
+        </div>
       </div>
     </div>
   );

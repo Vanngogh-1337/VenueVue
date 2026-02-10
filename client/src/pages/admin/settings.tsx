@@ -173,7 +173,7 @@ export default function AdminSettings() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 vv-trim-frame">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Notifications Settings Card */}
         <Card className="vv-glass-v3 vv-glass-card" data-glass="true">

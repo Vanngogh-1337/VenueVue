@@ -173,7 +173,7 @@ export default function SearchPage() {
   ];
 
   return (
-    <div className="animate-fade-in">
+    <div className="vv-page-root animate-fade-in">
       <div className="mb-6">
         <h2 className="text-display mb-2">Search</h2>
         <p className="text-caption mb-4">Find people, venues, and events</p>
@@ -182,13 +182,14 @@ export default function SearchPage() {
           <Input
             data-testid="search-input"
             placeholder="Search..."
-            className="ps5-input pl-12"
+            className="vv-glass-pill pl-12"
+            style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoFocus
           />
           <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
-            <Search className="text-gray-400 dark:text-gray-500 h-5 w-5" />
+            <Search className="h-5 w-5" style={{ color: "var(--neon-cyan)" }} />
           </div>
         </div>
       </div>
@@ -200,11 +201,15 @@ export default function SearchPage() {
             variant={activeTab === tab.id ? "default" : "outline"}
             size="sm"
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-full px-4 ${
+            className={`vv-neon-bubble rounded-full px-4 ${
               activeTab === tab.id 
-                ? "bg-primary text-white" 
-                : "bg-[hsl(225,12%,15%)] border-[hsl(225,10%,18%)] text-[hsl(220,10%,58%)] hover:text-white"
+                ? "" 
+                : ""
             }`}
+            style={activeTab === tab.id 
+              ? {} 
+              : { background: "hsla(225, 20%, 10%, 0.54)", border: "1px solid hsla(187, 92%, 49%, 0.15)", color: "hsla(220, 10%, 70%, 1)" }
+            }
           >
             <tab.icon className="h-4 w-4 mr-2" />
             {tab.label}
@@ -215,13 +220,13 @@ export default function SearchPage() {
       <div className="space-y-4">
         {!debouncedQuery ? (
           <div className="text-center py-12">
-            <Search className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-500">Enter a search term to find {activeTab}</p>
+            <Search className="h-12 w-12 mx-auto mb-4" style={{ color: "hsla(187, 92%, 49%, 0.3)" }} />
+            <p className="text-gray-400">Enter a search term to find {activeTab}</p>
           </div>
         ) : isLoading ? (
           <div className="space-y-4">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="flex items-center gap-4 p-4 bg-[hsl(225,14%,11%)] rounded-xl">
+              <div key={i} className="flex items-center gap-4 p-4 rounded-xl" style={{ background: "hsla(225, 20%, 10%, 0.54)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }}>
                 <Skeleton className="h-12 w-12 rounded-full" />
                 <div className="flex-1">
                   <Skeleton className="h-4 w-32 mb-2" />
@@ -237,11 +242,12 @@ export default function SearchPage() {
                 <div
                   key={user.id}
                   data-testid={`search-user-row-${user.id}`}
-                  className="flex items-center gap-4 p-4 bg-[hsl(225,14%,11%)] rounded-xl border border-[hsl(225,10%,18%)] hover:border-primary/50 transition-colors"
+                  className="vv-glass-v3 flex items-center gap-4 p-4 rounded-xl transition-all hover:scale-[1.01]"
+                  style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
                 >
                   <Avatar className="h-12 w-12">
                     <AvatarImage src={user.profilePictureUrl || undefined} />
-                    <AvatarFallback className="bg-gradient-to-br from-primary to-teal-500 text-white">
+                    <AvatarFallback style={{ background: "linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))" }} className="text-white">
                       {(user.displayName || user.username || "U").charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -267,9 +273,13 @@ export default function SearchPage() {
                       disabled={followMutation.isPending}
                       className={`rounded-full px-3 ${
                         followingUsers.has(user.id)
-                          ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/50"
-                          : "bg-[hsl(225,12%,15%)] text-gray-400 hover:text-white border border-[hsl(225,10%,18%)]"
+                          ? ""
+                          : ""
                       }`}
+                      style={followingUsers.has(user.id) 
+                        ? { background: "hsla(187, 92%, 49%, 0.15)", color: "var(--neon-cyan)", border: "1px solid hsla(187, 92%, 49%, 0.3)" }
+                        : { background: "hsla(225, 20%, 12%, 0.6)", color: "var(--text-muted)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }
+                      }
                     >
                       {followMutation.isPending ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -284,7 +294,8 @@ export default function SearchPage() {
                         data-testid={`search-view-profile-${user.id}`}
                         variant="ghost"
                         size="sm"
-                        className="rounded-full px-3 bg-[hsl(225,12%,15%)] text-gray-400 hover:text-white border border-[hsl(225,10%,18%)]"
+                        className="rounded-full px-3"
+                        style={{ background: "hsla(225, 20%, 12%, 0.6)", color: "var(--text-muted)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }}
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
@@ -295,8 +306,8 @@ export default function SearchPage() {
             </div>
           ) : (
             <div className="text-center py-12">
-              <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500">No users found for "{debouncedQuery}"</p>
+              <Users className="h-12 w-12 mx-auto mb-4" style={{ color: "hsla(187, 92%, 49%, 0.3)" }} />
+              <p className="text-gray-400">No users found for "{debouncedQuery}"</p>
             </div>
           )
         ) : activeTab === "venues" ? (
@@ -306,9 +317,10 @@ export default function SearchPage() {
                 <div
                   key={venue.id}
                   data-testid={`search-venue-row-${venue.id}`}
-                  className="flex items-center gap-4 p-4 bg-[hsl(225,14%,11%)] rounded-xl border border-[hsl(225,10%,18%)] hover:border-primary/50 transition-colors"
+                  className="vv-glass-v3 flex items-center gap-4 p-4 rounded-xl transition-all hover:scale-[1.01]"
+                  style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
                 >
-                  <div className="h-16 w-16 rounded-lg overflow-hidden flex-shrink-0 bg-[hsl(225,12%,15%)]">
+                  <div className="h-16 w-16 rounded-lg overflow-hidden flex-shrink-0" style={{ background: "hsla(225, 20%, 12%, 0.6)" }}>
                     {venue.imageUrl ? (
                       <img src={venue.imageUrl} alt={venue.name} className="h-full w-full object-cover" />
                     ) : (
@@ -321,7 +333,7 @@ export default function SearchPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-white truncate">{venue.name}</p>
                     {venue.venueType && (
-                      <Badge variant="secondary" className="text-xs mt-1">
+                      <Badge variant="secondary" className="text-xs mt-1" style={{ background: "hsla(187, 92%, 49%, 0.1)", color: "var(--neon-cyan)", border: "1px solid hsla(187, 92%, 49%, 0.2)" }}>
                         {venue.venueType}
                       </Badge>
                     )}
@@ -338,11 +350,11 @@ export default function SearchPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleSaveVenue(venue.id)}
-                      className={`rounded-full px-3 ${
-                        savedVenues.has(venue.id)
-                          ? "bg-pink-500/20 text-pink-400 border border-pink-500/50"
-                          : "bg-[hsl(225,12%,15%)] text-gray-400 hover:text-white border border-[hsl(225,10%,18%)]"
-                      }`}
+                      className="rounded-full px-3"
+                      style={savedVenues.has(venue.id)
+                        ? { background: "hsla(330, 80%, 50%, 0.15)", color: "var(--neon-magenta)", border: "1px solid hsla(330, 80%, 50%, 0.3)" }
+                        : { background: "hsla(225, 20%, 12%, 0.6)", color: "var(--text-muted)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }
+                      }
                     >
                       <Heart className={`h-4 w-4 ${savedVenues.has(venue.id) ? "fill-current" : ""}`} />
                     </Button>
@@ -350,7 +362,8 @@ export default function SearchPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="rounded-full px-3 bg-[hsl(225,12%,15%)] text-gray-400 hover:text-white border border-[hsl(225,10%,18%)]"
+                        className="rounded-full px-3"
+                        style={{ background: "hsla(225, 20%, 12%, 0.6)", color: "var(--text-muted)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }}
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
@@ -361,8 +374,8 @@ export default function SearchPage() {
             </div>
           ) : (
             <div className="text-center py-12">
-              <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500">No venues found for "{debouncedQuery}"</p>
+              <MapPin className="h-12 w-12 mx-auto mb-4" style={{ color: "hsla(187, 92%, 49%, 0.3)" }} />
+              <p className="text-gray-400">No venues found for "{debouncedQuery}"</p>
             </div>
           )
         ) : activeTab === "events" ? (
@@ -372,13 +385,14 @@ export default function SearchPage() {
                 <div
                   key={event.id}
                   data-testid={`search-event-row-${event.id}`}
-                  className="flex items-center gap-4 p-4 bg-[hsl(225,14%,11%)] rounded-xl border border-[hsl(225,10%,18%)] hover:border-primary/50 transition-colors"
+                  className="vv-glass-v3 flex items-center gap-4 p-4 rounded-xl transition-all hover:scale-[1.01]"
+                  style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
                 >
-                  <div className="h-16 w-16 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-primary/20 to-teal-500/20 flex items-center justify-center">
+                  <div className="h-16 w-16 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" style={{ background: "linear-gradient(135deg, hsla(187, 92%, 49%, 0.1), hsla(270, 80%, 60%, 0.1))" }}>
                     {event.imageUrl ? (
                       <img src={event.imageUrl} alt={event.title} className="h-full w-full object-cover" />
                     ) : (
-                      <Calendar className="h-6 w-6 text-primary" />
+                      <Calendar className="h-6 w-6" style={{ color: "var(--neon-cyan)" }} />
                     )}
                   </div>
                   
@@ -395,7 +409,8 @@ export default function SearchPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-full px-3 bg-[hsl(225,12%,15%)] text-gray-400 hover:text-white border border-[hsl(225,10%,18%)]"
+                      className="rounded-full px-3"
+                      style={{ background: "hsla(225, 20%, 12%, 0.6)", color: "var(--text-muted)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }}
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
@@ -405,8 +420,8 @@ export default function SearchPage() {
             </div>
           ) : (
             <div className="text-center py-12">
-              <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500">No events found for "{debouncedQuery}"</p>
+              <Calendar className="h-12 w-12 mx-auto mb-4" style={{ color: "hsla(187, 92%, 49%, 0.3)" }} />
+              <p className="text-gray-400">No events found for "{debouncedQuery}"</p>
             </div>
           )
         ) : null}

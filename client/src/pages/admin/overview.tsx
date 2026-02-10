@@ -66,7 +66,7 @@ export default function AdminOverview() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 vv-trim-frame">
       {/* KPI Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4" data-testid="admin-kpi-row">
         {kpiCards.map((kpi, index) => (

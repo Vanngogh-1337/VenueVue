@@ -1,0 +1,332 @@
+# REPLIT MEGA PROMPT — GLOBAL GLASS TABLET THEME UNIFICATION (ALL PAGES) + MAJOR FIX: IN-VENUE PAGES
+DO NOT SHORTEN. DO NOT SIMPLIFY. DO NOT REDESIGN LAYOUTS. DO NOT CHANGE ROUTES. DO NOT BREAK CURRENT BUILD.
+PRIMARY GOAL: Every page, every subpanel, every modal/sheet/tooltip in VenueVue must share ONE uniform “Glass Tablet / PS5 × Pixel” theme with preserved neon trim + RGB rotation accents.
+SECONDARY GOAL: Fix the Messages “gray tent” issue (include and enforce the prior prompt) AND apply the same enforcement to IN-VENUE pages + Following/Followers + Stories + Admin subpanels + Validator UX.
+NON-NEGOTIABLE: Keep all “perfect” implementations unchanged in behavior and DOM structure:
+- Admin left navigation panel (perfect)
+- Top-right user settings bubble & its settings window glass/trim (golden reference)
+- Explore page venue bubbles (perfect)
+- User profile page bubbles (perfect)
+
+========================================================
+0) FEATURE FLAGS + ROLLOUT SAFETY
+========================================================
+1) All UI changes must be gated behind a single master flag:
+`featureFlags.enableGlassTabletV3 = true`
+- Default: ON in dev, OFF in prod
+- If flags already exist (enableGlassV2, enableNewProfileUI, etc.), do NOT delete them; nest/compose:
+  - enableGlassTabletV3 must supersede older ones when true.
+
+2) Add a “Theme Debug Panel” (dev only, accessible from Admin > System or a query param):
+- shows active flags
+- shows current “theme tokens” snapshot
+- has a button “Run Theme Validator”
+
+========================================================
+1) DEFINE THE CANONICAL “GOLDEN GLASS TABLET” SYSTEM (SINGLE SOURCE OF TRUTH)
+========================================================
+Create or consolidate these primitives in ONE place and ensure ALL pages use them:
+- `GlassSurface` (base glass plane)
+- `GlassPlate` (large panel)
+- `GlassPill` (inputs/search bars)
+- `TrimFrame` (outer rim + glow)
+- `NeonBubble` (chips/buttons/badges)
+- `SheenLayer` (reflected light streak)
+- `RGBRotation` (subtle PS5-like rotation for neon accents)
+- `BlurBudgetManager` (performance guardrails)
+
+IMPORTANT: If these components already exist, DO NOT create duplicates.
+Instead, refactor so there is exactly ONE implementation for each primitive and update all pages to use it.
+
+TOKENS MUST BE CENTRALIZED:
+- colors: background, glass tint, rim cyan/magenta, text, muted text, danger
+- radii: tablet corners, card corners, pills
+- shadows: soft depth + thin rim
+- blur: 16–22px for pills, 18–28px for plates (cap based on performance)
+- borders: 1px inner stroke rgba(255,255,255,0.08–0.14)
+
+SHEEN (CRITICAL):
+- implemented as ::before or overlay div on the GLASS SURFACE ONLY
+- must not blur text
+- must not reduce neon saturation
+- must be subtle but visible when scrolling/light shifts
+
+TRIM (CRITICAL):
+- trim glow must NOT be inside a parent with opacity < 1
+- trim must be in a stacking context above the fill but not clipped by overflow hidden
+- any scrolling containers should clip only content, not the trim
+
+RGB ROTATION (CRITICAL):
+- smooth, premium, slow (not “neon cheap”)
+- apply only to:
+  - story rings, trending badges, counters, mode toggles, beaconing toggles, selected pills, special status indicators
+- must keep accessibility and avoid flicker
+
+========================================================
+2) GLOBAL “NO GRAY TENT” + UNIFORMITY ENFORCEMENT
+========================================================
+This is an enforcement project, not “best effort”.
+Add a global rule set and validator that fails build if any page violates the theme.
+
+A) BAN THESE PATTERNS (THEY CAUSE GRAY TENT / COLOR STRIPPING)
+- Parent container opacity < 1 applied to page wrappers
+- Full-screen overlay tint above main content (position fixed/absolute, alpha > 0.18, z-index above panels)
+- Pseudo-element tint sitting above content (wrong z-index)
+- Backdrop blur layers placed above text (instead of on surfaces)
+- “overflow:hidden” on outer frames that clip trim glow
+
+B) REQUIRED GLOBAL STRUCTURE (APPLY ACROSS ALL ROUTES)
+For each page, enforce the same layer order:
+L0: Background gradient/bloom (non-interactive)
+L1: Optional subtle ambient tint (alpha <= 0.10) — MUST be behind all content
+L2: Glass surfaces (plates/pills)
+L3: Trim frames + neon rings
+L4: Text + icons + interactive content
+L5: Tooltips/modals/sheets (also glass-themed)
+
+C) ADD GLOBAL CSS CONTRACTS
+- `.vv-page-root` never uses opacity for readability
+- `.vv-glass-surface` contains blur + tint + sheen
+- `.vv-trim-frame` handles glow and border; never blurred
+- `.vv-content` sits above sheen, crisp text
+
+========================================================
+3) INCLUDE & APPLY THE PRIOR “MESSAGES / INBOX GRAY TENT” FIX (DO NOT SKIP)
+========================================================
+You MUST perform the full Messages fix exactly as specified:
+- Identify the gray tent source (file/class/component)
+- Remove/neutralize the veil (no parent opacity; no high-alpha overlay above panels)
+- Wrap:
+  - left list panel with TrimFrame + GlassPlate
+  - right thread panel with TrimFrame + GlassPlate
+  - header bar with GlassPill/Plate
+  - composer with GlassPill
+  - search bar + filter chips become glass
+- Preserve neon trim and restore color
+- Add validator checks:
+  - CHK-TENT-01/02/03 (covering overlay detection, surface parity with settings window, required backdrop-filter)
+
+Then expand:
+- Apply the same “no gray tent” detection to ALL routes, not just messages.
+
+========================================================
+4) MAJOR FIX: IN-VENUE PAGES (MUST MATCH GOLDEN GLASS + UNIFORM THEME)
+========================================================
+IN-VENUE pages are currently under-configured and visually inconsistent.
+We need two things:
+(1) THEME: glass tablet uniformity
+(2) FUNCTION: waving/hi/interactions + beaconing toggles inside MVU menu + consistent cards + real-time check-in state
+
+A) Identify all IN-VENUE routes/components (examples):
+- InVenueConsole / MVU menu
+- InVenueProfileBlock
+- InVenueChat
+- InVenuePeople list
+- InVenueInteractions (wave/hi/emojis)
+- Any “you are checked in” panels
+
+B) THEME PASS — Every panel becomes a glass plate with trim
+For each IN-VENUE section, apply:
+- Outer container: TrimFrame (tablet rim)
+- Inner background: GlassPlate with sheen
+- Inputs: GlassPill
+- Buttons/chips: NeonBubble
+- Tooltips/sheets: GlassSurface
+
+C) BEACONING TOGGLES IN MVU MENU (REQUIRED)
+Beaconing toggles already exist in settings; must be reachable inside IN-VENUE MVU menu as a glass bubble module:
+- The toggle in MVU must update the same state as the Profile settings toggle (single source of truth).
+- It must be “convenient” and quick; no extra screens.
+- Must allow fluctuations in mood/intent without friction.
+- Must support:
+  - ON/OFF (broadcast)
+  - mode (Dating/Business/Academic/Social)
+  - privacy level (e.g., “visible in venue only”, “visible nearby”, “invisible”)
+- UI must use NeonBubble + subtle RGB rotation ring when active.
+
+D) FIX WAVE / SAY HI / REACTS
+In IN-VENUE interactions:
+- Ensure “wave” and “say hi” are functional end-to-end
+- Provide:
+  - quick react emojis
+  - optional short message (request) attached to wave/hi
+  - rate-limit / spam protection
+- Ensure the InVenueProfileBlock has:
+  - “Send Request Message” function present and working
+  - glass bubble styling consistent with settings bubble
+
+E) REAL-TIME CHECK-IN BUTTON STATE
+Explore/venue pages check-in button must update in real time:
+- When user checks in:
+  - button changes state instantly (optimistic UI + server confirmation)
+  - in-venue console reflects new state
+- When user checks out:
+  - all pages update instantly
+- Implement consistent state store (query cache / context) so Explore + Venue page + InVenue console stay in sync.
+
+========================================================
+5) PAGE-BY-PAGE THEME UNIFICATION (NO PAGE LEFT BEHIND)
+========================================================
+You must drill down route-by-route. For each route, list the surfaces and convert them.
+
+A) GLOBAL NAV + TOP BAR (remove unwanted gray banner)
+- If there is a gray bar at top:
+  - either remove entirely OR convert to fully glass/clear
+  - must match tablet glass, not a flat gray strip
+- Ensure tab/nav is visible and consistent across pages
+- Nav items can use subtle glass pills when active
+
+B) AUTH PAGES (Login / Register / Forgot Password UI)
+- Login box must have the same trim glow as Explore cards
+- Apply TrimFrame + GlassPlate to auth card
+- Apply NeonBubble styling to buttons and toggles
+- Ensure error handling shows user-friendly messages (not raw code stack errors)
+- Registration requires email; add validation + optional verification gating (configurable)
+
+C) EXPLORE PAGE (already good, but ensure no regressions)
+- Preserve perfect venue bubbles
+- Ensure search bar glass + trim, with correct sizing/spacing
+- Ensure filters are glass pills not flat
+
+D) MAP PAGE
+- Ensure map container is framed in glass tablet style
+- If using Google Maps overlay, map controls and search must be glass
+- No gray tent layer above map
+
+E) STORIES PAGE
+- Must have an outer rim glass tablet panel surrounding story bubbles (missing)
+- Add categories as tabs:
+  - User Stories
+  - Venue Stories
+  - Trending/Hot Now
+- Ensure story deletion works
+- Ensure hold-to-pause + reactions + optional DM reply works
+- Ensure story ring and timer UI are consistent and PS5-style
+- Ensure story font matches your PS5-style font system (use same typography tokens)
+
+F) FOLLOWING PAGE (Followers / Following / Recently Met)
+- Convert each subtab container to glass plate + trim
+- Reduce “gray space” next to user icon bubble
+- Increase profile bubble size
+- Fix popover profile card:
+  - must match profile cards elsewhere
+  - must include “View Profile” button
+- Enable landing on another user’s full profile page from:
+  - Following tab
+  - story taps
+  - profile bubbles
+  - search results
+
+G) MESSAGES / INBOX (must fully match golden settings window)
+- Apply prior fix
+- Ensure message thread background is transparent glass, not gray tent
+- Composer, search, chips, and minor buttons must be glass
+
+H) PROFILE PAGE (already good, but unify subpanels)
+- Ensure all subpanels use the same glass plate + trim
+- Ensure liked venues section is consistent
+- Ensure mode toggles and beaconing have subtle RGB rotation
+
+I) VENUE PAGES (Venue Profile / Management)
+- Ensure owners/admin can add/remove media (permissions + UI)
+- Ensure like/log venue (venue followed metrics) appears in user profile
+- Ensure venue events section exists and is styled
+
+J) ADMIN DASHBOARD (all subpanels must be glass)
+- Preserve left nav (perfect)
+- Ensure:
+  - Users
+  - Venues
+  - Moderation
+  - Content
+  - Reports
+  - Audit
+  - System
+  - Validator
+  - Settings
+  ALL have consistent glass plates and trims
+
+K) VALIDATOR PAGE (must be interactive and useful)
+- “Passed/Failed/Warnings” bubbles must be clickable
+- “Top failures” must expand to show exact failures
+- Add “Restart Services” button and per-service status list (if applicable)
+- All these panels must use glass tablet theme
+
+========================================================
+6) CONTENT MODERATION ADMIN (UNBLOCK + THEME)
+========================================================
+Admins must be able to:
+- delete media from users and venues
+- identify which account is owner of venue
+- view audit trail of deletions
+- enforce content flags and takedowns
+
+All moderation tools must use the same glass panel UI.
+
+========================================================
+7) PERFORMANCE / QUALITY GUARDRAILS (MUST NOT LAG)
+========================================================
+- Cap blur usage per page (BlurBudgetManager)
+- Prefer one major glass blur layer per panel; avoid stacking many heavy blurs
+- Use will-change carefully; avoid constant animation on huge surfaces
+- RGB rotation only on small elements (rings/badges), slow easing
+
+========================================================
+8) THEME VALIDATOR — HARD ENFORCEMENT (BUILD MUST FAIL IF UNIFIED THEME IS SKIPPED)
+========================================================
+Add automated checks (dev validator) that runs through all routes and inspects:
+A) GRAY TENT DETECTOR (GLOBAL):
+- find any element covering viewport with:
+  - position fixed/absolute
+  - alpha > 0.18
+  - z-index above surfaces
+=> FAIL with selector + computed styles
+
+B) SURFACE PARITY CHECK:
+- sample one “golden” surface (settings window)
+- compare computed:
+  - background-color alpha range
+  - backdrop-filter presence
+  - border stroke presence
+  - sheen layer existence
+=> If page surfaces differ too much, FAIL
+
+C) TRIM PRESENCE CHECK:
+- each page must have at least:
+  - one TrimFrame on primary panel
+=> FAIL if missing
+
+D) INPUT GLASS CHECK:
+- search bars and filter chips must be GlassPill/NeonBubble
+=> FAIL if flat backgrounds detected
+
+E) CLIPPING CHECK:
+- detect trim glow clipped by overflow hidden on outer frames
+=> WARN/FAIL depending severity
+
+========================================================
+9) REQUIRED DELIVERABLES (NO “DONE” WITHOUT THESE)
+========================================================
+1) A list of all routes scanned and updated (route-by-route checklist)
+2) Files changed list
+3) Before/After screenshots for:
+- Messages page (thread + composer + chips)
+- Following page (all tabs)
+- Stories page (outer rim + categories)
+- In-venue console/menu (beaconing toggles + interactions)
+- Admin Validator page (interactive bubbles)
+4) Validator output showing:
+- No gray tent detected across routes
+- Surface parity passes
+- Trim + glass inputs present on each route
+
+========================================================
+10) ACCEPTANCE CRITERIA (EXPLICIT)
+========================================================
+- ALL pages and ALL subpanels are visually uniform with the glass tablet theme
+- No page retains a dull gray veil/tent
+- Messages/inbox thread background is true glass (like settings window)
+- In-venue pages are fully glass-themed AND functional (wave/hi/reactions + beaconing toggles in MVU)
+- No regressions to “perfect” panels (admin nav, settings bubble glass, explore bubbles, profile bubbles)
+- Tab/nav remains visible and correctly sized; no odd “Explore” sizing bug persists
+- Check-in/check-out updates in real time across Explore, Venue, and In-venue views

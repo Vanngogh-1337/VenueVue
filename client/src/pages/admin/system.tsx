@@ -41,7 +41,7 @@ export default function AdminSystem() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 vv-trim-frame">
       {/* Health Status */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="vv-glass-v3 vv-glass-card" data-glass="true">

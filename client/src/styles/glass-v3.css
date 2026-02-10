@@ -955,20 +955,91 @@
   /* Marker for validator identification */
 }
 
+/* ===== GLOBAL CSS CONTRACTS ===== */
+/* L0-L4 Layer enforcement for all pages */
+
+.vv-page-root {
+  position: relative;
+  min-height: 100%;
+  isolation: isolate;
+  /* Never use opacity for readability */
+}
+
+.vv-page-root > .vv-page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.vv-page-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Ensure trim frames are never clipped */
+.vv-trim-frame {
+  overflow: visible !important;
+}
+
+/* Content inside glass surfaces stays crisp */
+.vv-glass-surface .vv-content,
+.vv-glass-v3 .vv-content,
+.vv-glass-pill .vv-content,
+.vv-glass-panel .vv-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* SheenLayer - subtle reflected light on glass surfaces only */
+.vv-sheen-layer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 40%,
+    transparent 60%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+}
+
+/* RGBRotation - slow premium rotation for small elements only */
+@keyframes vvRgbRotate {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+.vv-rgb-rotate {
+  animation: vvRgbRotate 8s linear infinite;
+}
+
+/* BlurBudgetManager - performance caps */
+.vv-blur-budget-exceeded .vv-glass-v3,
+.vv-blur-budget-exceeded .vv-glass-surface,
+.vv-blur-budget-exceeded .vv-glass-pill {
+  backdrop-filter: blur(8px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.2) !important;
+}
+
 /* ===== FEATURE FLAG GATING: GLASS TABLET UI ===== 
-   When enableGlassTabletUI flag is ON, the .glass-tablet-ui class is applied to the app root
+   When enableGlassTabletUI or enableGlassTabletV3 flag is ON, the .glass-tablet-ui or .glass-tablet-v3 class is applied to the app root
    This allows us to conditionally disable glass effects when the flag is OFF
    The glass styles work globally by default, but can be gated by this feature flag
 */
 
-/* When glass-tablet-ui class is NOT present, disable the glass effects */
-:not(.glass-tablet-ui) .vv-glass-v3,
-:not(.glass-tablet-ui) .vv-glass,
-:not(.glass-tablet-ui) .vv-badge-neon,
-:not(.glass-tablet-ui) .vv-glass-pill,
-:not(.glass-tablet-ui) .vv-glass-card,
-:not(.glass-tablet-ui) .vv-glass-sheet,
-:not(.glass-tablet-ui) .vv-glass-nav {
+/* When glass-tablet-ui and glass-tablet-v3 classes are NOT present, disable the glass effects */
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass-v3,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-badge-neon,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass-pill,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass-card,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass-sheet,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-glass-nav {
   /* Disable glass blur effect - use solid background instead */
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -977,28 +1048,28 @@
 }
 
 /* Disable neon effects when flag is OFF */
-:not(.glass-tablet-ui) .vv-neon-bubble,
-:not(.glass-tablet-ui) .vv-neon-edge,
-:not(.glass-tablet-ui) .vv-neon-glow {
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-bubble,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-glow {
   border-color: rgba(255, 255, 255, 0.10);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   text-shadow: none;
 }
 
 /* Disable neon animations when flag is OFF */
-:not(.glass-tablet-ui) .vv-rgb-animate {
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-rgb-animate {
   animation: none;
 }
 
-:not(.glass-tablet-ui) .vv-neon-edge::after,
-:not(.glass-tablet-ui) .vv-neon-edge--rgb::after,
-:not(.glass-tablet-ui) .vv-neon-edge--cyan::after,
-:not(.glass-tablet-ui) .vv-neon-edge--magenta::after,
-:not(.glass-tablet-ui) .vv-neon-edge--purple::after {
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge::after,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge--rgb::after,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge--cyan::after,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge--magenta::after,
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-edge--purple::after {
   display: none;
 }
 
-:not(.glass-tablet-ui) .vv-neon-glow::before {
+:not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-glow::before {
   display: none;
 }
 

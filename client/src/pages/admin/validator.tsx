@@ -13,8 +13,10 @@ import {
   CheckSquare, Play, CheckCircle, XCircle, RefreshCw, AlertTriangle, 
   Download, FileText, Camera, Filter, Users, Building2, 
   MessageSquare, MapPin, Shield, Palette, Zap, Clock, Sun, Moon,
-  ChevronDown, ChevronRight, Database, Server, Radio, Bell, Search, RotateCcw
+  ChevronDown, ChevronRight, Database, Server, Radio, Bell, Search, RotateCcw,
+  Eye, Scissors, Layers, ToggleLeft, Hash
 } from "lucide-react";
+import { featureFlags } from "@/lib/featureFlags";
 
 interface ValidationCheck {
   name: string;
@@ -110,9 +112,31 @@ interface PhaseCheckResult {
   errorMessage: string | null;
 }
 
+// V5: Theme Validator Check Result
+interface ThemeCheckResult {
+  id: string;
+  description: string;
+  status: 'pass' | 'fail' | 'warn';
+  details: string;
+  elements?: number;
+}
+
+// Theme tokens snapshot
+interface ThemeTokensSnapshot {
+  glassTint: string;
+  borderColor: string;
+  blurValue: string;
+  neonCyan: string;
+  neonMagenta: string;
+  neonPurple: string;
+  surface1: string;
+  surface2: string;
+  surface3: string;
+}
+
 // Overall validation result
 interface ValidationLayerResult {
-  layer: 'V1' | 'V2' | 'V3' | 'V4';
+  layer: 'V1' | 'V2' | 'V3' | 'V4' | 'V5';
   name: string;
   pass: boolean;
   totalChecks: number;
@@ -135,6 +159,8 @@ function UIContractValidator() {
   const [coverageResults, setCoverageResults] = useState<CoverageResult[]>([]);
   const [styleResults, setStyleResults] = useState<StyleCheckResult[]>([]);
   const [phaseResults, setPhaseResults] = useState<PhaseCheckResult[]>([]);
+  const [themeResults, setThemeResults] = useState<ThemeCheckResult[]>([]);
+  const [themeTokens, setThemeTokens] = useState<ThemeTokensSnapshot | null>(null);
   const [layerResults, setLayerResults] = useState<ValidationLayerResult[]>([]);
   const [lastScan, setLastScan] = useState<Date | null>(null);
   const [overallPass, setOverallPass] = useState<boolean | null>(null);
@@ -145,6 +171,7 @@ function UIContractValidator() {
   const v2Ref = useRef<HTMLDivElement>(null);
   const v3Ref = useRef<HTMLDivElement>(null);
   const v4Ref = useRef<HTMLDivElement>(null);
+  const v5Ref = useRef<HTMLDivElement>(null);
   
   const queryClient = useQueryClient();
   
@@ -166,8 +193,8 @@ function UIContractValidator() {
     },
   });
   
-  const scrollToLayer = (layer: 'V1' | 'V2' | 'V3' | 'V4') => {
-    const refs = { V1: v1Ref, V2: v2Ref, V3: v3Ref, V4: v4Ref };
+  const scrollToLayer = (layer: 'V1' | 'V2' | 'V3' | 'V4' | 'V5') => {
+    const refs = { V1: v1Ref, V2: v2Ref, V3: v3Ref, V4: v4Ref, V5: v5Ref };
     const ref = refs[layer];
     if (ref.current) {
       ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -450,6 +477,181 @@ function UIContractValidator() {
     });
     setPhaseResults(v4Results);
 
+    // V5: Theme Validator Checks
+    const v5Results: ThemeCheckResult[] = [];
+
+    // CHK-TENT-01: Gray Tent Detector
+    const allElements = document.querySelectorAll('*');
+    let tentElements = 0;
+    const tentDetails: string[] = [];
+    allElements.forEach((el) => {
+      const computed = window.getComputedStyle(el);
+      const position = computed.position;
+      if (position === 'fixed' || position === 'absolute') {
+        const rect = el.getBoundingClientRect();
+        const coversViewport = rect.width >= window.innerWidth * 0.8 && rect.height >= window.innerHeight * 0.8;
+        if (coversViewport) {
+          const bgAlpha = parseAlpha(computed.backgroundColor);
+          const zIndex = parseInt(computed.zIndex) || 0;
+          if (bgAlpha > 0.18 && zIndex > 0) {
+            tentElements++;
+            const tag = el.tagName.toLowerCase();
+            const cls = Array.from(el.classList).slice(0, 2).join('.');
+            tentDetails.push(`${tag}${cls ? '.' + cls : ''} (alpha: ${bgAlpha.toFixed(2)}, z: ${zIndex})`);
+          }
+        }
+      }
+    });
+    v5Results.push({
+      id: 'CHK-TENT-01',
+      description: 'Gray Tent Detector - No viewport-covering overlays with high alpha',
+      status: tentElements === 0 ? 'pass' : 'fail',
+      details: tentElements === 0 
+        ? 'No gray tent overlays detected' 
+        : `Found ${tentElements} tent overlay(s): ${tentDetails.slice(0, 3).join('; ')}`,
+      elements: tentElements,
+    });
+
+    // CHK-TENT-02: Surface Parity Check
+    const goldenSurface = document.querySelector('[data-golden="true"]') || document.querySelector('.vv-glass-v3');
+    let surfaceParityPass = true;
+    let surfaceParityDetails = 'No surfaces to compare';
+    if (goldenSurface) {
+      const goldenComputed = window.getComputedStyle(goldenSurface);
+      const goldenAlpha = parseAlpha(goldenComputed.backgroundColor);
+      const goldenBackdrop = goldenComputed.backdropFilter || (goldenComputed as unknown as Record<string, string>)['webkitBackdropFilter'] || 'none';
+      const goldenHasBackdrop = goldenBackdrop !== 'none';
+      const goldenBorderWidth = parseFloat(goldenComputed.borderWidth || '0');
+
+      const otherSurfaces = document.querySelectorAll('.vv-glass-v3, .vv-glass-card, .vv-glass-panel');
+      let mismatchCount = 0;
+      const mismatches: string[] = [];
+
+      otherSurfaces.forEach((surface) => {
+        if (surface === goldenSurface) return;
+        const surfaceComputed = window.getComputedStyle(surface);
+        const surfaceAlpha = parseAlpha(surfaceComputed.backgroundColor);
+        const surfaceBackdrop = surfaceComputed.backdropFilter || (surfaceComputed as unknown as Record<string, string>)['webkitBackdropFilter'] || 'none';
+        const surfaceHasBackdrop = surfaceBackdrop !== 'none';
+        const surfaceBorderWidth = parseFloat(surfaceComputed.borderWidth || '0');
+
+        const alphaDiff = Math.abs(surfaceAlpha - goldenAlpha);
+        const backdropMismatch = goldenHasBackdrop !== surfaceHasBackdrop;
+        const borderMismatch = (goldenBorderWidth > 0) !== (surfaceBorderWidth > 0);
+
+        if (alphaDiff > 0.3 || backdropMismatch || borderMismatch) {
+          mismatchCount++;
+          const tag = surface.tagName.toLowerCase();
+          const cls = Array.from(surface.classList).slice(0, 2).join('.');
+          const issues: string[] = [];
+          if (alphaDiff > 0.3) issues.push(`alpha diff: ${alphaDiff.toFixed(2)}`);
+          if (backdropMismatch) issues.push('backdrop-filter mismatch');
+          if (borderMismatch) issues.push('border mismatch');
+          mismatches.push(`${tag}.${cls} (${issues.join(', ')})`);
+        }
+      });
+
+      surfaceParityPass = mismatchCount === 0;
+      surfaceParityDetails = mismatchCount === 0
+        ? `All ${otherSurfaces.length} surfaces match golden reference (alpha: ${goldenAlpha.toFixed(2)}, backdrop: ${goldenHasBackdrop ? 'yes' : 'no'})`
+        : `${mismatchCount} surface(s) differ from golden: ${mismatches.slice(0, 3).join('; ')}`;
+    }
+    v5Results.push({
+      id: 'CHK-TENT-02',
+      description: 'Surface Parity - All glass surfaces match golden reference styles',
+      status: surfaceParityPass ? 'pass' : 'warn',
+      details: surfaceParityDetails,
+    });
+
+    // CHK-TENT-03: Trim Presence Check
+    const trimFrames = document.querySelectorAll('.vv-trim-frame');
+    const trimCount = trimFrames.length;
+    v5Results.push({
+      id: 'CHK-TENT-03',
+      description: 'Trim Presence - At least one vv-trim-frame element exists on page',
+      status: trimCount > 0 ? 'pass' : 'fail',
+      details: trimCount > 0 
+        ? `Found ${trimCount} vv-trim-frame element(s)` 
+        : 'No vv-trim-frame elements found. Add class="vv-trim-frame" to at least one container.',
+      elements: trimCount,
+    });
+
+    // CHK-INPUT-01: Input Glass Check
+    const inputElements = document.querySelectorAll('input[type="text"], input[type="search"], input:not([type]), [role="searchbox"], [role="combobox"]');
+    let glassInputCount = 0;
+    let totalInputCount = inputElements.length;
+    const nonGlassInputs: string[] = [];
+    inputElements.forEach((input) => {
+      const computed = window.getComputedStyle(input);
+      const classList = Array.from(input.classList);
+      const hasGlassClass = classList.some(c => c.includes('glass') || c.includes('neon') || c.includes('vv-'));
+      const hasBackdropFilter = (computed.backdropFilter || (computed as unknown as Record<string, string>)['webkitBackdropFilter'] || 'none') !== 'none';
+      const parentEl = input.parentElement;
+      const parentHasGlass = parentEl ? Array.from(parentEl.classList).some(c => c.includes('glass') || c.includes('neon') || c.includes('vv-glass-pill') || c.includes('vv-neon-bubble')) : false;
+
+      if (hasGlassClass || hasBackdropFilter || parentHasGlass) {
+        glassInputCount++;
+      } else {
+        const tag = input.tagName.toLowerCase();
+        const cls = classList.slice(0, 2).join('.');
+        nonGlassInputs.push(`${tag}${cls ? '.' + cls : ''}`);
+      }
+    });
+    v5Results.push({
+      id: 'CHK-INPUT-01',
+      description: 'Input Glass - Search bars and inputs use GlassPill/NeonBubble styling',
+      status: totalInputCount === 0 ? 'pass' : glassInputCount >= totalInputCount * 0.5 ? 'pass' : glassInputCount > 0 ? 'warn' : 'fail',
+      details: totalInputCount === 0 
+        ? 'No search/text inputs found on current page'
+        : `${glassInputCount}/${totalInputCount} inputs have glass styling${nonGlassInputs.length > 0 ? '. Missing: ' + nonGlassInputs.slice(0, 3).join(', ') : ''}`,
+      elements: glassInputCount,
+    });
+
+    // CHK-CLIP-01: Clipping Check
+    let clippedTrimCount = 0;
+    const clippedDetails: string[] = [];
+    trimFrames.forEach((trim) => {
+      let parent = trim.parentElement;
+      let depth = 0;
+      while (parent && depth < 5) {
+        const parentComputed = window.getComputedStyle(parent);
+        if (parentComputed.overflow === 'hidden' || parentComputed.overflowX === 'hidden' || parentComputed.overflowY === 'hidden') {
+          clippedTrimCount++;
+          const tag = parent.tagName.toLowerCase();
+          const cls = Array.from(parent.classList).slice(0, 2).join('.');
+          clippedDetails.push(`${tag}${cls ? '.' + cls : ''} clips trim glow`);
+          break;
+        }
+        parent = parent.parentElement;
+        depth++;
+      }
+    });
+    v5Results.push({
+      id: 'CHK-CLIP-01',
+      description: 'Clipping Check - Trim glow not clipped by overflow:hidden on parent frames',
+      status: clippedTrimCount === 0 ? 'pass' : 'warn',
+      details: clippedTrimCount === 0 
+        ? 'No trim frames are clipped by overflow:hidden parents'
+        : `${clippedTrimCount} trim frame(s) may have glow clipped: ${clippedDetails.slice(0, 3).join('; ')}`,
+      elements: clippedTrimCount,
+    });
+
+    setThemeResults(v5Results);
+
+    // Capture theme tokens snapshot
+    const rootStyles = getComputedStyle(document.documentElement);
+    setThemeTokens({
+      glassTint: rootStyles.getPropertyValue('--glass-tint').trim() || rootStyles.getPropertyValue('--surface-2').trim() || 'not set',
+      borderColor: rootStyles.getPropertyValue('--border-soft').trim() || rootStyles.getPropertyValue('--border').trim() || 'not set',
+      blurValue: rootStyles.getPropertyValue('--glass-blur').trim() || '18px (default)',
+      neonCyan: rootStyles.getPropertyValue('--neon-cyan').trim() || 'not set',
+      neonMagenta: rootStyles.getPropertyValue('--neon-magenta').trim() || 'not set',
+      neonPurple: rootStyles.getPropertyValue('--neon-purple').trim() || 'not set',
+      surface1: rootStyles.getPropertyValue('--surface-1').trim() || 'not set',
+      surface2: rootStyles.getPropertyValue('--surface-2').trim() || 'not set',
+      surface3: rootStyles.getPropertyValue('--surface-3').trim() || 'not set',
+    });
+
     // Compute layer summaries
     const v1Pass = v1Results.filter(r => r.pass).length;
     const v1Total = v1Results.length;
@@ -459,6 +661,8 @@ function UIContractValidator() {
     const v3Total = v3Results.length;
     const v4Pass = v4Results.filter(r => r.pass).length;
     const v4Total = v4Results.length;
+    const v5Pass = v5Results.filter(r => r.status === 'pass').length;
+    const v5Total = v5Results.length;
     
     const layers: ValidationLayerResult[] = [
       {
@@ -488,10 +692,18 @@ function UIContractValidator() {
       {
         layer: 'V4',
         name: 'Glass Tablet Phases',
-        pass: v4Total === 0 || v4Pass === v4Total, // Hard validation gate: ALL checks must pass
+        pass: v4Total === 0 || v4Pass === v4Total,
         totalChecks: v4Total,
         passedChecks: v4Pass,
         failedChecks: v4Total - v4Pass,
+      },
+      {
+        layer: 'V5',
+        name: 'Theme Validator',
+        pass: v5Pass === v5Total,
+        totalChecks: v5Total,
+        passedChecks: v5Pass,
+        failedChecks: v5Total - v5Pass,
       },
     ];
     setLayerResults(layers);
@@ -507,12 +719,13 @@ function UIContractValidator() {
   const stylePassCount = styleResults.filter(s => s.pass).length;
   const coveragePassCount = coverageResults.filter(c => c.pass).length;
   const phasePassCount = phaseResults.filter(p => p.pass).length;
-  const totalChecks = goldenModules.length + styleResults.length + coverageResults.length + phaseResults.length;
-  const totalPass = goldenPassCount + stylePassCount + coveragePassCount + phasePassCount;
+  const themePassCount = themeResults.filter(t => t.status === 'pass').length;
+  const totalChecks = goldenModules.length + styleResults.length + coverageResults.length + phaseResults.length + themeResults.length;
+  const totalPass = goldenPassCount + stylePassCount + coveragePassCount + phasePassCount + themePassCount;
   const passPercentage = totalChecks > 0 ? Math.round((totalPass / totalChecks) * 100) : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 vv-trim-frame">
       {/* Header */}
       <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 backdrop-blur-xl border border-[var(--border-soft)]">
         <CardHeader className="flex flex-row items-center justify-between">
@@ -579,7 +792,7 @@ function UIContractValidator() {
 
       {/* Layer Summary Cards - Clickable */}
       {lastScan && layerResults.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           {layerResults.map((layer) => (
             <Card 
               key={layer.layer}
@@ -989,6 +1202,190 @@ function UIContractValidator() {
         )}
       </div>
 
+      {/* V5: Theme Validator Checks */}
+      <div ref={v5Ref}>
+        {themeResults.length > 0 && (
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V5' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+            <CardHeader>
+              <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+                <Eye className="h-5 w-5 text-[var(--neon-cyan)]" />
+                V5: Theme Validator
+              </CardTitle>
+              <CardDescription className="text-[var(--text-muted)]">
+                Automated detection of gray tent, surface parity, trim presence, input glass, and clipping issues
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {themeResults.map((check) => {
+                  const statusColors = {
+                    pass: 'border-green-500/30 bg-green-900/10',
+                    fail: 'border-red-500/30 bg-red-900/10',
+                    warn: 'border-yellow-500/30 bg-yellow-900/10',
+                  };
+                  const statusBadgeColors = {
+                    pass: 'bg-green-900/20 text-green-400 border-green-500/30',
+                    fail: 'bg-red-900/20 text-red-400 border-red-500/30',
+                    warn: 'bg-yellow-900/20 text-yellow-400 border-yellow-500/30',
+                  };
+                  const StatusIcon = check.status === 'pass' ? CheckCircle : check.status === 'fail' ? XCircle : AlertTriangle;
+                  const statusColor = check.status === 'pass' ? 'text-green-400' : check.status === 'fail' ? 'text-red-400' : 'text-yellow-400';
+
+                  return (
+                    <div
+                      key={check.id}
+                      className={`p-4 rounded-lg border ${statusColors[check.status]}`}
+                      data-testid={`theme-check-${check.id.toLowerCase()}`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-3">
+                          <StatusIcon className={`h-4 w-4 ${statusColor}`} />
+                          <span className="text-sm font-mono text-[var(--neon-cyan)]">{check.id}</span>
+                        </div>
+                        <Badge variant="outline" className={statusBadgeColors[check.status]}>
+                          {check.status.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-[var(--text-1)] mb-1">{check.description}</p>
+                      <p className="text-xs text-[var(--text-muted)]">{check.details}</p>
+                      {check.elements !== undefined && (
+                        <p className="text-xs text-[var(--text-muted)] mt-1 font-mono">
+                          Elements found: {check.elements}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {themeResults.filter(t => t.status === 'fail').length > 0 && (
+                <div className="mt-4 p-4 rounded-lg bg-red-900/10 border border-red-500/30">
+                  <p className="text-sm font-semibold text-red-400 mb-2">
+                    ⚠ Theme Issues ({themeResults.filter(t => t.status === 'fail').length} failing)
+                  </p>
+                  <div className="space-y-2">
+                    {themeResults.filter(t => t.status === 'fail').map((t) => (
+                      <div key={t.id} className="text-xs text-red-300/80">
+                        <strong>{t.id}:</strong> {t.details}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Theme Debug Panel */}
+      <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]" data-testid="theme-debug-panel">
+        <CardHeader>
+          <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
+            <Layers className="h-5 w-5 text-[var(--neon-purple)]" />
+            Theme Debug Panel
+          </CardTitle>
+          <CardDescription className="text-[var(--text-muted)]">
+            Feature flags, theme tokens, and theme validation controls
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Active Feature Flags */}
+            <div className="p-4 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)]">
+              <div className="flex items-center gap-2 mb-3">
+                <ToggleLeft className="h-4 w-4 text-[var(--neon-cyan)]" />
+                <span className="text-sm font-semibold text-[var(--text-1)]">Active Feature Flags</span>
+              </div>
+              <div className="space-y-2">
+                {Object.entries(featureFlags).map(([key, value]) => (
+                  <div key={key} className="flex items-center justify-between text-xs">
+                    <span className="font-mono text-[var(--text-muted)]">{key}</span>
+                    <Badge variant="outline" className={value 
+                      ? 'bg-green-900/20 text-green-400 border-green-500/30 text-[10px]' 
+                      : 'bg-red-900/20 text-red-400 border-red-500/30 text-[10px]'
+                    }>
+                      {value ? 'ON' : 'OFF'}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Theme Tokens Snapshot */}
+            <div className="p-4 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)]">
+              <div className="flex items-center gap-2 mb-3">
+                <Hash className="h-4 w-4 text-[var(--neon-magenta)]" />
+                <span className="text-sm font-semibold text-[var(--text-1)]">Theme Tokens</span>
+              </div>
+              {themeTokens ? (
+                <div className="space-y-2">
+                  {Object.entries(themeTokens).map(([key, value]) => (
+                    <div key={key} className="flex items-center justify-between text-xs gap-2">
+                      <span className="font-mono text-[var(--text-muted)] truncate">{key}</span>
+                      <div className="flex items-center gap-1.5">
+                        {(value.startsWith('#') || value.startsWith('rgb') || value.startsWith('hsl')) && (
+                          <span 
+                            className="w-3 h-3 rounded-full border border-white/20 flex-shrink-0" 
+                            style={{ backgroundColor: value }}
+                          />
+                        )}
+                        <span className="font-mono text-[var(--text-1)] text-[10px] truncate max-w-[100px]">{value}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">Run a scan to capture token snapshot</p>
+              )}
+            </div>
+
+            {/* Run Theme Validator */}
+            <div className="p-4 rounded-lg bg-[var(--surface-3)]/30 border border-[var(--border-soft)] flex flex-col">
+              <div className="flex items-center gap-2 mb-3">
+                <Eye className="h-4 w-4 text-[var(--neon-cyan)]" />
+                <span className="text-sm font-semibold text-[var(--text-1)]">Theme Validation</span>
+              </div>
+              <div className="flex-1 flex flex-col justify-between">
+                <div className="space-y-2 mb-4">
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Runs all V5 theme checks: gray tent detection, surface parity, trim presence, input glass, and clipping analysis.
+                  </p>
+                  {themeResults.length > 0 && (
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="text-green-400">{themePassCount} pass</span>
+                      {themeResults.filter(t => t.status === 'fail').length > 0 && (
+                        <span className="text-red-400">{themeResults.filter(t => t.status === 'fail').length} fail</span>
+                      )}
+                      {themeResults.filter(t => t.status === 'warn').length > 0 && (
+                        <span className="text-yellow-400">{themeResults.filter(t => t.status === 'warn').length} warn</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <Button
+                  onClick={runUIContractScan}
+                  disabled={isScanning}
+                  className="w-full bg-gradient-to-r from-[var(--neon-purple)] to-[var(--neon-magenta)] text-white"
+                  data-testid="run-theme-validator"
+                >
+                  {isScanning ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Scanning...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4 mr-2" />
+                      Run Theme Validator
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* System Services Panel */}
       <Card className="vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border border-[var(--border-soft)]" data-testid="services-panel">
         <CardHeader>
@@ -1095,6 +1492,7 @@ function UIContractValidator() {
                 <p><strong>V2:</strong> Computed Style Lock - Validates glass effects (blur, alpha, glow)</p>
                 <p><strong>V3:</strong> Coverage Check - Validates minimum primitive usage</p>
                 <p><strong>V4:</strong> Phase Checks - Validates Inbox, Beacon, Stories implementations</p>
+                <p><strong>V5:</strong> Theme Validator - Gray tent, surface parity, trim, input glass, clipping</p>
               </div>
             </div>
           </CardContent>

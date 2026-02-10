@@ -3,7 +3,7 @@ import { FileText, Clock } from "lucide-react";
 
 export default function AdminAudit() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 vv-trim-frame">
       <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
         <CardHeader>
           <CardTitle className="text-[var(--text-1)] flex items-center gap-2">

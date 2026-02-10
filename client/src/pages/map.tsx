@@ -117,7 +117,7 @@ function GeoPermissionBanner({ onDismiss }: { onDismiss: () => void }) {
   return (
     <div 
       data-testid="map-geo-permission-banner"
-      className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 mx-4 mb-4 flex items-center gap-3"
+      className="vv-glass-v3 vv-glass-card rounded-lg p-3 mx-4 mb-4 flex items-center gap-3 border-amber-500/30"
     >
       <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0" />
       <div className="flex-1">
@@ -351,7 +351,7 @@ export default function MapPage() {
   if (error) {
     return (
       <div className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)] flex items-center justify-center">
-        <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm px-8">
+        <div className="text-center py-16 vv-glass-v3 vv-glass-card rounded-2xl px-8">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading map</p>
           <p className="text-gray-400 mt-2">Please try again later</p>
@@ -362,7 +362,7 @@ export default function MapPage() {
 
   return (
     <div data-testid="map-root" className="animate-fade-in -mx-4 -mt-6 md:-mt-8">
-      <div className="px-4 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+      <div className="px-4 py-4 vv-glass-v3 vv-glass-card border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -413,7 +413,7 @@ export default function MapPage() {
           </div>
         ) : (
           <div data-testid="map-google-container" className="w-full h-full relative">
-            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
+            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20 vv-glass-pill">
               <Autocomplete
                 onLoad={onAutocompleteLoad}
                 onPlaceChanged={onPlaceChanged}
@@ -428,7 +428,7 @@ export default function MapPage() {
                     ref={searchInputRef}
                     type="text"
                     placeholder="Search location or address..."
-                    className="pl-10 pr-4 bg-white dark:bg-gray-900 shadow-lg border-gray-200 dark:border-gray-700"
+                    className="pl-10 pr-4 bg-transparent border-0 shadow-none"
                     data-testid="map-search-input"
                   />
                 </div>

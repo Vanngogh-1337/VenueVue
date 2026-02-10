@@ -458,7 +458,7 @@ export default function AdminVenues() {
   };
 
   return (
-    <div className="flex gap-4 h-[calc(100vh-12rem)]">
+    <div className="flex gap-4 h-[calc(100vh-12rem)] vv-trim-frame">
       {/* Left Explorer Tree */}
       <div
         className="hidden lg:block w-56 shrink-0 vv-glass-v3 vv-glass-card rounded-xl p-3"
@@ -496,10 +496,10 @@ export default function AdminVenues() {
                 placeholder="Search venues..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="vv-glass-input pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
+                className="vv-glass-pill vv-glass-input pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
-            <Button variant="outline" size="sm" className="vv-btn-outline">
+            <Button variant="outline" size="sm" className="vv-neon-bubble">
               <Filter className="h-4 w-4 mr-2" />
               Filters
             </Button>
@@ -595,7 +595,7 @@ export default function AdminVenues() {
               <Button
                 variant="outline"
                 size="sm"
-                className="vv-btn-outline"
+                className="vv-neon-bubble"
                 disabled={page === 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
               >
@@ -604,7 +604,7 @@ export default function AdminVenues() {
               <Button
                 variant="outline"
                 size="sm"
-                className="vv-btn-outline"
+                className="vv-neon-bubble"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(p => p + 1)}
               >

@@ -242,40 +242,34 @@ export default function Stories() {
   };
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in vv-page-root">
       <div className="mb-8">
         <h2 className="text-headline mb-2">Stories</h2>
         <p className="text-caption mb-6">Discover what everyone's wearing tonight</p>
         
         <div className="space-y-4">
           <div className="flex gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 vv-glass-pill" style={{
+              background: 'hsla(225, 20%, 10%, 0.54)',
+              border: '1px solid hsla(187, 92%, 49%, 0.3)',
+              backdropFilter: 'blur(12px) saturate(1.3)',
+            }}>
               <Input
                 placeholder="Search stories, users, venues..."
-                className="ps5-input pl-12"
+                className="bg-transparent border-0 focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 pl-12"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  borderColor: 'hsla(187, 92%, 49%, 0.3)',
-                  background: 'hsla(225, 20%, 10%, 0.54)',
-                }}
-                onFocus={(e) => {
-                  e.target.style.boxShadow = '0 0 12px rgba(45, 226, 230, 0.3), 0 0 4px rgba(45, 226, 230, 0.2)';
-                  e.target.style.borderColor = 'hsla(187, 92%, 49%, 0.5)';
-                }}
-                onBlur={(e) => {
-                  e.target.style.boxShadow = 'none';
-                  e.target.style.borderColor = 'hsla(187, 92%, 49%, 0.3)';
-                }}
               />
               <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none z-10">
                 <Search className="text-cyan-400/70 h-5 w-5" />
               </div>
             </div>
             <Button
-              variant={showFilters ? "default" : "outline"}
-              size="lg"
-              className="rounded-2xl px-4 press-scale"
+              className="vv-neon-bubble rounded-2xl px-4 h-11 press-scale"
+              style={{
+                background: showFilters ? 'hsla(187, 92%, 49%, 0.18)' : 'hsla(225, 20%, 10%, 0.54)',
+                border: '1px solid hsla(187, 92%, 49%, 0.15)'
+              }}
               onClick={() => setShowFilters(!showFilters)}
             >
               <SlidersHorizontal className="h-5 w-5" />
