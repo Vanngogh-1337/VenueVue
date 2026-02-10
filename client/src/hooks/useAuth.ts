@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useBeaconStore } from "@/lib/beaconStore";
+import { stopHeartbeat, stopLocationWatch } from "@/lib/presenceService";
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   AUTH_INVALID: "Incorrect email or password.",
@@ -78,9 +79,9 @@ export function useAuth(): AuthState & {
   // Initialize beacon state from user data
   useEffect(() => {
     if (data?.success && data?.user) {
-      initFromUser(data.user.beaconEnabled, data.user.beaconMode);
+      initFromUser(data.user.beaconEnabled, data.user.beaconMode, data.user.id);
     }
-  }, [data?.success, data?.user?.beaconEnabled, data?.user?.beaconMode, initFromUser]);
+  }, [data?.success, data?.user?.beaconEnabled, data?.user?.beaconMode, data?.user?.id, initFromUser]);
 
   // Login mutation - uses fetch directly to handle 401 responses without throwing
   const loginMutation = useMutation({
@@ -130,6 +131,8 @@ export function useAuth(): AuthState & {
       await fetch('/api/auth/logout', { credentials: 'include' });
     },
     onSuccess: () => {
+      stopHeartbeat();
+      stopLocationWatch();
       toast({
         title: "Logged Out",
         description: "You have been logged out",

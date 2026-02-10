@@ -49,3 +49,26 @@ Key features and architectural decisions include:
 -   **Database**: PostgreSQL with Drizzle ORM
 -   **Payments**: Stripe
 -   **Image Upload**: Multer
+-   **Presence Backend**: Supabase (@supabase/supabase-js) for real-time presence_sessions table
+
+## Presence Backend V1 (Supabase-Backed)
+Feature flag: `enablePresenceBackendV1` in featureFlags.ts (default ON in dev). When ON, uses Supabase `presence_sessions` table for real-time beaconing instead of the legacy PG-only discovery.
+
+Key files:
+- `server/supabasePresence.ts` - Server-side Supabase client with upsert, nearby query, Haversine distance, table check
+- `shared/presenceNormalize.ts` - Shared normalization: `normalizeBeaconMode()`, `normalizePresenceState()` (fixes cohort mismatch: 'Dating' → 'dating')
+- `client/src/lib/presenceService.ts` - Client-side heartbeat manager (20s interval), geolocation capture, debug state tracking
+- `client/src/components/presence-debug-overlay.tsx` - Debug overlay panel (visible with `?uiAudit=1`)
+
+API endpoints (server/routes.ts):
+- GET /api/presence/status - Check Supabase connection + table existence
+- PUT /api/presence/heartbeat - Upsert presence row (called every 20s by client)
+- DELETE /api/presence/heartbeat - Clear presence (on beacon OFF)
+- GET /api/presence/nearby?mode=&lat=&lng=&radius= - Query nearby users (same-mode, TTL 5min, Haversine filter)
+- GET /api/presence/own - Get own presence row
+
+Supabase table: `presence_sessions` (user_id TEXT PK, beacon_on, mode, presence, venue_id, lat, lng, accuracy_m, boost_active, updated_at)
+
+Constants: VUE_RADIUS_METERS: 60000 (60km), TTL: 300s (5 min), heartbeat: 20s.
+
+beaconStore integration: `initFromUser()` accepts userId, starts heartbeat + location watch when beacon enabled. `toggleBeacon()`, `setMode()`, `setPresence()`, `setVenueId()` all update heartbeat params. InYourView switches data source based on flag.

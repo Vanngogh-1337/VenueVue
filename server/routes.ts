@@ -11,6 +11,8 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, getPresenceInitError, haversineDistance } from "./supabasePresence";
+import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -1436,6 +1438,180 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error fetching beacon matches:', error);
       res.status(500).json({ message: 'Failed to fetch matches' });
     }
+  });
+
+  // ============================================================
+  // PRESENCE BACKEND V1 (Supabase-backed)
+  // ============================================================
+
+  app.get('/api/presence/status', requireAuth, async (_req: AuthRequest, res) => {
+    const connected = isPresenceAvailable();
+    const initError = getPresenceInitError();
+    let tableOk = false;
+    let tableError: string | undefined;
+
+    if (connected) {
+      const check = await checkPresenceTable();
+      tableOk = check.ok;
+      tableError = check.error;
+    }
+
+    res.json({ connected, error: initError, tableOk, tableError });
+  });
+
+  app.put('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) {
+      return res.json({ ok: false, error: 'Presence backend not available' });
+    }
+
+    const userId = req.user!.id;
+    const schema = z.object({
+      mode: z.string(),
+      presence: z.string(),
+      venue_id: z.string().nullable().optional(),
+      lat: z.number().nullable().optional(),
+      lng: z.number().nullable().optional(),
+      accuracy_m: z.number().nullable().optional(),
+      boost_active: z.boolean().optional(),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Invalid payload', details: parsed.error.flatten().fieldErrors });
+    }
+
+    const { mode, presence, venue_id, lat, lng, accuracy_m, boost_active } = parsed.data;
+
+    const result = await upsertPresence({
+      user_id: String(userId),
+      beacon_on: true,
+      mode: normalizeBeaconMode(mode),
+      presence: normalizePresenceState(presence),
+      venue_id: venue_id || null,
+      lat: lat || null,
+      lng: lng || null,
+      accuracy_m: accuracy_m || null,
+      boost_active: boost_active || false,
+    });
+
+    res.json(result);
+  });
+
+  app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) {
+      return res.json({ ok: false, error: 'Presence backend not available' });
+    }
+
+    const userId = req.user!.id;
+    const result = await clearPresence(String(userId));
+    res.json(result);
+  });
+
+  app.get('/api/presence/nearby', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) {
+      return res.json({ candidates: [], rawCount: 0, exclusionReasons: {} });
+    }
+
+    const userId = req.user!.id;
+    const mode = normalizeBeaconMode(req.query.mode as string);
+    const lat = parseFloat(req.query.lat as string);
+    const lng = parseFloat(req.query.lng as string);
+    const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_METERS;
+
+    if (isNaN(lat) || isNaN(lng)) {
+      return res.json({ candidates: [], rawCount: 0, error: 'Missing lat/lng' });
+    }
+
+    const ttlSeconds = 300;
+    const { rows, error } = await getNearbyPresence({
+      mode,
+      excludeUserId: String(userId),
+      ttlSeconds,
+    });
+
+    if (error) {
+      return res.json({ candidates: [], rawCount: 0, error });
+    }
+
+    const exclusionReasons = { MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0 };
+    const rawCount = rows.length;
+
+    const filtered = rows.filter(row => {
+      if (!row.lat || !row.lng) {
+        exclusionReasons.NO_LOCATION++;
+        return false;
+      }
+      const dist = haversineDistance(lat, lng, row.lat, row.lng);
+      if (dist > radiusMeters) {
+        exclusionReasons.OUT_OF_RADIUS++;
+        return false;
+      }
+      return true;
+    });
+
+    const withDistance = filtered.map(row => ({
+      ...row,
+      distance_m: haversineDistance(lat, lng, row.lat!, row.lng!),
+    }));
+
+    withDistance.sort((a, b) => {
+      if (a.boost_active && !b.boost_active) return -1;
+      if (!a.boost_active && b.boost_active) return 1;
+      return a.distance_m - b.distance_m;
+    });
+
+    const userIds = withDistance.map(r => parseInt(r.user_id)).filter(id => !isNaN(id));
+    const profiles: Record<number, any> = {};
+
+    for (const uid of userIds) {
+      try {
+        const user = await storage.getUser(uid);
+        if (user) {
+          profiles[uid] = {
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName,
+            profilePictureUrl: user.profilePictureUrl,
+            bio: user.bio,
+            age: user.age,
+            city: user.city,
+            interests: user.interests,
+            occupation: user.occupation,
+            company: user.company,
+            education: user.education,
+            languages: user.languages,
+            lookingFor: user.lookingFor,
+            funFact: user.funFact,
+            photoGallery: user.photoGallery,
+          };
+        }
+      } catch {}
+    }
+
+    const candidates = withDistance.map(row => ({
+      user_id: row.user_id,
+      mode: row.mode,
+      presence: row.presence,
+      venue_id: row.venue_id,
+      lat: row.lat,
+      lng: row.lng,
+      boost_active: row.boost_active,
+      distance_m: Math.round(row.distance_m),
+      updated_at: row.updated_at,
+      profile: profiles[parseInt(row.user_id)] || null,
+    }));
+
+    res.json({ candidates, rawCount, exclusionReasons });
+  });
+
+  app.get('/api/presence/own', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) {
+      return res.json({ row: null, error: 'Presence backend not available' });
+    }
+
+    const userId = req.user!.id;
+    const result = await getOwnPresence(String(userId));
+    res.json(result);
   });
 
   // Check username availability

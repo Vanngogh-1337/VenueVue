@@ -1,5 +1,6 @@
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getDebugParams } from '@/lib/featureFlags';
+import { PresenceDebugOverlay } from './presence-debug-overlay';
 
 export function BeaconDebugOverlay() {
   const debug = getDebugParams();
@@ -10,6 +11,8 @@ export function BeaconDebugOverlay() {
   const session = store.getSession();
   
   return (
+    <>
+    <PresenceDebugOverlay />
     <div 
       className="fixed bottom-20 right-4 z-[200] w-64 p-3 rounded-lg text-xs font-mono"
       style={{
@@ -42,5 +45,6 @@ export function BeaconDebugOverlay() {
         )}
       </div>
     </div>
+    </>
   );
 }

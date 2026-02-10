@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { updateBeaconState } from './api';
+import { startHeartbeat, stopHeartbeat, startLocationWatch, stopLocationWatch, updateHeartbeatParams } from './presenceService';
+import { featureFlags } from './featureFlags';
+import { normalizeBeaconMode, normalizePresenceState } from './presenceNormalize';
 
 export type BeaconMode = 'dating' | 'business' | 'academic' | 'social';
 export type PresenceState = 'checked_in' | 'out_and_about' | 'off_grid';
@@ -38,6 +41,7 @@ interface BeaconState {
   venueId: number | null;
   datingCriteria: DatingCriteria;
   lastSeenAt: string | null;
+  userId: number | null;
 
   toggleBeacon: () => void;
   setEnabled: (enabled: boolean) => void;
@@ -48,9 +52,31 @@ interface BeaconState {
   setDatingCriteria: (criteria: Partial<DatingCriteria>) => void;
   setRadiusMeters: (radius: number) => void;
   syncWithServer: (enabled: boolean, mode: BeaconMode) => Promise<void>;
-  initFromUser: (beaconEnabled: boolean | null | undefined, beaconMode: string | null | undefined) => void;
+  initFromUser: (beaconEnabled: boolean | null | undefined, beaconMode: string | null | undefined, userId?: number) => void;
   getSession: () => BeaconSession;
   enforceInvariants: () => void;
+}
+
+function startPresenceHeartbeat(state: BeaconState) {
+  if (featureFlags.enablePresenceBackendV1 && state.userId) {
+    startHeartbeat(
+      state.userId,
+      normalizeBeaconMode(state.mode),
+      normalizePresenceState(state.presence),
+      state.venueId,
+      state.boostActive
+    );
+  }
+}
+
+function stopPresenceHeartbeat() {
+  if (featureFlags.enablePresenceBackendV1) {
+    stopHeartbeat();
+    stopLocationWatch();
+    if (featureFlags.enablePresenceBackendV1) {
+      fetch('/api/presence/heartbeat', { method: 'DELETE', credentials: 'include' }).catch(() => {});
+    }
+  }
 }
 
 export const useBeaconStore = create<BeaconState>()(
@@ -67,6 +93,7 @@ export const useBeaconStore = create<BeaconState>()(
       venueId: null,
       datingCriteria: { ageMin: 18, ageMax: 99 },
       lastSeenAt: null,
+      userId: null,
 
       toggleBeacon: () => {
         const state = get();
@@ -82,6 +109,16 @@ export const useBeaconStore = create<BeaconState>()(
         
         set(updates);
         get().syncWithServer(newEnabled, state.mode);
+
+        if (featureFlags.enablePresenceBackendV1) {
+          if (newEnabled) {
+            startLocationWatch();
+            const current = get();
+            startPresenceHeartbeat(current);
+          } else {
+            stopPresenceHeartbeat();
+          }
+        }
       },
 
       setEnabled: (enabled) => {
@@ -96,6 +133,16 @@ export const useBeaconStore = create<BeaconState>()(
         
         set(updates);
         get().syncWithServer(enabled, state.mode);
+
+        if (featureFlags.enablePresenceBackendV1) {
+          if (enabled) {
+            startLocationWatch();
+            const current = get();
+            startPresenceHeartbeat(current);
+          } else {
+            stopPresenceHeartbeat();
+          }
+        }
       },
 
       setMode: (mode) => {
@@ -106,6 +153,16 @@ export const useBeaconStore = create<BeaconState>()(
           set({ mode });
         }
         get().syncWithServer(get().enabled, mode);
+
+        const current = get();
+        if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+          updateHeartbeatParams(
+            normalizeBeaconMode(mode),
+            normalizePresenceState(current.presence),
+            current.venueId,
+            current.boostActive
+          );
+        }
       },
 
       setPresence: (presence) => {
@@ -113,11 +170,26 @@ export const useBeaconStore = create<BeaconState>()(
         if (presence === 'off_grid' && state.enabled) {
           set({ presence, enabled: false });
           get().syncWithServer(false, state.mode);
+          if (featureFlags.enablePresenceBackendV1) {
+            stopPresenceHeartbeat();
+          }
         } else if (state.mode === 'dating' && state.enabled && !['checked_in', 'out_and_about'].includes(presence)) {
           set({ presence, enabled: false });
           get().syncWithServer(false, state.mode);
+          if (featureFlags.enablePresenceBackendV1) {
+            stopPresenceHeartbeat();
+          }
         } else {
           set({ presence });
+          const current = get();
+          if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+            updateHeartbeatParams(
+              normalizeBeaconMode(current.mode),
+              normalizePresenceState(presence),
+              current.venueId,
+              current.boostActive
+            );
+          }
         }
       },
 
@@ -133,6 +205,16 @@ export const useBeaconStore = create<BeaconState>()(
           venueId,
           presence: venueId ? 'checked_in' : (get().latitude ? 'out_and_about' : 'off_grid')
         });
+
+        const current = get();
+        if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+          updateHeartbeatParams(
+            normalizeBeaconMode(current.mode),
+            normalizePresenceState(current.presence),
+            venueId,
+            current.boostActive
+          );
+        }
       },
 
       setDatingCriteria: (criteria) => {
@@ -154,11 +236,18 @@ export const useBeaconStore = create<BeaconState>()(
         }
       },
 
-      initFromUser: (beaconEnabled, beaconMode) => {
+      initFromUser: (beaconEnabled, beaconMode, userId?) => {
         set({
           enabled: beaconEnabled ?? false,
           mode: (beaconMode as BeaconMode) ?? 'social',
+          userId: userId ?? null,
         });
+
+        const current = get();
+        if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+          startLocationWatch();
+          startPresenceHeartbeat(current);
+        }
       },
 
       getSession: (): BeaconSession => {

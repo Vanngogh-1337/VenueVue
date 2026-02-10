@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getBeaconCandidates, type BeaconCandidate } from '@/lib/api';
 import { featureFlags, getDebugParams } from '@/lib/featureFlags';
+import { fetchNearbyPresence, getDeviceLocation, type NearbyCandidate } from '@/lib/presenceService';
+import { normalizeBeaconMode } from '@/lib/presenceNormalize';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +17,32 @@ const MODE_CONFIG = {
   academic: { label: 'Academic', icon: GraduationCap, color: 'text-purple-400', bgColor: 'bg-purple-500/10', borderColor: 'border-purple-500/30' },
 };
 
+function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
+  return nearby
+    .filter(n => n.profile)
+    .map(n => ({
+      id: n.profile!.id,
+      username: n.profile!.username,
+      displayName: n.profile!.displayName,
+      profilePictureUrl: n.profile!.profilePictureUrl,
+      bio: n.profile!.bio,
+      age: n.profile!.age,
+      city: n.profile!.city,
+      interests: n.profile!.interests,
+      occupation: n.profile!.occupation,
+      beaconMode: normalizeBeaconMode(n.mode),
+      liked: false,
+      lookingFor: null,
+      company: null,
+      education: null,
+      languages: null,
+      citiesTraveled: null,
+      dislikes: null,
+      funFact: null,
+      photoGallery: null,
+    }));
+}
+
 interface InYourViewProps {
   onSelectUser: (candidate: BeaconCandidate) => void;
 }
@@ -24,12 +52,32 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
   const { seed } = getDebugParams();
   const railRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading } = useQuery({
+  const usePresenceBackend = featureFlags.enablePresenceBackendV1;
+
+  const legacyQuery = useQuery({
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
     queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined }),
-    enabled: featureFlags.enableBeaconingV1 && enabled,
+    enabled: featureFlags.enableBeaconingV1 && enabled && !usePresenceBackend,
     refetchInterval: 30000,
   });
+
+  const presenceQuery = useQuery({
+    queryKey: ['/api/presence/nearby', mode, radiusMeters],
+    queryFn: async () => {
+      const loc = getDeviceLocation();
+      if (!loc.lat || !loc.lng) {
+        return { candidates: [] as BeaconCandidate[] };
+      }
+      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat, loc.lng, radiusMeters);
+      return { candidates: presenceToCandidates(nearby) };
+    },
+    enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
+    refetchInterval: 25000,
+  });
+
+  const activeQuery = usePresenceBackend ? presenceQuery : legacyQuery;
+  const isLoading = activeQuery.isLoading;
+  const data = activeQuery.data;
 
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
 

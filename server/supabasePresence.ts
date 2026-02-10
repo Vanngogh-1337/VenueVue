@@ -1,0 +1,199 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+let _client: SupabaseClient | null = null;
+let _initError: string | null = null;
+let _tableChecked = false;
+let _tableOk = false;
+
+export interface PresenceRow {
+  user_id: string;
+  beacon_on: boolean;
+  mode: string;
+  presence: string;
+  venue_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracy_m: number | null;
+  boost_active: boolean;
+  updated_at: string;
+}
+
+export interface PresenceUpsertInput {
+  user_id: string;
+  beacon_on: boolean;
+  mode: string;
+  presence: string;
+  venue_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracy_m: number | null;
+  boost_active: boolean;
+}
+
+function getClient(): SupabaseClient | null {
+  if (_client) return _client;
+
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
+
+  if (!url || !key) {
+    _initError = 'Missing SUPABASE_URL or SUPABASE_ANON_KEY env vars';
+    return null;
+  }
+
+  try {
+    _client = createClient(url, key);
+    _initError = null;
+  } catch (e: any) {
+    _initError = e.message || 'Failed to create Supabase client';
+  }
+
+  return _client;
+}
+
+export function getPresenceInitError(): string | null {
+  if (!_client) getClient();
+  return _initError;
+}
+
+export function isPresenceAvailable(): boolean {
+  return getClient() !== null;
+}
+
+export async function checkPresenceTable(): Promise<{ ok: boolean; error?: string }> {
+  if (_tableChecked) return { ok: _tableOk, error: _tableOk ? undefined : 'Table check previously failed' };
+
+  const client = getClient();
+  if (!client) return { ok: false, error: _initError || 'No Supabase client' };
+
+  try {
+    const { error } = await client.from('presence_sessions').select('user_id').limit(1);
+    _tableChecked = true;
+
+    if (error) {
+      _tableOk = false;
+      const createSQL = `
+CREATE TABLE IF NOT EXISTS presence_sessions (
+  user_id TEXT PRIMARY KEY,
+  beacon_on BOOLEAN NOT NULL DEFAULT false,
+  mode TEXT NOT NULL DEFAULT 'social',
+  presence TEXT NOT NULL DEFAULT 'off_grid',
+  venue_id TEXT,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
+  accuracy_m DOUBLE PRECISION,
+  boost_active BOOLEAN NOT NULL DEFAULT false,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_presence_beacon_mode ON presence_sessions(beacon_on, mode);
+CREATE INDEX IF NOT EXISTS idx_presence_updated ON presence_sessions(updated_at);`;
+      console.warn('[Presence] presence_sessions table not found. Run this SQL in Supabase:\n' + createSQL);
+      return { ok: false, error: `Table missing: ${error.message}. See console for CREATE SQL.` };
+    }
+
+    _tableOk = true;
+    return { ok: true };
+  } catch (e: any) {
+    _tableChecked = true;
+    _tableOk = false;
+    return { ok: false, error: e.message };
+  }
+}
+
+export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: boolean; error?: string; serverUpdatedAt?: string }> {
+  const client = getClient();
+  if (!client) return { ok: false, error: _initError || 'No Supabase client' };
+
+  const row = {
+    ...input,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await client
+    .from('presence_sessions')
+    .upsert(row, { onConflict: 'user_id' })
+    .select('updated_at')
+    .single();
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, serverUpdatedAt: data?.updated_at };
+}
+
+export async function getNearbyPresence(params: {
+  mode: string;
+  excludeUserId: string;
+  ttlSeconds: number;
+}): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: _initError || 'No Supabase client' };
+
+  const cutoff = new Date(Date.now() - params.ttlSeconds * 1000).toISOString();
+
+  const { data, error } = await client
+    .from('presence_sessions')
+    .select('*')
+    .eq('beacon_on', true)
+    .eq('mode', params.mode)
+    .not('lat', 'is', null)
+    .not('lng', 'is', null)
+    .gte('updated_at', cutoff)
+    .neq('user_id', params.excludeUserId);
+
+  if (error) {
+    return { rows: [], error: error.message };
+  }
+
+  return { rows: (data || []) as PresenceRow[] };
+}
+
+export async function getOwnPresence(userId: string): Promise<{ row: PresenceRow | null; error?: string }> {
+  const client = getClient();
+  if (!client) return { row: null, error: _initError || 'No Supabase client' };
+
+  const { data, error } = await client
+    .from('presence_sessions')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') {
+    return { row: null, error: error.message };
+  }
+
+  return { row: data as PresenceRow | null };
+}
+
+export async function clearPresence(userId: string): Promise<{ ok: boolean; error?: string }> {
+  const client = getClient();
+  if (!client) return { ok: false, error: _initError || 'No Supabase client' };
+
+  const { error } = await client
+    .from('presence_sessions')
+    .upsert({
+      user_id: userId,
+      beacon_on: false,
+      mode: 'social',
+      presence: 'off_grid',
+      venue_id: null,
+      lat: null,
+      lng: null,
+      accuracy_m: null,
+      boost_active: false,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}

@@ -3,10 +3,11 @@ import { useState, useEffect } from 'react';
 export const featureFlags = {
   enableGlassV2: true,
   enableGlassV3: true,
-  enableGlassTabletUI: true, // Glass Tablet OS UI system - dev ON, prod OFF in production builds
-  enableGlassTabletV3: true, // Master flag that supersedes older flags when true
+  enableGlassTabletUI: true,
+  enableGlassTabletV3: true,
   enableBeaconingV1: true,
   enableVueFixPack: true,
+  enablePresenceBackendV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;
