@@ -9,6 +9,7 @@ export const featureFlags = {
   enableVueFixPack: true,
   enablePresenceBackendV1: true,
   enableMatchEngineV1: true,
+  enableAIRankingV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;
