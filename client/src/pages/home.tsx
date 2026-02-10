@@ -493,41 +493,35 @@ export default function Home() {
               >
                 <div className="space-y-2">
                   <Label htmlFor="username" className="text-foreground">Username</Label>
-                  <div className="bg-muted border border-border rounded-lg p-0">
-                    <input
-                      id="username"
-                      name="username"
-                      type="text"
-                      placeholder="Enter your username (e.g., timmy)"
-                      value={loginForm.username}
-                      onChange={handleChange}
-                      className={`vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
-                      style={{ background: 'transparent', border: 'none' }}
-                      data-testid="login-username-input"
-                      autoComplete="username"
-                    />
-                  </div>
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    placeholder="Enter your username (e.g., timmy)"
+                    value={loginForm.username}
+                    onChange={handleChange}
+                    className={`vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
+                    data-testid="login-username-input"
+                    autoComplete="username"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="text-foreground">Password</Label>
-                  <div className="bg-muted border border-border rounded-lg p-0">
-                    <input
-                      id="password"
-                      name="password"
-                      type="password"
-                      placeholder="Enter your password"
-                      value={loginForm.password}
-                      onChange={handleChange}
-                      className={`vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
-                      style={{ background: 'transparent', border: 'none' }}
-                      data-testid="login-password-input"
-                      autoComplete="current-password"
-                    />
-                  </div>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Enter your password"
+                    value={loginForm.password}
+                    onChange={handleChange}
+                    className={`vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
+                    data-testid="login-password-input"
+                    autoComplete="current-password"
+                  />
                 </div>
                 <button 
                   type="submit"
-                  className={`bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale ${loginError ? 'auth-error-glow' : ''}`}
+                  className={`flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale ${loginError ? 'auth-error-glow' : ''}`}
                   disabled={isLoading}
                   data-testid="login-submit"
                 >
@@ -558,14 +552,14 @@ export default function Home() {
                 <div className="space-y-4 mt-4">
                   <p className="text-center text-muted-foreground">Choose your account type</p>
                   <button 
-                    className="vv-btn-outline press-scale w-full h-16"
+                    className="flex items-center justify-center vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('user')}
                   >
                     <UserPlus className="h-5 w-5 mr-3" />
                     Register as User
                   </button>
                   <button 
-                    className="vv-btn-outline press-scale w-full h-16"
+                    className="flex items-center justify-center vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('venue')}
                   >
                     <Building className="h-5 w-5 mr-3" />
@@ -579,7 +573,7 @@ export default function Home() {
                   <button 
                     type="button" 
                     onClick={() => setRegistrationType('selection')}
-                    className="vv-btn-outline press-scale mb-2 text-sm"
+                    className="flex items-center vv-btn-outline press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                   </button>
@@ -649,7 +643,7 @@ export default function Home() {
                   </div>
                   <button 
                     type="submit"
-                    className="bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
+                    className="flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >
@@ -663,7 +657,7 @@ export default function Home() {
                   <button 
                     type="button" 
                     onClick={() => setRegistrationType('selection')}
-                    className="vv-btn-outline press-scale mb-2 text-sm"
+                    className="flex items-center vv-btn-outline press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                   </button>
@@ -865,7 +859,7 @@ export default function Home() {
                   
                   <button 
                     type="submit"
-                    className="bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
+                    className="flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >
