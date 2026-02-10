@@ -148,16 +148,15 @@ export default function Settings() {
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => setLocation('/profile')}
-          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+          className="w-10 h-10 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center transition-colors"
         >
-          <ArrowLeft className="h-5 w-5 text-white" />
+          <ArrowLeft className="h-5 w-5 text-foreground" />
         </button>
         <h1 className="text-display">Account Settings</h1>
       </div>
 
       <div className="space-y-6">
-        {/* Privacy Settings */}
-        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="privacy-section">
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="privacy-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Eye className="h-5 w-5 text-cyan-400" />
             Privacy
@@ -165,8 +164,8 @@ export default function Settings() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-white">Require Approval for New Followers</p>
-                <p className="text-xs text-gray-400">New followers will need your approval before they can follow you</p>
+                <p className="text-sm font-medium text-foreground">Require Approval for New Followers</p>
+                <p className="text-xs text-muted-foreground">New followers will need your approval before they can follow you</p>
               </div>
               <Switch 
                 data-testid="follower-approval-toggle"
@@ -177,23 +176,22 @@ export default function Settings() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-white">Ghost Mode</p>
-                <p className="text-xs text-gray-400">Hide your presence from other users</p>
+                <p className="text-sm font-medium text-foreground">Ghost Mode</p>
+                <p className="text-xs text-muted-foreground">Hide your presence from other users</p>
               </div>
               <Switch checked={userProfile?.ghostMode || false} disabled />
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-white">Profile Visibility</p>
-                <p className="text-xs text-gray-400">Control who can see your profile</p>
+                <p className="text-sm font-medium text-foreground">Profile Visibility</p>
+                <p className="text-xs text-muted-foreground">Control who can see your profile</p>
               </div>
               <span className="text-sm text-cyan-400 capitalize">{userProfile?.profileVisibility || 'public'}</span>
             </div>
           </div>
         </div>
 
-        {/* Follow Requests */}
-        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="follow-requests-section">
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="follow-requests-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <UserPlus className="h-5 w-5 text-cyan-400" />
             Follow Requests
@@ -204,14 +202,14 @@ export default function Settings() {
             )}
           </h3>
           {followRequests.length === 0 ? (
-            <p className="text-sm text-gray-400">No pending follow requests</p>
+            <p className="text-sm text-muted-foreground">No pending follow requests</p>
           ) : (
             <div className="space-y-3">
               {followRequests.map((request) => (
                 <div 
                   key={request.id}
                   data-testid={`follow-request-row-${request.id}`}
-                  className="flex items-center justify-between p-3 bg-white/5 rounded-lg"
+                  className="flex items-center justify-between p-3 bg-muted rounded-lg"
                 >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
@@ -221,10 +219,10 @@ export default function Settings() {
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="text-sm font-medium text-white">
+                      <p className="text-sm font-medium text-foreground">
                         {request.user.displayName || request.user.username}
                       </p>
-                      <p className="text-xs text-gray-400">@{request.user.username}</p>
+                      <p className="text-xs text-muted-foreground">@{request.user.username}</p>
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -254,8 +252,7 @@ export default function Settings() {
           )}
         </div>
 
-        {/* Security Settings */}
-        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="security-section">
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="security-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Lock className="h-5 w-5 text-cyan-400" />
             Security
@@ -263,8 +260,8 @@ export default function Settings() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-white">Password</p>
-                <p className="text-xs text-gray-400">Change your account password</p>
+                <p className="text-sm font-medium text-foreground">Password</p>
+                <p className="text-xs text-muted-foreground">Change your account password</p>
               </div>
               <Button variant="outline" size="sm" disabled>
                 Change
@@ -273,8 +270,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Notifications */}
-        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="notifications-section">
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="notifications-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Bell className="h-5 w-5 text-cyan-400" />
             Notifications
@@ -282,21 +278,20 @@ export default function Settings() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-white">Push Notifications</p>
-                <p className="text-xs text-gray-400">Receive notifications about activity</p>
+                <p className="text-sm font-medium text-foreground">Push Notifications</p>
+                <p className="text-xs text-muted-foreground">Receive notifications about activity</p>
               </div>
               <Switch checked={true} disabled />
             </div>
           </div>
         </div>
 
-        {/* Danger Zone */}
-        <div className="vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">
           <h3 className="text-title text-red-500 flex items-center gap-2 mb-4">
             <AlertTriangle className="h-5 w-5" />
             Danger Zone
           </h3>
-          <p className="text-sm text-gray-400 mb-4">
+          <p className="text-sm text-muted-foreground mb-4">
             Once you delete your account, there is no going back. Please be certain.
           </p>
           <Button
@@ -309,7 +304,6 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Delete Account Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -318,7 +318,7 @@ export default function CheckIn() {
     return (
       <div className="space-y-6 animate-fade-in">
         <Skeleton className="h-64 w-full rounded-2xl" />
-        <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+        <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
           <Skeleton className="h-8 w-1/3 mb-2" />
           <Skeleton className="h-4 w-1/4" />
         </div>
@@ -328,11 +328,11 @@ export default function CheckIn() {
 
   if (!venue) {
     return (
-      <div className="text-center py-16 vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="text-center py-16 vv-glass vv-glass-v3 vv-glass-card rounded-2xl" data-glass="true">
         <span className="text-6xl mb-4 block">🏢</span>
         <p className="text-red-500 text-lg font-medium">Venue not found</p>
-        <p className="text-gray-400 mt-2">Please select another venue</p>
-        <Button onClick={() => setLocation('/venues')} className="mt-6 vv-neon-bubble press-scale">
+        <p className="text-muted-foreground mt-2">Please select another venue</p>
+        <Button onClick={() => setLocation('/venues')} className="mt-6 bg-cyan-500 hover:bg-cyan-600 text-white press-scale">
           Browse Venues
         </Button>
       </div>
@@ -381,18 +381,18 @@ export default function CheckIn() {
       </div>
 
       {/* Check-in action bar */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-5" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-gray-300">{venue.description}</p>
+          <p className="text-muted-foreground">{venue.description}</p>
           <div className="flex-shrink-0">
             {isCheckedInHere ? (
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                 <div className="flex items-center space-x-2">
-                  <span className="text-sm font-medium px-4 py-2 rounded-full flex items-center" style={{ background: "hsla(150, 70%, 40%, 0.2)", color: "hsl(150, 70%, 60%)", border: "1px solid hsla(150, 70%, 40%, 0.3)" }}>
+                  <span className="text-sm font-medium px-4 py-2 rounded-full flex items-center bg-green-500/20 text-green-400 border border-green-500/30">
                     <span className="mr-1">✓</span> Checked In
                   </span>
                   {timeRemaining && (
-                    <span className="text-xs font-medium px-3 py-1.5 rounded-full flex items-center" style={{ background: "hsla(187, 92%, 49%, 0.1)", color: "var(--neon-cyan)", border: "1px solid hsla(187, 92%, 49%, 0.2)" }}>
+                    <span className="text-xs font-medium px-3 py-1.5 rounded-full flex items-center bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                       <Clock className="h-3 w-3 mr-1" />
                       {timeRemaining}
                     </span>
@@ -401,7 +401,7 @@ export default function CheckIn() {
                 <div className="flex items-center space-x-2">
                   <Button 
                     onClick={handleBoostProfile}
-                    className={`vv-neon-bubble press-scale rounded-full text-sm font-medium px-4 ${
+                    className={`vv-btn-outline press-scale rounded-full text-sm font-medium px-4 ${
                       currentUser?.boosted 
                         ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' 
                         : ''
@@ -413,7 +413,7 @@ export default function CheckIn() {
                   </Button>
                   <Button 
                     onClick={handleLeaveVenue}
-                    className="vv-neon-bubble press-scale rounded-full text-sm font-medium px-4"
+                    className="vv-btn-outline press-scale rounded-full text-sm font-medium px-4"
                     disabled={isLeavingVenue}
                   >
                     <LogOut className="h-4 w-4 mr-1" />
@@ -425,13 +425,13 @@ export default function CheckIn() {
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={handleCheckInClick}
-                  className="vv-neon-bubble press-scale"
+                  className="bg-cyan-500 hover:bg-cyan-600 text-white press-scale"
                 >
                   <span className="mr-2">📍</span> Check In Here
                 </Button>
                 <Button
                   onClick={() => setShowCodeEntryModal(true)}
-                  className="vv-neon-bubble press-scale rounded-full"
+                  className="vv-btn-outline press-scale rounded-full"
                 >
                   <KeyRound className="h-4 w-4 mr-1" />
                   Enter Code
@@ -441,21 +441,21 @@ export default function CheckIn() {
           </div>
         </div>
         {authUser?.userType === 'venue' && (
-          <div className="mt-4 pt-4" style={{ borderTop: "1px solid hsla(187, 92%, 49%, 0.1)" }}>
+          <div className="mt-4 pt-4 border-t border-border">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <QrCode className="h-5 w-5" style={{ color: "var(--neon-cyan)" }} />
-                <span className="text-sm font-medium text-gray-300">Venue QR Check-in</span>
+                <QrCode className="h-5 w-5 text-cyan-400" />
+                <span className="text-sm font-medium text-muted-foreground">Venue QR Check-in</span>
               </div>
               <Button
                 onClick={handleShowQRCode}
-                className="vv-neon-bubble press-scale rounded-full"
+                className="vv-btn-outline press-scale rounded-full"
               >
                 <QrCode className="h-4 w-4 mr-2" />
                 Show QR Code
               </Button>
             </div>
-            <p className="text-xs text-gray-500 mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               Share this QR code with guests for quick check-in
             </p>
           </div>
@@ -463,8 +463,8 @@ export default function CheckIn() {
       </div>
 
       {/* Venue Service Actions - Action Bubbles */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-5" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
-        <h3 className="text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wide">Quick Actions</h3>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
+        <h3 className="text-sm font-semibold text-foreground mb-3 uppercase tracking-wide">Quick Actions</h3>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
@@ -502,13 +502,13 @@ export default function CheckIn() {
       </div>
 
       {/* Tonight's Look Stories Section */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-5" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-bold text-white flex items-center">
-            <Sparkles className="h-5 w-5 mr-2" style={{ color: "var(--neon-cyan)" }} />
+          <h3 className="text-lg font-bold text-foreground flex items-center">
+            <Sparkles className="h-5 w-5 mr-2 text-cyan-400" />
             Tonight's Look
           </h3>
-          <span className="text-xs text-gray-400">24h stories</span>
+          <span className="text-xs text-muted-foreground">24h stories</span>
         </div>
         <StoriesCarousel 
           venueId={venueId} 
@@ -518,10 +518,10 @@ export default function CheckIn() {
       </div>
 
       {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-5" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-bold text-white flex items-center">
-            <Users className="h-5 w-5 mr-2" style={{ color: "var(--neon-cyan)" }} />
+          <h3 className="text-lg font-bold text-foreground flex items-center">
+            <Users className="h-5 w-5 mr-2 text-cyan-400" />
             Who's Here
           </h3>
           <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-xs font-bold px-3 py-1 rounded-full animate-pulse">
@@ -536,7 +536,7 @@ export default function CheckIn() {
             ))}
           </div>
         ) : sortedUsers.length === 0 ? (
-          <div className="text-center py-6 text-gray-400">
+          <div className="text-center py-6 text-muted-foreground">
             <span className="text-3xl block mb-2">👥</span>
             <p className="text-sm">No one here yet. Be the first!</p>
           </div>
@@ -574,15 +574,15 @@ export default function CheckIn() {
           </div>
         )}
 
-        <p className="text-xs text-gray-400 mt-3 text-center">
+        <p className="text-xs text-muted-foreground mt-3 text-center">
           Tap on a profile to view details
         </p>
       </div>
 
       {/* User list - Detailed Cards */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-white">People Here</h3>
+          <h3 className="text-xl font-bold text-foreground">People Here</h3>
           <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-1.5 rounded-full">
             {usersLoading ? '...' : `${sortedUsers.length} active`}
           </span>
@@ -591,7 +591,7 @@ export default function CheckIn() {
         {usersLoading ? (
           <div className="space-y-4">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="flex items-start space-x-4 p-4 rounded-xl animate-pulse" style={{ background: "hsla(225, 20%, 15%, 0.4)" }}>
+              <div key={i} className="flex items-start space-x-4 p-4 rounded-xl animate-pulse bg-muted">
                 <Skeleton className="w-14 h-14 rounded-full" />
                 <div className="flex-1">
                   <Skeleton className="h-5 w-1/4 mb-2" />
@@ -606,10 +606,10 @@ export default function CheckIn() {
             ))}
           </div>
         ) : sortedUsers.length === 0 ? (
-          <div className="text-center py-12 text-gray-400">
+          <div className="text-center py-12 text-muted-foreground">
             <span className="text-5xl mb-4 block opacity-50">👥</span>
             <p className="font-medium text-lg">No one here yet</p>
-            <p className="text-sm mt-1 text-gray-500">Be the first to check in!</p>
+            <p className="text-sm mt-1 text-muted-foreground">Be the first to check in!</p>
           </div>
         ) : (
           <div className="space-y-3 animate-stagger">
@@ -631,23 +631,23 @@ export default function CheckIn() {
         )}
 
         {!isCheckedInHere && (
-          <div className="mt-6 rounded-xl p-4 text-sm text-gray-300 flex items-center" style={{ background: "hsla(187, 92%, 49%, 0.08)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
-            <span className="mr-3 text-xl" style={{ color: "var(--neon-cyan)" }}>💡</span>
+          <div className="mt-6 rounded-xl p-4 text-sm text-muted-foreground flex items-center bg-muted border border-border">
+            <span className="mr-3 text-xl text-cyan-400">💡</span>
             <span>Check in to interact with people at this venue</span>
           </div>
         )}
       </div>
 
       {/* Events Section */}
-      <div className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-white flex items-center">
-            <Calendar className="h-5 w-5 mr-2" style={{ color: "var(--neon-cyan)" }} />
+          <h3 className="text-xl font-bold text-foreground flex items-center">
+            <Calendar className="h-5 w-5 mr-2 text-cyan-400" />
             Upcoming Events
           </h3>
           <Button 
             onClick={() => setShowReservationModal(true)}
-            className="vv-neon-bubble press-scale rounded-full"
+            className="vv-btn-outline press-scale rounded-full"
           >
             <CalendarCheck className="h-4 w-4 mr-2" />
             Make Reservation
@@ -661,10 +661,10 @@ export default function CheckIn() {
             ))}
           </div>
         ) : !events || events.length === 0 ? (
-          <div className="text-center py-8 text-gray-400">
+          <div className="text-center py-8 text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-30" />
             <p className="font-medium">No upcoming events</p>
-            <p className="text-sm mt-1 text-gray-500">Check back later for events at this venue</p>
+            <p className="text-sm mt-1 text-muted-foreground">Check back later for events at this venue</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -673,7 +673,7 @@ export default function CheckIn() {
               const eventDate = new Date(event.eventDate);
               
               return (
-                <div key={event.id} className="rounded-xl p-4 transition-colors" style={{ background: "hsla(225, 20%, 15%, 0.4)", border: "1px solid hsla(187, 92%, 49%, 0.1)" }}>
+                <div key={event.id} className="rounded-xl p-4 transition-colors bg-muted border border-border">
                   <div className="flex items-start gap-4">
                     {event.imageUrl ? (
                       <img src={event.imageUrl} alt={event.title} className="w-20 h-20 rounded-lg object-cover flex-shrink-0" />
@@ -683,9 +683,9 @@ export default function CheckIn() {
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-white">{event.title}</h4>
-                      <p className="text-sm text-gray-400 line-clamp-2 mt-1">{event.description}</p>
-                      <div className="flex items-center gap-2 mt-2 text-sm" style={{ color: "var(--neon-cyan)" }}>
+                      <h4 className="font-semibold text-foreground">{event.title}</h4>
+                      <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{event.description}</p>
+                      <div className="flex items-center gap-2 mt-2 text-sm text-cyan-400">
                         <Clock className="h-4 w-4" />
                         <span>{eventDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
                       </div>
@@ -697,7 +697,7 @@ export default function CheckIn() {
                       size="sm"
                       onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'going' })}
                       disabled={rsvpMutation.isPending}
-                      className={`vv-neon-bubble press-scale ${userRsvp?.status === 'going' ? 'bg-green-500 text-white' : ''}`}
+                      className={`vv-btn-outline press-scale ${userRsvp?.status === 'going' ? 'bg-green-500 text-white' : ''}`}
                     >
                       <Star className="h-4 w-4 mr-1" />
                       Going
@@ -706,7 +706,7 @@ export default function CheckIn() {
                       size="sm"
                       onClick={() => rsvpMutation.mutate({ eventId: event.id, status: 'interested' })}
                       disabled={rsvpMutation.isPending}
-                      className={`vv-neon-bubble press-scale ${userRsvp?.status === 'interested' ? 'bg-blue-500 text-white' : ''}`}
+                      className={`vv-btn-outline press-scale ${userRsvp?.status === 'interested' ? 'bg-blue-500 text-white' : ''}`}
                     >
                       Interested
                     </Button>
@@ -773,7 +773,7 @@ export default function CheckIn() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-muted-foreground">
               Enter the 6-character venue code to check in instantly
             </p>
             <Input
@@ -786,7 +786,7 @@ export default function CheckIn() {
             <Button
               onClick={handleCodeCheckIn}
               disabled={isSubmittingCode || checkInCodeInput.length < 6}
-              className="w-full vv-neon-bubble press-scale"
+              className="w-full bg-cyan-500 hover:bg-cyan-600 text-white press-scale"
             >
               {isSubmittingCode ? 'Checking in...' : 'Check In'}
             </Button>
@@ -804,7 +804,7 @@ export default function CheckIn() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-muted-foreground">
               A staff member will be notified and come to assist you.
             </p>
             <Input
@@ -816,15 +816,14 @@ export default function CheckIn() {
             <div className="flex gap-3">
               <Button
                 onClick={() => setShowCallStaffModal(false)}
-                className="flex-1 vv-neon-bubble press-scale"
-                style={{ background: "hsla(225, 20%, 12%, 0.6)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
+                className="flex-1 vv-btn-outline press-scale"
               >
                 Cancel
               </Button>
               <Button
                 onClick={submitCallStaff}
                 disabled={isCallingStaff}
-                className="flex-1 vv-neon-bubble press-scale"
+                className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white press-scale"
               >
                 {isCallingStaff ? 'Calling...' : 'Call Staff'}
               </Button>

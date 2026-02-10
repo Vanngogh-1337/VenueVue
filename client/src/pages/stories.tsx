@@ -249,11 +249,7 @@ export default function Stories() {
         
         <div className="space-y-4">
           <div className="flex gap-2">
-            <div className="relative flex-1 vv-glass-pill" style={{
-              background: 'hsla(225, 20%, 10%, 0.54)',
-              border: '1px solid hsla(187, 92%, 49%, 0.3)',
-              backdropFilter: 'blur(12px) saturate(1.3)',
-            }}>
+            <div className="relative flex-1 vv-glass vv-glass-v3 rounded-full overflow-hidden">
               <Input
                 placeholder="Search stories, users, venues..."
                 className="bg-transparent border-0 focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 pl-12"
@@ -265,11 +261,7 @@ export default function Stories() {
               </div>
             </div>
             <Button
-              className="vv-neon-bubble rounded-2xl px-4 h-11 press-scale"
-              style={{
-                background: showFilters ? 'hsla(187, 92%, 49%, 0.18)' : 'hsla(225, 20%, 10%, 0.54)',
-                border: '1px solid hsla(187, 92%, 49%, 0.15)'
-              }}
+              className={`vv-btn-outline rounded-2xl px-4 h-11 press-scale ${showFilters ? 'bg-cyan-500/10 border-cyan-400/50' : ''}`}
               onClick={() => setShowFilters(!showFilters)}
             >
               <SlidersHorizontal className="h-5 w-5" />
@@ -281,51 +273,47 @@ export default function Stories() {
             <button
               data-testid="category-chip-all"
               onClick={() => setCategoryFilter("all")}
-              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+              className={`vv-btn-outline px-4 py-2 text-sm font-medium rounded-full transition-all ${
                 categoryFilter === "all"
-                  ? "text-cyan-300 border-cyan-400/50"
-                  : "text-white/70 hover:text-white/90"
+                  ? "bg-cyan-500/10 border-cyan-400/50 text-cyan-400"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
-              style={categoryFilter === "all" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
             >
-              <span className="relative z-10">All</span>
+              All
             </button>
             <button
               data-testid="category-chip-users"
               onClick={() => setCategoryFilter("users")}
-              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+              className={`vv-btn-outline px-4 py-2 text-sm font-medium rounded-full transition-all ${
                 categoryFilter === "users"
-                  ? "text-cyan-300 border-cyan-400/50"
-                  : "text-white/70 hover:text-white/90"
+                  ? "bg-cyan-500/10 border-cyan-400/50 text-cyan-400"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
-              style={categoryFilter === "users" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
             >
-              <span className="relative z-10">Users</span>
+              Users
             </button>
             <button
               data-testid="category-chip-venues"
               onClick={() => setCategoryFilter("venues")}
-              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+              className={`vv-btn-outline px-4 py-2 text-sm font-medium rounded-full transition-all ${
                 categoryFilter === "venues"
-                  ? "text-cyan-300 border-cyan-400/50"
-                  : "text-white/70 hover:text-white/90"
+                  ? "bg-cyan-500/10 border-cyan-400/50 text-cyan-400"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
-              style={categoryFilter === "venues" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
             >
-              <span className="relative z-10">Venues</span>
+              Venues
             </button>
             <button
               data-testid="category-chip-hot"
               onClick={() => setCategoryFilter("hot")}
-              className={`vv-neon-bubble px-4 py-2 text-sm font-medium transition-all ${
+              className={`vv-btn-outline px-4 py-2 text-sm font-medium rounded-full transition-all ${
                 categoryFilter === "hot"
-                  ? "text-cyan-300 border-cyan-400/50"
-                  : "text-white/70 hover:text-white/90"
+                  ? "bg-cyan-500/10 border-cyan-400/50 text-cyan-400"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
-              style={categoryFilter === "hot" ? { boxShadow: '0 0 12px rgba(45, 226, 230, 0.3)' } : {}}
             >
-              <Sparkles className="w-4 h-4 inline-block mr-1 relative z-10" />
-              <span className="relative z-10">Hot Now</span>
+              <Sparkles className="w-4 h-4 inline-block mr-1" />
+              Hot Now
             </button>
           </div>
           
@@ -439,15 +427,7 @@ export default function Stories() {
         style={{ overflow: 'visible' }}
       >
         <div 
-          className="vv-glass-v3 p-4 md:p-6"
-          style={{
-            background: 'hsla(225, 20%, 10%, 0.54)',
-            backdropFilter: 'blur(18px) saturate(1.4)',
-            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-            border: '1px solid hsla(187, 92%, 49%, 0.15)',
-            borderRadius: '20px',
-            overflow: 'visible',
-          }}
+          className="vv-glass vv-glass-v3 vv-glass-card p-4 md:p-6 rounded-[20px]"
           data-glass="true"
         >
       {isLoading ? (
@@ -466,7 +446,7 @@ export default function Stories() {
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Please try again later</p>
+          <p className="text-muted-foreground mt-2">Please try again later</p>
         </div>
       ) : (
         <>
@@ -497,10 +477,10 @@ export default function Stories() {
                     <Plus className="w-8 h-8 text-cyan-400 group-hover:scale-110 transition-transform duration-200" />
                   </div>
                   <div className="text-center">
-                    <p className="text-lg font-semibold text-white/90 group-hover:text-cyan-300 transition-colors">
+                    <p className="text-lg font-semibold text-foreground group-hover:text-cyan-400 transition-colors">
                       Post Story
                     </p>
-                    <p className="text-sm text-white/50 mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       Share your look
                     </p>
                   </div>
@@ -511,10 +491,10 @@ export default function Stories() {
                       <Sparkles className="w-5 h-5 text-cyan-400" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-white/70 text-sm">
+                      <p className="font-medium text-muted-foreground text-sm">
                         Create a new story
                       </p>
-                      <p className="text-xs text-white/40">
+                      <p className="text-xs text-muted-foreground">
                         Capture or upload
                       </p>
                     </div>
@@ -560,22 +540,22 @@ export default function Stories() {
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-gray-900 dark:text-white text-sm truncate">
+                          <p className="font-semibold text-foreground text-sm truncate">
                             {displayName}
                           </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                          <p className="text-xs text-muted-foreground">
                             {formatTimeAgo(new Date(story.createdAt!))}
                           </p>
                         </div>
                       </div>
                       {story.venue && (
-                        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <MapPin className="h-4 w-4 flex-shrink-0" />
                           <span className="truncate">{story.venue.name}</span>
                         </div>
                       )}
                       {story.caption && (
-                        <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
+                        <p className="text-sm text-muted-foreground line-clamp-2">
                           {story.caption}
                         </p>
                       )}

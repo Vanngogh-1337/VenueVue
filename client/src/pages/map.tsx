@@ -354,7 +354,7 @@ export default function MapPage() {
         <div className="text-center py-16 vv-glass-v3 vv-glass-card rounded-2xl px-8">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading map</p>
-          <p className="text-gray-400 mt-2">Please try again later</p>
+          <p className="text-muted-foreground mt-2">Please try again later</p>
         </div>
       </div>
     );
@@ -362,14 +362,14 @@ export default function MapPage() {
 
   return (
     <div data-testid="map-root" className="animate-fade-in -mx-4 -mt-6 md:-mt-8">
-      <div className="px-4 py-4 vv-glass-v3 vv-glass-card border-b border-gray-200 dark:border-gray-700">
+      <div className="px-4 py-4 vv-glass vv-glass-v3 vv-glass-card border-b border-border" data-glass="true">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
               <MapPin className="h-6 w-6 text-primary" />
               Venue Map
             </h2>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+            <p className="text-muted-foreground text-sm mt-1">
               {venuesWithCoords.length} venues with locations
             </p>
           </div>
@@ -401,19 +401,19 @@ export default function MapPage() {
         {!apiKey ? (
           <MapUnavailablePanel />
         ) : loadError ? (
-          <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-2)]">
+          <div className="flex flex-col items-center justify-center h-full bg-muted">
             <AlertTriangle className="h-12 w-12 text-red-500 mb-4" />
-            <p className="text-[var(--text-1)]">Failed to load Google Maps</p>
-            <p className="text-[var(--text-muted)] text-sm mt-2">Please check your API key configuration</p>
+            <p className="text-foreground">Failed to load Google Maps</p>
+            <p className="text-muted-foreground text-sm mt-2">Please check your API key configuration</p>
           </div>
         ) : !isLoaded ? (
-          <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-2)]">
-            <div className="animate-spin rounded-full h-12 w-12 border-4 border-[var(--neon-cyan)] border-t-transparent mb-4"></div>
-            <p className="text-[var(--text-muted)]">Loading map...</p>
+          <div className="flex flex-col items-center justify-center h-full bg-muted">
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-cyan-500 border-t-transparent mb-4"></div>
+            <p className="text-muted-foreground">Loading map...</p>
           </div>
         ) : (
           <div data-testid="map-google-container" className="w-full h-full relative">
-            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20 vv-glass-pill">
+            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20 vv-glass vv-glass-v3 vv-glass-card rounded-lg" data-glass="true">
               <Autocomplete
                 onLoad={onAutocompleteLoad}
                 onPlaceChanged={onPlaceChanged}

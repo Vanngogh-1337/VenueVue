@@ -110,33 +110,20 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
   }
 
   return (
-    <div className="vv-trim-frame vv-trim-frame--cyan mt-6">
-      <div
-        className="vv-glass-v3 vv-glass-card overflow-hidden flex flex-col"
-        data-glass="true"
-        style={{
-          background: 'hsla(225, 20%, 10%, 0.54)',
-          backdropFilter: 'blur(18px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-          border: '1px solid hsla(187, 92%, 49%, 0.15)',
-        }}
-      >
-        <div
-          className="px-4 py-3 flex items-center gap-2 border-b"
-          style={{ borderColor: 'hsla(187, 92%, 49%, 0.15)' }}
-        >
-          <MessageCircle className="h-5 w-5" style={{ color: 'var(--neon-cyan)' }} />
-          <span className="text-lg font-semibold text-white">Venue Chat</span>
+    <div className="vv-glass vv-glass-v3 vv-glass-card mt-6" data-glass="true">
+        <div className="px-4 py-3 flex items-center gap-2 border-b border-border">
+          <MessageCircle className="h-5 w-5 text-cyan-400" />
+          <span className="text-lg font-semibold text-foreground">Venue Chat</span>
         </div>
 
         <div className="px-4 py-4 flex flex-col flex-1">
           <ScrollArea className="h-64 pr-4" ref={scrollAreaRef}>
             {isLoading ? (
-              <div className="flex items-center justify-center h-full" style={{ color: 'var(--vv-text-dim, #888)' }}>
+              <div className="flex items-center justify-center h-full text-muted-foreground">
                 Loading messages...
               </div>
             ) : !messages || messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full" style={{ color: 'var(--vv-text-dim, #888)' }}>
+              <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                 <MessageCircle className="h-8 w-8 mb-2 opacity-30" />
                 <p>No messages yet</p>
                 <p className="text-sm">Start the conversation!</p>
@@ -158,20 +145,15 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                           <img 
                             src={msg.senderProfilePictureUrl} 
                             alt="" 
-                            className="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all"
-                            style={{ ringColor: isOwnMessage ? 'var(--neon-cyan)' : 'hsla(187, 92%, 49%, 0.3)' }}
+                            className={`w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
                           />
                         </button>
                       ) : (
                         <button 
                           onClick={() => setLocation(`/u/${msg.senderId}`)}
-                          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all"
-                          style={{
-                            background: 'hsla(225, 20%, 15%, 0.6)',
-                            ringColor: isOwnMessage ? 'var(--neon-cyan)' : 'hsla(187, 92%, 49%, 0.3)',
-                          }}
+                          className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all bg-muted ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
                         >
-                          <span className="text-sm font-bold" style={{ color: 'var(--neon-cyan)' }}>
+                          <span className="text-sm font-bold text-cyan-400">
                             {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
                           </span>
                         </button>
@@ -180,25 +162,20 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                         <div className="flex items-baseline space-x-2">
                           <button 
                             onClick={() => setLocation(`/u/${msg.senderId}`)}
-                            className="font-semibold text-base truncate cursor-pointer transition-colors focus:outline-none hover:opacity-80"
-                            style={{ color: isOwnMessage ? 'var(--neon-cyan)' : 'var(--vv-text, #e0e0e0)' }}
+                            className={`font-semibold text-base truncate cursor-pointer transition-colors focus:outline-none hover:opacity-80 ${isOwnMessage ? 'text-cyan-400' : 'text-foreground'}`}
                           >
                             {msg.senderUsername || `User #${msg.senderId}`}
                           </button>
-                          <span className="text-xs flex-shrink-0" style={{ color: 'var(--vv-text-dim, #888)' }}>
+                          <span className="text-xs flex-shrink-0 text-muted-foreground">
                             {formatTime(msg.createdAt)}
                           </span>
                         </div>
                         <div
-                          className="mt-1 rounded-2xl px-3 py-2 inline-block max-w-[85%]"
-                          style={isOwnMessage ? {
-                            background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                            color: '#fff',
-                          } : {
-                            background: 'hsla(225, 20%, 14%, 0.6)',
-                            border: '1px solid hsla(187, 92%, 49%, 0.1)',
-                            color: 'var(--vv-text, #e0e0e0)',
-                          }}
+                          className={`mt-1 rounded-2xl px-3 py-2 inline-block max-w-[85%] ${
+                            isOwnMessage
+                              ? 'bg-cyan-500 text-white rounded-br-md'
+                              : 'bg-muted border border-border text-foreground rounded-bl-md'
+                          }`}
                         >
                           <p className="text-base">{msg.content}</p>
                         </div>
@@ -210,19 +187,15 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                                 <button
                                   key={emoji}
                                   onClick={() => handleReaction(msg.id, emoji)}
-                                  className="vv-neon-bubble px-1.5 py-0.5 text-xs flex items-center gap-1 transition-colors"
-                                  style={{
-                                    background: user?.id && users.includes(user.id)
-                                      ? 'hsla(187, 92%, 49%, 0.2)'
-                                      : 'hsla(225, 20%, 14%, 0.5)',
-                                    border: user?.id && users.includes(user.id)
-                                      ? '1px solid var(--neon-cyan)'
-                                      : '1px solid hsla(187, 92%, 49%, 0.15)',
-                                  }}
+                                  className={`px-1.5 py-0.5 text-xs rounded-full flex items-center gap-1 transition-colors border ${
+                                    user?.id && users.includes(user.id)
+                                      ? 'bg-cyan-500/20 border-cyan-400'
+                                      : 'bg-muted border-border'
+                                  }`}
                                   title={`${users.length} ${users.length === 1 ? 'reaction' : 'reactions'}`}
                                 >
                                   <span>{emoji}</span>
-                                  <span className="font-medium text-white">{users.length}</span>
+                                  <span className="font-medium text-foreground">{users.length}</span>
                                 </button>
                               ))}
                             </div>
@@ -233,10 +206,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                               <button
                                 key={emoji}
                                 onClick={() => handleReaction(msg.id, emoji)}
-                                className="p-1 text-sm rounded-full transition-all hover:scale-110"
-                                style={{
-                                  background: 'hsla(225, 20%, 14%, 0.4)',
-                                }}
+                                className="p-1 text-sm rounded-full transition-all hover:scale-110 bg-muted hover:bg-accent"
                                 disabled={reactionMutation.isPending}
                                 title={`React with ${emoji}`}
                               >
@@ -253,37 +223,25 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
             )}
           </ScrollArea>
 
-          <div
-            className="flex items-center gap-2 mt-4 rounded-2xl px-3 py-2"
-            style={{
-              background: 'hsla(225, 20%, 12%, 0.6)',
-              border: '1px solid hsla(187, 92%, 49%, 0.2)',
-              backdropFilter: 'blur(12px)',
-            }}
-          >
+          <div className="flex items-center gap-2 mt-4 rounded-2xl px-3 py-2 bg-muted border border-border">
             <Input
               placeholder="Type a message..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyPress={handleKeyPress}
               disabled={sendMutation.isPending}
-              className="bg-transparent border-0 text-white placeholder-gray-400 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <Button
               onClick={handleSend}
               disabled={!message.trim() || sendMutation.isPending}
               size="icon"
-              className="vv-neon-bubble rounded-full flex-shrink-0"
-              style={{
-                background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                border: '1px solid hsla(187, 92%, 49%, 0.4)',
-              }}
+              className="vv-btn-outline rounded-full flex-shrink-0 bg-cyan-500 hover:bg-cyan-600 text-white border-0"
             >
-              <Send className="h-4 w-4 text-white" />
+              <Send className="h-4 w-4" />
             </Button>
           </div>
         </div>
-      </div>
     </div>
   );
 }

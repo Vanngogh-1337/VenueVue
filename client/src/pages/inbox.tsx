@@ -359,21 +359,11 @@ export default function InboxPage() {
       data-testid="inbox-container"
       className="animate-fade-in h-[calc(100vh-180px)] md:h-[calc(100vh-200px)]"
     >
-      {/* Glass Plate wrapper with neon trim - matching GOLDEN UserMenuPopover */}
       <div 
-        className="vv-trim-frame vv-trim-frame--cyan h-full"
-        data-testid="inbox-trim"
+        className="vv-glass vv-glass-v3 vv-glass-card h-full overflow-hidden" 
+        data-testid="inbox-surface"
+        data-glass="true"
       >
-        <div 
-          className="vv-glass-v3 vv-glass-card h-full overflow-hidden" 
-          data-testid="inbox-surface"
-          data-glass="true"
-          style={{
-            background: 'hsla(225, 20%, 10%, 0.54)',
-            backdropFilter: 'blur(18px) saturate(1.4)',
-            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-          }}
-        >
           <div className="flex h-full">
           {/* Left Column - Conversation List */}
           <div 
@@ -384,7 +374,7 @@ export default function InboxPage() {
             {/* Header */}
             <div className="p-4 border-b border-border">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--neon-cyan)] to-[var(--neon-purple)] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500 flex items-center justify-center">
                   <InboxIcon className="h-5 w-5 text-white" />
                 </div>
                 <div>
@@ -397,22 +387,16 @@ export default function InboxPage() {
 
               {/* Search Bar */}
               <div 
-                className="relative mb-3 vv-glass-pill"
+                className="relative mb-3 vv-glass vv-glass-v3 vv-glass-input border border-border rounded-full"
                 data-testid="inbox-search-surface"
-                style={{
-                  background: 'hsla(225, 20%, 10%, 0.54)',
-                  border: '1px solid hsla(187, 92%, 49%, 0.3)',
-                  backdropFilter: 'blur(12px) saturate(1.3)',
-                  WebkitBackdropFilter: 'blur(12px) saturate(1.3)',
-                }}
+                data-glass="true"
               >
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--neon-cyan)]" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-400" />
                 <Input
                   placeholder="Search conversations..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-                  style={{ boxShadow: 'none' }}
                 />
               </div>
 
@@ -430,13 +414,9 @@ export default function InboxPage() {
                     data-testid={filter.testId}
                     className={`vv-neon-bubble px-3 py-1.5 text-xs font-medium transition-all duration-200 flex items-center gap-1.5 ${
                       activeFilter === filter.id
-                        ? 'text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(45,226,230,0.35)]'
+                        ? 'text-cyan-400 border border-cyan-400/50 shadow-[0_0_16px_rgba(45,226,230,0.35)]'
                         : 'text-muted-foreground hover:text-foreground opacity-70 hover:opacity-100'
                     }`}
-                    style={activeFilter === filter.id ? {
-                      border: '1px solid hsla(187, 92%, 49%, 0.5)',
-                      boxShadow: '0 0 16px rgba(45, 226, 230, 0.35), inset 0 0 8px rgba(45, 226, 230, 0.1)'
-                    } : {}}
                   >
                     {filter.label}
                     {filter.count > 0 && (
@@ -590,7 +570,7 @@ export default function InboxPage() {
                               onClick={() => declineRequestMutation.mutate(request.id)}
                               disabled={declineRequestMutation.isPending}
                               data-testid="message-request-decline"
-                              className="flex-1 border-white/20 text-gray-300 hover:bg-white/10 text-xs"
+                              className="flex-1 border-border text-muted-foreground hover:bg-muted text-xs"
                             >
                               <X className="h-3.5 w-3.5 mr-1" /> Decline
                             </Button>
@@ -710,11 +690,6 @@ export default function InboxPage() {
             className={`flex-1 flex flex-col transition-transform duration-300 ease-out ${
               isMobileThreadView ? 'translate-x-0' : 'translate-x-full md:translate-x-0 absolute md:relative inset-0 md:inset-auto'
             }`}
-            style={{
-              background: 'hsla(225, 20%, 10%, 0.54)',
-              backdropFilter: 'blur(18px) saturate(1.4)',
-              WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-            }}
           >
             {selectedConversation ? (
               <>
@@ -837,8 +812,8 @@ export default function InboxPage() {
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 ${
                                         isMe
-                                          ? 'bg-gradient-to-r from-[var(--neon-cyan)] to-[var(--neon-purple)] text-white rounded-br-md'
-                                          : 'bg-muted text-foreground rounded-bl-md'
+                                          ? 'bg-cyan-500 text-white rounded-br-md'
+                                          : 'bg-muted border border-border text-foreground rounded-bl-md'
                                       }`}
                                     >
                                       <p className="text-sm leading-relaxed">{msg.content}</p>
@@ -859,23 +834,10 @@ export default function InboxPage() {
 
                 {/* Composer Bar */}
                 <div 
-                  className="p-4 border-t border-border/30"
+                  className="p-4 border-t border-border bg-muted"
                   data-testid="inbox-composer-surface"
-                  style={{
-                    background: 'hsla(225, 20%, 10%, 0.54)',
-                    backdropFilter: 'blur(18px) saturate(1.4)',
-                    WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-                    borderTop: '1px solid hsla(187, 92%, 49%, 0.15)',
-                  }}
                 >
-                  <div 
-                    className="flex items-center gap-2 vv-glass-pill"
-                    style={{
-                      background: 'hsla(225, 20%, 12%, 0.6)',
-                      border: '1px solid hsla(187, 92%, 49%, 0.2)',
-                      padding: '6px 8px',
-                    }}
-                  >
+                  <div className="flex items-center gap-2 rounded-full bg-muted border border-border px-2 py-1.5">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -894,22 +856,14 @@ export default function InboxPage() {
                       onKeyPress={handleKeyPress}
                       disabled={sendMutation.isPending}
                       className="flex-1 bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 h-8"
-                      style={{ 
-                        boxShadow: 'none',
-                        background: 'rgba(255, 255, 255, 0.03)'
-                      }}
                     />
                     <button
                       data-testid="inbox-send-button"
                       onClick={handleSend}
                       disabled={!message.trim() || sendMutation.isPending}
-                      className="vv-neon-bubble h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 hover:shadow-[0_0_16px_rgba(45,226,230,0.4)]"
-                      style={{
-                        background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                        border: '1px solid hsla(187, 92%, 49%, 0.4)',
-                      }}
+                      className="bg-cyan-500 hover:bg-cyan-600 text-white h-8 w-8 rounded-full flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
                     >
-                      <Send className="h-4 w-4 text-white" />
+                      <Send className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -931,6 +885,5 @@ export default function InboxPage() {
           </div>
         </div>
       </div>
-    </div>
   );
 }

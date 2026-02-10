@@ -456,15 +456,10 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
-      <div className="w-full max-w-md vv-trim-frame vv-trim-frame--cyan">
+      <div className="w-full max-w-md">
         <div 
-          className="relative overflow-hidden rounded-[24px] vv-glass-v3 vv-glass-card" 
-          style={{
-            background: 'hsla(225, 20%, 10%, 0.54)',
-            backdropFilter: 'blur(18px) saturate(1.4)',
-            WebkitBackdropFilter: 'blur(18px) saturate(1.4)',
-            border: '1px solid hsla(187, 92%, 49%, 0.15)',
-          }}
+          className="relative overflow-hidden rounded-[24px] vv-glass vv-glass-v3 vv-glass-card" 
+          data-glass="true"
           data-testid="login-card"
         >
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -480,15 +475,12 @@ export default function Home() {
               alt="VenueVue" 
               className="h-32 w-auto mx-auto mb-2 object-contain pointer-events-none"
             />
-            <h2 className="text-display text-2xl font-semibold" style={{ color: 'var(--vv-text)' }}>Welcome to VenueVue</h2>
-            <p className="text-caption mt-1" style={{ color: 'var(--vv-text-dim)' }}>Connect with people at real places</p>
+            <h2 className="text-display text-2xl font-semibold text-foreground">Welcome to VenueVue</h2>
+            <p className="text-caption mt-1 text-muted-foreground">Connect with people at real places</p>
           </div>
           <div className="px-6 pb-2 relative z-10">
           <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 vv-glass-pill" style={{
-              background: 'hsla(225, 20%, 12%, 0.6)',
-              border: '1px solid hsla(187, 92%, 49%, 0.2)',
-            }}>
+            <TabsList className="grid w-full grid-cols-2 bg-muted border border-border rounded-full">
               <TabsTrigger value="login">Login</TabsTrigger>
               <TabsTrigger value="register">Register</TabsTrigger>
             </TabsList>
@@ -500,12 +492,8 @@ export default function Home() {
                 data-testid="login-form"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="username" style={{ color: 'var(--vv-text)' }}>Username</Label>
-                  <div className="vv-glass-pill" style={{
-                    background: 'hsla(225, 20%, 12%, 0.6)',
-                    border: '1px solid hsla(187, 92%, 49%, 0.2)',
-                    padding: '0',
-                  }}>
+                  <Label htmlFor="username" className="text-foreground">Username</Label>
+                  <div className="bg-muted border border-border rounded-lg p-0">
                     <input
                       id="username"
                       name="username"
@@ -513,7 +501,7 @@ export default function Home() {
                       placeholder="Enter your username (e.g., timmy)"
                       value={loginForm.username}
                       onChange={handleChange}
-                      className={`ps5-input vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
+                      className={`vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
                       style={{ background: 'transparent', border: 'none' }}
                       data-testid="login-username-input"
                       autoComplete="username"
@@ -521,12 +509,8 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password" style={{ color: 'var(--vv-text)' }}>Password</Label>
-                  <div className="vv-glass-pill" style={{
-                    background: 'hsla(225, 20%, 12%, 0.6)',
-                    border: '1px solid hsla(187, 92%, 49%, 0.2)',
-                    padding: '0',
-                  }}>
+                  <Label htmlFor="password" className="text-foreground">Password</Label>
+                  <div className="bg-muted border border-border rounded-lg p-0">
                     <input
                       id="password"
                       name="password"
@@ -534,7 +518,7 @@ export default function Home() {
                       placeholder="Enter your password"
                       value={loginForm.password}
                       onChange={handleChange}
-                      className={`ps5-input vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
+                      className={`vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
                       style={{ background: 'transparent', border: 'none' }}
                       data-testid="login-password-input"
                       autoComplete="current-password"
@@ -543,13 +527,9 @@ export default function Home() {
                 </div>
                 <button 
                   type="submit"
-                  className={`ps5-btn-primary press-scale w-full vv-neon-bubble ${loginError ? 'auth-error-glow' : ''}`}
+                  className={`bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale ${loginError ? 'auth-error-glow' : ''}`}
                   disabled={isLoading}
                   data-testid="login-submit"
-                  style={{
-                    background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                    border: '1px solid hsla(187, 92%, 49%, 0.4)',
-                  }}
                 >
                   {isLoading ? (
                     <>
@@ -568,7 +548,7 @@ export default function Home() {
                 </div>
               </form>
               <div className="mt-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                <p className="text-sm text-muted-foreground text-center">
                   <b>Demo Accounts:</b> Use "timmy" or "jimmy" with the password "13qeadzc@#WESDXC"
                 </p>
               </div>
@@ -578,14 +558,14 @@ export default function Home() {
                 <div className="space-y-4 mt-4">
                   <p className="text-center text-muted-foreground">Choose your account type</p>
                   <button 
-                    className="ps5-btn-secondary press-scale w-full h-16"
+                    className="vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('user')}
                   >
                     <UserPlus className="h-5 w-5 mr-3" />
                     Register as User
                   </button>
                   <button 
-                    className="ps5-btn-secondary press-scale w-full h-16"
+                    className="vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('venue')}
                   >
                     <Building className="h-5 w-5 mr-3" />
@@ -599,7 +579,7 @@ export default function Home() {
                   <button 
                     type="button" 
                     onClick={() => setRegistrationType('selection')}
-                    className="ps5-btn-secondary press-scale mb-2 text-sm"
+                    className="vv-btn-outline press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                   </button>
@@ -613,7 +593,7 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={registerForm.username}
                       onChange={handleRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-username-input"
                     />
                     {registerErrors.username && (
@@ -630,7 +610,7 @@ export default function Home() {
                       placeholder="Enter your email"
                       value={registerForm.email}
                       onChange={handleRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-email-input"
                     />
                     {registerErrors.email && (
@@ -647,7 +627,7 @@ export default function Home() {
                       placeholder="Choose a password (min 8 characters)"
                       value={registerForm.password}
                       onChange={handleRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-password-input"
                     />
                     {registerErrors.password && (
@@ -664,18 +644,14 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={registerForm.confirmPassword}
                       onChange={handleRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   <button 
                     type="submit"
-                    className="ps5-btn-primary press-scale w-full vv-neon-bubble"
+                    className="bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
-                    style={{
-                      background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                      border: '1px solid hsla(187, 92%, 49%, 0.4)',
-                    }}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create User Account"}
                   </button>
@@ -687,13 +663,13 @@ export default function Home() {
                   <button 
                     type="button" 
                     onClick={() => setRegistrationType('selection')}
-                    className="ps5-btn-secondary press-scale mb-2 text-sm"
+                    className="vv-btn-outline press-scale mb-2 text-sm"
                   >
                     <ArrowLeft className="h-4 w-4 mr-1" /> Back
                   </button>
                   
-                  <div className="pb-3 mb-3" style={{ borderBottom: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
-                    <h3 className="font-semibold text-sm" style={{ color: 'var(--neon-cyan)' }}>Venue Information</h3>
+                  <div className="pb-3 mb-3 border-b border-border">
+                    <h3 className="font-semibold text-sm text-cyan-400">Venue Information</h3>
                   </div>
                   
                   <div className="space-y-2">
@@ -706,7 +682,7 @@ export default function Home() {
                       placeholder="Enter your venue name"
                       value={venueRegisterForm.venueName}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   
@@ -720,7 +696,7 @@ export default function Home() {
                       value={venueRegisterForm.venueDescription}
                       onChange={handleVenueRegisterChange}
                       rows={3}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   
@@ -750,7 +726,7 @@ export default function Home() {
                       placeholder="Street address"
                       value={venueRegisterForm.venueAddress}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   
@@ -761,7 +737,7 @@ export default function Home() {
                         type="button"
                         onClick={detectLocation}
                         disabled={isDetectingLocation}
-                        className="ps5-btn-secondary press-scale text-xs h-7 px-2"
+                        className="vv-btn-outline press-scale text-xs h-7 px-2"
                       >
                         {isDetectingLocation ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -779,7 +755,7 @@ export default function Home() {
                       placeholder="City"
                       value={venueRegisterForm.venueCity}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   
@@ -810,13 +786,13 @@ export default function Home() {
                         type="file"
                         accept="image/*"
                         onChange={handleVenueImageChange}
-                        className="ps5-input vv-glass-input file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30"
+                        className="vv-glass-input file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30"
                       />
                     </div>
                   </div>
                   
-                  <div className="pb-3 mb-3 mt-6" style={{ borderBottom: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
-                    <h3 className="font-semibold text-sm" style={{ color: 'var(--neon-cyan)' }}>Account Credentials</h3>
+                  <div className="pb-3 mb-3 mt-6 border-b border-border">
+                    <h3 className="font-semibold text-sm text-cyan-400">Account Credentials</h3>
                   </div>
                   
                   <div className="space-y-2">
@@ -829,7 +805,7 @@ export default function Home() {
                       placeholder="Choose a username"
                       value={venueRegisterForm.username}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-username-input"
                     />
                     {venueRegisterErrors.username && (
@@ -847,7 +823,7 @@ export default function Home() {
                       placeholder="Enter your email"
                       value={venueRegisterForm.email}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-email-input"
                     />
                     {venueRegisterErrors.email && (
@@ -865,7 +841,7 @@ export default function Home() {
                       placeholder="Choose a password (min 8 characters)"
                       value={venueRegisterForm.password}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                       data-testid="register-password-input"
                     />
                     {venueRegisterErrors.password && (
@@ -883,19 +859,15 @@ export default function Home() {
                       placeholder="Confirm your password"
                       value={venueRegisterForm.confirmPassword}
                       onChange={handleVenueRegisterChange}
-                      className="ps5-input vv-glass-input"
+                      className="vv-glass-input"
                     />
                   </div>
                   
                   <button 
                     type="submit"
-                    className="ps5-btn-primary press-scale w-full vv-neon-bubble"
+                    className="bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale"
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
-                    style={{
-                      background: 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))',
-                      border: '1px solid hsla(187, 92%, 49%, 0.4)',
-                    }}
                   >
                     {isRegisterLoading ? "Creating Account..." : "Create Venue Account"}
                   </button>
@@ -906,18 +878,18 @@ export default function Home() {
           </div>
           <div className="px-6 pb-6 pt-2 relative z-10">
             <div className="space-y-2 w-full">
-              <p className="text-sm text-center font-medium" style={{ color: 'var(--vv-text-dim)' }}>VenueView Features</p>
-              <div className="grid grid-cols-1 gap-2 text-sm" style={{ color: 'var(--vv-text-dim)' }}>
+              <p className="text-sm text-center font-medium text-muted-foreground">VenueView Features</p>
+              <div className="grid grid-cols-1 gap-2 text-sm text-muted-foreground">
                 <div className="flex items-center">
-                  <MapPin className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <MapPin className="h-4 w-4 mr-2 text-cyan-400" />
                   <span>Check in at venues and see who's there</span>
                 </div>
                 <div className="flex items-center">
-                  <Users className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <Users className="h-4 w-4 mr-2 text-cyan-400" />
                   <span>Connect with others at the same location</span>
                 </div>
                 <div className="flex items-center">
-                  <Zap className="h-4 w-4 mr-2" style={{ color: 'var(--neon-cyan)' }} />
+                  <Zap className="h-4 w-4 mr-2 text-cyan-400" />
                   <span>Boost your profile to stand out in the crowd</span>
                 </div>
               </div>

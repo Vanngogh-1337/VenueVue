@@ -167,14 +167,14 @@ export default function Venues() {
               <Input
                 data-testid="explore-search-input"
                 placeholder="Search venues, locations, cities..."
-                className="ps5-input pl-10 vv-glass vv-glass-v3 vv-glass-input"
+                className="pl-10 vv-glass vv-glass-v3 vv-glass-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
               />
             </div>
             <Button
-              className="ps5-btn-secondary press-scale"
+              className="vv-btn-outline press-scale"
               onClick={() => setShowFilters(!showFilters)}
             >
               <SlidersHorizontal className="h-5 w-5" />
@@ -184,13 +184,13 @@ export default function Venues() {
           {showFilters && (
             <div className="vv-glass-v3 vv-glass-card space-y-4" data-glass="true">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-gray-900 dark:text-white">Filters</h3>
+                <h3 className="font-semibold text-foreground">Filters</h3>
                 {hasActiveFilters && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={clearFilters}
-                    className="text-gray-500 hover:text-gray-700"
+                    className="text-muted-foreground hover:text-foreground"
                   >
                     <X className="h-4 w-4 mr-1" />
                     Clear all
@@ -200,7 +200,7 @@ export default function Venues() {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label className="text-sm font-medium text-muted-foreground">
                     Venue Type
                   </label>
                   <Select value={venueTypeFilter} onValueChange={setVenueTypeFilter}>
@@ -218,7 +218,7 @@ export default function Venues() {
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label className="text-sm font-medium text-muted-foreground">
                     Minimum Guests: {minGuestCount}+
                   </label>
                   <Slider
@@ -233,7 +233,7 @@ export default function Venues() {
               
               {cities.length > 0 && (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label className="text-sm font-medium text-muted-foreground">
                     Quick City Search
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -255,7 +255,7 @@ export default function Venues() {
           
           {hasActiveFilters && (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-gray-500">Active filters:</span>
+              <span className="text-sm text-muted-foreground">Active filters:</span>
               {venueTypeFilter !== "all" && (
                 <Badge variant="secondary" className="gap-1">
                   Type: {VENUE_TYPES.find(t => t.value === venueTypeFilter)?.label}
@@ -283,7 +283,7 @@ export default function Venues() {
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-4">
             <Flame className="h-5 w-5 text-orange-500" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Trending Now</h3>
+            <h3 className="text-lg font-semibold text-foreground">Trending Now</h3>
             <Badge variant="secondary" className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300">
               10+ people
             </Badge>
@@ -309,7 +309,7 @@ export default function Venues() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Events Near Me</h3>
+            <h3 className="text-lg font-semibold text-foreground">Events Near Me</h3>
             <Badge variant="secondary" className="bg-primary/10 text-primary">
               Weekly
             </Badge>
@@ -393,23 +393,23 @@ export default function Venues() {
                   
                   {/* Event Details */}
                   <div className="p-4">
-                    <h4 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-1">
+                    <h4 className="font-semibold text-foreground mb-1 line-clamp-1">
                       {event.title}
                     </h4>
                     
                     {event.venue && (
-                      <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 mb-2">
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
                         <MapPin className="h-3.5 w-3.5" />
                         <span className="line-clamp-1">{event.venue.name}</span>
                       </div>
                     )}
                     
-                    <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300 mb-3">
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground mb-3">
                       <div className="flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5 text-primary" />
                         <span>{formatEventDay(event.startTime)}</span>
                       </div>
-                      <span className="text-gray-300 dark:text-gray-600">|</span>
+                      <span className="text-muted-foreground">|</span>
                       <span className="font-medium">{formatEventTime(event.startTime)}</span>
                     </div>
                     
@@ -440,9 +440,9 @@ export default function Venues() {
           </div>
         ) : (
           <div className="text-center py-8 vv-glass-v3 vv-glass-card" data-glass="true">
-            <Calendar className="h-12 w-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-500 dark:text-gray-400">No events scheduled yet</p>
-            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Check back soon for exciting weekly events!</p>
+            <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+            <p className="text-muted-foreground">No events scheduled yet</p>
+            <p className="text-sm text-muted-foreground mt-1">Check back soon for exciting weekly events!</p>
           </div>
         )}
       </div>
@@ -458,7 +458,7 @@ export default function Venues() {
                 <Skeleton className="h-4 w-full mb-2" />
                 <Skeleton className="h-4 w-3/4" />
               </div>
-              <div className="p-5 border-t border-gray-100 dark:border-gray-700">
+              <div className="p-5 border-t border-border">
                 <div className="flex justify-between">
                   <Skeleton className="h-10 w-28" />
                   <Skeleton className="h-10 w-24" />
@@ -471,13 +471,13 @@ export default function Venues() {
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading venues</p>
-          <p className="text-gray-400 mt-2">Please try again later</p>
+          <p className="text-muted-foreground mt-2">Please try again later</p>
         </div>
       ) : filteredVenues?.length === 0 ? (
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">🔍</span>
-          <p className="text-gray-600 dark:text-gray-300 text-lg font-medium">No venues found</p>
-          <p className="text-gray-400 mt-2">Try adjusting your search or filters</p>
+          <p className="text-muted-foreground text-lg font-medium">No venues found</p>
+          <p className="text-muted-foreground mt-2">Try adjusting your search or filters</p>
           {hasActiveFilters && (
             <Button variant="outline" className="mt-4" onClick={clearFilters}>
               Clear filters
@@ -487,7 +487,7 @@ export default function Venues() {
       ) : (
         <>
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               Showing {filteredVenues.length} venue{filteredVenues.length !== 1 ? 's' : ''}
             </p>
           </div>

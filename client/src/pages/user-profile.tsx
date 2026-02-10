@@ -185,7 +185,7 @@ export default function UserProfile() {
 
   if (isLoading) {
     return (
-      <div data-testid="public-profile-page" className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div data-testid="public-profile-page" className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
         <div className="space-y-6">
           <Skeleton className="w-24 h-24 rounded-full mx-auto" />
           <Skeleton className="h-6 w-32 mx-auto" />
@@ -197,7 +197,7 @@ export default function UserProfile() {
 
   if (!user) {
     return (
-      <div data-testid="public-profile-page" className="vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl p-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+      <div data-testid="public-profile-page" className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
         <Button 
           variant="ghost" 
           onClick={() => window.history.back()}
@@ -206,8 +206,8 @@ export default function UserProfile() {
           <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
         </Button>
         <div className="text-center py-12">
-          <h3 className="text-lg font-medium text-white mb-2">User not found</h3>
-          <p className="text-gray-400">
+          <h3 className="text-lg font-medium text-foreground mb-2">User not found</h3>
+          <p className="text-muted-foreground">
             This user may have deleted their account.
           </p>
         </div>
@@ -220,7 +220,7 @@ export default function UserProfile() {
   const isDatingMode = user.profileModes?.includes('Dating');
 
   return (
-    <div data-testid="public-profile-page" className="vv-page-root vv-glass-v3 vv-glass-card vv-trim-frame rounded-2xl overflow-hidden" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+    <div data-testid="public-profile-page" className="vv-page-root vv-glass vv-glass-v3 vv-glass-card rounded-2xl overflow-hidden" data-glass="true">
       <div className="relative h-32 bg-gradient-to-r from-[var(--neon-cyan)]/30 to-[var(--neon-purple)]/30">
         <Button 
           variant="ghost" 
@@ -237,12 +237,11 @@ export default function UserProfile() {
             <img
               src={user.profilePictureUrl}
               alt={displayName}
-              className="w-32 h-32 rounded-full object-cover shadow-lg"
-              style={{ border: "3px solid hsla(187, 92%, 49%, 0.3)" }}
+              className="w-32 h-32 rounded-full object-cover shadow-lg border-[3px] border-border"
             />
           ) : (
-            <div className="w-32 h-32 rounded-full flex items-center justify-center shadow-lg" style={{ background: "linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))", border: "3px solid hsla(187, 92%, 49%, 0.3)" }}>
-              <span className="text-white uppercase font-bold text-4xl">
+            <div className="w-32 h-32 rounded-full flex items-center justify-center shadow-lg bg-gradient-to-br from-cyan-500 to-purple-500 border-[3px] border-border">
+              <span className="text-foreground uppercase font-bold text-4xl">
                 {displayName.charAt(0)}
               </span>
             </div>
@@ -250,36 +249,36 @@ export default function UserProfile() {
         </div>
 
         <div className="text-center space-y-2">
-          <h3 className="text-2xl font-bold text-white">
+          <h3 className="text-2xl font-bold text-foreground">
             {displayName}
-            {user.age && <span className="font-normal text-gray-400">, {user.age}</span>}
+            {user.age && <span className="font-normal text-muted-foreground">, {user.age}</span>}
           </h3>
           
-          <p className="text-gray-400">@{user.username}</p>
+          <p className="text-muted-foreground">@{user.username}</p>
           
           {user.city && (
-            <div className="flex items-center justify-center text-gray-400">
-              <MapPin className="h-4 w-4 mr-1" style={{ color: "var(--neon-cyan)" }} />
+            <div className="flex items-center justify-center text-muted-foreground">
+              <MapPin className="h-4 w-4 mr-1 text-cyan-400" />
               <span>{user.city}</span>
             </div>
           )}
 
           {isDatingMode && user.relationshipStatus && (
-            <Badge style={{ background: "hsla(330, 80%, 50%, 0.15)", color: "var(--neon-magenta)", border: "1px solid hsla(330, 80%, 50%, 0.3)" }}>
+            <Badge className="bg-pink-500/15 text-pink-400 border border-pink-500/30">
               <Heart className="h-3 w-3 mr-1 fill-current" />
               {user.relationshipStatus.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
             </Badge>
           )}
         </div>
 
-        <div className="flex justify-center gap-8 my-6 py-4" style={{ borderTop: "1px solid hsla(187, 92%, 49%, 0.1)", borderBottom: "1px solid hsla(187, 92%, 49%, 0.1)" }}>
+        <div className="flex justify-center gap-8 my-6 py-4 border-t border-b border-border">
           <div className="text-center">
-            <p className="text-xl font-bold text-white">{user.followerCount}</p>
-            <p className="text-sm text-gray-400">Followers</p>
+            <p className="text-xl font-bold text-foreground">{user.followerCount}</p>
+            <p className="text-sm text-muted-foreground">Followers</p>
           </div>
           <div className="text-center">
-            <p className="text-xl font-bold text-white">{user.followingCount}</p>
-            <p className="text-sm text-gray-400">Following</p>
+            <p className="text-xl font-bold text-foreground">{user.followingCount}</p>
+            <p className="text-sm text-muted-foreground">Following</p>
           </div>
         </div>
 
@@ -287,11 +286,7 @@ export default function UserProfile() {
           <div className="flex gap-3 mb-6">
             <Button 
               data-testid="profile-follow-btn"
-              className="flex-1 vv-neon-bubble"
-              style={followStatus?.isFollowing 
-                ? { background: "hsla(187, 92%, 49%, 0.15)", color: "var(--neon-cyan)", border: "1px solid hsla(187, 92%, 49%, 0.3)" }
-                : {}
-              }
+              className={`flex-1 ${followStatus?.isFollowing ? 'vv-btn-outline' : 'bg-cyan-500 hover:bg-cyan-600 text-white'}`}
               onClick={() => followMutation.mutate()}
               disabled={followMutation.isPending}
             >
@@ -306,7 +301,7 @@ export default function UserProfile() {
             </Button>
             <Button 
               data-testid="profile-message-btn"
-              className="flex-1 vv-neon-bubble"
+              className="flex-1 vv-btn-outline"
               onClick={() => setLocation(`/chat/${userId}`)}
             >
               <MessageCircle className="h-4 w-4 mr-2" /> Message
@@ -316,7 +311,7 @@ export default function UserProfile() {
 
         {user.profileModes && user.profileModes.length > 0 && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">Here For</h4>
+            <h4 className="font-medium text-muted-foreground mb-2">Here For</h4>
             <div className="flex flex-wrap gap-2">
               {user.profileModes.map((mode) => {
                 const modeStyle = getModeStyle(mode);
@@ -334,8 +329,8 @@ export default function UserProfile() {
 
         {isBusinessMode && user.occupation && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">Occupation</h4>
-            <div className="flex items-center text-gray-400">
+            <h4 className="font-medium text-muted-foreground mb-2">Occupation</h4>
+            <div className="flex items-center text-muted-foreground">
               <Briefcase className="h-4 w-4 mr-2" />
               <span>{user.occupation}</span>
               {user.company && <span className="ml-1">at {user.company}</span>}
@@ -345,14 +340,14 @@ export default function UserProfile() {
 
         {user.bio && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">About</h4>
-            <p className="text-gray-400">{user.bio}</p>
+            <h4 className="font-medium text-muted-foreground mb-2">About</h4>
+            <p className="text-muted-foreground">{user.bio}</p>
           </div>
         )}
 
         {user.lookingFor && user.lookingFor.length > 0 && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">Looking for</h4>
+            <h4 className="font-medium text-muted-foreground mb-2">Looking for</h4>
             <div className="flex flex-wrap gap-2">
               {user.lookingFor.map((item) => (
                 <Badge key={item} className={getTagStyle(item)}>
@@ -365,7 +360,7 @@ export default function UserProfile() {
 
         {user.interests && user.interests.length > 0 && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">Top Interests</h4>
+            <h4 className="font-medium text-muted-foreground mb-2">Top Interests</h4>
             <div className="flex flex-wrap gap-2">
               {user.interests.map((interest) => (
                 <Badge key={interest} className={getInterestStyle(interest)}>
@@ -378,7 +373,7 @@ export default function UserProfile() {
 
         {user.photoGallery && user.photoGallery.length > 0 && (
           <div className="mb-4">
-            <h4 className="font-medium text-gray-300 mb-2">Photos</h4>
+            <h4 className="font-medium text-muted-foreground mb-2">Photos</h4>
             <div className="grid grid-cols-3 gap-2">
               {user.photoGallery.map((photo, index) => (
                 <div key={index} className="aspect-square rounded-lg overflow-hidden">
@@ -394,12 +389,11 @@ export default function UserProfile() {
         )}
 
         {currentUser?.id !== userId && (
-          <div className="flex gap-3 pt-4" style={{ borderTop: "1px solid hsla(187, 92%, 49%, 0.1)" }}>
+          <div className="flex gap-3 pt-4 border-t border-border">
             <Button 
               variant="outline"
               onClick={() => setShowBlockDialog(true)}
-              className="flex-1"
-              style={{ background: "hsla(225, 20%, 12%, 0.6)", border: "1px solid hsla(187, 92%, 49%, 0.15)", color: "var(--text-muted)" }}
+              className="flex-1 vv-btn-outline"
             >
               <Ban className="h-4 w-4 mr-2" /> 
               {isUserBlocked ? 'Unblock' : 'Block'}
@@ -408,8 +402,7 @@ export default function UserProfile() {
             <Button 
               variant="outline"
               onClick={() => setShowReportDialog(true)}
-              className="flex-1"
-              style={{ background: "hsla(0, 60%, 20%, 0.3)", border: "1px solid hsla(0, 70%, 50%, 0.3)", color: "hsl(0, 70%, 60%)" }}
+              className="flex-1 bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
             >
               <Flag className="h-4 w-4 mr-2" /> Report
             </Button>

@@ -86,32 +86,29 @@ export default function Matches() {
     <div className="vv-page-root min-h-screen">
       <div className="container mx-auto px-4 py-6 max-w-lg">
         <div className="flex items-center justify-center gap-2 mb-6">
-          <Heart className="h-7 w-7" style={{ color: "var(--neon-magenta)" }} />
+          <Heart className="h-7 w-7 text-pink-500" />
           <h1 className="text-2xl font-bold bg-gradient-to-r from-[var(--neon-cyan)] to-[var(--neon-magenta)] bg-clip-text text-transparent">
             Dating
           </h1>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="vv-glass-v3 grid w-full grid-cols-2 mb-6" style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}>
+          <TabsList className="vv-glass vv-glass-v3 vv-glass-card grid w-full grid-cols-2 mb-6" data-glass="true">
             <TabsTrigger 
               value="discover" 
-              className="flex items-center gap-2 data-[state=active]:text-[var(--neon-cyan)]"
+              className="flex items-center gap-2 data-[state=active]:text-cyan-400"
             >
               <Search className="h-4 w-4" />
               Discover
             </TabsTrigger>
             <TabsTrigger 
               value="matches"
-              className="flex items-center gap-2 data-[state=active]:text-[var(--neon-magenta)]"
+              className="flex items-center gap-2 data-[state=active]:text-pink-400"
             >
               <Users className="h-4 w-4" />
               Matches
               {confirmedMatches.length > 0 && (
-                <span 
-                  className="ml-1 px-1.5 py-0.5 text-xs rounded-full"
-                  style={{ background: "var(--neon-magenta)", color: "white" }}
-                >
+                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-pink-500 text-white">
                   {confirmedMatches.length}
                 </span>
               )}
@@ -130,27 +127,23 @@ export default function Matches() {
               </div>
             ) : remainingCandidates.length === 0 ? (
               <div 
-                className="vv-glass-v3 vv-glass-card vv-trim-frame p-8 text-center rounded-2xl"
-                style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
+                className="vv-glass vv-glass-v3 vv-glass-card p-8 text-center rounded-2xl"
+                data-glass="true"
               >
-                <Sparkles 
-                  className="h-16 w-16 mx-auto mb-4" 
-                  style={{ color: "var(--neon-cyan)" }}
-                />
-                <h3 className="text-xl font-semibold mb-2">No more profiles</h3>
+                <Sparkles className="h-16 w-16 mx-auto mb-4 text-cyan-400" />
+                <h3 className="text-xl font-semibold text-foreground mb-2">No more profiles</h3>
                 <p className="text-muted-foreground mb-4">
                   Check back later for new people in your area!
                 </p>
-                <Button
-                  variant="outline"
+                <button
                   onClick={() => {
                     setCurrentCardIndex(0);
                     refetchCandidates();
                   }}
-                  style={{ borderColor: "var(--neon-cyan)", color: "var(--neon-cyan)" }}
+                  className="vv-btn-outline"
                 >
                   Refresh
-                </Button>
+                </button>
               </div>
             ) : (
               <div className="relative h-[600px] flex flex-col items-center">
@@ -172,13 +165,13 @@ export default function Matches() {
 
           <TabsContent value="matches" className="mt-0">
             <div 
-              className="vv-glass-v3 vv-glass-card vv-trim-frame p-6 rounded-2xl"
-              style={{ background: "hsla(225, 20%, 10%, 0.54)", backdropFilter: "blur(18px) saturate(1.4)", border: "1px solid hsla(187, 92%, 49%, 0.15)" }}
+              className="vv-glass vv-glass-v3 vv-glass-card p-6 rounded-2xl"
+              data-glass="true"
             >
               {matchesLoading ? (
                 <div className="space-y-4">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-center space-x-4 p-4 rounded-lg" style={{ background: "var(--surface-1)" }}>
+                    <div key={i} className="flex items-center space-x-4 p-4 rounded-lg bg-muted">
                       <Skeleton className="w-12 h-12 rounded-full" />
                       <div className="flex-grow">
                         <Skeleton className="h-5 w-32 mb-2" />
@@ -190,21 +183,17 @@ export default function Matches() {
                 </div>
               ) : confirmedMatches.length === 0 ? (
                 <div className="text-center py-12">
-                  <Heart 
-                    className="h-16 w-16 mx-auto mb-4" 
-                    style={{ color: "var(--text-muted)" }}
-                  />
-                  <h3 className="text-lg font-medium mb-2">No matches yet</h3>
+                  <Heart className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="text-lg font-medium text-foreground mb-2">No matches yet</h3>
                   <p className="text-muted-foreground mb-4">
                     Keep swiping to find your matches!
                   </p>
-                  <Button
-                    variant="outline"
+                  <button
                     onClick={() => setActiveTab("discover")}
-                    style={{ borderColor: "var(--neon-cyan)", color: "var(--neon-cyan)" }}
+                    className="vv-btn-outline"
                   >
                     Start Discovering
-                  </Button>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -213,18 +202,13 @@ export default function Matches() {
                     return (
                       <div 
                         key={match.id} 
-                        className="vv-glass-v3 flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
-                        style={{ 
-                          background: "hsla(225, 20%, 12%, 0.6)",
-                          border: "1px solid hsla(187, 92%, 49%, 0.1)",
-                          backdropFilter: "blur(12px) saturate(1.2)"
-                        }}
+                        className="vv-glass vv-glass-v3 vv-glass-card flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
+                        data-glass="true"
                       >
                         <div 
                           className="w-14 h-14 rounded-full flex items-center justify-center overflow-hidden"
                           style={{ 
                             background: "linear-gradient(135deg, var(--neon-magenta), var(--neon-purple))",
-                            boxShadow: "var(--glow-magenta)"
                           }}
                         >
                           <span className="text-white font-bold text-lg">
@@ -232,22 +216,17 @@ export default function Matches() {
                           </span>
                         </div>
                         <div className="flex-grow">
-                          <h4 className="font-semibold">User #{otherUserId}</h4>
-                          <span className="text-sm flex items-center gap-1" style={{ color: "var(--neon-magenta)" }}>
+                          <h4 className="font-semibold text-foreground">User #{otherUserId}</h4>
+                          <span className="text-sm flex items-center gap-1 text-pink-400">
                             <Heart className="h-3 w-3 fill-current" /> Matched!
                           </span>
                         </div>
-                        <Button 
-                          variant="outline"
-                          size="sm"
+                        <button 
                           onClick={() => setLocation(`/chat/${otherUserId}`)}
-                          style={{ 
-                            borderColor: "var(--neon-cyan)",
-                            color: "var(--neon-cyan)"
-                          }}
+                          className="vv-btn-outline text-sm flex items-center gap-1"
                         >
-                          <MessageCircle className="h-4 w-4 mr-1" /> Chat
-                        </Button>
+                          <MessageCircle className="h-4 w-4" /> Chat
+                        </button>
                       </div>
                     );
                   })}

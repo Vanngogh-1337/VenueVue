@@ -431,11 +431,11 @@ export default function VenueDashboard() {
   };
 
   return (
-    <div className="vv-trim-frame space-y-6 p-1">
+    <div className="vv-glass vv-glass-v3 vv-glass-card space-y-6 p-1" data-glass="true">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            <h1 className="text-2xl font-bold text-foreground">
               {ownedVenue.name}
             </h1>
             <Badge className={venueTypeColors[venueType] || "bg-gray-100"}>
@@ -446,17 +446,17 @@ export default function VenueDashboard() {
           <p className="text-muted-foreground mt-1">{ownedVenue.location}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="vv-neon-bubble" onClick={() => setShowQRModal(true)}>
+          <Button variant="outline" size="sm" className="vv-btn-outline" onClick={() => setShowQRModal(true)}>
             <QrCode className="h-4 w-4 mr-1" /> QR Code
           </Button>
-          <Button variant="outline" size="sm" className="vv-neon-bubble" onClick={() => setLocation(`/venue/${ownedVenue.id}`)}>
+          <Button variant="outline" size="sm" className="vv-btn-outline" onClick={() => setLocation(`/venue/${ownedVenue.id}`)}>
             <Settings className="h-4 w-4 mr-1" /> View Venue
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card style={{ background: 'hsla(225, 20%, 10%, 0.54)', backdropFilter: 'blur(18px) saturate(1.4)', border: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Now</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
@@ -466,7 +466,7 @@ export default function VenueDashboard() {
             <p className="text-xs text-muted-foreground">Currently checked in</p>
           </CardContent>
         </Card>
-        <Card style={{ background: 'hsla(225, 20%, 10%, 0.54)', backdropFilter: 'blur(18px) saturate(1.4)', border: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Today's Check-ins</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -476,7 +476,7 @@ export default function VenueDashboard() {
             <p className="text-xs text-muted-foreground">+{analytics.returnVisitors}% return visitors</p>
           </CardContent>
         </Card>
-        <Card style={{ background: 'hsla(225, 20%, 10%, 0.54)', backdropFilter: 'blur(18px) saturate(1.4)', border: '1px solid hsla(187, 92%, 49%, 0.15)' }}>
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Reactions Received</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
@@ -491,7 +491,7 @@ export default function VenueDashboard() {
       <div className="flex gap-2">
         <Dialog open={showAnnouncementDialog} onOpenChange={setShowAnnouncementDialog}>
           <DialogTrigger asChild>
-            <Button className="vv-neon-bubble">
+            <Button className="bg-cyan-500 hover:bg-cyan-600 text-white">
               <Megaphone className="h-4 w-4 mr-2" />
               Post Announcement
             </Button>
@@ -508,13 +508,13 @@ export default function VenueDashboard() {
                   onChange={(e) => setAnnouncementContent(e.target.value)}
                   placeholder="Share updates with your visitors..."
                   rows={4}
-                  className="mt-1 vv-glass-pill"
+                  className="mt-1"
                 />
               </div>
               <Button
                 onClick={() => announcementMutation.mutate({ venueId: ownedVenue.id, content: announcementContent })}
                 disabled={announcementMutation.isPending || !announcementContent.trim()}
-                className="w-full vv-neon-bubble"
+                className="w-full bg-cyan-500 hover:bg-cyan-600 text-white"
               >
                 {announcementMutation.isPending ? "Posting..." : "Post"}
               </Button>
@@ -524,7 +524,7 @@ export default function VenueDashboard() {
 
         <Dialog open={showEventDialog} onOpenChange={setShowEventDialog}>
           <DialogTrigger asChild>
-            <Button variant="outline" className="vv-neon-bubble">
+            <Button variant="outline" className="vv-btn-outline">
               <Calendar className="h-4 w-4 mr-2" />
               Create Event
             </Button>
@@ -540,7 +540,7 @@ export default function VenueDashboard() {
                   value={newEvent.title}
                   onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
                   placeholder="Event name"
-                  className="mt-1 vv-glass-pill"
+                  className="mt-1"
                 />
               </div>
               <div>
@@ -550,7 +550,7 @@ export default function VenueDashboard() {
                   onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
                   placeholder="Event details"
                   rows={3}
-                  className="mt-1 vv-glass-pill"
+                  className="mt-1"
                 />
               </div>
               <div>
@@ -559,13 +559,13 @@ export default function VenueDashboard() {
                   type="datetime-local"
                   value={newEvent.eventDate}
                   onChange={(e) => setNewEvent({ ...newEvent, eventDate: e.target.value })}
-                  className="mt-1 vv-glass-pill"
+                  className="mt-1"
                 />
               </div>
               <Button
                 onClick={() => eventMutation.mutate()}
                 disabled={eventMutation.isPending || !newEvent.title.trim()}
-                className="w-full vv-neon-bubble"
+                className="w-full bg-cyan-500 hover:bg-cyan-600 text-white"
               >
                 {eventMutation.isPending ? "Creating..." : "Create Event"}
               </Button>
@@ -575,7 +575,7 @@ export default function VenueDashboard() {
       </div>
 
       <Tabs defaultValue="analytics" className="w-full">
-        <TabsList className="vv-glass-pill">
+        <TabsList>
           <TabsTrigger value="analytics">
             <BarChart3 className="h-4 w-4 mr-1" /> Analytics
           </TabsTrigger>
