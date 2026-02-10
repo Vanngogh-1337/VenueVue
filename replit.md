@@ -69,6 +69,6 @@ API endpoints (server/routes.ts):
 
 Supabase table: `presence_sessions` (user_id TEXT PK, beacon_on, mode, presence, venue_id, lat, lng, accuracy_m, boost_active, updated_at)
 
-Constants: VUE_RADIUS_METERS: 60000 (60km), TTL: 300s (5 min), heartbeat: 20s.
+Constants: VUE_RADIUS_METERS: 60000 (60km), TTL: 30s, heartbeat: 5s, discovery poll: 5s.
 
 beaconStore integration: `initFromUser()` accepts userId, starts heartbeat + location watch when beacon enabled. `toggleBeacon()`, `setMode()`, `setPresence()`, `setVenueId()` all update heartbeat params. InYourView switches data source based on flag.

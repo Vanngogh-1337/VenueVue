@@ -1522,7 +1522,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json({ candidates: [], rawCount: 0, error: 'Missing lat/lng' });
     }
 
-    const ttlSeconds = 300;
+    const ttlSeconds = 30;
     const { rows, error } = await getNearbyPresence({
       mode,
       excludeUserId: String(userId),

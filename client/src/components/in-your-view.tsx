@@ -58,7 +58,7 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
     queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined }),
     enabled: featureFlags.enableBeaconingV1 && enabled && !usePresenceBackend,
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
   const presenceQuery = useQuery({
@@ -72,7 +72,7 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
       return { candidates: presenceToCandidates(nearby) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
-    refetchInterval: 25000,
+    refetchInterval: 5000,
   });
 
   const activeQuery = usePresenceBackend ? presenceQuery : legacyQuery;

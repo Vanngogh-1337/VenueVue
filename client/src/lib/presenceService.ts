@@ -188,9 +188,9 @@ export function startHeartbeat(userId: number, mode: string, presence: string, v
 
   _heartbeatTimer = setInterval(() => {
     doHeartbeat(userId, mode, presence, venueId, boostActive);
-  }, 20000);
+  }, 5000);
 
-  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '20s' });
+  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '5s' });
 }
 
 export function updateHeartbeatParams(mode: string, presence: string, venueId: number | null, boostActive: boolean) {
