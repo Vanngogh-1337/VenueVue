@@ -1248,7 +1248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let candidates = await storage.getBeaconCandidates(
         userId, 
         mode, 
-        Math.min(radiusMeters, BEACON_CONSTANTS.MAX_RADIUS_METERS),
+        Math.min(radiusMeters, BEACON_CONSTANTS.VUE_RADIUS_METERS),
         BEACON_CONSTANTS.STALENESS_TTL_MINUTES
       );
       

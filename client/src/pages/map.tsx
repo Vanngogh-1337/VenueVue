@@ -361,8 +361,8 @@ export default function MapPage() {
   }
 
   return (
-    <div data-testid="map-root" className="animate-fade-in -mx-4 -mt-6 md:-mt-8">
-      <div className="px-4 py-4 vv-glass vv-glass-v3 vv-glass-card border-b border-border" data-glass="true">
+    <div data-testid="map-root" className="animate-fade-in px-4 md:px-6 overflow-y-auto">
+      <div className="py-4 vv-glass vv-glass-v3 vv-glass-card border-b border-border" data-glass="true">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -397,7 +397,7 @@ export default function MapPage() {
         <GeoPermissionBanner onDismiss={() => setShowGeoBanner(false)} />
       )}
 
-      <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] relative">
+      <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] relative rounded-xl overflow-hidden my-4">
         {!apiKey ? (
           <MapUnavailablePanel />
         ) : loadError ? (
@@ -412,7 +412,7 @@ export default function MapPage() {
             <p className="text-muted-foreground">Loading map...</p>
           </div>
         ) : (
-          <div data-testid="map-google-container" className="w-full h-full relative">
+          <div data-testid="map-google-container" className="w-full h-full relative rounded-xl overflow-hidden">
             <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20 vv-glass vv-glass-v3 vv-glass-card rounded-lg" data-glass="true">
               <Autocomplete
                 onLoad={onAutocompleteLoad}

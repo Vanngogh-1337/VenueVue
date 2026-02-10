@@ -188,7 +188,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Desktop Navigation tabs - Glass Tablet OS Style */}
       {showNavigation && (
         <nav className="ps5-desktop-nav" data-testid="top-nav-tabs" style={{ overflow: 'visible' }}>
-          <div className="app-shell-nav-container vv-glass-pill" style={{ overflow: 'visible' }}>
+          <div className="app-shell-nav-container" style={{ overflow: 'visible' }}>
             <div className="flex justify-center" style={{ overflow: 'visible' }}>
               {desktopNavItems.map((item) => {
                 const isActive = isActiveRoute(item);

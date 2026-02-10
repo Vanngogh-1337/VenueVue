@@ -243,8 +243,8 @@ export default function Chat() {
                         <div
                           className={`max-w-[75%] px-4 py-2.5 ${
                             isMe
-                              ? "rounded-2xl rounded-br-md bg-cyan-500 text-white"
-                              : "rounded-2xl rounded-bl-md bg-muted border border-border text-foreground"
+                              ? "rounded-2xl rounded-br-md vv-glass-v3 bg-gradient-to-br from-cyan-500/40 to-cyan-600/30 text-white border border-cyan-400/20 backdrop-blur-sm"
+                              : "rounded-2xl rounded-bl-md vv-glass-v3 bg-[hsla(225,20%,10%,0.54)] border border-[hsla(187,92%,49%,0.15)] text-foreground backdrop-blur-sm"
                           }`}
                         >
                           <p className="text-sm">{msg.content}</p>
@@ -262,8 +262,8 @@ export default function Chat() {
         </div>
 
         {/* Composer Footer */}
-        <div className="p-4 border-t border-border bg-muted">
-          <div className="flex items-center gap-2 rounded-full bg-muted border border-border px-2 py-1.5">
+        <div className="p-4 border-t border-border vv-glass-v3 vv-glass-nav" data-glass="true">
+          <div className="flex items-center gap-2 rounded-full bg-[hsla(225,20%,12%,0.5)] border border-[hsla(187,92%,49%,0.15)] px-2 py-1.5">
             <Popover open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="sm" type="button" className="h-8 w-8 p-0">
@@ -287,7 +287,7 @@ export default function Chat() {
               onClick={handleSend}
               disabled={!message.trim() || sendMutation.isPending}
               size="sm"
-              className="bg-cyan-500 hover:bg-cyan-600 text-white h-8 w-8 p-0 rounded-full"
+              className="bg-cyan-500 hover:bg-cyan-600 text-white h-8 w-8 p-0 rounded-full shadow-[0_0_12px_rgba(45,226,230,0.3)]"
             >
               <Send className="h-4 w-4" />
             </Button>

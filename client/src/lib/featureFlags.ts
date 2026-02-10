@@ -6,6 +6,7 @@ export const featureFlags = {
   enableGlassTabletUI: true, // Glass Tablet OS UI system - dev ON, prod OFF in production builds
   enableGlassTabletV3: true, // Master flag that supersedes older flags when true
   enableBeaconingV1: true,
+  enableVueFixPack: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

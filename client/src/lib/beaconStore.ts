@@ -62,7 +62,7 @@ export const useBeaconStore = create<BeaconState>()(
       presence: 'off_grid' as PresenceState,
       latitude: null,
       longitude: null,
-      radiusMeters: 1600,
+      radiusMeters: 60000,
       boostActive: false,
       venueId: null,
       datingCriteria: { ageMin: 18, ageMax: 99 },

@@ -55,6 +55,8 @@ export default function Venues() {
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [selectedBeaconUser, setSelectedBeaconUser] = useState<BeaconCandidate | null>(null);
   const eventsScrollRef = useRef<HTMLDivElement>(null);
+  const trendingScrollRef = useRef<HTMLDivElement>(null);
+  const venuesScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -287,17 +289,34 @@ export default function Venues() {
       <InYourView onSelectUser={setSelectedBeaconUser} />
 
       {trendingVenues.length > 0 && (
-        <div className="mb-8">
-          <div className="flex items-center gap-2 mb-4">
-            <Flame className="h-5 w-5 text-orange-500" />
-            <h3 className="text-lg font-semibold text-foreground">Trending Now</h3>
-            <Badge variant="secondary" className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300">
-              10+ people
-            </Badge>
+        <div className="mb-8" data-testid="explore.section.trending">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-orange-500" />
+              <h3 className="text-lg font-semibold text-foreground">Trending Now</h3>
+              <Badge variant="secondary" className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300">
+                10+ people
+              </Badge>
+            </div>
+            {trendingVenues.length > 2 && (
+              <div className="hidden md:flex gap-2">
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => trendingScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => trendingScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-            {trendingVenues.slice(0, 3).map((venue) => (
-              <div key={venue.id} className="relative">
+          <div
+            ref={trendingScrollRef}
+            className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            data-testid="explore.rail.trending"
+          >
+            {trendingVenues.map((venue) => (
+              <div key={venue.id} className="flex-shrink-0 w-[300px] relative snap-start">
                 <div className="absolute -top-2 -right-2 z-10">
                   <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
                     <Flame className="h-3 w-3" />
@@ -454,22 +473,38 @@ export default function Venues() {
         )}
       </div>
 
+      <div className="mb-8" data-testid="explore.section.venues">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold text-foreground">Venues Near You</h3>
+            {filteredVenues && (
+              <Badge variant="secondary">
+                {filteredVenues.length} venue{filteredVenues.length !== 1 ? 's' : ''}
+              </Badge>
+            )}
+          </div>
+          {filteredVenues && filteredVenues.length > 2 && (
+            <div className="hidden md:flex gap-2">
+              <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => venuesScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => venuesScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="vv-glass-v3 vv-glass-card overflow-hidden h-full animate-pulse" data-glass="true">
-              <Skeleton className="h-56 w-full" />
-              <div className="p-5">
-                <Skeleton className="h-7 w-2/3 mb-3" />
-                <Skeleton className="h-4 w-1/2 mb-4" />
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-4 w-3/4" />
-              </div>
-              <div className="p-5 border-t border-border">
-                <div className="flex justify-between">
-                  <Skeleton className="h-10 w-28" />
-                  <Skeleton className="h-10 w-24" />
-                </div>
+        <div className="flex gap-4 overflow-hidden">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="flex-shrink-0 w-[300px] vv-glass-v3 vv-glass-card overflow-hidden animate-pulse" data-glass="true">
+              <Skeleton className="h-44 w-full" />
+              <div className="p-4">
+                <Skeleton className="h-5 w-2/3 mb-2" />
+                <Skeleton className="h-4 w-1/2 mb-3" />
+                <Skeleton className="h-4 w-full" />
               </div>
             </div>
           ))}
@@ -492,33 +527,31 @@ export default function Venues() {
           )}
         </div>
       ) : (
-        <>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-muted-foreground">
-              Showing {filteredVenues.length} venue{filteredVenues.length !== 1 ? 's' : ''}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-stagger">
-            {filteredVenues?.map((venue, index) => (
-              <div 
-                key={venue.id} 
-                className="animate-slide-up relative"
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
-                {venue.isTrending && !trendingVenues.slice(0, 3).find(v => v.id === venue.id) && (
-                  <div className="absolute -top-2 -right-2 z-10">
-                    <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
-                      <Flame className="h-3 w-3" />
-                      Hot
-                    </div>
+        <div
+          ref={venuesScrollRef}
+          className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          data-testid="explore.rail.venues"
+        >
+          {filteredVenues?.map((venue) => (
+            <div 
+              key={venue.id} 
+              className="flex-shrink-0 w-[300px] relative snap-start"
+            >
+              {venue.isTrending && (
+                <div className="absolute -top-2 -right-2 z-10">
+                  <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
+                    <Flame className="h-3 w-3" />
+                    Hot
                   </div>
-                )}
-                <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
-              </div>
+                </div>
+              )}
+              <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
+            </div>
             ))}
           </div>
-        </>
       )}
+      </div>
 
       <CommunityGuidelinesModal 
         show={showGuidelinesModal} 

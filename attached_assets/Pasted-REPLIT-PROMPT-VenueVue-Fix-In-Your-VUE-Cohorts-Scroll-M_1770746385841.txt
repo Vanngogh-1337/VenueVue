@@ -1,0 +1,296 @@
+REPLIT PROMPT (VenueVue) — “Fix In Your VUE Cohorts + Scroll Model + Messaging Theme + Map Gutters + Inbox Requests”
+(Use our proven VenueVue engineering + design-systems prompt strategy: phased, hard gates, deterministic audits, no false passes.)
+
+========================================================
+ROLE
+========================================================
+You are a senior Expo / React Native / TypeScript engineer + design-systems implementer working in an EXISTING VenueVue codebase.
+Your job is to FIX (not redesign) the following issues while preserving existing routes and overall screen hierarchies.
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure or navigation config.
+2) DO NOT remove features.
+3) Any layout changes must be strictly limited to:
+   - Explore page: enforce vertical page scroll with horizontal rails per category.
+   - Map page: add side gutters/borders for proper sizing and vertical scroll affordance.
+4) All functional changes must be behind a Feature Flag:
+   - featureFlags.enableVueFixPack = true
+   - default ON in dev, OFF in prod until toggled.
+5) No partial pass:
+   - Every phase must include hard acceptance gates that cannot false-pass.
+6) Maintain theme consistency: glass + PS5 calm accents, no neon cheapness.
+7) Maintain performance: no full-screen heavy blur; blur only on panels/cards.
+
+========================================================
+BUGS / REQUIRED FIXES (LOCKED)
+========================================================
+A) LABEL FIX
+- Rename the Explore section/tab title:
+  "In Your View" => MUST be "In Your VUE" everywhere (exact casing: VUE).
+
+B) COHORT FIX (MOST IMPORTANT)
+- In Your VUE must show users beaconing the SAME category simultaneously:
+  - dating with dating
+  - business with business
+  - social with social
+  - academic with academic
+- Must use proximity filtering based on user location.
+- Radius requirement (per product owner request): "20-minute walking distance radius = 60km"
+  - Implement exactly as 60km (60,000 meters) even if it seems unrealistic.
+  - Make it a constant: VUE_RADIUS_METERS = 60000
+  - Expose in audit overlay for tuning later.
+- Must exclude:
+  - non-beaconing users
+  - users beaconing different mode
+  - users missing location/presence (off_grid)
+
+C) EXPLORE SCROLL MODEL
+- Entire Explore page scrolls vertically (one vertical list).
+- Each category section is a horizontal rail (smart TV / library style):
+  - In Your VUE rail: horizontal
+  - Venues Near You rail: horizontal
+  - Trending rail: horizontal
+  - Any other existing categories: horizontal
+- Keep section spacing consistent; do not break existing card sizes.
+
+D) INBOX + CHAT THEME FIX
+- The chat composer and message bubbles must adopt our glass UI theme:
+  - dark glass surfaces, subtle border, correct typography, proper padding
+- Ensure readability (no low contrast).
+
+E) MAP PAGE UI UPDATE
+- Map page must get side borders/gutters so the screen content doesn’t slam to edges.
+- Must preserve ability to scroll vertically for map overlays/panels.
+- Map itself must remain correctly sized and interactive.
+
+F) INBOX FUNCTIONALITY (DIRECT vs REQUESTS)
+- Inbox must have two categories:
+  1) Direct Messages
+  2) Requests
+- Rules:
+  - If users follow EACH OTHER (mutual follow), incoming messages go to Direct instantly.
+  - If NOT mutual follow, messages go to Requests for the recipient.
+  - Recipient must Accept Request to move thread into Direct.
+  - Sender keeps an archive of their outgoing requests even if not accepted (visible to sender as “Sent Requests” inside Requests tab or sub-filter).
+- Venue-interaction messages (Wave / Say Hi / etc) must appear instantly in the correct bucket based on mutual follow logic.
+
+========================================================
+IMPLEMENTATION STRATEGY (ARCHITECTURE)
+========================================================
+- Fix cohort logic at the selector/service layer first (single source of truth).
+- Add testIDs to all critical UI nodes and lists.
+- Add debug overlays and deterministic controls:
+  - ?uiAudit=1 (shows flags, mode, radius, candidate counts)
+  - ?seed=123 (stable ordering)
+  - ?freezeAnimations=1 (pause animations for snapshot tests)
+
+========================================================
+PHASE 0 — AUDIT HARNESS + BASELINE SNAPSHOT (NO FIXES YET)
+========================================================
+1) Add feature flag: featureFlags.enableVueFixPack
+   - ON in dev, OFF in prod.
+
+2) Add dev-only UI audit overlay (?uiAudit=1) showing:
+   - enableVueFixPack state
+   - current beacon mode
+   - beacon on/off
+   - VUE_RADIUS_METERS
+   - number of eligible candidates before filter
+   - number after filter
+   - number after sort
+   - which exclusion rule is most common (mode mismatch / out of radius / beacon off / missing location)
+
+3) Add deterministic seed (?seed=123) applied to ordering jitter in candidate sorting.
+
+HARD GATE (PHASE 0):
+- Overlay renders only with ?uiAudit=1
+- Flag toggles disable everything in this prompt cleanly
+
+========================================================
+PHASE 1 — FIX “IN YOUR VUE” LABEL + TEST IDs
+========================================================
+1) Rename all occurrences of "In Your View" to "In Your VUE" in:
+   - Explore screen section header
+   - any navigation label
+   - any card header
+   - any analytics/event names if present (keep internal key stable if needed, but user-facing label must be VUE)
+
+2) Add testIDs:
+   - inYourVue.section
+   - inYourVue.title
+   - inYourVue.rail
+   - inYourVue.card.<userId>
+
+HARD GATE (PHASE 1):
+- Visual label reads exactly "In Your VUE: <Mode>" (with colon after VUE label)
+- TestIDs exist and are queryable
+
+========================================================
+PHASE 2 — COHORT FILTERING FIX (MODE + PRESENCE + PROXIMITY)
+========================================================
+Implement / fix the single canonical function:
+getInYourVueCandidates(currentUserSession, allUsers, now, seed) -> candidates[]
+
+Rules MUST be:
+- candidate.beacon.state == ON
+- candidate.beacon.mode == currentUser.beacon.mode (exact enum compare, case-safe)
+- candidate.presenceState != off_grid
+- candidate.location exists (lat/lng)
+- currentUser.location exists (lat/lng)
+- distanceMeters(currentUser, candidate) <= VUE_RADIUS_METERS (VUE_RADIUS_METERS = 60000)
+
+If mode == dating:
+- Apply minimal dating criteria if present:
+  - age range required
+  - optional single extra criterion if configured
+
+Sorting:
+1) boostActive desc
+2) distance asc
+3) lastActive desc
+4) stable jitter (seed + userId)
+
+IMPORTANT:
+- Fix any bug where mode labels differ (e.g. "Dating" vs "dating") by normalizing to enum values at input boundaries.
+- Add a strict guard: if currentUser beacon mode is undefined or beacon state is off => return [].
+
+HARD GATE (PHASE 2):
+- Add a dev-only “Cohort Debug Panel” inside uiAudit overlay:
+  - shows a sample of excluded candidates with reason codes:
+    MODE_MISMATCH, BEACON_OFF, NO_LOCATION, OUT_OF_RADIUS, OFF_GRID
+- Provide an automated test harness (unit test or in-app debug command) that:
+  - creates 8 mock users:
+    - 2 dating in range
+    - 2 dating out of range
+    - 2 business in range
+    - 1 beacon off
+    - 1 no location
+  - asserts current user dating returns ONLY the 2 dating in range.
+
+========================================================
+PHASE 3 — EXPLORE PAGE SCROLL MODEL (VERTICAL PAGE, HORIZONTAL RAILS)
+========================================================
+Goal: Explore screen becomes a vertical ScrollView (or FlatList) of sections.
+Each section contains a horizontal FlatList rail of cards.
+
+Implement:
+- Outer container: vertical scrolling list
+- Each category:
+  - header row (title + optional action)
+  - horizontal rail list
+- Maintain existing card sizes and spacing tokens.
+
+Sections required:
+- In Your VUE (only when beacon on)
+- Venues Near You (existing)
+- Trending (existing)
+- Any other categories already present (convert them into rails if not already)
+
+HARD GATE (PHASE 3):
+- Confirm:
+  - Vertical scroll moves through categories
+  - Each category rail scrolls horizontally
+- Ensure rails do not hijack vertical scroll (proper nested scroll handling).
+- Provide testIDs:
+  - explore.scroll
+  - explore.section.<name>
+  - explore.rail.<name>
+
+========================================================
+PHASE 4 — INBOX STRUCTURE (DIRECT vs REQUESTS) + DELIVERY RULES
+========================================================
+Implement inbox categorization with minimal disruption:
+
+Data model:
+- Thread has:
+  - participants
+  - status: 'direct' | 'request'
+  - requestState: 'pending' | 'accepted' | 'declined' (if request)
+  - initiatorId (sender)
+  - recipientId
+- Mutual follow detection:
+  - mutualFollow(userA,userB) = followsAcontainsB && followsBcontainsA
+
+Routing rules:
+- If mutualFollow(sender, recipient) => thread.status='direct'
+- else => thread.status='request' for recipient
+- Sender must always see their outgoing request thread in a “Sent Requests” view (archive), even if pending.
+
+UI:
+- Inbox has 2 top tabs:
+  - Direct
+  - Requests
+- Requests tab has sub-filter or segmented control:
+  - Incoming Requests
+  - Sent Requests
+
+Request acceptance:
+- Recipient clicks Accept:
+  - thread.requestState='accepted'
+  - thread.status becomes 'direct'
+  - thread moves to Direct list for both users
+
+Venue interaction messages:
+- Wave/SayHi should create or append to the correct thread bucket instantly.
+
+HARD GATE (PHASE 4):
+- Add testIDs:
+  - inbox.tab.direct
+  - inbox.tab.requests
+  - requests.filter.incoming
+  - requests.filter.sent
+  - request.acceptButton
+- Add an in-app debug command (dev-only) to simulate:
+  1) non-mutual follow message => recipient sees in Requests/Incoming, sender sees in Requests/Sent
+  2) accept => thread appears in Direct for both, removed from Requests lists
+
+========================================================
+PHASE 5 — CHAT UI THEME FIX (GLASS BUBBLES + COMPOSER)
+========================================================
+Fix ONLY styling (do not change messaging logic):
+- Message list container should be consistent with app theme.
+- Message bubbles:
+  - outgoing: glass pill with subtle gradient accent
+  - incoming: dark glass pill with faint border
+- Composer:
+  - glass input field
+  - send button uses primary CTA style
+- Ensure typography tokens consistent (no random font).
+- Ensure padding doesn’t clip text and the message bar is properly translucent.
+
+HARD GATE (PHASE 5):
+- Chat screen has no “default/plain” UI sections.
+- Composer and bubbles match the glass design system.
+- Text contrast passes readability check (manual + token-based).
+
+========================================================
+PHASE 6 — MAP PAGE GUTTERS + GLASS PANELS
+========================================================
+Update Map screen layout:
+- Add side gutters/borders to prevent edge-slamming and allow vertical scroll affordance for overlays.
+- Map remains full interactive area but framed by safe margins.
+- Any overlays/panels on the map should use glass surfaces.
+
+HARD GATE (PHASE 6):
+- Map is still draggable/zoomable.
+- Panels do not overlap edge-to-edge; they respect gutters.
+- Vertical scroll works for map overlays where applicable.
+
+========================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+========================================================
+1) “In Your VUE” spelling is correct everywhere.
+2) In Your VUE shows SAME-MODE beaconers only (dating sees dating, etc).
+3) Proximity filter works with VUE_RADIUS_METERS = 60000.
+4) Explore scroll model: vertical page scroll + horizontal rails for all categories.
+5) Inbox has Direct + Requests; Requests has Incoming + Sent; acceptance moves thread to Direct.
+6) Venue interaction messages appear instantly in correct bucket based on mutual follow logic.
+7) Chat UI matches the glass theme (bubbles + composer).
+8) Map page uses gutters and consistent theme without breaking map interactivity.
+9) Feature flag cleanly disables all changes.
+10) uiAudit overlay reports candidate counts + exclusion reasons; deterministic seed works.
+
+IMPORTANT: Do not modify unrelated business logic. No route changes. Minimal diffs.
+Start at PHASE 0 and proceed sequentially only after each HARD GATE passes.

@@ -1,10 +1,12 @@
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getBeaconCandidates, type BeaconCandidate } from '@/lib/api';
 import { featureFlags, getDebugParams } from '@/lib/featureFlags';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const MODE_CONFIG = {
   dating: { label: 'Dating', icon: Heart, color: 'text-pink-400', bgColor: 'bg-pink-500/10', borderColor: 'border-pink-500/30' },
@@ -20,6 +22,7 @@ interface InYourViewProps {
 export function InYourView({ onSelectUser }: InYourViewProps) {
   const { enabled, mode, radiusMeters } = useBeaconStore();
   const { seed } = getDebugParams();
+  const railRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
@@ -34,26 +37,44 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
   const ModeIcon = modeConfig.icon;
   const candidates = data?.candidates || [];
 
+  const scrollRail = (direction: 'left' | 'right') => {
+    if (railRef.current) {
+      railRef.current.scrollBy({ left: direction === 'left' ? -240 : 240, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="mb-8" data-testid="inYourView.section">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="relative">
-          <Radio className={`h-5 w-5 ${modeConfig.color}`} />
-          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+    <div className="mb-8" data-testid="inYourVue.section">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Radio className={`h-5 w-5 ${modeConfig.color}`} />
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+          </div>
+          <h3 className="text-lg font-semibold text-foreground" data-testid="inYourVue.title">
+            In Your VUE: {modeConfig.label}
+          </h3>
+          <Badge variant="secondary" className={`${modeConfig.bgColor} ${modeConfig.color} ${modeConfig.borderColor} border`}>
+            <ModeIcon className="h-3 w-3 mr-1" />
+            {isLoading ? '...' : candidates.length} nearby
+          </Badge>
         </div>
-        <h3 className="text-lg font-semibold text-foreground" data-testid="inYourView.title">
-          In Your View: {modeConfig.label}
-        </h3>
-        <Badge variant="secondary" className={`${modeConfig.bgColor} ${modeConfig.color} ${modeConfig.borderColor} border`}>
-          <ModeIcon className="h-3 w-3 mr-1" />
-          {isLoading ? '...' : candidates.length} nearby
-        </Badge>
+        {candidates.length > 3 && (
+          <div className="hidden md:flex gap-2">
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => scrollRail('left')}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => scrollRail('right')}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+        <div className="flex gap-3 overflow-hidden" data-testid="inYourVue.rail">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="vv-glass-v3 vv-glass-card rounded-xl overflow-hidden" data-glass="true">
+            <div key={i} className="flex-shrink-0 w-[160px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden" data-glass="true">
               <Skeleton className="h-32 w-full" />
               <div className="p-2">
                 <Skeleton className="h-4 w-3/4 mb-1" />
@@ -69,14 +90,19 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
           <p className="text-muted-foreground text-xs mt-1">Check back soon or try a different mode</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+        <div
+          ref={railRef}
+          className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          data-testid="inYourVue.rail"
+        >
           {candidates.map((candidate) => (
             <button
               key={candidate.id}
               onClick={() => onSelectUser(candidate)}
-              className="vv-glass-v3 vv-glass-card rounded-xl overflow-hidden text-left transition-all hover:scale-[1.02] hover:ring-1 hover:ring-cyan-400/30 focus:outline-none focus:ring-2 focus:ring-cyan-400/50 press-scale"
+              className="flex-shrink-0 w-[160px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden text-left transition-all hover:scale-[1.02] hover:ring-1 hover:ring-cyan-400/30 focus:outline-none focus:ring-2 focus:ring-cyan-400/50 press-scale snap-start"
               data-glass="true"
-              data-testid={`inYourView.userCard.${candidate.id}`}
+              data-testid={`inYourVue.card.${candidate.id}`}
             >
               <div className="relative h-32 bg-muted">
                 {candidate.profilePictureUrl ? (
