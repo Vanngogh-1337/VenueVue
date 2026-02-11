@@ -173,7 +173,7 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-1 justify-center">
+                <div className="flex flex-wrap gap-1">
                   {filteredFollowers.slice(0, 14).map((person: User) => (
                     <button
                       key={person.id}
@@ -228,7 +228,7 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-1 justify-center">
+                <div className="flex flex-wrap gap-1">
                   {filteredFollowing.map((person: User) => (
                     <div
                       key={person.id}
