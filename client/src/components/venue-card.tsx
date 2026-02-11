@@ -123,21 +123,21 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
-            className="flex-1 text-[hsl(220,10%,58%)] text-sm hover:text-primary hover:border-primary border-[hsl(225,10%,18%)] dark:hover:border-primary rounded-full transition-all"
+            className="flex-1 vv-btn-glass-outline text-sm rounded-full transition-all"
             onClick={viewVenueUsers}
           >
             <Users className="h-4 w-4 mr-1" /> See People
           </Button>
           {isCheckedInHere ? (
             <Button
-              className="flex-1 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-full shadow-md press-scale"
+              className="flex-1 bg-green-500/25 hover:bg-green-500/35 text-green-400 border border-green-500/40 backdrop-blur-sm text-sm font-medium rounded-full shadow-md press-scale"
               onClick={viewVenueUsers}
             >
               ✓ Checked In
             </Button>
           ) : (
             <Button
-              className="flex-1 vv-bubble-btn bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white text-sm font-medium rounded-full shadow-md press-scale"
+              className="flex-1 vv-bubble-btn vv-btn-accent text-sm font-medium rounded-full press-scale"
               onClick={checkIntoVenue}
             >
               Check In
