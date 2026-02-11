@@ -727,7 +727,7 @@ function PhotoGalleryCard({
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="bg-gray-900 border-white/10">
+                    <DropdownMenuContent align="end">
                       <DropdownMenuItem 
                         data-testid={`user-media-delete-${media.id}`}
                         onClick={() => setDeleteMediaId(media.id)}
@@ -790,7 +790,7 @@ function PhotoGalleryCard({
       </Tabs>
       
       <AlertDialog open={deleteMediaId !== null} onOpenChange={(open) => !open && setDeleteMediaId(null)}>
-        <AlertDialogContent data-testid="user-media-confirm-delete" className="bg-gray-900 border-white/10">
+        <AlertDialogContent data-testid="user-media-confirm-delete">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-white">Delete Photo</AlertDialogTitle>
             <AlertDialogDescription className="text-gray-400">

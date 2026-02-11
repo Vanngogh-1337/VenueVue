@@ -435,7 +435,7 @@ export default function Admin() {
                   <SelectTrigger className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)]">
                     <SelectValue placeholder="Select target" />
                   </SelectTrigger>
-                  <SelectContent className="vv-glass-dropdown bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]">
+                  <SelectContent>
                     <SelectItem value="global" className="text-[hsl(220,14%,92%)]">Global (All Venues)</SelectItem>
                     {venues?.map(venue => (
                       <SelectItem key={venue.id} value={venue.id.toString()} className="text-[hsl(220,14%,92%)]">
@@ -904,7 +904,7 @@ export default function Admin() {
       </Card>
       
       <Dialog open={editUserModalOpen} onOpenChange={setEditUserModalOpen}>
-        <DialogContent className="vv-glass vv-glass-v3 vv-glass-sheet bg-[hsl(225,14%,11%)] border-[hsl(225,10%,18%)]" data-glass="true">
+        <DialogContent className="vv-glass vv-glass-v3 vv-glass-sheet" data-glass="true">
           <DialogHeader>
             <DialogTitle className="text-[hsl(220,14%,92%)] vv-neon-text">Edit User Profile</DialogTitle>
             <DialogDescription className="text-caption text-[hsl(220,10%,58%)]">

@@ -171,8 +171,7 @@ export default function Venues() {
           {isAuthenticated && (
             <button
               onClick={() => setLocation('/store')}
-              className="relative px-3 py-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 vv-rgb-rotate overflow-hidden"
-              style={{ animationDuration: '3s' }}
+              className="relative px-3 py-1.5 rounded-full text-xs font-semibold text-white vv-gemini-rgb overflow-hidden"
             >
               <Zap className="w-3 h-3 inline mr-1" />
               Boost Now

@@ -673,7 +673,7 @@ export default function Stories() {
                             <MoreVertical className="h-5 w-5" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="vv-glass-v3">
+                        <DropdownMenuContent align="end">
                           <DropdownMenuItem 
                             onClick={handleDeleteClick}
                             className="text-red-500 focus:text-red-500 cursor-pointer"
