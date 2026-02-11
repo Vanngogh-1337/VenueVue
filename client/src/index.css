@@ -2425,3 +2425,31 @@
   background: rgba(0, 0, 0, 0.03);
   border-color: rgba(0, 0, 0, 0.08);
 }
+
+/* Profile Customization Theme Variables */
+[data-theme-tint="teal"] { --vv-accent: #14b8a6; --vv-glow: rgba(20,184,166,0.3); }
+[data-theme-tint="purple"] { --vv-accent: #a855f7; --vv-glow: rgba(168,85,247,0.3); }
+[data-theme-tint="rose"] { --vv-accent: #f43f5e; --vv-glow: rgba(244,63,94,0.3); }
+[data-theme-tint="amber"] { --vv-accent: #f59e0b; --vv-glow: rgba(245,158,11,0.3); }
+
+[data-halo="low"] .vv-halo { opacity: 0.3; }
+[data-halo="med"] .vv-halo { opacity: 0.6; }
+[data-halo="high"] .vv-halo { opacity: 1; }
+
+[data-bubble-speed="slow"] .vv-rgb-rotate { animation-duration: 8s; }
+[data-bubble-speed="standard"] .vv-rgb-rotate { animation-duration: 4s; }
+
+[data-bloom="none"] .vv-bloom { display: none; }
+[data-bloom="subtle"] .vv-bloom { opacity: 0.3; filter: blur(40px); }
+[data-bloom="glow"] .vv-bloom { opacity: 0.6; filter: blur(30px); }
+[data-bloom="aurora"] .vv-bloom { opacity: 0.5; filter: blur(50px); animation: aurora-shift 6s ease-in-out infinite; }
+
+@keyframes aurora-shift {
+  0%, 100% { transform: translateX(-10%) rotate(0deg); }
+  50% { transform: translateX(10%) rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-bubble-speed] .vv-rgb-rotate { animation: none; }
+  [data-bloom="aurora"] .vv-bloom { animation: none; }
+}

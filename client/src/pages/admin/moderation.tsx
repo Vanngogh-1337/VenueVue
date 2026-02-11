@@ -35,7 +35,19 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { queryClient } from "@/lib/queryClient";
+
+const BAN_REASONS = [
+  { value: "spam", label: "Spam" },
+  { value: "harassment", label: "Harassment" },
+  { value: "minor_safety", label: "Minor Safety Risk" },
+  { value: "fraud", label: "Fraud" },
+  { value: "impersonation", label: "Impersonation" },
+  { value: "explicit_content", label: "Explicit Content" },
+  { value: "other", label: "Other" },
+] as const;
 
 interface ModerationItem {
   id: string;
@@ -103,9 +115,40 @@ export default function AdminModeration() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [noteText, setNoteText] = useState("");
+  const [banReason, setBanReason] = useState("spam");
 
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
   const { toast } = useToast();
+
+  const banMutation = useMutation({
+    mutationFn: async ({ userId, reason }: { userId: number; reason: string }) => {
+      const res = await apiRequest('POST', `/api/admin/users/${userId}/ban`, { reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'User banned' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin'] });
+      qc.invalidateQueries({ queryKey: ['/api/admin/moderation/queue'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to ban user', variant: 'destructive' });
+    },
+  });
+
+  const unbanMutation = useMutation({
+    mutationFn: async ({ userId }: { userId: number }) => {
+      const res = await apiRequest('POST', `/api/admin/users/${userId}/unban`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'User unbanned' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin'] });
+      qc.invalidateQueries({ queryKey: ['/api/admin/moderation/queue'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to unban user', variant: 'destructive' });
+    },
+  });
 
   const { data: queue = [], isLoading } = useQuery<ModerationItem[]>({
     queryKey: ["/api/admin/moderation/queue", activeFilter],
@@ -125,7 +168,7 @@ export default function AdminModeration() {
       return apiRequest("POST", `/api/admin/moderation/${contentType}/${id}/action`, { action, note });
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/moderation/queue"] });
+      qc.invalidateQueries({ queryKey: ["/api/admin/moderation/queue"] });
       toast({
         title: "Action completed",
         description: `Content ${variables.action}d successfully`,
@@ -426,16 +469,54 @@ export default function AdminModeration() {
                       </Button>
                     </div>
 
+                    {/* Ban/Unban User */}
+                    <div className="space-y-2 pt-2">
+                      <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider">
+                        User Actions
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Select value={banReason} onValueChange={setBanReason}>
+                          <SelectTrigger className="flex-1 h-8 text-xs bg-black/20 border-white/10 text-[var(--text-1)]">
+                            <SelectValue placeholder="Ban Reason" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {BAN_REASONS.map((r) => (
+                              <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="border-red-500/30 text-red-400 hover:bg-red-900/20"
+                          onClick={() => banMutation.mutate({ userId: selectedItem.ownerId, reason: banReason })}
+                          disabled={banMutation.isPending}
+                        >
+                          <Ban className="h-4 w-4 mr-1" />
+                          Ban
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="border-green-500/30 text-green-400 hover:bg-green-900/20"
+                          onClick={() => unbanMutation.mutate({ userId: selectedItem.ownerId })}
+                          disabled={unbanMutation.isPending}
+                        >
+                          Unban
+                        </Button>
+                      </div>
+                    </div>
+
                     {/* Quick Links */}
                     <div className="flex gap-2 pt-2">
                       <Link href={`/admin/users?search=${selectedItem.ownerId}`} className="flex-1">
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="w-full text-[var(--text-muted)] hover:text-red-400"
+                          className="w-full text-[var(--text-muted)] hover:text-[var(--neon-cyan)]"
                         >
-                          <Ban className="h-4 w-4 mr-1" />
-                          Ban User
+                          <ExternalLink className="h-4 w-4 mr-1" />
+                          View User
                         </Button>
                       </Link>
                       {selectedItem.venueId && (

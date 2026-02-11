@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { checkOut } from "@/lib/api";
-import { queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 import {
   User,
@@ -269,6 +269,35 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Energy / Intent Tags */}
+      <div className="px-3 py-2">
+        <p className="text-xs text-muted-foreground mb-2">Energy / Intent</p>
+        <div className="flex flex-wrap gap-1">
+          {['Chill', 'Hype', 'Curious', 'Focused', 'Friendly', 'Adventurous', 'Networking', 'Creative'].map(tag => {
+            const selected = ((user as any)?.energyTags || []).includes(tag);
+            return (
+              <button
+                key={tag}
+                onClick={() => {
+                  const current = (user as any)?.energyTags || [];
+                  const updated = selected ? current.filter((t: string) => t !== tag) : [...current, tag];
+                  apiRequest('PUT', '/api/user/profile', { energyTags: updated.slice(0, 5) })
+                    .then(() => queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] }));
+                }}
+                className={`px-2 py-0.5 rounded-full text-[10px] border transition-all ${
+                  selected
+                    ? 'bg-cyan-500/20 text-cyan-400 border-cyan-400/40'
+                    : 'bg-white/5 text-muted-foreground border-white/10 hover:bg-white/10'
+                }`}
+              >
+                {tag}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[9px] text-muted-foreground mt-1">Select up to 5 energy tags</p>
       </div>
 
       {/* Venue Context (for venue owners) */}

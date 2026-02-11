@@ -74,6 +74,7 @@ export default function StoryViewerOverlay({
   const [timeLeftDisplay, setTimeLeftDisplay] = useState<string>('');
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef(0);
+  const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
   const STORY_DURATION = 5000;
 
   const currentStory = stories[currentIndex];
@@ -270,17 +271,46 @@ export default function StoryViewerOverlay({
       
       <div 
         data-testid="story-hold-area"
+        data-story-viewer
         className="relative w-full max-w-md mx-4 aspect-[9/16] max-h-[85vh] rounded-3xl overflow-hidden"
         style={{
           background: 'hsl(225, 14%, 11%)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
         }}
         onClick={(e) => e.stopPropagation()}
-        onMouseDown={handlePause}
-        onMouseUp={handleResume}
-        onMouseLeave={handleResume}
-        onTouchStart={handlePause}
-        onTouchEnd={handleResume}
+        onPointerDown={(e) => {
+          holdTimerRef.current = setTimeout(() => {
+            setIsPaused(true);
+          }, 200);
+        }}
+        onPointerUp={(e) => {
+          if (holdTimerRef.current) {
+            clearTimeout(holdTimerRef.current);
+            holdTimerRef.current = null;
+          }
+          if (isPaused) {
+            setIsPaused(false);
+            return;
+          }
+          const rect = (e.target as HTMLElement).closest('[data-story-viewer]')?.getBoundingClientRect();
+          if (rect) {
+            const x = e.clientX - rect.left;
+            if (x < rect.width * 0.3) {
+              goToPrev();
+            } else if (x > rect.width * 0.7) {
+              goToNext();
+            }
+          }
+        }}
+        onPointerLeave={() => {
+          if (holdTimerRef.current) {
+            clearTimeout(holdTimerRef.current);
+            holdTimerRef.current = null;
+          }
+          if (isPaused) {
+            setIsPaused(false);
+          }
+        }}
       >
         <div data-testid="story-progress-bar" className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
           {stories.map((_, idx) => (

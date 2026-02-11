@@ -20,6 +20,16 @@ const FILTER_PRESETS = [
   { name: 'Glow', brightness: 15, contrast: -5, saturation: 15, sepia: 0, hueRotate: 0 },
 ];
 
+const V2_FILTER_PRESETS = [
+  { id: 'none', label: 'Original', filter: '' },
+  { id: 'neon_glass', label: 'Neon Glass', filter: 'contrast(1.2) saturate(1.3) brightness(0.95) hue-rotate(10deg)' },
+  { id: 'midnight', label: 'Midnight', filter: 'contrast(1.1) saturate(0.8) brightness(0.85) hue-rotate(-20deg)' },
+  { id: 'warm_film', label: 'Warm Film', filter: 'contrast(1.05) saturate(1.1) sepia(0.3)' },
+  { id: 'clean', label: 'Clean', filter: 'contrast(1.15) saturate(0.9) brightness(1.1)' },
+  { id: 'vivid', label: 'Vivid', filter: 'contrast(1.3) saturate(1.5) brightness(1.05)' },
+  { id: 'mono', label: 'Mono', filter: 'saturate(0) contrast(1.2) brightness(1.05)' },
+];
+
 const CROP_PRESETS = [
   { label: 'Free', value: null },
   { label: '1:1', value: 1 },
@@ -35,7 +45,8 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
   const [hueRotate, setHueRotate] = useState(0);
   const [rotation, setRotation] = useState(0);
   const [activeFilter, setActiveFilter] = useState('None');
-  const [activeTab, setActiveTab] = useState<'filters' | 'adjust'>('filters');
+  const [activeV2Filter, setActiveV2Filter] = useState('none');
+  const [activeTab, setActiveTab] = useState<'filters' | 'adjust' | 'presets'>('filters');
   const [activeCrop, setActiveCrop] = useState<number | null>(null);
   const [imageUrl, setImageUrl] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
@@ -48,9 +59,15 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
     return () => URL.revokeObjectURL(url);
   }, [imageFile]);
 
+  const v2FilterStr = useMemo(() => {
+    const preset = V2_FILTER_PRESETS.find(p => p.id === activeV2Filter);
+    return preset?.filter || '';
+  }, [activeV2Filter]);
+
   const cssFilter = useMemo(() => {
-    return `brightness(${100 + brightness}%) contrast(${100 + contrast}%) saturate(${100 + saturation}%) sepia(${sepia}%) hue-rotate(${hueRotate}deg)`;
-  }, [brightness, contrast, saturation, sepia, hueRotate]);
+    const base = `brightness(${100 + brightness}%) contrast(${100 + contrast}%) saturate(${100 + saturation}%) sepia(${sepia}%) hue-rotate(${hueRotate}deg)`;
+    return v2FilterStr ? `${base} ${v2FilterStr}` : base;
+  }, [brightness, contrast, saturation, sepia, hueRotate, v2FilterStr]);
 
   const applyPreset = (preset: typeof FILTER_PRESETS[0]) => {
     setBrightness(preset.brightness);
@@ -236,6 +253,16 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
             Filters
           </button>
           <button
+            onClick={() => setActiveTab('presets')}
+            className={`flex-1 py-3 text-center font-medium transition-all border-b-2 ${
+              activeTab === 'presets'
+                ? 'text-cyan-400 border-cyan-400'
+                : 'text-white/60 border-transparent hover:text-white/80'
+            }`}
+          >
+            Presets
+          </button>
+          <button
             onClick={() => setActiveTab('adjust')}
             className={`flex-1 py-3 text-center font-medium transition-all border-b-2 ${
               activeTab === 'adjust'
@@ -277,6 +304,42 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {activeTab === 'presets' && (
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {V2_FILTER_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  onClick={() => setActiveV2Filter(preset.id)}
+                  className={`flex-shrink-0 flex flex-col items-center gap-1.5 transition-all`}
+                >
+                  <div
+                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
+                      activeV2Filter === preset.id
+                        ? 'border-cyan-400 shadow-lg shadow-cyan-400/20'
+                        : 'border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    {imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={preset.label}
+                        className="w-full h-full object-cover"
+                        style={{ filter: preset.filter || undefined }}
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-white/5" />
+                    )}
+                  </div>
+                  <span className={`text-[10px] font-medium ${
+                    activeV2Filter === preset.id ? 'text-cyan-400' : 'text-white/60'
+                  }`}>
+                    {preset.label}
+                  </span>
+                </button>
+              ))}
             </div>
           )}
 

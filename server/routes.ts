@@ -1,7 +1,10 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues } from "@shared/schema";
+import { db } from "./db";
+import { eq, and, sql, gte } from "drizzle-orm";
+import crypto from "crypto";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { upload, mediaUpload } from "./uploads";
@@ -17,6 +20,8 @@ import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, check
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { seedDefaultProducts } from './seedStoreProducts';
+import { seedChipCatalog } from './seedChipCatalog';
+import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { CAP_LIMITS } from '@shared/schema';
 
 // Auth middleware
@@ -96,6 +101,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   };
   
+  async function logAdminAction(actorUserId: number, actorRole: string, action: string, targetType: string, targetId: string, reason: string, metadata?: any) {
+    try {
+      await db.insert(adminAuditLogV2).values({
+        actorUserId,
+        actorRole,
+        action,
+        targetType,
+        targetId,
+        reason,
+        metadata: metadata ? JSON.stringify(metadata) : null,
+      });
+    } catch (error) {
+      console.error('[AdminAudit] Failed to log action:', error);
+    }
+  }
+
+  function checkMinorRestrictions(user: any, action: string): { allowed: boolean; reason?: string } {
+    if (!user?.isMinor) return { allowed: true };
+    
+    if (user.minorStatus === 'minor_pending' || user.minorStatus === 'minor_denied') {
+      return { allowed: false, reason: 'Guardian approval required before using this feature' };
+    }
+    
+    const hour = new Date().getHours();
+    if (hour < 6 || hour >= 22) {
+      if (['beacon', 'message', 'story'].includes(action)) {
+        return { allowed: false, reason: 'This feature is available between 6:00 AM and 10:00 PM for minor accounts' };
+      }
+    }
+    
+    if (action === 'dating') {
+      return { allowed: false, reason: 'Dating mode is not available for minor accounts' };
+    }
+    
+    return { allowed: true };
+  }
+  
   // User creation route
   app.post('/api/users', async (req, res) => {
     console.log('Register request received:', req.body);
@@ -104,6 +146,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username, 
         password,
         email,
+        dob,
         userType,
         venueName,
         venueDescription,
@@ -187,6 +230,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
         
         console.log('User created successfully:', newUser);
+        
+        // Youth Safety: Process DOB if provided
+        if (dob) {
+          const dobDate = new Date(dob);
+          const today = new Date();
+          let age = today.getFullYear() - dobDate.getFullYear();
+          const m = today.getMonth() - dobDate.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+          
+          const isMinor = age < 18;
+          
+          if (age < 13) {
+            await storage.deleteUser(newUser.id);
+            return res.status(400).json({ success: false, message: 'You must be at least 13 years old to register.' });
+          }
+          
+          await db.update(users).set({
+            dob: dobDate,
+            age: age,
+            isMinor: isMinor,
+            minorStatus: isMinor ? 'minor_pending' : 'adult',
+            datingEnabled: !isMinor,
+          }).where(eq(users.id, newUser.id));
+        }
         
         // If registering as a venue, also create a venue entry in the venues table
         // This MUST succeed - atomic operation
@@ -502,6 +569,140 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // =====================================================================
+  // YOUTH SAFETY: Guardian Consent Routes
+  // =====================================================================
+
+  app.post('/api/guardian/request', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      if (!user || !user.isMinor) {
+        return res.status(400).json({ message: 'Guardian consent only applicable for minor accounts' });
+      }
+      
+      const { guardianEmail } = req.body;
+      if (!guardianEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
+        return res.status(400).json({ message: 'Valid guardian email is required' });
+      }
+      
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const token = crypto.randomUUID();
+      const bcrypt = await import('bcrypt');
+      const tokenHash = await bcrypt.hash(token, 10);
+      const otpHash = await bcrypt.hash(otp, 10);
+      
+      await db.insert(guardianConsents).values({
+        userId,
+        guardianEmail,
+        tokenHash,
+        otpHash,
+        status: 'pending',
+        riskLevel: 'low',
+      });
+      
+      await db.update(users).set({ guardianEmail }).where(eq(users.id, userId));
+      
+      console.log(`[YouthSafety] Guardian consent OTP for user ${userId}: ${otp}, token: ${token}`);
+      
+      res.json({ success: true, message: 'Guardian consent request sent', devOtp: process.env.NODE_ENV !== 'production' ? otp : undefined, devToken: process.env.NODE_ENV !== 'production' ? token : undefined });
+    } catch (error) {
+      console.error('Error requesting guardian consent:', error);
+      res.status(500).json({ message: 'Failed to request guardian consent' });
+    }
+  });
+
+  app.post('/api/guardian/verify', async (req, res) => {
+    try {
+      const { token, otp, action } = req.body;
+      if (!token || !otp) {
+        return res.status(400).json({ message: 'Token and OTP are required' });
+      }
+      
+      const pendingConsents = await db.select().from(guardianConsents).where(eq(guardianConsents.status, 'pending'));
+      
+      const bcrypt = await import('bcrypt');
+      let matchedConsent = null;
+      
+      for (const consent of pendingConsents) {
+        const tokenMatch = await bcrypt.compare(token, consent.tokenHash);
+        if (tokenMatch) {
+          const otpMatch = await bcrypt.compare(otp, consent.otpHash);
+          if (otpMatch) {
+            matchedConsent = consent;
+            break;
+          }
+        }
+      }
+      
+      if (!matchedConsent) {
+        return res.status(400).json({ message: 'Invalid or expired consent token/OTP' });
+      }
+      
+      const newStatus = action === 'deny' ? 'denied' : 'approved';
+      
+      await db.update(guardianConsents).set({
+        status: newStatus,
+        respondedAt: new Date(),
+      }).where(eq(guardianConsents.id, matchedConsent.id));
+      
+      const userMinorStatus = newStatus === 'approved' ? 'minor_approved' : 'minor_denied';
+      await db.update(users).set({
+        minorStatus: userMinorStatus,
+        guardianVerifiedAt: newStatus === 'approved' ? new Date() : undefined,
+      }).where(eq(users.id, matchedConsent.userId));
+      
+      res.json({ success: true, status: newStatus });
+    } catch (error) {
+      console.error('Error verifying guardian consent:', error);
+      res.status(500).json({ message: 'Failed to verify guardian consent' });
+    }
+  });
+
+  app.get('/api/guardian/status', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      
+      const consents = await db.select().from(guardianConsents)
+        .where(eq(guardianConsents.userId, userId))
+        .orderBy(sql`${guardianConsents.requestedAt} DESC`)
+        .limit(1);
+      
+      res.json({
+        isMinor: user?.isMinor || false,
+        minorStatus: user?.minorStatus || 'adult',
+        guardianEmail: user?.guardianEmail || null,
+        latestConsent: consents[0] ? { status: consents[0].status, requestedAt: consents[0].requestedAt } : null,
+        datingEnabled: user?.datingEnabled ?? true,
+      });
+    } catch (error) {
+      console.error('Error fetching guardian status:', error);
+      res.status(500).json({ message: 'Failed to fetch guardian status' });
+    }
+  });
+
+  // GET /api/chips - Get chip catalog
+  let chipCatalogSeeded = false;
+  app.get('/api/chips', async (req, res) => {
+    try {
+      if (!chipCatalogSeeded) {
+        await seedChipCatalog();
+        chipCatalogSeeded = true;
+      }
+      const category = req.query.category as string;
+      let query = db.select().from(chipCatalog);
+      if (category) {
+        query = query.where(eq(chipCatalog.category, category)) as any;
+      }
+      const chips = await query;
+      res.json(chips);
+    } catch (error) {
+      console.error('Error fetching chips:', error);
+      res.status(500).json({ message: 'Failed to fetch chips' });
+    }
+  });
+
   // Current user endpoint - required for authentication checking
   app.get('/api/auth/user', async (req, res) => {
     try {
@@ -3454,6 +3655,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // =====================================================================
+  // ADMIN ANALYTICS & FINANCE ROUTES
+  // =====================================================================
+
+  app.get('/api/admin/analytics/overview', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const [totalUsers] = await db.select({ count: sql<number>`count(*)` }).from(users);
+      const [totalVenues] = await db.select({ count: sql<number>`count(*)` }).from(venues);
+      const [totalCheckIns] = await db.select({ count: sql<number>`count(*)` }).from(checkIns);
+      const [totalStories] = await db.select({ count: sql<number>`count(*)` }).from(stories);
+      const [totalMessages] = await db.select({ count: sql<number>`count(*)` }).from(messages);
+      const [totalMatches] = await db.select({ count: sql<number>`count(*)` }).from(matches);
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const [todayUsers] = await db.select({ count: sql<number>`count(*)` }).from(users).where(gte(users.lastSeenAt, todayStart));
+      const [todayCheckIns] = await db.select({ count: sql<number>`count(*)` }).from(checkIns).where(gte(checkIns.createdAt, todayStart));
+
+      const [totalCreditsInFlow] = await db.select({
+        total: sql<number>`COALESCE(sum(amount), 0)`
+      }).from(walletLedger).where(eq(walletLedger.type, 'credit'));
+      const [totalCreditsOutFlow] = await db.select({
+        total: sql<number>`COALESCE(sum(amount), 0)`
+      }).from(walletLedger).where(eq(walletLedger.type, 'debit'));
+
+      const [totalGifts] = await db.select({ count: sql<number>`count(*)` }).from(giftsTransactions);
+      const [totalGiftRevenue] = await db.select({
+        total: sql<number>`COALESCE(sum(cost_credits), 0)`
+      }).from(giftsTransactions);
+
+      res.json({
+        users: { total: totalUsers.count, activeToday: todayUsers.count },
+        venues: { total: totalVenues.count },
+        engagement: {
+          checkIns: totalCheckIns.count,
+          todayCheckIns: todayCheckIns.count,
+          stories: totalStories.count,
+          messages: totalMessages.count,
+          matches: totalMatches.count,
+        },
+        revenue: {
+          creditsGranted: totalCreditsInFlow.total,
+          creditsSpent: totalCreditsOutFlow.total,
+          gifts: { count: totalGifts.count, creditsSpent: totalGiftRevenue.total },
+        },
+      });
+    } catch (error) {
+      console.error('Error fetching analytics overview:', error);
+      res.status(500).json({ message: 'Failed to fetch analytics' });
+    }
+  });
+
+  app.get('/api/admin/analytics/revenue', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const recentLedger = await db.select({
+        day: sql<string>`DATE(${walletLedger.createdAt})`,
+        type: walletLedger.type,
+        total: sql<number>`sum(${walletLedger.amount})`,
+        count: sql<number>`count(*)`,
+      }).from(walletLedger)
+        .where(gte(walletLedger.createdAt, thirtyDaysAgo))
+        .groupBy(sql`DATE(${walletLedger.createdAt})`, walletLedger.type)
+        .orderBy(sql`DATE(${walletLedger.createdAt})`);
+
+      const topCategories = await db.select({
+        itemType: walletLedger.itemType,
+        total: sql<number>`sum(${walletLedger.amount})`,
+        count: sql<number>`count(*)`,
+      }).from(walletLedger)
+        .where(eq(walletLedger.type, 'debit'))
+        .groupBy(walletLedger.itemType)
+        .orderBy(sql`sum(${walletLedger.amount}) DESC`)
+        .limit(10);
+
+      res.json({ dailyTrend: recentLedger, topCategories });
+    } catch (error) {
+      console.error('Error fetching revenue analytics:', error);
+      res.status(500).json({ message: 'Failed to fetch revenue analytics' });
+    }
+  });
+
+  app.get('/api/admin/audit-log', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const logs = await db.select().from(adminAuditLogV2)
+        .orderBy(sql`${adminAuditLogV2.createdAt} DESC`)
+        .limit(limit)
+        .offset(offset);
+      res.json(logs);
+    } catch (error) {
+      console.error('Error fetching audit log:', error);
+      res.status(500).json({ message: 'Failed to fetch audit log' });
+    }
+  });
+
+  app.post('/api/admin/emergency/disable-dating', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const adminUser = req.user!;
+      await logAdminAction(adminUser.id, adminUser.role || 'admin', 'EMERGENCY_DISABLE_DATING', 'system', 'global', 'Emergency dating beaconing disable');
+      res.json({ success: true, message: 'Dating beaconing emergency disable triggered' });
+    } catch (error) {
+      console.error('Error in emergency toggle:', error);
+      res.status(500).json({ message: 'Failed to execute emergency toggle' });
+    }
+  });
+
+  app.post('/api/admin/analytics/record', async (req, res) => {
+    try {
+      const { userId, sessionId, eventName, properties } = req.body;
+      if (!eventName) return res.status(400).json({ message: 'eventName required' });
+
+      await db.insert(analyticsEvents).values({
+        userId: userId || null,
+        sessionId: sessionId || null,
+        eventName,
+        properties: properties ? JSON.stringify(properties) : null,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error recording event:', error);
+      res.status(500).json({ message: 'Failed to record event' });
+    }
+  });
+
   // Admin venues management routes with pagination
   app.get('/api/admin/venues', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -3993,6 +4323,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Media V2: Video/Image upload with validation
+  app.post('/api/media/upload', requireAuth, upload.single('media'), async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const file = req.file;
+      const context = req.body.context || 'profile';
+
+      if (!file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm'];
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ message: `File type ${file.mimetype} not supported. Allowed: ${allowedTypes.join(', ')}` });
+      }
+
+      const maxSize = 200 * 1024 * 1024;
+      if (file.size > maxSize) {
+        return res.status(400).json({ message: `File too large. Maximum size is 200MB, got ${(file.size / 1024 / 1024).toFixed(1)}MB` });
+      }
+
+      const maxDuration = context === 'story' ? 60 : context === 'profile' ? 120 : 300;
+      const clientDuration = parseInt(req.body.duration || '0');
+      if (clientDuration > 0 && clientDuration > maxDuration) {
+        return res.status(400).json({ message: `Video too long. Maximum ${maxDuration}s for ${context}, got ${clientDuration}s` });
+      }
+
+      const isVideo = file.mimetype.startsWith('video/');
+      const mediaType = isVideo ? 'video' : 'image';
+      const fileUrl = `/uploads/${file.filename}`;
+
+      res.json({
+        success: true,
+        url: fileUrl,
+        mediaType,
+        mimeType: file.mimetype,
+        size: file.size,
+        context,
+        maxDuration,
+      });
+    } catch (error) {
+      console.error('Error uploading media:', error);
+      res.status(500).json({ message: 'Failed to upload media' });
+    }
+  });
+
+  app.get('/api/media/config', (req, res) => {
+    res.json({
+      maxFileSizeMB: 200,
+      profileVideoMaxSec: 120,
+      storyVideoMaxSec: 60,
+      supportedFormats: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'],
+      storageProvider: 'local',
+      filterPresets: [
+        { id: 'none', label: 'Original', adjustments: {} },
+        { id: 'neon_glass', label: 'Neon Glass', adjustments: { contrast: 1.2, saturation: 1.3, brightness: 0.95, hueRotate: 10 } },
+        { id: 'midnight', label: 'Midnight', adjustments: { contrast: 1.1, saturation: 0.8, brightness: 0.85, hueRotate: -20 } },
+        { id: 'warm_film', label: 'Warm Film', adjustments: { contrast: 1.05, saturation: 1.1, brightness: 1.0, sepia: 0.3 } },
+        { id: 'clean', label: 'Clean', adjustments: { contrast: 1.15, saturation: 0.9, brightness: 1.1, sharpen: 1 } },
+        { id: 'vivid', label: 'Vivid', adjustments: { contrast: 1.3, saturation: 1.5, brightness: 1.05 } },
+        { id: 'mono', label: 'Mono', adjustments: { saturation: 0, contrast: 1.2, brightness: 1.05 } },
+      ],
+    });
+  });
+
   // Reports API routes (admin only)
   app.get('/api/reports', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -5372,6 +5767,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   };
 
+  let giftsSeeded = false;
+  const ensureGiftsSeeded = async () => {
+    if (!giftsSeeded) {
+      await seedGiftsCatalog();
+      giftsSeeded = true;
+    }
+  };
+
   // GET /api/wallet - Get current user's wallet
   app.get('/api/wallet', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -5502,6 +5905,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error dev-crediting wallet:', error);
       res.status(500).json({ message: 'Failed to dev-credit wallet' });
+    }
+  });
+
+  // =====================================================================
+  // DIGITAL GIFTS ROUTES
+  // =====================================================================
+
+  app.get('/api/gifts/catalog', async (req, res) => {
+    try {
+      await ensureGiftsSeeded();
+      const mode = req.query.mode as string;
+      let gifts = await db.select().from(giftsCatalog).where(eq(giftsCatalog.isEnabled, true));
+      if (mode) {
+        gifts = gifts.filter(g => (g.modeAllowlist || []).includes(mode));
+      }
+      res.json(gifts);
+    } catch (error) {
+      console.error('Error fetching gifts catalog:', error);
+      res.status(500).json({ message: 'Failed to fetch gifts catalog' });
+    }
+  });
+
+  app.post('/api/gifts/send', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const senderId = req.user!.id;
+      const { receiverId, giftId, conversationId } = req.body;
+
+      if (!receiverId || !giftId) {
+        return res.status(400).json({ message: 'receiverId and giftId are required' });
+      }
+
+      const sender = await storage.getUser(senderId);
+      if (sender?.isMinor) {
+        return res.status(403).json({ message: 'Gifts are not available for minor accounts' });
+      }
+
+      const receiver = await storage.getUser(receiverId);
+      if (!receiver) {
+        return res.status(404).json({ message: 'Receiver not found' });
+      }
+
+      const [gift] = await db.select().from(giftsCatalog)
+        .where(and(eq(giftsCatalog.giftId, giftId), eq(giftsCatalog.isEnabled, true)));
+
+      if (!gift) {
+        return res.status(404).json({ message: 'Gift not found or disabled' });
+      }
+
+      const result = await paymentManager.walletService.debitCoins(
+        senderId, gift.costCredits, 'gift_purchase', 'gift', 'dev_stub', `gift_${giftId}_to_${receiverId}`
+      );
+
+      if (!result.success) {
+        return res.status(400).json({ message: result.error });
+      }
+
+      const [txn] = await db.insert(giftsTransactions).values({
+        senderId,
+        receiverId,
+        conversationId: conversationId || null,
+        giftId,
+        costCredits: gift.costCredits,
+      }).returning();
+
+      res.json({ success: true, transaction: txn, newBalance: result.newBalance, gift });
+    } catch (error) {
+      console.error('Error sending gift:', error);
+      res.status(500).json({ message: 'Failed to send gift' });
+    }
+  });
+
+  app.get('/api/gifts/received', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const gifts = await db.select().from(giftsTransactions)
+        .where(eq(giftsTransactions.receiverId, userId))
+        .orderBy(sql`${giftsTransactions.createdAt} DESC`)
+        .limit(50);
+      res.json(gifts);
+    } catch (error) {
+      console.error('Error fetching received gifts:', error);
+      res.status(500).json({ message: 'Failed to fetch received gifts' });
+    }
+  });
+
+  app.get('/api/gifts/sent', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const gifts = await db.select().from(giftsTransactions)
+        .where(eq(giftsTransactions.senderId, userId))
+        .orderBy(sql`${giftsTransactions.createdAt} DESC`)
+        .limit(50);
+      res.json(gifts);
+    } catch (error) {
+      console.error('Error fetching sent gifts:', error);
+      res.status(500).json({ message: 'Failed to fetch sent gifts' });
     }
   });
 

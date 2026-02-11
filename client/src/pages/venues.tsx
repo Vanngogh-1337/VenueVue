@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus } from "lucide-react";
+import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap } from "lucide-react";
 import VenueCard from "@/components/venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-
 import { BeaconDebugOverlay } from '@/components/beacon-debug-overlay';
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Link } from "wouter";
 
 interface EnrichedVenueEvent extends VenueEvent {
@@ -58,6 +59,7 @@ export default function Venues() {
   const trendingScrollRef = useRef<HTMLDivElement>(null);
   const venuesScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && searchQuery.trim()) {
@@ -161,8 +163,23 @@ export default function Venues() {
   return (
     <div className="animate-fade-in vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
       <div className="mb-8">
-        <h2 className="text-display mb-2">Explore Venues</h2>
-        <p className="text-caption mb-6">Discover what's happening around you</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-display mb-2">Explore Venues</h2>
+            <p className="text-caption">Discover what's happening around you</p>
+          </div>
+          {isAuthenticated && (
+            <button
+              onClick={() => setLocation('/store')}
+              className="relative px-3 py-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 vv-rgb-rotate overflow-hidden"
+              style={{ animationDuration: '3s' }}
+            >
+              <Zap className="w-3 h-3 inline mr-1" />
+              Boost Now
+            </button>
+          )}
+        </div>
+        <div className="mb-6" />
         
         <div className="space-y-4">
           <div className="flex gap-2 vv-glass vv-glass-nav" data-glass="true">

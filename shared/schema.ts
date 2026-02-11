@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -172,6 +172,13 @@ export const users = pgTable("users", {
   isBanned: boolean("is_banned").default(false), // Admin hardening: ban status
   banReason: text("ban_reason"), // Admin hardening: reason for ban
   bannedAt: timestamp("banned_at"), // Admin hardening: when banned
+  dob: timestamp("dob"),
+  isMinor: boolean("is_minor").default(false),
+  minorStatus: text("minor_status").default("adult"), // 'adult' | 'minor_pending' | 'minor_approved' | 'minor_denied'
+  guardianEmail: text("guardian_email"),
+  guardianVerifiedAt: timestamp("guardian_verified_at"),
+  datingEnabled: boolean("dating_enabled").default(true),
+  uiTheme: text("ui_theme"), // JSON string for customization tokens
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -240,6 +247,12 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   genderPref: true,
   orientationPref: true,
   modeProfilePacks: true,
+  dob: true,
+  isMinor: true,
+  minorStatus: true,
+  guardianEmail: true,
+  datingEnabled: true,
+  uiTheme: true,
 }).partial();
 
 export const updateBeaconStateSchema = z.object({
@@ -1335,6 +1348,202 @@ export const insertPurchaseCapSchema = createInsertSchema(purchaseCaps).omit({
 
 export type InsertPurchaseCap = z.infer<typeof insertPurchaseCapSchema>;
 export type PurchaseCap = typeof purchaseCaps.$inferSelect;
+
+// Guardian Consents Table (Youth Safety)
+export const guardianConsents = pgTable("guardian_consents", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  guardianEmail: text("guardian_email").notNull(),
+  status: text("status").notNull().default("pending"), // pending/approved/denied/expired
+  tokenHash: text("token_hash").notNull(),
+  otpHash: text("otp_hash").notNull(),
+  requestedAt: timestamp("requested_at").defaultNow(),
+  respondedAt: timestamp("responded_at"),
+  riskLevel: text("risk_level").notNull().default("low"),
+});
+
+export const insertGuardianConsentSchema = createInsertSchema(guardianConsents).omit({
+  id: true,
+  requestedAt: true,
+});
+
+export type InsertGuardianConsent = z.infer<typeof insertGuardianConsentSchema>;
+export type GuardianConsent = typeof guardianConsents.$inferSelect;
+
+// Chip Catalog Table (Profile Customization)
+export const chipCatalog = pgTable("chip_catalog", {
+  id: serial("id").primaryKey(),
+  category: text("category").notNull(), // interests/skills/certs/music/etc
+  value: text("value").notNull(),
+  locale: text("locale").default("en"),
+  isDefault: boolean("is_default").default(true),
+});
+
+export const insertChipCatalogSchema = createInsertSchema(chipCatalog).omit({
+  id: true,
+});
+
+export type InsertChipCatalog = z.infer<typeof insertChipCatalogSchema>;
+export type ChipCatalog = typeof chipCatalog.$inferSelect;
+
+// Gifts Catalog Table
+export const giftsCatalog = pgTable("gifts_catalog", {
+  id: serial("id").primaryKey(),
+  giftId: text("gift_id").notNull().unique(), // rose, drink, coffee, sticker, golden_rose
+  label: text("label").notNull(),
+  costCredits: integer("cost_credits").notNull(),
+  modeAllowlist: text("mode_allowlist").array(), // ['dating','social','business']
+  isEnabled: boolean("is_enabled").default(true),
+  emoji: text("emoji"),
+});
+
+export const insertGiftsCatalogSchema = createInsertSchema(giftsCatalog).omit({
+  id: true,
+});
+
+export type InsertGiftsCatalog = z.infer<typeof insertGiftsCatalogSchema>;
+export type GiftsCatalog = typeof giftsCatalog.$inferSelect;
+
+// Gifts Transactions Table
+export const giftsTransactions = pgTable("gifts_transactions", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  receiverId: integer("receiver_id").notNull(),
+  conversationId: text("conversation_id"),
+  giftId: text("gift_id").notNull(),
+  costCredits: integer("cost_credits").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGiftsTransactionSchema = createInsertSchema(giftsTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertGiftsTransaction = z.infer<typeof insertGiftsTransactionSchema>;
+export type GiftsTransaction = typeof giftsTransactions.$inferSelect;
+
+// Admin Audit Log V2 Table
+export const adminAuditLogV2 = pgTable("admin_audit_log_v2", {
+  id: serial("id").primaryKey(),
+  actorUserId: integer("actor_user_id").notNull(),
+  actorRole: text("actor_role").notNull(),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(), // user/venue/media/message/payment/system
+  targetId: text("target_id").notNull(),
+  reason: text("reason").notNull(),
+  metadata: text("metadata"), // JSON
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminAuditLogV2Schema = createInsertSchema(adminAuditLogV2).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAdminAuditLogV2 = z.infer<typeof insertAdminAuditLogV2Schema>;
+export type AdminAuditLogV2 = typeof adminAuditLogV2.$inferSelect;
+
+// Analytics Events Table
+export const analyticsEvents = pgTable("analytics_events", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  sessionId: text("session_id"),
+  eventName: text("event_name").notNull(),
+  properties: text("properties"), // JSON
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAnalyticsEventSchema = createInsertSchema(analyticsEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAnalyticsEvent = z.infer<typeof insertAnalyticsEventSchema>;
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+
+// Rollup Daily Revenue Table
+export const rollupDailyRevenue = pgTable("rollup_daily_revenue", {
+  id: serial("id").primaryKey(),
+  day: timestamp("day").notNull(),
+  grossSalesCents: integer("gross_sales_cents").default(0),
+  netSalesCents: integer("net_sales_cents").default(0),
+  creditsSold: integer("credits_sold").default(0),
+  boostsSoldCount: integer("boosts_sold_count").default(0),
+  giftsSoldCount: integer("gifts_sold_count").default(0),
+  subsActiveCount: integer("subs_active_count").default(0),
+  refundsCents: integer("refunds_cents").default(0),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRollupDailyRevenueSchema = createInsertSchema(rollupDailyRevenue).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertRollupDailyRevenue = z.infer<typeof insertRollupDailyRevenueSchema>;
+export type RollupDailyRevenue = typeof rollupDailyRevenue.$inferSelect;
+
+// Rollup Daily Usage Table
+export const rollupDailyUsage = pgTable("rollup_daily_usage", {
+  id: serial("id").primaryKey(),
+  day: timestamp("day").notNull(),
+  dau: integer("dau").default(0),
+  newUsers: integer("new_users").default(0),
+  checkins: integer("checkins").default(0),
+  storiesPosted: integer("stories_posted").default(0),
+  messagesSent: integer("messages_sent").default(0),
+  matchesCreated: integer("matches_created").default(0),
+  boostsActivated: integer("boosts_activated").default(0),
+  giftsCount: integer("gifts_count").default(0),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRollupDailyUsageSchema = createInsertSchema(rollupDailyUsage).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertRollupDailyUsage = z.infer<typeof insertRollupDailyUsageSchema>;
+export type RollupDailyUsage = typeof rollupDailyUsage.$inferSelect;
+
+// Monetization Config - Credit Packs SKU pricing
+export const CREDIT_PACKS = [
+  { id: 'pack_120', credits: 120, priceEur: 1.99, label: '120 Credits' },
+  { id: 'pack_350', credits: 350, priceEur: 4.99, label: '350 Credits' },
+  { id: 'pack_800', credits: 800, priceEur: 9.99, label: '800 Credits' },
+  { id: 'pack_1700', credits: 1700, priceEur: 19.99, label: '1700 Credits' },
+  { id: 'pack_4500', credits: 4500, priceEur: 49.99, label: '4500 Credits', bestValue: true },
+] as const;
+
+export const SPEND_COSTS = {
+  boost_30m: 120,
+  boost_2h: 400,
+  smart_boost: 180,
+  second_chance: 25,
+  rose: 25,
+  drink: 35,
+  coffee: 20,
+  sticker: 15,
+} as const;
+
+export const ENTITLEMENT_TIERS = {
+  free: { likes: 20, matches: 5, boosts: 0, connectRequests: 10 },
+  plus: { likes: 100, matches: 25, boosts: 3, connectRequests: 50 },
+  pro: { likes: 999, matches: 999, boosts: 10, connectRequests: 999 },
+} as const;
+
+// UI Customization Constants
+export const UI_THEMES = {
+  teal: { primary: '#14b8a6', glow: 'rgba(20,184,166,0.3)' },
+  purple: { primary: '#a855f7', glow: 'rgba(168,85,247,0.3)' },
+  rose: { primary: '#f43f5e', glow: 'rgba(244,63,94,0.3)' },
+  amber: { primary: '#f59e0b', glow: 'rgba(245,158,11,0.3)' },
+} as const;
+
+export const HALO_INTENSITIES = ['low', 'med', 'high'] as const;
+export const BUBBLE_SPEEDS = ['slow', 'standard'] as const;
+export const BLOOM_STYLES = ['none', 'subtle', 'glow', 'aurora'] as const;
 
 export const CAP_LIMITS = {
   boost: { daily: 5 },

@@ -29,21 +29,59 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  const validateStoryMedia = (file: File): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (file.type.startsWith('video/')) {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+          URL.revokeObjectURL(video.src);
+          if (video.duration > 60) {
+            toast({ title: 'Video too long', description: `Stories max is 60s. Your video is ${Math.ceil(video.duration)}s.`, variant: 'destructive' });
+            resolve(false);
+          } else {
+            resolve(true);
+          }
+        };
+        video.onerror = () => {
+          URL.revokeObjectURL(video.src);
+          toast({ title: 'Invalid video', description: 'Could not read video file.', variant: 'destructive' });
+          resolve(false);
+        };
+        video.src = URL.createObjectURL(file);
+      } else {
+        resolve(true);
+      }
+    });
+  };
+
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (featureFlags.enableMediaStackV1 && isVideoFile(file)) {
-        const result = await validateMedia(file, 'story');
-        if (!result.valid) {
-          toast({
-            title: "Invalid File",
-            description: result.error || "File validation failed",
-            variant: "destructive",
-          });
-          return;
+      if (file.type.startsWith('video/')) {
+        if (featureFlags.enableMediaStackV1) {
+          const result = await validateMedia(file, 'story');
+          if (!result.valid) {
+            toast({
+              title: "Invalid File",
+              description: result.error || "File validation failed",
+              variant: "destructive",
+            });
+            return;
+          }
+          setVideoDuration(result.duration || null);
+        } else {
+          const valid = await validateStoryMedia(file);
+          if (!valid) return;
+          const video = document.createElement('video');
+          video.preload = 'metadata';
+          video.onloadedmetadata = () => {
+            setVideoDuration(video.duration);
+            URL.revokeObjectURL(video.src);
+          };
+          video.src = URL.createObjectURL(file);
         }
         setIsVideo(true);
-        setVideoDuration(result.duration || null);
         setSelectedImage(file);
         const url = URL.createObjectURL(file);
         setImagePreview(url);
@@ -53,7 +91,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       if (!file.type.startsWith('image/')) {
         toast({
           title: "Invalid File",
-          description: "Please select an image file",
+          description: "Please select an image or video file",
           variant: "destructive",
         });
         return;
@@ -221,7 +259,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
             type="file"
             ref={fileInputRef}
             onChange={handleFileSelect}
-            accept={featureFlags.enableMediaStackV1 ? "image/*,video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/gif,image/webp"}
+            accept="image/*,video/*"
             className="hidden"
           />
           <input

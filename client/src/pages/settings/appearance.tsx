@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye } from "lucide-react";
+import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import SettingsLayout from "@/components/layouts/settings-layout";
 
 type ThemeOption = "dark" | "light" | "system";
@@ -15,9 +18,35 @@ const STORAGE_KEYS = {
   reduceMotion: "venuevue-reduce-motion",
 };
 
+const GLASS_TINTS = [
+  { value: 'teal', label: 'Teal', color: '#14b8a6' },
+  { value: 'purple', label: 'Purple', color: '#a855f7' },
+  { value: 'rose', label: 'Rose', color: '#f43f5e' },
+  { value: 'amber', label: 'Amber', color: '#f59e0b' },
+];
+
+const HALO_INTENSITIES = [
+  { value: 'low', label: 'Low' },
+  { value: 'med', label: 'Med' },
+  { value: 'high', label: 'High' },
+];
+
+const BUBBLE_SPEEDS = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'standard', label: 'Standard' },
+];
+
+const BLOOM_STYLES = [
+  { value: 'none', label: 'None' },
+  { value: 'subtle', label: 'Subtle' },
+  { value: 'glow', label: 'Glow' },
+  { value: 'aurora', label: 'Aurora' },
+];
+
 export default function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const [accentIntensity, setAccentIntensity] = useState(() => {
     const stored = localStorage.getItem(STORAGE_KEYS.accentIntensity);
@@ -33,6 +62,38 @@ export default function AppearanceSettings() {
     const stored = localStorage.getItem(STORAGE_KEYS.reduceMotion);
     return stored === "true";
   });
+
+  const [uiTheme, setUiTheme] = useState<{
+    glassTint: string;
+    haloIntensity: string;
+    bubbleSpeed: string;
+    bloomStyle: string;
+    accentGradient: string;
+  }>({
+    glassTint: 'teal',
+    haloIntensity: 'med',
+    bubbleSpeed: 'standard',
+    bloomStyle: 'subtle',
+    accentGradient: 'default',
+  });
+
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (user && (user as any).uiTheme) {
+      try {
+        const parsed = JSON.parse((user as any).uiTheme);
+        setUiTheme(prev => ({ ...prev, ...parsed }));
+      } catch {}
+    }
+  }, [user]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme-tint', uiTheme.glassTint);
+    document.documentElement.setAttribute('data-halo', uiTheme.haloIntensity);
+    document.documentElement.setAttribute('data-bubble-speed', uiTheme.bubbleSpeed);
+    document.documentElement.setAttribute('data-bloom', uiTheme.bloomStyle);
+  }, [uiTheme]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--neon-intensity", `${accentIntensity}%`);
@@ -95,6 +156,26 @@ export default function AppearanceSettings() {
     });
   };
 
+  const handleSaveUiTheme = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest('PUT', '/api/user/profile', { uiTheme: JSON.stringify(uiTheme) });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: "Theme Saved",
+        description: "Your customization preferences have been saved.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save theme preferences.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const themeOptions: { value: ThemeOption; label: string; icon: typeof Sun }[] = [
     { value: "dark", label: "Dark", icon: Moon },
     { value: "light", label: "Light", icon: Sun },
@@ -151,6 +232,143 @@ export default function AppearanceSettings() {
                 : `Currently using ${theme} mode.`}
             </p>
           </div>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Droplets className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Glass Tint
+          </h2>
+
+          <div className="grid grid-cols-4 gap-3">
+            {GLASS_TINTS.map((tint) => {
+              const isActive = uiTheme.glassTint === tint.value;
+              return (
+                <button
+                  key={tint.value}
+                  onClick={() => setUiTheme(prev => ({ ...prev, glassTint: tint.value }))}
+                  className={`relative flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all duration-200 ${
+                    isActive
+                      ? "border-current shadow-lg"
+                      : "border-[var(--border-soft)] bg-[var(--surface-2)] hover:border-current/50"
+                  }`}
+                  style={{
+                    color: tint.color,
+                    background: isActive ? `${tint.color}15` : undefined,
+                    boxShadow: isActive ? `0 0 20px ${tint.color}30` : undefined,
+                  }}
+                >
+                  <div
+                    className="w-8 h-8 rounded-full border-2"
+                    style={{
+                      background: `linear-gradient(135deg, ${tint.color}40, ${tint.color})`,
+                      borderColor: tint.color,
+                    }}
+                  />
+                  <span className="text-xs font-medium" style={{ color: isActive ? tint.color : 'var(--text-2)' }}>
+                    {tint.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Sparkles className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Halo Intensity
+          </h2>
+
+          <div className="grid grid-cols-3 gap-3">
+            {HALO_INTENSITIES.map((intensity) => {
+              const isActive = uiTheme.haloIntensity === intensity.value;
+              return (
+                <button
+                  key={intensity.value}
+                  onClick={() => setUiTheme(prev => ({ ...prev, haloIntensity: intensity.value }))}
+                  className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+                  }`}
+                >
+                  {intensity.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Zap className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Bubble RGB Speed
+          </h2>
+
+          <div className="grid grid-cols-2 gap-3">
+            {BUBBLE_SPEEDS.map((speed) => {
+              const isActive = uiTheme.bubbleSpeed === speed.value;
+              return (
+                <button
+                  key={speed.value}
+                  onClick={() => setUiTheme(prev => ({ ...prev, bubbleSpeed: speed.value }))}
+                  className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+                  }`}
+                >
+                  {speed.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-[var(--text-3)] mt-3">
+            Controls the speed of the RGB color rotation effect on bubbles and halos.
+          </p>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Wind className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Bloom Style
+          </h2>
+
+          <div className="grid grid-cols-2 gap-3">
+            {BLOOM_STYLES.map((bloom) => {
+              const isActive = uiTheme.bloomStyle === bloom.value;
+              return (
+                <button
+                  key={bloom.value}
+                  onClick={() => setUiTheme(prev => ({ ...prev, bloomStyle: bloom.value }))}
+                  className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+                  }`}
+                >
+                  {bloom.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-[var(--text-3)] mt-3">
+            Sets the background bloom/glow effect style behind glass surfaces.
+          </p>
+        </div>
+
+        <div className="flex justify-end">
+          <Button
+            onClick={handleSaveUiTheme}
+            disabled={isSaving}
+            className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all"
+          >
+            <Save className="h-4 w-4 mr-2" />
+            {isSaving ? 'Saving...' : 'Save Theme'}
+          </Button>
         </div>
 
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">

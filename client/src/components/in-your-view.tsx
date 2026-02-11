@@ -235,6 +235,20 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
                   {candidate.displayName || candidate.username}
                   {candidate.age ? `, ${candidate.age}` : ''}
                 </p>
+                {mode === 'dating' && (candidate as any).relationshipStatus && (
+                  <Badge variant="outline" className="text-[8px] px-1 py-0 border-pink-400/30 text-pink-400">
+                    {(candidate as any).relationshipStatus}
+                  </Badge>
+                )}
+                {(candidate as any).energyTags?.length > 0 && (
+                  <div className="flex gap-0.5 flex-wrap mt-0.5">
+                    {((candidate as any).energyTags as string[]).slice(0, 2).map((tag: string) => (
+                      <span key={tag} className="text-[8px] px-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {featureFlags.enableProfileV2 ? (
                   <div className="space-y-0.5">
                     {getModeSnippet(candidate, mode).map((s, i) => (

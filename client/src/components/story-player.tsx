@@ -24,11 +24,12 @@ interface StoryPlayerProps {
   currentUser?: any;
   onClose: () => void;
   onReaction?: (storyId: number, reaction: string) => void;
+  isPaused?: boolean;
 }
 
 const IMAGE_DURATION = 6;
 
-export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction }: StoryPlayerProps) {
+export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction, isPaused: externalPaused }: StoryPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -200,6 +201,15 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
       videoRef.current.muted = !videoRef.current.muted;
     }
   }, []);
+
+  useEffect(() => {
+    if (externalPaused === undefined) return;
+    if (externalPaused) {
+      handleHoldStart();
+    } else {
+      handleHoldEnd();
+    }
+  }, [externalPaused, handleHoldStart, handleHoldEnd]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -7,6 +7,7 @@ import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, Ch
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { CREDIT_PACKS } from "@shared/schema";
 
 interface Wallet {
   id: number;
@@ -91,6 +92,11 @@ export default function StorePage() {
 
   const { data: paymentStatus } = useQuery<PaymentStatus>({
     queryKey: ['/api/payments/status'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: giftsCatalog } = useQuery<any[]>({
+    queryKey: ['/api/gifts/catalog'],
     enabled: isAuthenticated,
   });
 
@@ -311,6 +317,49 @@ export default function StorePage() {
           })}
         </div>
       )}
+
+      {/* Credit Packs Pricing */}
+      <div className="vv-glass-card p-4 rounded-xl">
+        <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+          <Coins className="w-4 h-4 text-amber-400" />
+          VV Credits
+        </h3>
+        <div className="space-y-2">
+          {CREDIT_PACKS.map((pack) => (
+            <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
+                <span className="text-xs text-muted-foreground">credits</span>
+                {(pack as any).bestValue && (
+                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs"
+                disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
+              >
+                €{pack.priceEur.toFixed(2)}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Gift Shop */}
+      <div className="vv-glass-card p-4 rounded-xl">
+        <h3 className="text-sm font-semibold text-white mb-3">🎁 Digital Gifts</h3>
+        <div className="grid grid-cols-3 gap-2">
+          {giftsCatalog?.map((gift: any) => (
+            <div key={gift.giftId} className="text-center p-2 rounded-lg bg-white/5 border border-white/10">
+              <span className="text-2xl">{gift.emoji}</span>
+              <p className="text-[10px] text-white mt-1">{gift.label}</p>
+              <p className="text-[9px] text-amber-400">{gift.costCredits} credits</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

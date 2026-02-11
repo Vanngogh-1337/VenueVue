@@ -16,6 +16,17 @@ export const featureFlags = {
   enableMediaFixV2: true,
   enablePaymentsWeb: false,
   enablePaymentsMobile: false,
+  enableYouthSafetyV1: true,
+  enableBeaconCardV2: true,
+  enableProfileCustomizationV1: true,
+  enableGiftsV1: true,
+  enableBoostCTA: true,
+  enablePricingSkusV1: true,
+  enableMediaV2: true,
+  enableFiltersV2: true,
+  enableAdminGodModeV2: true,
+  enableAdminAnalyticsV1: true,
+  enableAdminFinanceV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

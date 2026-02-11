@@ -22,7 +22,8 @@ export default function Home() {
     username: '', 
     email: '',
     password: '', 
-    confirmPassword: '' 
+    confirmPassword: '',
+    dob: ''
   });
   const [registerErrors, setRegisterErrors] = useState<{username?: string; email?: string; password?: string}>({});
   const [venueRegisterForm, setVenueRegisterForm] = useState({
@@ -282,6 +283,7 @@ export default function Home() {
           username: sanitizedUsername,
           email: sanitizedEmail,
           password: registerForm.password,
+          dob: registerForm.dob,
         })
       });
       
@@ -298,10 +300,22 @@ export default function Home() {
         variant: "default",
       });
       
+      // After successful registration, check if minor
+      if (registerForm.dob) {
+        const dobDate = new Date(registerForm.dob);
+        const today = new Date();
+        let age = today.getFullYear() - dobDate.getFullYear();
+        const m = today.getMonth() - dobDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+        if (age < 18) {
+          toast({ title: "Account Created", description: "Guardian approval is needed. Please provide your guardian's email in Settings." });
+        }
+      }
+      
       // Auto login the user
       await login(sanitizedUsername, registerForm.password);
       // Reset the register form
-      setRegisterForm({ username: '', email: '', password: '', confirmPassword: '' });
+      setRegisterForm({ username: '', email: '', password: '', confirmPassword: '', dob: '' });
       
       // Switch to login tab - using a better method
       const loginTab = document.querySelector('[value="login"]');
@@ -639,6 +653,18 @@ export default function Home() {
                       value={registerForm.confirmPassword}
                       onChange={handleRegisterChange}
                       className="vv-glass-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-dob" className="text-sm text-gray-300">Date of Birth *</Label>
+                    <input
+                      id="reg-dob"
+                      type="date"
+                      value={registerForm.dob}
+                      onChange={(e) => setRegisterForm({...registerForm, dob: e.target.value})}
+                      className="vv-glass-input"
+                      max={new Date().toISOString().split('T')[0]}
+                      required
                     />
                   </div>
                   <button 

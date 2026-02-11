@@ -32,9 +32,24 @@ const ACTION_TYPES = [
   "USER_MEDIA_DELETE",
   "VENUE_MEDIA_DELETE",
   "FORCE_LOGOUT_ALL",
+  "BAN_USER",
+  "UNBAN_USER",
+  "EMERGENCY_DISABLE_DATING",
 ] as const;
 
-const TARGET_TYPES = ["all", "user", "venue", "story", "media", "sessions"] as const;
+const TARGET_TYPES = ["all", "user", "venue", "story", "media", "sessions", "system"] as const;
+
+interface AuditLogV2 {
+  id: number;
+  actorUserId: number;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  reason: string | null;
+  metadata: string | null;
+  createdAt: string;
+}
 
 const LIMIT = 25;
 
@@ -106,6 +121,10 @@ export default function AdminAudit() {
       if (!res.ok) throw new Error("Failed to fetch audit logs");
       return res.json();
     },
+  });
+
+  const { data: auditLogsV2 } = useQuery<AuditLogV2[]>({
+    queryKey: ['/api/admin/audit-log'],
   });
 
   const handleFilterChange = (type: "action" | "target", value: string) => {
@@ -250,6 +269,69 @@ export default function AdminAudit() {
           )}
         </CardContent>
       </Card>
+
+      {auditLogsV2 && auditLogsV2.length > 0 && (
+        <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+              <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
+              Admin Actions (v2 Audit Trail)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="w-full">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-white/10 hover:bg-transparent">
+                    <TableHead className="text-[var(--text-muted)] text-xs">Timestamp</TableHead>
+                    <TableHead className="text-[var(--text-muted)] text-xs">Actor</TableHead>
+                    <TableHead className="text-[var(--text-muted)] text-xs">Action</TableHead>
+                    <TableHead className="text-[var(--text-muted)] text-xs">Target</TableHead>
+                    <TableHead className="text-[var(--text-muted)] text-xs">Reason</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditLogsV2.map((log) => (
+                    <TableRow key={log.id} className="border-white/5 hover:bg-white/5">
+                      <TableCell className="text-xs text-[var(--text-muted)] whitespace-nowrap">
+                        {formatDate(log.createdAt)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          {log.actorRole === "super_admin" ? (
+                            <Shield className="h-3.5 w-3.5 text-[var(--neon-cyan)]" />
+                          ) : (
+                            <User className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          )}
+                          <span className="text-xs text-[var(--text-1)]">
+                            {log.actorRole} #{log.actorUserId}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`text-xs border ${getActionBadgeStyle(log.action)}`}>
+                          {log.action.replace(/_/g, " ")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs text-[var(--text-1)]">
+                          {log.targetType}
+                          <span className="text-[var(--text-muted)]"> #{log.targetId}</span>
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {log.reason || "—"}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
