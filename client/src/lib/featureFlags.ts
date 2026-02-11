@@ -27,6 +27,9 @@ export const featureFlags = {
   enableAdminGodModeV2: true,
   enableAdminAnalyticsV1: true,
   enableAdminFinanceV1: true,
+  storeV3: true,
+  storeVenueIncentivesV1: true,
+  storiesV3: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

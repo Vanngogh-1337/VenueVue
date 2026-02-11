@@ -1,0 +1,353 @@
+REPLIT MEGA PROMPT (VenueVue) — Store V3 (Romance + Venue Incentives) + Stories V3 (IG Capture Model) + Filters V2 + Media Upload Pipeline (Supabase-first, GCS-ready) — Web + Expo
+
+READ THIS FIRST (AGENT CONSTRAINTS)
+- This is NOT a redesign. Do NOT change routes, layout spacing, or component hierarchy.
+- This is NOT a “spec”. Implement now. No “future work”.
+- No partial pass: you MUST complete ALL phases and prove with gates.
+- If you cannot find a referenced file path, you must LOCATE the equivalent via repo search (ripgrep) and patch the real files.
+- No silent behavior changes. All changes behind flags.
+- All UI must remain VenueVue glass/PS5 style tokens; no white panels.
+- All new UI elements must have data-testid for deterministic testing.
+
+FEATURE FLAGS (MANDATORY)
+Add to your existing featureFlags registry:
+- featureFlags.storeV3 = true
+- featureFlags.storeVenueIncentivesV1 = true
+- featureFlags.storiesV3 = true
+- featureFlags.filtersV2 = true
+Defaults:
+- Dev: ON
+- Prod: OFF (unless your repo convention is “on by default” in dev builds — follow existing pattern)
+
+SCOPE SUMMARY
+A) Store:
+1) Add missing category: Romance.
+2) Add 15 NEW sellable items total across all categories (not 15 per category), with explicit quantities + prices.
+3) Add Venue Incentives catalog: visible to ALL users, but purchasable ONLY by venue accounts (enforced server-side + DB policy).
+4) Ensure product cards show: title, category, “who can buy” badge, quantity, price, and a purchase CTA with correct gating copy.
+5) Fix coin packs to show explicit quantities (previous issue: packs lacked values / unclear coin qty).
+
+B) Stories/Media:
+1) Implement Instagram-like story composer logic:
+   - Press-and-hold to record video
+   - Release to stop
+   - Tap-to-toggle recording (accessibility alternative)
+   - Hold-to-pause during playback viewer
+   - Tap left/right to navigate
+   - Swipe down to dismiss viewer
+   - Correct progress/timers
+2) Add gallery selection for story media (photo/video). Story video max 60s.
+3) Profile video max 120s.
+4) Implement Filters V2 (Snap-adjacent):
+   - Real-time preview filters in composer/preview (not fake)
+   - Preset LUT-like looks + sliders (brightness/contrast/saturation/temp/vignette/grain/sharpen/bloom)
+   - Video: apply filters in preview; persist settings; if offline render is too heavy, store metadata + apply shader overlay at playback (acceptable V1), but MUST be consistent across viewer.
+5) Ensure uploads actually support videos end-to-end (currently missing).
+
+C) Storage/Upload:
+- Use Supabase Storage as default.
+- Ensure switching to Google Cloud Storage later is easy: implement StorageAdapter interface (SupabaseAdapter now, GCSAdapter stub later).
+- Enforce duration caps (60s story, 120s profile) and size caps with clear error UI.
+
+========================================================
+PHASE 0 — REPO DISCOVERY + BASELINE AUDIT (NO ASSUMPTIONS)
+========================================================
+0.1 Print a “Repo Capability Map” at runtime (dev console + optional /debug page):
+- Identify: web vs expo entrypoints, router, store routes, stories routes, upload module, supabase client module, auth/user model, venue account model.
+- Find: coin purchase provider (DevStub/Stripe), product schema, purchase endpoints, and whether you already have an API layer.
+
+0.2 Create a “Hardcoded Style Offender” scanner (if not already):
+- Scan for: hex/rgb/hsl, hardcoded gradients, inline background/border/filter, tailwind palette classes.
+- Output: /tmp/ui-offenders.txt (top 100 lines)
+- This is to prevent new features from reintroducing white/gray panels.
+
+HARD GATE 0:
+- You must output: the discovered real file paths for:
+  - Store page (web + expo if separate)
+  - Store data model location
+  - Purchase flow (provider / service)
+  - Stories viewer component
+  - Stories composer component
+  - Media upload service
+  - Supabase client init
+- If any do not exist, you must create them and wire them minimally.
+
+========================================================
+PHASE 1 — STORE V3 DATA MODEL (STRONGLY TYPED + GATED)
+========================================================
+1.1 Define a canonical product model (TypeScript) and migrate existing store to it.
+Create:
+- src/store/catalog/types.ts
+- src/store/catalog/catalog.ts
+
+Type:
+type Purchaser = "user" | "venue" | "both"
+type ProductCategory = "Boosts" | "Coins" | "Gifts" | "Romance" | "Cosmetics" | "VenueIncentives"
+
+interface StoreProduct {
+  id: string
+  title: string
+  description: string
+  category: ProductCategory
+  purchaser: Purchaser            // who is allowed to buy
+  visibleTo: "all"               // must be visible to all always
+  price: { currency: "coins" | "usd"; amount: number }
+  grant: { kind: "coins" | "boost_minutes" | "gift_item" | "feature_unlock"; amount: number; meta?: Record<string, any> }
+  badge?: "Venue Only" | "Popular" | "Limited"
+  sortRank: number
+}
+
+1.2 Add “Romance” category.
+- Must be present in UI tabs/filters.
+- Must be included in catalog.
+
+1.3 Add EXACTLY 15 new items TOTAL across the store catalog.
+They must be cute + relevant and priced “accessible but profitable”.
+Include at least 5 romance items.
+All items must have explicit quantities (grant.amount) and explicit price amount.
+
+MANDATORY 15 NEW ITEMS (use these IDs exactly, unless they already exist):
+ROMANCE:
+1) romance_rose_single — Digital Rose — grant gift_item=1 — price coins=25
+2) romance_rose_bouquet — Rose Bouquet — grant gift_item=5 — price coins=99
+3) romance_drink_token — Buy a Drink — grant gift_item=1 — price coins=60
+4) romance_coffee_date — Coffee Date Token — grant gift_item=1 — price coins=45
+5) romance_heart_pack — Heart Reactions Pack — grant gift_item=20 — price coins=80
+
+Gifts (friendly):
+6) gift_highfive_pack — High-Five Pack — grant gift_item=10 — price coins=40
+7) gift_goodvibes_pack — Good Vibes Confetti — grant gift_item=10 — price coins=55
+8) gift_hype_badges — Hype Badges — grant gift_item=5 — price coins=70
+
+Boosts/Discovery:
+9) boost_extra_30m — Extra Boost 30m — grant boost_minutes=30 — price coins=120
+10) boost_party_2h — Party Boost 120m — grant boost_minutes=120 — price coins=399
+
+Cosmetics/Creator:
+11) cosmetic_filter_neon_nights — Filter Pack: Neon Nights — grant feature_unlock=1 meta {pack:"neon_nights"} — price coins=250
+12) cosmetic_filter_film_grain — Filter Pack: Film Grain — grant feature_unlock=1 meta {pack:"film_grain"} — price coins=250
+
+Coins:
+13) coins_starter_500 — Starter Coins — grant coins=500 — price usd=4.99
+14) coins_plus_1200 — Plus Coins — grant coins=1200 — price usd=9.99
+15) coins_party_2500 — Party Coins — grant coins=2500 — price usd=19.99
+
+NOTE: If you already have coin packs, keep them, but ensure these “NEW” ones exist OR map them to existing IDs and ensure explicit quantities are shown.
+
+1.4 Venue Incentives Catalog (visible to all, purchasable only by venues)
+Create separate list:
+- src/store/catalog/venueIncentives.ts (or add into catalog with category "VenueIncentives")
+Add items (minimum):
+- venue_featured_banner_24h — Featured Venue Banner (24h) — purchaser=venue — price usd=9.99 — grant feature_unlock meta
+- venue_trending_boost_2h — Boost Venue to Trending (2h) — purchaser=venue — price usd=14.99
+- venue_story_priority_24h — Story Priority Placement (24h) — purchaser=venue — price usd=12.99
+- venue_sponsored_event_7d — Sponsored Event Card (7d) — purchaser=venue — price usd=19.99
+
+UI RULE:
+- Render these in store for ALL users, with a “Venue Only” badge and disabled CTA for non-venue accounts.
+- Non-venue CTA copy must be deterministic:
+  “Venue Only — Claim or register a Venue to purchase.”
+
+SERVER/SECURITY RULE:
+- MUST enforce purchaser=venue on server-side purchase endpoint (403).
+- If you don’t have server endpoints and everything is client-only, implement a minimal RPC layer or Supabase Edge Function; do NOT rely on UI-only gating.
+
+HARD GATE 1:
+- Add test IDs:
+  store_tab_romance
+  store_section_venue_incentives
+  store_product_<id>
+  store_buy_<id>
+  store_badge_venue_only_<id>
+- Add a deterministic “role gate test”:
+  - As non-venue user: buying venue item returns 403 and UI shows a toast.
+  - As venue account: purchase succeeds.
+
+========================================================
+PHASE 2 — PURCHASE FLOW FIXES (VALUES + RECEIPTS + ENTITLEMENTS)
+========================================================
+2.1 Ensure coin packs show explicit quantity everywhere.
+- Fix UI components that display packs to show: “+500 coins”, “+1200 coins”, etc.
+- Ensure the store card has a “grant summary line”.
+
+2.2 Entitlements ledger
+Create/extend:
+- src/payments/entitlements.ts
+- src/payments/ledger.ts
+
+When purchases succeed:
+- Coins: increment wallet balance
+- Boost minutes: increment boost bank
+- Gifts: increment gift inventory counts
+- Feature unlock: store flag in profile (e.g. unlocked filter packs)
+
+2.3 Receipts/transactions visibility
+- Add to admin analytics later; for now store transactions in DB (Supabase table):
+  transactions(id, user_id, kind, product_id, amount, currency, created_at, metadata)
+
+HARD GATE 2:
+- After purchase, user inventory/coins reflect instantly.
+- Purchases persist after refresh/reload.
+
+========================================================
+PHASE 3 — STORIES V3 (IG CAPTURE MODEL) — IMPLEMENT, DON’T SIMULATE
+========================================================
+3.1 Composer camera: press-and-hold record
+Web:
+- If web camera recording is supported, use MediaRecorder API.
+Expo:
+- Use expo-camera for recording (or your current camera lib).
+Behaviors:
+- Record button:
+  onPressIn => startRecording()
+  onPressOut => stopRecording()
+- Tap fallback:
+  tap => toggle recording state
+- Display “REC” + mm:ss timer
+- Enforce maxDuration=60s (auto stop)
+
+3.2 Gallery selection
+- Use platform media picker (expo-image-picker or existing).
+- Must allow video selection.
+- Validate duration <= 60s for stories, <=120s for profile video.
+- If too long: show trim UI if available; otherwise reject with a clear message.
+
+3.3 Viewer controls (IG-like)
+- Tap right/left: next/previous
+- Press-and-hold anywhere on viewer: pause (freeze progress + pause video)
+- Release: resume
+- Swipe down: dismiss
+- Progress bar segmented
+- Reply composer stays glass-themed
+
+3.4 Story data model
+Ensure stories store:
+- media_url
+- media_type (photo|video)
+- duration_ms
+- created_at
+- expires_at (24h)
+- venue_id optional
+- story_kind: tonight_look | venue_story
+
+HARD GATE 3:
+- Add test IDs:
+  story_record_button
+  story_gallery_button
+  story_preview_screen
+  story_publish_button
+  story_viewer_root
+  story_progress_bar
+- Provide a dev “gesture sanity debug overlay”:
+  shows last gesture event fired and paused state.
+
+========================================================
+PHASE 4 — FILTERS V2 (SNAP-ADJACENT, REALISTIC IMPLEMENTATION)
+========================================================
+The goal is “modern” filters, not fake marketing.
+Implement a filter stack with:
+- Presets (LUT-like) + sliders:
+  brightness, contrast, saturation/vibrance, temperature, tint, vignette, grain, sharpen, bloom
+- Presets must be actual transforms (not just labels)
+
+IMPLEMENTATION STRATEGY:
+- Photos:
+  - Apply transforms at preview time and export using image manipulator
+- Video:
+  - Minimum viable path: shader/overlay filter at playback + persist filter metadata
+  - Optional path: ffmpeg render export (only if feasible without heavy infra)
+You MUST choose one and implement end-to-end so users see filter effects in viewer.
+
+Create:
+- src/media/filters/filterTypes.ts
+- src/media/filters/presets.ts
+- src/media/filters/applyPhotoFilters.ts
+- src/media/filters/applyVideoFilters.ts (either shader pipeline or metadata overlay)
+- src/media/filters/FilterTray.tsx
+- src/media/filters/FilterSlidersSheet.tsx
+
+Persist:
+- filter_preset_id
+- filter_params JSON
+Attach to story record in DB.
+
+HARD GATE 4:
+- Selecting preset changes preview visibly.
+- Sliders change preview live.
+- Published story retains same look in viewer.
+
+========================================================
+PHASE 5 — UPLOAD PIPELINE (SUPABASE STORAGE) + ADAPTER FOR GCS LATER
+========================================================
+5.1 StorageAdapter interface
+Create:
+- src/media/storage/StorageAdapter.ts
+- src/media/storage/SupabaseStorageAdapter.ts
+- src/media/storage/index.ts
+
+interface StorageAdapter {
+  upload(params: { bucket: string; path: string; file: Blob|File; contentType: string }): Promise<{ publicUrl: string }>
+  delete(params: { bucket: string; path: string }): Promise<void>
+}
+
+Supabase adapter uses existing supabase client.
+Add GCS adapter stub file but do not implement (keep future easy).
+
+5.2 Buckets + policies
+- stories bucket
+- profiles bucket
+- Ensure video MIME types allowed
+- Ensure public URL generation consistent
+
+5.3 Upload errors
+- Handle size caps, network failures, type mismatch.
+- UI must show deterministic error copy.
+
+HARD GATE 5:
+- Upload story video works, then plays in viewer.
+- Upload profile video works, then plays in profile.
+- No missing “select video” option.
+
+========================================================
+PHASE 6 — UI CONSISTENCY + NO WHITE PANELS
+========================================================
+- All new UI must use existing GlassSurface primitives.
+- No white/gray default surfaces.
+- All new chips/badges follow theme tokens.
+- Run offender scan again and ensure no new hardcoded colors were added.
+
+HARD GATE 6:
+- /tmp/ui-offenders.txt shows no new offenders outside token files.
+
+========================================================
+FINAL ACCEPTANCE GATES (ABSOLUTE)
+========================================================
+STORE:
+- Romance tab exists.
+- Exactly 15 new products exist and show explicit quantities and prices.
+- Venue incentives visible to all, purchasable only by venue (403 enforced).
+- Packs show explicit coin amounts.
+
+STORIES:
+- Press-and-hold record works.
+- Gallery supports video selection.
+- Hold to pause works in viewer.
+- Swipe down dismiss works.
+- Timers/progress correct.
+
+FILTERS:
+- Presets + sliders apply visibly in preview and persist to viewer.
+
+UPLOAD:
+- Story video upload works end-to-end.
+- Profile video upload works end-to-end.
+
+DELIVERABLE OUTPUT (MANDATORY)
+When done, output:
+1) Changed file list
+2) Where the store catalog lives and how to add items
+3) How to verify venue gating (include test IDs + expected logs)
+4) How to verify story recording (gesture debug overlay)
+5) How to verify filters persist
+DO NOT CLAIM SUCCESS UNTIL ALL GATES PASS.
+IMPLEMENT EVERYTHING NOW.

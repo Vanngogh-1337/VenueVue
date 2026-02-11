@@ -1313,13 +1313,15 @@ export type WalletLedgerEntry = typeof walletLedger.$inferSelect;
 
 export const storeProducts = pgTable("store_products", {
   id: serial("id").primaryKey(),
-  slug: text("slug").notNull().unique(), // 'boost_5min', 'story_pack_3', 'venue_sub_monthly'
+  slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   description: text("description"),
-  category: text("category").notNull(), // 'boost', 'story_pack', 'venue_sub', 'coin_pack'
+  category: text("category").notNull(), // 'boost', 'story_pack', 'venue_sub', 'coin_pack', 'romance', 'gift', 'cosmetic', 'venue_incentive'
+  purchaser: text("purchaser").notNull().default("both"), // 'user' | 'venue' | 'both'
   coinPrice: integer("coin_price"), // price in coins (null = real-money only)
-  stripePriceId: text("stripe_price_id"), // linked Stripe price (null = coins-only)
-  metadata: text("metadata"), // JSON for extra config (duration_minutes, story_count, etc.)
+  usdPrice: integer("usd_price_cents"), // price in USD cents (null = coins-only)
+  stripePriceId: text("stripe_price_id"),
+  metadata: text("metadata"), // JSON for extra config
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
