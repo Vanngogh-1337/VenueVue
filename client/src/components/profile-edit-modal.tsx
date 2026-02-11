@@ -308,11 +308,14 @@ export default function ProfileEditModal({
 
   return (
     <Dialog open={show} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Customize Your Profile</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col p-0">
+        <div className="px-6 pt-6 pb-2">
+          <DialogHeader>
+            <DialogTitle>Customize Your Profile</DialogTitle>
+          </DialogHeader>
+        </div>
         
+        <div className="flex-1 overflow-y-auto px-6 pb-6 min-h-0">
         <form onSubmit={handleSubmit}>
           <Tabs defaultValue="basic" className="w-full">
             <TabsList className={`grid w-full ${featureFlags.enableProfileV2 ? 'grid-cols-5' : 'grid-cols-3'} mb-4`}>
@@ -352,6 +355,51 @@ export default function ProfileEditModal({
                   onImageUploaded={(url) => setProfileData(prev => ({ ...prev, profilePictureUrl: url }))}
                   className="mt-2"
                 />
+              </div>
+
+              {/* Gender Preference */}
+              <div>
+                <Label className="flex items-center mb-2">
+                  <Heart className="h-4 w-4 mr-2 text-pink-500" />
+                  Gender
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  {GENDER_OPTIONS.map((g) => (
+                    <Badge
+                      key={g}
+                      variant={profileData.genderPref.includes(g) ? "default" : "outline"}
+                      className={`cursor-pointer transition-colors ${
+                        profileData.genderPref.includes(g)
+                          ? 'bg-pink-500 hover:bg-pink-600 text-white border-0'
+                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                      onClick={() => toggleGenderPref(g)}
+                    >
+                      {g}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              {/* Orientation */}
+              <div>
+                <Label className="flex items-center mb-2">Orientation</Label>
+                <div className="flex flex-wrap gap-2">
+                  {ORIENTATION_OPTIONS.map((o) => (
+                    <Badge
+                      key={o}
+                      variant={profileData.orientationPref.includes(o) ? "default" : "outline"}
+                      className={`cursor-pointer transition-colors ${
+                        profileData.orientationPref.includes(o)
+                          ? 'bg-purple-500 hover:bg-purple-600 text-white border-0'
+                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                      onClick={() => toggleOrientationPref(o)}
+                    >
+                      {o}
+                    </Badge>
+                  ))}
+                </div>
               </div>
 
               {/* Basic Info */}
@@ -658,46 +706,6 @@ export default function ProfileEditModal({
                         className="w-full mt-1"
                       />
                     </div>
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="flex items-center mb-2">Gender Preference</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {GENDER_OPTIONS.map((g) => (
-                      <Badge
-                        key={g}
-                        variant={profileData.genderPref.includes(g) ? "default" : "outline"}
-                        className={`cursor-pointer transition-colors ${
-                          profileData.genderPref.includes(g)
-                            ? 'bg-pink-500 hover:bg-pink-600 text-white border-0'
-                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                        }`}
-                        onClick={() => toggleGenderPref(g)}
-                      >
-                        {g}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="flex items-center mb-2">Orientation</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {ORIENTATION_OPTIONS.map((o) => (
-                      <Badge
-                        key={o}
-                        variant={profileData.orientationPref.includes(o) ? "default" : "outline"}
-                        className={`cursor-pointer transition-colors ${
-                          profileData.orientationPref.includes(o)
-                            ? 'bg-purple-500 hover:bg-purple-600 text-white border-0'
-                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                        }`}
-                        onClick={() => toggleOrientationPref(o)}
-                      >
-                        {o}
-                      </Badge>
-                    ))}
                   </div>
                 </div>
 
@@ -1065,6 +1073,7 @@ export default function ProfileEditModal({
             {isSubmitting ? "Saving..." : "Save Changes"}
           </Button>
         </form>
+        </div>
       </DialogContent>
     </Dialog>
   );
