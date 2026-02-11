@@ -5,13 +5,15 @@ import { getBeaconCandidates, sendBeaconLike, type BeaconCandidate } from '@/lib
 import { featureFlags, getDebugParams } from '@/lib/featureFlags';
 import { fetchNearbyPresence, getDeviceLocation, type NearbyCandidate } from '@/lib/presenceService';
 import { normalizeBeaconMode } from '@/lib/presenceNormalize';
-import { DatingBeaconCardV2 } from '@/components/dating-beacon-card-v2';
+import { BeaconCardV2 } from '@/components/beacon-card-v2';
+import { normalizeStringField } from '@/lib/profile/normalizeProfile';
+import { type BeaconMode } from '@/lib/beacon/beaconCardModel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 
-const MODE_CONFIG = {
+const MODE_CONFIG: Record<string, { label: string; icon: typeof Heart; color: string; bgColor: string; borderColor: string }> = {
   dating: { label: 'Dating', icon: Heart, color: 'text-pink-400', bgColor: 'bg-pink-500/10', borderColor: 'border-pink-500/30' },
   business: { label: 'Business', icon: Briefcase, color: 'text-blue-400', bgColor: 'bg-blue-500/10', borderColor: 'border-blue-500/30' },
   social: { label: 'Social', icon: Users, color: 'text-green-400', bgColor: 'bg-green-500/10', borderColor: 'border-green-500/30' },
@@ -33,22 +35,26 @@ function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: stri
   switch (mode) {
     case 'dating': {
       const dPack = packs.dating || {};
-      if (dPack.relationship_intent) snippets.push({ label: '', value: dPack.relationship_intent });
+      const intent = normalizeStringField(dPack.relationship_intent);
+      if (intent) snippets.push({ label: '', value: intent });
       if (dPack.vibe_tags?.length) snippets.push({ label: '', value: dPack.vibe_tags.slice(0, 2).join(', ') });
       if (dPack.activities?.length) snippets.push({ label: '', value: dPack.activities.slice(0, 2).join(', ') });
       break;
     }
     case 'business': {
       const bPack = packs.business || {};
-      if (bPack.profession) snippets.push({ label: '', value: bPack.profession });
+      const prof = normalizeStringField(bPack.profession);
+      if (prof) snippets.push({ label: '', value: prof });
       if (bPack.skills?.length) snippets.push({ label: '', value: bPack.skills.slice(0, 3).join(', ') });
       if (bPack.seeking?.length) snippets.push({ label: '', value: bPack.seeking.slice(0, 2).join(', ') });
       break;
     }
     case 'academic': {
       const aPack = packs.academic || {};
-      if (aPack.field) snippets.push({ label: '', value: aPack.field });
-      if (aPack.current_goal) snippets.push({ label: '', value: aPack.current_goal });
+      const field = normalizeStringField(aPack.field);
+      if (field) snippets.push({ label: '', value: field });
+      const goal = normalizeStringField(aPack.current_goal);
+      if (goal) snippets.push({ label: '', value: goal });
       if (aPack.study_style?.length) snippets.push({ label: '', value: aPack.study_style.slice(0, 2).join(', ') });
       break;
     }
@@ -62,8 +68,10 @@ function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: stri
   }
 
   if (snippets.length === 0) {
-    if (candidate.occupation) snippets.push({ label: '', value: candidate.occupation });
-    if (candidate.city) snippets.push({ label: '', value: candidate.city });
+    const occ = normalizeStringField(candidate.occupation);
+    if (occ) snippets.push({ label: '', value: occ });
+    const city = normalizeStringField(candidate.city);
+    if (city) snippets.push({ label: '', value: city });
   }
 
   if (energyTags.length > 0 && snippets.length < 3) {
@@ -89,13 +97,13 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
       beaconMode: normalizeBeaconMode(n.mode),
       liked: false,
       lookingFor: null,
-      company: null,
-      education: null,
+      company: (n.profile as any)?.company || null,
+      education: (n.profile as any)?.education || null,
       languages: (n.profile as any)?.languages || null,
       citiesTraveled: null,
       dislikes: null,
       funFact: null,
-      photoGallery: null,
+      photoGallery: (n.profile as any)?.photoGallery || null,
       modeProfilePacks: (n.profile as any)?.modeProfilePacks || null,
       energyTags: (n.profile as any)?.energyTags || null,
       relationshipStatus: (n.profile as any)?.relationshipStatus || null,
@@ -109,14 +117,15 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
 
 interface InYourViewProps {
   onSelectUser: (candidate: BeaconCandidate) => void;
+  viewerId?: number | null;
 }
 
-export function InYourView({ onSelectUser }: InYourViewProps) {
+export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const { enabled, mode, radiusMeters, latitude, longitude } = useBeaconStore();
   const { seed } = getDebugParams();
   const railRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
-  const useDatingV2 = featureFlags.datingBeaconCardV2 && mode === 'dating';
+  const useV2Card = featureFlags.enableBeaconCardV2;
 
   const likeMutation = useMutation({
     mutationFn: ({ candidateId, action }: { candidateId: number; action: 'like' | 'pass' }) =>
@@ -159,6 +168,7 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
   const modeConfig = MODE_CONFIG[mode] || MODE_CONFIG.social;
   const ModeIcon = modeConfig.icon;
   const candidates = data?.candidates || [];
+  const cardWidth = useV2Card ? 'w-[220px]' : 'w-[160px]';
 
   const scrollRail = (direction: 'left' | 'right') => {
     if (railRef.current) {
@@ -197,12 +207,12 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
       {isLoading ? (
         <div className="flex gap-3 overflow-hidden" data-testid="inYourVue.rail">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className={`flex-shrink-0 ${useDatingV2 ? 'w-[220px]' : 'w-[160px]'} vv-glass-v3 vv-glass-card rounded-xl overflow-hidden`} data-glass="true">
-              <Skeleton className={`${useDatingV2 ? 'h-36' : 'h-32'} w-full`} />
+            <div key={i} className={`flex-shrink-0 ${cardWidth} vv-glass-v3 vv-glass-card rounded-xl overflow-hidden`} data-glass="true">
+              <Skeleton className={`${useV2Card ? 'h-36' : 'h-32'} w-full`} />
               <div className="p-2">
                 <Skeleton className="h-4 w-3/4 mb-1" />
                 <Skeleton className="h-3 w-1/2" />
-                {useDatingV2 && <Skeleton className="h-3 w-2/3 mt-1" />}
+                {useV2Card && <Skeleton className="h-3 w-2/3 mt-1" />}
               </div>
             </div>
           ))}
@@ -221,10 +231,12 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
           data-testid="inYourVue.rail"
         >
           {candidates.map((candidate) => (
-            useDatingV2 ? (
-              <DatingBeaconCardV2
+            useV2Card ? (
+              <BeaconCardV2
                 key={candidate.id}
                 candidate={candidate}
+                mode={(mode as BeaconMode) || 'social'}
+                viewerId={viewerId}
                 userLat={latitude}
                 userLng={longitude}
                 onSelect={onSelectUser}
@@ -265,11 +277,14 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
                   {candidate.displayName || candidate.username}
                   {candidate.age ? `, ${candidate.age}` : ''}
                 </p>
-                {mode === 'dating' && (candidate as any).relationshipStatus && (
-                  <Badge variant="outline" className="text-[8px] px-1 py-0 border-pink-400/30 text-pink-400">
-                    {(candidate as any).relationshipStatus}
-                  </Badge>
-                )}
+                {mode === 'dating' && (() => {
+                  const rel = normalizeStringField((candidate as any).relationshipStatus);
+                  return rel ? (
+                    <Badge variant="outline" className="text-[8px] px-1 py-0 border-pink-400/30 text-pink-400">
+                      {rel}
+                    </Badge>
+                  ) : null;
+                })()}
                 {(candidate as any).energyTags?.length > 0 && (
                   <div className="flex gap-0.5 flex-wrap mt-0.5">
                     {((candidate as any).energyTags as string[]).slice(0, 2).map((tag: string) => (

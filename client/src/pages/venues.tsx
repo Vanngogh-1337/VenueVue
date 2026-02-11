@@ -61,7 +61,7 @@ export default function Venues() {
   const trendingScrollRef = useRef<HTMLDivElement>(null);
   const venuesScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const venueBoostEnabled = useFeatureFlag('enableVenueBoostV1');
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -310,7 +310,7 @@ export default function Venues() {
         </div>
       </div>
 
-      <InYourView onSelectUser={setSelectedBeaconUser} />
+      <InYourView onSelectUser={setSelectedBeaconUser} viewerId={user?.id} />
 
       {trendingVenues.length > 0 && (
         <div className="mb-8" data-testid="explore.section.trending">

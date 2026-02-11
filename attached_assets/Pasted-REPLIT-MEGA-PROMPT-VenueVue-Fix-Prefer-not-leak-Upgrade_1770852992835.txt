@@ -1,0 +1,230 @@
+REPLIT MEGA PROMPT (VenueVue) — Fix “Prefer not” leak + Upgrade Beacon Card to Mode-Relevant, Photo-Rich Mini Profile (NO LAYOUT DRIFT)
+
+READ THIS FIRST — NON-NEGOTIABLES
+- DO NOT redesign Explore page layout, spacing, or route structure.
+- DO NOT change existing beaconing on/off logic; beaconing already works — we’re fixing DISPLAY + DATA SELECTION.
+- The “In Your VUE” mini profile card (Beacon Card) must show the MOST RELEVANT fields for the ACTIVE beacon mode (Dating / Business / Academic / Social).
+- Remove the weird “Prefer not” tag from the card. “Prefer not” is allowed in the full profile, but it must NOT appear as a chip/tag inside Beacon Cards. If a field = “Prefer not”, omit it from the Beacon Card and substitute next-most-relevant.
+- Add a bottom “4-photo strip” using the user’s profile photos. If user has <4, show all available and fill remaining slots with the “+” placeholder tile ONLY if viewer is that same user (otherwise show empty subtle placeholders).
+- Keep performance safe: images should be thumbnails, use object-fit cover, lazy loading, and avoid heavy blur.
+- MUST be behind feature flag: featureFlags.beaconCardV2 = true (default ON in dev, OFF in prod).
+- MUST include hard checks: no layout drift + no “prefer not” rendered.
+
+GOAL (WHAT SUCCESS LOOKS LIKE)
+When you click a person in “In Your VUE: Dating”, the Beacon Card shows:
+- Hero image
+- Name + age + city
+- A tight “mode-relevant” section (no junk chips, no “prefer not”)
+- Action row remains Pass / Like (Dating) or Connect / Message / Save (non-dating)
+- Bottom: a row of 4 chosen profile photos (thumbnails), pulled from their gallery.
+All without changing bounding box/position of the card in its container.
+
+================================================================================
+PHASE 0 — FIND THE CURRENT BEACON CARD IMPLEMENTATION
+================================================================================
+1) Locate the component that renders the “In Your VUE” mini card:
+   - likely something like: BeaconCard, MiniProfileCard, InYourVueCard, BeaconProfileModal, etc.
+2) Identify:
+   - where it gets user profile data
+   - where it renders chips/tags (the source of the “Prefer not” tag)
+   - where it picks “interests” or “relationship status” or “orientation” fields
+3) Add data-testid attributes BEFORE changing logic:
+   - data-testid="beacon-card"
+   - data-testid="beacon-card-tags"
+   - data-testid="beacon-card-photo-strip"
+   - data-testid="beacon-card-fieldset"
+   - data-testid="beacon-card-mode"
+
+STOP if you cannot locate the component; do not create a duplicate modal.
+
+================================================================================
+PHASE 1 — DATA NORMALIZATION (KILL “PREFER NOT” LEAK)
+================================================================================
+Create a shared utility:
+- src/lib/profile/normalizeProfile.ts
+
+Implement:
+A) normalizeStringField(value)
+- trims
+- lowercases for comparisons only
+- returns null if:
+  - value is empty
+  - value equals one of: "prefer not", "prefer not to say", "n/a", "none", "null", "undefined"
+
+B) normalizeChips(list)
+- filters falsey
+- filters any chip that matches “prefer not” pattern
+- dedupes
+- caps to a max count per mode (see Phase 2)
+
+C) normalizePhotos(photos)
+- accepts current photo schema (url, storage path, etc)
+- sorts by:
+  1) explicit “order/index” if exists
+  2) created_at desc fallback
+- returns array of canonical objects:
+  { id, url, thumbUrl?, createdAt, order }
+
+D) computeBeaconCardPhotos(profile)
+- selects up to 4 photos from normalized gallery photos
+- if profile has dedicated “featured”/“pinned” photos, prefer those
+- else first 4 by order
+- returns { photos: Photo[], count }
+
+All Beacon Card rendering MUST use normalized output, never raw profile fields.
+
+HARD CHECK (Phase 1)
+- Add a dev assertion in BeaconCardV2:
+  if any rendered chip includes “prefer not” (case-insensitive), console.error and render fallback copy “—” instead.
+
+================================================================================
+PHASE 2 — MODE-RELEVANT CONTENT MODEL (MOST IMPORTANT)
+================================================================================
+Create:
+- src/lib/beacon/beaconCardModel.ts
+
+Define:
+type BeaconMode = "dating" | "business" | "academic" | "social"
+
+Build a strict field priority map per mode. The card should NEVER show everything — it should show a short “best of” snapshot.
+
+Required base fields (all modes):
+- displayName
+- age (if available and allowed)
+- city (or distance chip)
+- verification/badges (if exists — small)
+- top 1–2 interests chips (but mode-specific)
+
+Dating mode (show these in this priority order; omit any nulls):
+1) Relationship status (BUT NOT “prefer not”) -> show “Single”, “Taken”, “Open”, etc. If missing/PreferNot => omit.
+2) “Looking for” (short) (e.g., Dating / Long-term / Friends / “Vibes”)
+3) Top interests (max 5 chips) from: interests, hobbies, vibe tags
+4) Languages (max 2, short)
+5) “Tonight’s Look” venue tag if checked in (optional small chip)
+6) Safety: show “18+ Verified” badge if applicable (tiny)
+
+Business mode (priority):
+1) Role/title + company (or “Profession”)
+2) Top skills (max 5 chips)
+3) Certifications (max 2 chips)
+4) “Open to” (Hiring / Mentorship / Collab) (max 2)
+5) Linked portfolio link icon (if exists) (no raw URL)
+
+Academic mode (priority):
+1) School/program (or field of study)
+2) Graduation year (optional)
+3) Academic interests (max 5 chips)
+4) Study goals (max 1 line)
+5) Languages (max 2)
+
+Social mode (priority):
+1) Vibe/Mood tags (max 5 chips)
+2) Interests (max 5)
+3) “Here for” chips (max 2)
+4) Favorite venues/categories (max 2 chips)
+
+Rules:
+- Do NOT show orientation/gender preference chips on Beacon Card (too noisy + privacy).
+- For Dating, show relationship status if present and not PreferNot.
+- Any field that is null/PreferNot MUST be skipped and replaced by the next field in priority.
+- Chips must be compact, readable, and not overflow.
+
+HARD CHECK (Phase 2)
+- Write unit tests for beaconCardModel:
+  - if relationshipStatus = "Prefer not", it returns no relationship chip
+  - if interests empty, it falls back to vibe tags (if present)
+  - if all are empty, show a “New to VenueVue” placeholder chip only
+
+================================================================================
+PHASE 3 — BEACON CARD UI V2 (ADD 4-PHOTO STRIP WITHOUT LAYOUT DRIFT)
+================================================================================
+Implement:
+- src/ui/BeaconCardV2.tsx (or refactor existing BeaconCard behind flag)
+
+Feature flag:
+- featureFlags.beaconCardV2
+
+Rendering spec (DO NOT change outer container sizing/placement):
+A) Header/Hero remains as-is (image + name overlay)
+B) “Mode-relevant fieldset” replaces the current generic chips row.
+   - uses output from beaconCardModel
+   - ensure “Prefer not” can never render (already filtered)
+C) ACTION ROW
+- Dating: Pass / Like remains.
+- Other modes: (Connect / Message / Save) as already defined OR keep current.
+  Do not create new backend logic; only UI if already supported.
+D) NEW: Bottom 4-photo strip
+- place below action row inside the card
+- a single horizontal row of 4 rounded thumbnails:
+  - aspect ratio: 1:1
+  - radius: 14–18px
+  - small spacing consistent with existing 8pt grid
+  - image fill cover + subtle bottom gradient overlay
+- Photos source: computeBeaconCardPhotos(profile)
+- If user has exactly 4 photos, show all 4.
+- If user has >4, show first 4 by priority.
+- If user has <4:
+  - show available photos
+  - remaining slots:
+    - if viewer is the profile owner: show “+ Add” tile (opens existing upload flow if present; else noop with tooltip “Upload on Profile”)
+    - if viewer is not owner: show muted placeholder tiles (no +)
+- Must be clickable: tapping a thumbnail opens existing gallery viewer if it exists; otherwise expands hero image (UI only, no new route).
+
+Performance:
+- use thumbnail URLs if available; otherwise request smaller size (if Supabase supports transformation, use it behind helper).
+- lazy load thumbnails
+- avoid adding new global blur overlays
+
+Styling:
+- Must use our Glass tokens. No “white tint wash” on dark mode.
+- Use vv-glass classes already in system.
+- Keep neon/halo restrained.
+
+HARD CHECK (Phase 3)
+- Add bounding-box test for Beacon Card container:
+  - card x,y,w,h must not change with flag on/off (delta <= 1px)
+- Add DOM check:
+  - `beacon-card-tags` innerText must NOT contain “prefer not” (case-insensitive)
+
+================================================================================
+PHASE 4 — WIRE INTO “IN YOUR VUE” (MODE-AWARE)
+================================================================================
+In the InYourVue section, ensure the card receives:
+- activeBeaconMode (dating/business/academic/social)
+- viewerId (current signed in user)
+- distance/time window if available
+- profile photos array
+
+Fix mode label:
+- Ensure the header reads “In Your VUE: Dating” (VUE not VIEW)
+- Ensure the mode label uses the active mode you are beaconing.
+
+No new business logic:
+- Do not change matchmaking algorithm here.
+- Only ensure the UI uses the correct active beacon mode for display selection.
+
+================================================================================
+DELIVERABLES
+================================================================================
+1) New files:
+- src/lib/profile/normalizeProfile.ts
+- src/lib/beacon/beaconCardModel.ts
+- src/ui/BeaconCardV2.tsx (or refactor existing)
+
+2) Updated:
+- featureFlags to include beaconCardV2
+- InYourVue section to pass active mode + photos
+- Tests / audit checks
+
+================================================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+- “Prefer not” NEVER appears in Beacon Card chips/tags.
+- Beacon Card shows mode-relevant fields (different per mode).
+- Beacon Card shows a 4-photo strip from user gallery.
+- If user has <4 photos, behavior matches owner vs non-owner rules.
+- Layout drift test passes (card container unchanged).
+- Works in both dark and light mode without unreadable gray/black artifacts.
+- FreezeAnimations mode still works if present.
+
+START PHASE 0 NOW. DO NOT SKIP HARD CHECKS.
