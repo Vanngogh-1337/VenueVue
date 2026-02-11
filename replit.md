@@ -25,6 +25,7 @@ Core architectural decisions and features include:
 -   **Match Engine V1**: Implements a Like→Match→Message unlock pipeline across all beacon modes, with a dedicated inbox tab for matched threads.
 -   **Inbox Message Requests**: The inbox page categorizes messages into "All", "Unread", "Requests", "Sent", and "Matchbox" tabs.
 -   **Profile V2**: Expands user profiles with mode-specific attribute packs, dating preferences, and energy/mood tags.
+-   **Payments Gating System**: Feature flags: `enablePaymentsWeb` (OFF), `enablePaymentsMobile` (OFF). PaymentProvider interface: DevStubProvider (always ON), StripeProvider (only with keys), IAPProvider (stub). DB: wallets, wallet_ledger, store_products, purchase_caps. Store page at /store. Boost costs 10 coins. Signup bonus: 100 coins. Caps: boost 5/day, story_post 10/day. Key files: `server/paymentProvider.ts`, `server/seedStoreProducts.ts`, `client/src/pages/store.tsx`.
 -   **AI Ranking V1**: (In progress) Utilizes OpenAI embeddings and pgvector for matchmaking and venue recommendations.
 
 ## External Dependencies

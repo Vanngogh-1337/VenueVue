@@ -22,7 +22,8 @@ import {
   Radio,
   ChevronRight,
   Building2,
-  X
+  X,
+  Coins
 } from "lucide-react";
 import type { Venue } from "@shared/schema";
 
@@ -43,6 +44,11 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   const { data: userVenues = [] } = useQuery<Venue[]>({
     queryKey: ['/api/user/managed-venues'],
     enabled: !!user && (user.userType === 'venue' || user.isAdmin),
+  });
+
+  const { data: wallet } = useQuery<{ balance: number }>({
+    queryKey: ['/api/wallet'],
+    enabled: isOpen,
   });
 
   const [activeVenue, setActiveVenue] = useState<Venue | null>(null);
@@ -152,6 +158,21 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           </div>
         </div>
       </div>
+
+      {/* Wallet */}
+      {wallet && (
+        <div className="px-2 pt-2">
+          <Link href="/store" onClick={onClose}>
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer">
+              <div className="flex items-center gap-2">
+                <Coins className="w-4 h-4 text-amber-400" />
+                <span className="text-sm text-white">Wallet</span>
+              </div>
+              <span className="text-sm font-semibold text-amber-400">{wallet.balance}</span>
+            </div>
+          </Link>
+        </div>
+      )}
 
       {/* Navigation Items */}
       <div className="p-2">

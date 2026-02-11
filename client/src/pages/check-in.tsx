@@ -88,6 +88,11 @@ export default function CheckIn() {
     queryFn: getUserRSVPs,
   });
 
+  const { data: wallet, refetch: refetchWallet } = useQuery<{ balance: number }>({
+    queryKey: ['/api/wallet'],
+    enabled: !!currentUser,
+  });
+
   const { data: qrCodeData, refetch: refetchQRCode } = useQuery({
     queryKey: ['/api/venue', venueId, 'qr'],
     queryFn: () => getVenueQRCode(venueId),
@@ -219,15 +224,17 @@ export default function CheckIn() {
       await boostProfile();
       refetchCurrentUser();
       refetchUsers();
+      refetchWallet();
       toast({
         title: "Profile Boosted! 🔥",
         description: "Your profile will appear at the top of the list for 5 minutes",
         variant: "default",
       });
-    } catch (error) {
+    } catch (error: any) {
+      const message = error?.message || 'Failed to boost profile';
       toast({
-        title: "Error",
-        description: "Failed to boost profile",
+        title: "Boost Failed",
+        description: message.includes('Insufficient') ? `Not enough coins. Visit the Store to get more!` : message,
         variant: "destructive",
       });
     }
@@ -409,8 +416,13 @@ export default function CheckIn() {
                     disabled={currentUserLoading}
                   >
                     <span className="mr-1">{currentUser?.boosted ? '🔥' : '⚡'}</span>
-                    {currentUser?.boosted ? 'Boosted!' : 'Boost'}
+                    {currentUser?.boosted ? 'Boosted!' : `Boost (10 🪙)`}
                   </Button>
+                  {wallet && (
+                    <span className="text-[10px] text-muted-foreground">
+                      {wallet.balance} 🪙
+                    </span>
+                  )}
                   <Button 
                     onClick={handleLeaveVenue}
                     className="vv-btn-outline press-scale rounded-full text-sm font-medium px-4"

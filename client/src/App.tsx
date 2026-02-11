@@ -45,6 +45,7 @@ import AdminValidator from "@/pages/admin/validator";
 import AdminSettings from "@/pages/admin/settings";
 import AdminModeration from "@/pages/admin/moderation";
 import SearchPage from "@/pages/search";
+import StorePage from "@/pages/store";
 
 function Router() {
   return (
@@ -143,6 +144,12 @@ function Router() {
       <Route path="/following">
         <ProtectedRoute>
           <Following />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/store">
+        <ProtectedRoute>
+          <StorePage />
         </ProtectedRoute>
       </Route>
 

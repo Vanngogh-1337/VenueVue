@@ -15,6 +15,9 @@ import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
 import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, getPresenceInitError, haversineDistance } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
+import { paymentManager } from './paymentProvider';
+import { seedDefaultProducts } from './seedStoreProducts';
+import { CAP_LIMITS } from '@shared/schema';
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -1941,9 +1944,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!checkIn) {
         return res.status(404).json({ message: 'Not checked in' });
       }
+
+      // Check cap
+      const capCheck = await paymentManager.walletService.checkCap(userId, 'boost');
+      if (!capCheck.allowed) {
+        return res.status(429).json({ message: `Daily boost limit reached (${CAP_LIMITS.boost.daily}/day). Resets tomorrow.`, remaining: 0 });
+      }
+
+      // Debit coins for boost
+      const result = await paymentManager.walletService.debitCoins(userId, 10, 'purchase', 'boost', 'dev_stub', 'boost_5min');
+      if (!result.success) {
+        return res.status(400).json({ message: result.error });
+      }
+
+      await paymentManager.walletService.incrementCap(userId, 'boost');
       
       const boostedCheckIn = await storage.boostCheckIn(checkIn.id);
-      res.json(boostedCheckIn);
+      res.json({ ...boostedCheckIn, walletBalance: result.newBalance });
     } catch (error) {
       console.error('Error boosting profile:', error);
       res.status(500).json({ message: 'Failed to boost profile' });
@@ -5342,6 +5359,152 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // =====================================================================
+  // WALLET & STORE ROUTES
+  // =====================================================================
+
+  // Seed store products on first request (idempotent)
+  let storeSeeded = false;
+  const ensureStoreSeeded = async () => {
+    if (!storeSeeded) {
+      await seedDefaultProducts();
+      storeSeeded = true;
+    }
+  };
+
+  // GET /api/wallet - Get current user's wallet
+  app.get('/api/wallet', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      res.json(wallet);
+    } catch (error) {
+      console.error('Error fetching wallet:', error);
+      res.status(500).json({ message: 'Failed to fetch wallet' });
+    }
+  });
+
+  // GET /api/wallet/history - Get transaction history
+  app.get('/api/wallet/history', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const history = await paymentManager.walletService.getTransactionHistory(userId, limit, offset);
+      res.json(history);
+    } catch (error) {
+      console.error('Error fetching wallet history:', error);
+      res.status(500).json({ message: 'Failed to fetch transaction history' });
+    }
+  });
+
+  // POST /api/wallet/credit - Admin grant coins (admin only)
+  app.post('/api/wallet/credit', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const adminUser = req.user!;
+      if (adminUser.role !== 'super_admin' && adminUser.role !== 'org_admin') {
+        return res.status(403).json({ message: 'Admin access required' });
+      }
+      const { userId, amount, reason } = req.body;
+      if (!userId || !amount || amount <= 0) {
+        return res.status(400).json({ message: 'Valid userId and positive amount required' });
+      }
+      const entryId = await paymentManager.walletService.creditCoins(
+        userId, amount, reason || 'admin_grant', 'admin'
+      );
+      const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      res.json({ success: true, ledgerEntryId: entryId, newBalance: wallet.balance });
+    } catch (error) {
+      console.error('Error crediting wallet:', error);
+      res.status(500).json({ message: 'Failed to credit wallet' });
+    }
+  });
+
+  // GET /api/store/items - List store products
+  app.get('/api/store/items', async (req, res) => {
+    try {
+      await ensureStoreSeeded();
+      const products = await paymentManager.getStoreProducts();
+      res.json(products);
+    } catch (error) {
+      console.error('Error fetching store items:', error);
+      res.status(500).json({ message: 'Failed to fetch store items' });
+    }
+  });
+
+  // POST /api/store/purchase - Purchase a product with coins
+  app.post('/api/store/purchase', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { productSlug, preferredProvider } = req.body;
+      if (!productSlug) {
+        return res.status(400).json({ message: 'productSlug is required' });
+      }
+      
+      await ensureStoreSeeded();
+
+      let provider: any = paymentManager.devStub;
+      
+      if (preferredProvider === 'stripe') {
+        const stripeAvailable = await paymentManager.stripe.isAvailable();
+        if (stripeAvailable) {
+          provider = paymentManager.stripe;
+        } else {
+          return res.status(400).json({ message: 'Stripe payments not available. Missing configuration.' });
+        }
+      } else if (preferredProvider === 'iap') {
+        const iapAvailable = await paymentManager.iap.isAvailable();
+        if (iapAvailable) {
+          provider = paymentManager.iap;
+        } else {
+          return res.status(400).json({ message: 'In-app purchases not available.' });
+        }
+      }
+
+      const result = await provider.processPurchase(userId, productSlug);
+      
+      if (!result.success) {
+        return res.status(400).json({ message: result.error });
+      }
+
+      const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      res.json({ success: true, ledgerEntryId: result.ledgerEntryId, newBalance: wallet.balance, provider: provider.name });
+    } catch (error) {
+      console.error('Error processing purchase:', error);
+      res.status(500).json({ message: 'Failed to process purchase' });
+    }
+  });
+
+  // GET /api/payments/status - Get payment provider statuses
+  app.get('/api/payments/status', async (req, res) => {
+    try {
+      const statuses = await paymentManager.getAllStatuses();
+      res.json({ providers: statuses });
+    } catch (error) {
+      console.error('Error fetching payment status:', error);
+      res.status(500).json({ message: 'Failed to fetch payment status' });
+    }
+  });
+
+  // POST /api/wallet/dev-credit - Dev-only: give yourself coins for testing
+  app.post('/api/wallet/dev-credit', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ message: 'Not available in production' });
+      }
+      const userId = req.user!.id;
+      const amount = parseInt(req.body.amount) || 100;
+      const entryId = await paymentManager.walletService.creditCoins(
+        userId, amount, 'dev_credit', 'dev_stub'
+      );
+      const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      res.json({ success: true, newBalance: wallet.balance, ledgerEntryId: entryId });
+    } catch (error) {
+      console.error('Error dev-crediting wallet:', error);
+      res.status(500).json({ message: 'Failed to dev-credit wallet' });
+    }
+  });
+
   // Stripe routes
   app.get('/api/stripe/publishable-key', async (req, res) => {
     try {

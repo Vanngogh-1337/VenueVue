@@ -1,0 +1,316 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getDebugParams } from "@/lib/featureFlags";
+import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
+
+interface Wallet {
+  id: number;
+  userId: number;
+  balance: number;
+  lifetimeEarned: number;
+  lifetimeSpent: number;
+}
+
+interface StoreProduct {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  category: string;
+  coinPrice: number | null;
+  stripePriceId: string | null;
+  metadata: string | null;
+  active: boolean;
+  sortOrder: number;
+}
+
+interface LedgerEntry {
+  id: number;
+  userId: number;
+  type: string;
+  amount: number;
+  reason: string;
+  itemType: string | null;
+  referenceId: string | null;
+  balanceAfter: number;
+  provider: string;
+  createdAt: string;
+}
+
+interface PaymentStatus {
+  providers: { name: string; available: boolean; reason?: string }[];
+}
+
+const categoryIcons: Record<string, any> = {
+  boost: Zap,
+  story_pack: Camera,
+  coin_pack: Coins,
+  venue_sub: ShoppingBag,
+};
+
+const categoryLabels: Record<string, string> = {
+  boost: 'Boosts',
+  story_pack: 'Story Packs',
+  coin_pack: 'Coin Packs',
+  venue_sub: 'Subscriptions',
+};
+
+const categoryColors: Record<string, string> = {
+  boost: 'from-amber-500 to-orange-600',
+  story_pack: 'from-purple-500 to-pink-600',
+  coin_pack: 'from-emerald-500 to-teal-600',
+  venue_sub: 'from-blue-500 to-indigo-600',
+};
+
+export default function StorePage() {
+  const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+  const { uiAudit } = getDebugParams();
+  const [showHistory, setShowHistory] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
+  const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
+    queryKey: ['/api/wallet'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: products, isLoading: productsLoading } = useQuery<StoreProduct[]>({
+    queryKey: ['/api/store/items'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: history } = useQuery<LedgerEntry[]>({
+    queryKey: ['/api/wallet/history'],
+    enabled: isAuthenticated && showHistory,
+  });
+
+  const { data: paymentStatus } = useQuery<PaymentStatus>({
+    queryKey: ['/api/payments/status'],
+    enabled: isAuthenticated,
+  });
+
+  const purchaseMutation = useMutation({
+    mutationFn: async (productSlug: string) => {
+      const res = await apiRequest('POST', '/api/store/purchase', { productSlug });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/history'] });
+      toast({ title: "Purchase Successful!", description: `New balance: ${data.newBalance} coins` });
+    },
+    onError: (err: any) => {
+      const msg = typeof err === 'object' && err?.message ? err.message : 'Purchase failed. Check your balance.';
+      toast({ title: "Purchase Failed", description: msg, variant: "destructive" });
+    },
+  });
+
+  const devCreditMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/wallet/dev-credit', { amount: 100 });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/history'] });
+      toast({ title: "Dev Credit Added", description: `+100 coins. Balance: ${data.newBalance}` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add dev credits", variant: "destructive" });
+    },
+  });
+
+  const categories = Array.from(new Set((products || []).map(p => p.category)));
+  const filteredProducts = activeCategory 
+    ? (products || []).filter(p => p.category === activeCategory)
+    : (products || []);
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+      {/* Payment status banner */}
+      {paymentStatus && (
+        <div className="vv-glass-card p-3 border border-yellow-500/30 rounded-xl">
+          <div className="flex items-center gap-2 text-xs text-yellow-400 mb-2">
+            <AlertTriangle className="w-4 h-4" />
+            <span className="font-semibold">
+              {paymentStatus.providers.some(p => p.name === 'stripe' && p.available)
+                ? 'Payments Active (Stripe)'
+                : 'Payments: DevStub Mode (Stripe not configured)'}
+            </span>
+          </div>
+          {uiAudit && (
+            <div className="space-y-1">
+              {paymentStatus.providers.map(p => (
+                <div key={p.name} className="flex items-center gap-2 text-xs">
+                  <div className={`w-2 h-2 rounded-full ${p.available ? 'bg-green-400' : 'bg-red-400'}`} />
+                  <span className="text-muted-foreground">{p.name}: {p.reason}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="vv-glass-card p-6 rounded-2xl">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground">Your Balance</p>
+            <div className="flex items-center gap-2 mt-1">
+              <Coins className="w-8 h-8 text-amber-400" />
+              <span className="text-4xl font-bold text-white">
+                {walletLoading ? '...' : (wallet?.balance ?? 0)}
+              </span>
+              <span className="text-lg text-muted-foreground">coins</span>
+            </div>
+          </div>
+          <div className="text-right text-xs text-muted-foreground space-y-1">
+            <p>Earned: {wallet?.lifetimeEarned ?? 0}</p>
+            <p>Spent: {wallet?.lifetimeSpent ?? 0}</p>
+          </div>
+        </div>
+        <div className="flex gap-2 mt-4">
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => setShowHistory(!showHistory)}
+            className="text-xs"
+          >
+            {showHistory ? <ChevronUp className="w-3 h-3 mr-1" /> : <ChevronDown className="w-3 h-3 mr-1" />}
+            <History className="w-3 h-3 mr-1" /> History
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => devCreditMutation.mutate()}
+            disabled={devCreditMutation.isPending}
+            className="text-xs border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+          >
+            <CreditCard className="w-3 h-3 mr-1" /> +100 Dev Coins
+          </Button>
+        </div>
+      </div>
+
+      {showHistory && (
+        <div className="vv-glass-card p-4 rounded-xl space-y-2">
+          <h3 className="text-sm font-semibold text-white mb-3">Recent Transactions</h3>
+          {!history?.length ? (
+            <p className="text-xs text-muted-foreground text-center py-4">No transactions yet</p>
+          ) : (
+            history.slice(0, 10).map(entry => (
+              <div key={entry.id} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                <div>
+                  <p className="text-xs text-white">{entry.reason}{entry.itemType ? ` (${entry.itemType})` : ''}</p>
+                  <p className="text-[10px] text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="text-right">
+                  <span className={`text-sm font-semibold ${entry.type === 'credit' ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {entry.type === 'credit' ? '+' : '-'}{entry.amount}
+                  </span>
+                  <p className="text-[10px] text-muted-foreground">bal: {entry.balanceAfter}</p>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+        <Button
+          variant={activeCategory === null ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveCategory(null)}
+          className="text-xs whitespace-nowrap rounded-full"
+        >
+          All
+        </Button>
+        {categories.map(cat => {
+          const Icon = categoryIcons[cat] || ShoppingBag;
+          return (
+            <Button
+              key={cat}
+              variant={activeCategory === cat ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveCategory(cat)}
+              className="text-xs whitespace-nowrap rounded-full"
+            >
+              <Icon className="w-3 h-3 mr-1" />
+              {categoryLabels[cat] || cat}
+            </Button>
+          );
+        })}
+      </div>
+
+      {productsLoading ? (
+        <div className="grid grid-cols-2 gap-3">
+          {[1,2,3,4].map(i => (
+            <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-40" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {filteredProducts.map(product => {
+            const Icon = categoryIcons[product.category] || ShoppingBag;
+            const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
+            const meta = product.metadata ? JSON.parse(product.metadata) : {};
+            const isCoinPack = product.category === 'coin_pack';
+            const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
+            
+            return (
+              <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
+                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center mb-3`}>
+                  <Icon className="w-5 h-5 text-white" />
+                </div>
+                <h4 className="text-sm font-semibold text-white">{product.name}</h4>
+                <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
+                {meta.duration_minutes && (
+                  <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.duration_minutes} min</Badge>
+                )}
+                {meta.story_count && (
+                  <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.story_count} stories</Badge>
+                )}
+                <div className="mt-3">
+                  {product.coinPrice !== null ? (
+                    <Button
+                      size="sm"
+                      className="w-full text-xs"
+                      disabled={!canBuy || purchaseMutation.isPending}
+                      onClick={() => purchaseMutation.mutate(product.slug)}
+                    >
+                      <Coins className="w-3 h-3 mr-1" />
+                      {product.coinPrice} coins
+                    </Button>
+                  ) : isCoinPack ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full text-xs opacity-60"
+                      disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
+                    >
+                      {paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
+                        ? 'Buy with Card' 
+                        : 'Requires Stripe Setup'}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full text-xs opacity-60"
+                      disabled
+                    >
+                      Requires payment setup
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
