@@ -25,7 +25,8 @@ import type { User as UserType, Story, UserMedia } from "@shared/schema";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Trash2 } from "lucide-react";
-import { featureFlags } from '@/lib/featureFlags';
+import { featureFlags, useFeatureFlag } from '@/lib/featureFlags';
+import BadgeCase from '@/ui/BadgeCase/BadgeCase';
 import { isVideoFile, validateMedia } from '@/lib/mediaUtils';
 
 interface EnrichedStory extends Story {
@@ -82,6 +83,7 @@ export default function Profile() {
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
+  const badgeCaseEnabled = useFeatureFlag('badgeCaseV1');
   
   const { data: currentCheckIn } = useQuery({
     queryKey: ['/api/user/current'],
@@ -353,35 +355,47 @@ export default function Profile() {
 
         {/* RIGHT COLUMN: Modes, Tonight's Look, Gallery */}
         <div className="space-y-4">
-          {/* (3) ModeToggleCard */}
+          {/* (3) ModeToggleCard / BadgeCase */}
           <div 
-            data-testid="profile-mode-toggle"
+            data-testid={badgeCaseEnabled ? "badge-case-card" : "profile-mode-toggle"}
             className="vv-glass vv-glass-v3 vv-glass-card p-4"
             data-glass="true"
           >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-foreground text-sm">Mode Toggle</h3>
-              <span className="text-muted-foreground text-xs">Bubble</span>
-            </div>
-            <div className="flex gap-2 justify-center flex-wrap">
-              {PROFILE_MODES.map((mode) => {
-                const Icon = mode.icon;
-                const isActive = profileModes.includes(mode.id);
-                return (
-                  <button
-                    key={mode.id}
-                    onClick={() => toggleProfileMode(mode.id)}
-                    disabled={profileModeMutation.isPending}
-                    aria-pressed={isActive}
-                    className={`vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active' : ''}`}
-                    data-mode={mode.id.toLowerCase()}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span className="hidden sm:inline">{mode.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {badgeCaseEnabled ? (
+              <>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold text-foreground text-sm">Badge Case</h3>
+                  <span className="text-muted-foreground text-xs">Collection</span>
+                </div>
+                <BadgeCase />
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold text-foreground text-sm">Mode Toggle</h3>
+                  <span className="text-muted-foreground text-xs">Bubble</span>
+                </div>
+                <div className="flex gap-2 justify-center flex-wrap">
+                  {PROFILE_MODES.map((mode) => {
+                    const Icon = mode.icon;
+                    const isActive = profileModes.includes(mode.id);
+                    return (
+                      <button
+                        key={mode.id}
+                        onClick={() => toggleProfileMode(mode.id)}
+                        disabled={profileModeMutation.isPending}
+                        aria-pressed={isActive}
+                        className={`vv-glass-v3 vv-glass-pill profile-mode-chip ${isActive ? 'active vv-neon-active' : ''}`}
+                        data-mode={mode.id.toLowerCase()}
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span className="hidden sm:inline">{mode.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
 
           {/* (4) TonightsLookCard */}

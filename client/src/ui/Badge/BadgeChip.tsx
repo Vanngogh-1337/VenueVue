@@ -1,0 +1,65 @@
+import { Sparkles, MapPin, Users, Crown, Hand, MessageCircle, Heart, Flag, Award } from 'lucide-react';
+import type { BadgeDefinition, BadgeRarity } from '@/badges/types';
+
+const ICON_MAP: Record<string, any> = {
+  Sparkles, MapPin, Users, Crown, Hand, MessageCircle, Heart, Flag, Award,
+};
+
+const RARITY_STYLES: Record<BadgeRarity, { border: string; bg: string; halo: string }> = {
+  common: {
+    border: 'border-white/10',
+    bg: 'bg-white/5',
+    halo: '',
+  },
+  rare: {
+    border: 'border-cyan-400/30',
+    bg: 'bg-cyan-500/10',
+    halo: 'shadow-[0_0_8px_rgba(34,211,238,0.25)]',
+  },
+  legendary: {
+    border: 'border-amber-400/40',
+    bg: 'bg-amber-500/10',
+    halo: 'shadow-[0_0_12px_rgba(251,191,36,0.35)]',
+  },
+};
+
+interface BadgeChipProps {
+  badge: BadgeDefinition;
+  earned?: boolean;
+  earnedAt?: string;
+  onClick?: () => void;
+}
+
+export default function BadgeChip({ badge, earned = false, earnedAt, onClick }: BadgeChipProps) {
+  const Icon = ICON_MAP[badge.iconName] || Award;
+  const style = RARITY_STYLES[badge.rarity];
+  const freezeAnimations = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('freezeAnimations') === '1';
+
+  return (
+    <button
+      onClick={onClick}
+      data-testid={`badge-chip-${badge.key}`}
+      className={`
+        relative flex flex-col items-center gap-1 p-2.5 rounded-xl border
+        transition-all duration-200 cursor-pointer
+        ${earned ? style.bg : 'bg-white/[0.02]'}
+        ${earned ? style.border : 'border-white/5'}
+        ${earned ? style.halo : ''}
+        ${!earned ? 'opacity-40 grayscale' : 'hover:scale-105'}
+      `}
+      style={{ minWidth: '64px' }}
+    >
+      {badge.rarity === 'legendary' && earned && !freezeAnimations && (
+        <span className="absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
+      )}
+      {badge.rarity === 'rare' && earned && !freezeAnimations && (
+        <span className="absolute inset-0 rounded-xl animate-[spin_14s_linear_infinite] opacity-20"
+          style={{ background: 'conic-gradient(from 0deg, transparent, rgba(34,211,238,0.3), transparent)' }} />
+      )}
+      <Icon className={`w-5 h-5 ${earned ? 'text-foreground' : 'text-muted-foreground'}`} />
+      <span className={`text-[9px] font-medium leading-tight text-center ${earned ? 'text-foreground/80' : 'text-muted-foreground/50'}`}>
+        {badge.name}
+      </span>
+    </button>
+  );
+}
