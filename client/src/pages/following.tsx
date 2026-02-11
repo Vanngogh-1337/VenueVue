@@ -173,26 +173,26 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {filteredFollowers.slice(0, 8).map((person: User) => (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+                  {filteredFollowers.slice(0, 12).map((person: User) => (
                     <button
                       key={person.id}
                       data-testid="mini-profile-view-profile-btn"
                       onClick={() => setLocation(`/u/${person.id}`)}
-                      className="vv-glass vv-glass-v3 vv-glass-card p-3 text-center transition-all duration-200 hover:scale-[1.02] min-h-[44px] rounded-2xl"
-                      data-glass="true"
+                      className="flex flex-col items-center gap-1.5 transition-all duration-200 hover:scale-105"
                     >
-                      <div 
-                        className="w-[84px] h-[84px] mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
-                      >
-                        {person.profilePictureUrl ? (
-                          <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
-                        ) : (
-                          <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
-                        )}
+                      <div className="vv-rgb-rim rounded-full p-[2px]">
+                        <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                          {person.profilePictureUrl ? (
+                            <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-sm font-medium truncate text-foreground">{person.username}</p>
-                      {person.city && <p className="text-xs text-muted-foreground truncate">{person.city}</p>}
+                      <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
                     </button>
                   ))}
                 </div>
@@ -228,29 +228,29 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
                   {filteredFollowing.map((person: User) => (
                     <div
                       key={person.id}
-                      className="vv-glass vv-glass-v3 vv-glass-card p-3 text-center transition-all duration-200 hover:scale-[1.02] relative group rounded-2xl"
-                      data-glass="true"
+                      className="relative group flex flex-col items-center gap-1.5 transition-all duration-200 hover:scale-105"
                     >
                       <button
                         data-testid="mini-profile-view-profile-btn"
                         onClick={() => setLocation(`/u/${person.id}`)}
-                        className="w-full min-h-[44px]"
+                        className="flex flex-col items-center gap-1.5"
                       >
-                        <div 
-                          className="w-[84px] h-[84px] mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
-                        >
-                          {person.profilePictureUrl ? (
-                            <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
-                          ) : (
-                            <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
-                          )}
+                        <div className="vv-rgb-rim rounded-full p-[2px]">
+                          <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                            {person.profilePictureUrl ? (
+                              <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-sm font-medium truncate text-foreground">{person.username}</p>
-                        {person.city && <p className="text-xs text-muted-foreground truncate">{person.city}</p>}
+                        <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
                       </button>
                       <Button
                         variant="ghost"
@@ -260,7 +260,7 @@ export default function Following() {
                           unfollowMutation.mutate(person.id);
                         }}
                         disabled={unfollowMutation.isPending}
-                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0 hover:bg-red-500/20"
+                        className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity h-5 w-5 p-0 rounded-full bg-black/50 hover:bg-red-500/40"
                       >
                         <UserMinus className="h-3 w-3 text-red-400" />
                       </Button>
