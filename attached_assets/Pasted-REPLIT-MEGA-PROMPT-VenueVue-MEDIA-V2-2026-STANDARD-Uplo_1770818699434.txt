@@ -1,0 +1,342 @@
+REPLIT MEGA PROMPT (VenueVue) — “MEDIA V2 (2026 STANDARD): Uploads Actually Work + Story/Video Controls Like IG + Modern Filters + Stable Storage (Supabase now, Google later-ready)”
+House rules: phased execution, hard acceptance gates, deterministic audit toggles, zero false passes. DO NOT redesign pages or change route structure. This is a media systems refactor + UI controls modernization.
+
+================================================================================
+MISSION CRITICAL PROBLEM STATEMENT
+================================================================================
+Media settings “aren’t taking”:
+- Video selection not available in picker
+- Profile videos / story videos not uploading
+- Record/hold-to-record story not working reliably
+- Hold-to-pause / tap to resume behaviors broken
+- Timers inconsistent
+- Filters are weak and not modern
+
+We must implement Media V2 so it behaves like Instagram Stories:
+- Profile: allow photo + video uploads (max 120s video on profile)
+- Stories: allow photo + video uploads (max 60s per story)
+- Story viewer: tap right/left next/prev, hold to pause, release to resume
+- Record: hold to record; tap toggles? (match IG)
+- Progress bar accurate
+- Upload pipeline resilient (retryable, resumable where feasible)
+- Storage Supabase now, structured for future Google Cloud migration with minimal code changes.
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+1) DO NOT change route structure or layout spacing. Only enhance controls and backend pipeline.
+2) Feature flags:
+   - featureFlags.enableMediaV2 = true (dev ON, prod OFF)
+   - featureFlags.enableFiltersV2 = true
+3) Compatibility: Expo (mobile) + Web supported. If capability differs, implement graceful fallback.
+4) Legal/safety:
+   - minors: no public uploads unless guardian approved (if youth safety enabled)
+   - enforce max durations server-side + client-side
+5) Performance:
+   - no giant always-on blur overlays
+   - video playback must not stutter due to UI effects
+6) No false pass: every phase has hard acceptance gates including UI test IDs.
+
+================================================================================
+TARGET BEHAVIORS (LOCKED)
+================================================================================
+UPLOAD LIMITS:
+- Profile video max: 120 seconds
+- Story video max: 60 seconds
+- Max file size: choose realistic defaults:
+  - mobile: 200MB hard cap (configurable)
+  - web: 200MB hard cap
+- Supported formats:
+  - mp4 (H.264 baseline/high), mov (iOS), webm (web)
+- On upload, standardize to mp4/H.264 + AAC if transcoding is available;
+  if not, enforce constraints at capture + client compression.
+
+STORY VIEWER CONTROLS (IG-LIKE):
+- Tap right: next story
+- Tap left: previous story
+- Hold press: pause playback + pause progress bar
+- Release: resume
+- Swipe down: close viewer (optional if already present)
+- Reply box, reactions remain stable
+- Visible timer / timestamp correct (e.g., “3h”)
+
+CAPTURE:
+- “Hold to record” works (press-and-hold)
+- Shows recording ring/progress
+- Supports switching front/back camera
+- Supports “tap to capture photo” (optional)
+- After capture: preview screen with trim/filters + post button
+
+FILTERS V2:
+- Modern, subtle, 2026-grade:
+  - Exposure, Contrast, Saturation, Warmth, Tint
+  - Sharpen, Vignette, Grain (subtle)
+  - LUT-style presets: “Neon Glass”, “Midnight”, “Warm Film”, “Clean”
+- Must work for both photo and video preview (at least presets + basic adjustments)
+
+================================================================================
+ARCHITECTURE — SINGLE MEDIA PIPELINE
+================================================================================
+Implement a unified MediaPipeline with adapters:
+- StorageProvider interface:
+   - SupabaseStorageProvider (NOW)
+   - GoogleCloudStorageProvider (LATER) — stub interface included
+- MediaValidation (shared):
+   - validate type, size, duration, dimensions
+- MediaProcessing (client-first, server optional):
+   - mobile: compress video when needed (expo-video / ffmpeg-kit if available; else enforce capture settings)
+   - web: basic size checks; no heavy transcoding unless available
+- UploadManager:
+   - chunked/resumable if supported by provider; else robust retry with exponential backoff
+   - progress events visible in UI
+- MediaDB records:
+   - store metadata in Supabase DB: owner, type, duration, dimensions, storage path, created_at
+
+================================================================================
+PHASE 0 — AUDIT + “WHY NOT WORKING” DIAGNOSTICS
+================================================================================
+Add ?mediaAudit=1 overlay:
+- picker supports video? yes/no
+- permissions: camera, mic, photos
+- file selection result object printed (type/mime/uri/size)
+- upload endpoint reachable? yes/no
+- storage provider: supabase
+- last upload attempt status + error code
+- configured limits (profile/story durations)
+
+Also add test IDs:
+- data-testid="media-picker"
+- data-testid="media-picker-video"
+- data-testid="story-record-button"
+- data-testid="story-hold-to-record-area"
+- data-testid="story-viewer-progress"
+- data-testid="story-hold-pause"
+- data-testid="filter-preset-carousel"
+
+HARD GATE PHASE 0:
+- Overlay renders and shows real capability values
+- App does not crash if permissions denied; shows actionable UI
+
+================================================================================
+PHASE 1 — DATABASE + STORAGE BUCKETS (SUPABASE)
+================================================================================
+Create migration: supabase/migrations/media_v2.sql
+
+Tables:
+1) vv_media
+- id uuid pk default gen_random_uuid()
+- owner_id text not null
+- context text not null  -- 'profile','story','venue_story','message'
+- media_type text not null -- 'image','video'
+- mime text not null
+- duration_sec int null
+- width int null
+- height int null
+- size_bytes bigint not null
+- storage_path text not null
+- public_url text null (if public) else null
+- created_at timestamptz default now()
+
+2) vv_stories (if exists, extend):
+- story_id
+- owner_id
+- media_id (fk vv_media)
+- expires_at (24h)
+- venue_tag_id optional
+- created_at
+
+Buckets:
+- vv-media-private (default)
+- vv-media-public (optional for venue promos; keep most private + signed URLs)
+
+RLS:
+- owner can read own vv_media
+- story viewer can read authorized story media via signed URL endpoint
+- DO NOT make user profile videos fully public by default; use controlled access + caching
+
+HARD GATE PHASE 1:
+- migration exists
+- bucket config documented in README
+- signed URL helper exists (server route) to fetch playable media URLs
+
+================================================================================
+PHASE 2 — MEDIA PICKER FIX (VIDEO MUST BE SELECTABLE)
+================================================================================
+Mobile (Expo):
+- Use expo-image-picker with proper mediaTypes:
+  - ImagePicker.MediaTypeOptions.All (or Videos for video picker)
+- Ensure iOS Info.plist permissions for photos/camera/mic
+- Ensure Android permissions are requested properly
+- Return selection includes:
+  - uri
+  - type (video/image)
+  - duration (video)
+  - fileSize (if available)
+If fileSize absent, resolve via fetch/FS stat.
+
+Web:
+- Use input type="file" accept="image/*,video/*"
+- Ensure drag/drop supports video
+
+HARD GATE PHASE 2:
+- user can select video from library on both mobile and web
+- mediaAudit confirms video selection object includes mime/type + size
+
+================================================================================
+PHASE 3 — DURATION/SIZE VALIDATION (CLIENT + SERVER)
+================================================================================
+Shared validation rules:
+- Story video duration <= 60s
+- Profile video duration <= 120s
+- Size <= 200MB (configurable token)
+- Reject gracefully with clear toast:
+  “That video is 98s. Stories max is 60s. Trim or pick another.”
+- Add optional trim UI if available; if not, enforce capture length.
+
+Server-side enforcement:
+- When writing vv_media row, validate duration and size from metadata and reject if over.
+
+HARD GATE PHASE 3:
+- Over-limit files are blocked reliably
+- Limits cannot be bypassed by API call
+
+================================================================================
+PHASE 4 — UPLOAD MANAGER (RETRYABLE, PROGRESS, RESILIENT)
+================================================================================
+Implement:
+src/media/UploadManager.ts
+- startUpload(file, context, ownerId) => returns {mediaId, progress$, cancel()}
+- retries: 3 with exponential backoff
+- progress: 0..1
+- on success:
+  - write vv_media row
+  - return mediaId
+- on fail:
+  - store last error in local cache for mediaAudit
+
+Supabase provider:
+- upload to storage path:
+  `${ownerId}/${context}/${uuid}.${ext}`
+- then create media row with metadata
+- create signed URL (for viewer playback) via server route:
+  GET /api/media/signed-url?path=...
+
+HARD GATE PHASE 4:
+- Progress UI shows
+- retry works
+- uploading actually results in playable media URL in viewer
+
+================================================================================
+PHASE 5 — STORY CAPTURE (HOLD TO RECORD) + PREVIEW + POST
+================================================================================
+Implement “Hold to record” area:
+- pressIn starts recording
+- pressOut stops recording
+- show record ring + elapsed timer
+- enforce max duration: stop automatically at 60s
+
+Use Expo Camera (or existing camera module):
+- ensure mic permission for video audio
+- handle background app interruptions
+
+Preview screen:
+- play captured clip
+- apply preset filters (Filters V2)
+- show “Post to Story” button
+- allow “Discard”
+
+HARD GATE PHASE 5:
+- hold-to-record works reliably
+- auto-stop at 60s
+- preview plays
+- posting uploads and appears in story viewer
+
+================================================================================
+PHASE 6 — STORY VIEWER CONTROLS (IG-LIKE)
+================================================================================
+Story viewer must:
+- show progress bar top
+- tap right/left navigation
+- HOLD to pause (pause video + freeze progress)
+- release to resume
+- timers correct
+- reaction buttons + reply input intact
+
+Implementation details:
+- unify playback state:
+  storyPaused boolean controls:
+    - video paused prop
+    - progress timer pause
+- handle images:
+  - progress continues unless held
+
+HARD GATE PHASE 6:
+- hold-to-pause works
+- progress bar freezes/resumes
+- tap navigation works on both mobile + web
+
+================================================================================
+PHASE 7 — FILTERS V2 (MODERNIZE)
+================================================================================
+Implement filter pipeline with two layers:
+A) Presets (fast):
+- implemented via color matrix / simple adjustments
+- must work in preview for photo + video at least as an overlay
+B) Sliders (optional but desired):
+- exposure/contrast/sat/warmth/tint/sharpen/vignette/grain
+
+Keep it lightweight:
+- if full real-time video shader not feasible, apply preset overlay during preview and store preset metadata:
+  vv_media.metadata.filters = {presetId, adjustments}
+- Rendering uses that metadata when playing media (overlay)
+
+HARD GATE PHASE 7:
+- presets visible and apply during preview
+- saved preset metadata renders in viewer
+- performance acceptable
+
+================================================================================
+PHASE 8 — VENUE STORIES + PROFILE MEDIA (WIRING)
+================================================================================
+Profile:
+- allow upload video (<=120s) in gallery
+- show as tile with play icon + duration badge
+Stories:
+- allow video select + record
+- venues can post stories (if venue role)
+- ensure visibility rules consistent
+
+HARD GATE PHASE 8:
+- profile shows video tiles
+- story uploads work end-to-end
+- venue story uploads work end-to-end
+
+================================================================================
+PHASE 9 — QA: AUTOMATED + MANUAL TEST RUNBOOK
+================================================================================
+Add test script runbook in /docs/media-v2-test.md with:
+- device permission tests
+- select photo/video tests
+- record story tests
+- upload progress + retry tests
+- duration limit tests (61s story should fail)
+- hold-to-pause tests
+- filter preset tests
+- signed URL playback tests
+
+Add Playwright/E2E (web) and minimal RN e2e or unit tests:
+- confirm picker accepts video
+- confirm story viewer pause works (freezeAnimations supported)
+- confirm upload endpoints respond
+
+FINAL ACCEPTANCE GATES:
+1) Users can upload profile videos (<=120s) and story videos (<=60s).
+2) Story record hold-to-record works; hold-to-pause viewer works.
+3) Video selection is available in picker.
+4) Upload pipeline is resilient (retry + progress).
+5) Filters V2 presets exist and are applied/saved.
+6) All behind flags; flags OFF restore old behavior.
+7) MediaAudit overlay confirms every capability and shows last error if any.
+
+BEGIN PHASE 0 NOW. DO NOT SKIP HARD GATES.
+================================================================================

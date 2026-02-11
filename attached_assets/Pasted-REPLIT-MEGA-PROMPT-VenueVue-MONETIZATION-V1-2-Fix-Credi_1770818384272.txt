@@ -1,0 +1,222 @@
+REPLIT MEGA PROMPT (VenueVue) — “MONETIZATION V1.2: Fix Credit Packs Display + Wire Dating Entitlements + Add Boost CTAs (Mini Menu + Home) + Implement Digital Gifts (Roses/Drinks) + Pricing Model”
+House rules: phased, hard gates, no false passes. Preserve routes/layout. This is production-grade.
+
+========================================================
+GOAL SUMMARY
+========================================================
+A) Fix credit pack SKUs so users see clearly advertised values:
+- “Dev coins” must display purchasable quantities
+- packs must show: credits amount + price + best value badge
+- use one shared data source for SKUs across web + mobile
+
+B) Dating monetization features did not apply:
+- subscription tier/caps/boost entitlements must correctly affect dating flows
+- matchbox + daily caps + boost priority must be correctly wired for dating mode
+
+C) Add Boost CTA buttons:
+1) Add “Boost” button to mini menu under the Beacon button
+2) Add “Boost” CTA on Home/Explore page:
+   - must be highly attention-grabbing
+   - use same RGB rotating trim effect as “People here” counter
+   - does NOT change layout spacing; fits existing header/toolbar zone
+
+D) Implement impulse-purchase Digital Gifts:
+- Roses, Drinks, Coffee, etc.
+- Only allowed in Dating + Social + Business (NOT Academic)
+- Only between matched users (dating) or accepted connections (non-dating)
+- Gift purchase uses credits wallet (IAP/Stripe funding)
+- ledgered + auditable
+
+E) Pricing model:
+- implement a default pricing table in code (can adjust later):
+  Packs:
+   - 120 credits €1.99
+   - 350 credits €4.99
+   - 800 credits €9.99
+   - 1700 credits €19.99
+   - 4500 credits €49.99
+  Spend:
+   - boost_30m: 120
+   - boost_2h: 400
+   - smart_boost: 180
+   - second_chance: 25
+   - rose: 25
+   - drink: 35
+   - coffee: 20
+   - sticker: 15
+
+========================================================
+NON-NEGOTIABLES
+========================================================
+- DO NOT change route structure or redesign page layouts.
+- Must remain legal:
+  - mobile digital goods => IAP only
+  - web => Stripe
+- All credits granted server-side only.
+- Youth safety: minors cannot use gifts and cannot use dating monetization.
+- Add feature flags:
+  - featureFlags.enableGiftsV1 = true
+  - featureFlags.enableBoostCTA = true
+  - featureFlags.enablePricingSkusV1 = true
+
+========================================================
+PHASE 0 — INVENTORY + UI AUDIT
+========================================================
+Add ?uiAudit=1 panels:
+- Available SKUs list (packId, credits, price)
+- Active tier, caps
+- Boost button visibility (mini menu + home)
+- Gifts enabled + allowed modes
+HARD GATE:
+- audit shows real SKU values (not placeholders)
+
+========================================================
+PHASE 1 — SINGLE SOURCE OF TRUTH: SKU + PRICING CONFIG
+========================================================
+Create:
+src/config/monetization.ts
+
+Export:
+- CREDIT_PACKS: array of { id, credits, price, currency, storeSkuIds: { ios, android, web } }
+- SPEND_COSTS: record of action->credits
+- SUBS: tiers with caps (likes/matches/boosts/connectRequests)
+
+Update UI “Buy credits” modal:
+- show each pack:
+   - “120 credits”
+   - “€1.99”
+   - computed “% bonus” tag for larger packs
+   - “Best value” badge for largest pack
+- Replace “dev coins” placeholder with “VV Credits” consistently
+
+HARD GATE:
+- Pack cards show explicit credits + price everywhere credits are sold
+- Dev coin count is never blank
+
+========================================================
+PHASE 2 — WIRE DATING MONETIZATION ENTITLEMENTS (FIX NON-FUNCTIONAL)
+========================================================
+Identify broken area:
+- daily caps not applying to dating likes/matches
+- matchbox not appearing/updated
+- boosts not affecting dating in-your-vue ordering
+
+Fix:
+1) Central entitlement resolver:
+src/services/EntitlementService.ts
+- getTier(userId) => free/plus/pro
+- getCapsForTier(tier)
+2) Apply caps enforcement in dating like/match actions:
+- ensure “5 matches/day” free applies
+- ensure plus/pro applies when active
+3) Ensure matchbox tab appears and populates:
+- mutual matches in dating
+- respects caps
+4) Boost ranking:
+- boosted users interleaved + labeled
+- ensure boosts affect dating list too (not just other modes)
+5) Add “Second chance” to dating swipe stack (if exists):
+- spend credits -> re-surface last N dismissed
+
+HARD GATE:
+- With test tier=plus, dating caps increase in uiAudit
+- Boost changes dating ordering (interleaved) and shows label
+- Matchbox reflects new matches
+
+========================================================
+PHASE 3 — ADD BOOST CTA BUTTONS (MINI MENU + HOME)
+========================================================
+A) Mini menu under Beacon button:
+- Add a Boost button:
+  - label “Boost”
+  - icon (bolt)
+  - opens Boost purchase/scheduler modal
+  - if free daily boost available -> show “Free 30m available”
+  - else show credit cost
+
+B) Home/Explore page Boost CTA:
+- Must use RGB rotating trim effect (same class used by People Here counter)
+- Placement:
+  - in existing top action row / header area
+  - NO layout shifts: match size to an existing pill or badge
+- Behavior:
+  - tap => opens Boost modal
+  - shows current boost state:
+     - “Boost Active” + timer OR “Boost Now”
+
+HARD GATE:
+- Boost button visible in both locations with flag ON
+- Visual effect matches People Here counter
+- No overflow / no layout drift
+
+========================================================
+PHASE 4 — DIGITAL GIFTS (ROSES/DRINKS) SYSTEM
+========================================================
+DB (Supabase migration):
+supabase/migrations/gifts_v1.sql
+Tables:
+1) vv_gifts_catalog
+- id text pk (rose, drink, coffee, sticker, golden_rose)
+- label text
+- cost_credits int
+- mode_allowlist text[]  -- ['dating','social','business']
+- is_enabled boolean
+
+2) vv_gifts_transactions
+- id uuid pk default gen_random_uuid()
+- sender_id text not null
+- receiver_id text not null
+- conversation_id text not null
+- gift_id text not null
+- cost_credits int not null
+- created_at timestamptz default now()
+
+Rules:
+- Only allow if:
+  - mode in allowlist
+  - dating: sender/receiver are matched
+  - social/business: connection accepted
+  - both users are 18+
+- Spend credits atomically:
+  - insert vv_ledger CREDIT_SPEND
+  - decrement wallet
+  - insert gift txn
+
+UI:
+- In chat header (dating/social/business only):
+  - Gift button opens gift tray with items + costs
+  - On send => shows an in-chat system bubble “🌹 Sent a Rose”
+  - Update match card badges: “Gifts exchanged: X”
+- Add tasteful upsell when insufficient credits:
+  - modal shows credit packs (from monetization.ts)
+
+HARD GATE:
+- Gifts cannot be sent in Academic
+- Gifts cannot be sent by minors
+- Ledger entries created for spend
+- Gift appears in chat + counts update
+
+========================================================
+PHASE 5 — TEST HARNESS (NO FALSE PASS)
+========================================================
+Add uiAudit actions:
+- Grant test credits (DEV ONLY)
+- Simulate tier=plus (DEV ONLY)
+- Create test match
+- Send gift
+Assertions:
+- Pack display includes credits + price
+- Dating entitlements affect caps
+- Boost CTA opens modal from both places
+- Gifts restricted by mode + age
+- Ledger reflects purchases/spends
+
+FINAL ACCEPTANCE GATES:
+1) Packs show explicit values + prices across app.
+2) Dating monetization features fully functional: caps, matchbox, boosts, second chance (if present).
+3) Boost CTA exists in mini menu + home with RGB trim effect.
+4) Gifts system works + is mode restricted + ledgered + minor-safe.
+5) All behind flags and does not break existing routes/layout.
+
+BEGIN PHASE 0 NOW. DO NOT SKIP GATES.
+========================================================

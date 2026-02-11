@@ -1,0 +1,472 @@
+REPLIT MEGA PROMPT (VenueVue) — “ADMIN DASHBOARD GOD MODE V2: Revenue + Usage Analytics + Peak Hours + Monetization Ops + Safety Controls + Auditable Actions (No ‘Coming Soon’ Anywhere)”
+House rules: EXTREMELY thorough, multi-phase, hard acceptance gates, deterministic audits, zero false passes. Do NOT redesign routes/layout structure unless absolutely required to add missing modules. Prefer additive panels within the existing Admin dashboard. Preserve our PS5 Activity Cards + GlassV2 theme and RBAC rigor. This is the command center.
+
+================================================================================
+MISSION (WHAT SUCCESS LOOKS LIKE)
+================================================================================
+The Admin Dashboard must let the platform operator fully govern:
+1) Money: credits sold, subscriptions, refunds, gifts revenue, venue promos revenue, net revenue estimates, payout reconciliation placeholders.
+2) Usage: DAU/WAU/MAU, active beaconers, match rates, conversion funnels, retention, session length, story uploads, venue check-ins.
+3) Peak hours: by city, by venue category, by mode (dating/business/social/academic), by day-of-week, by time-of-day.
+4) Ops controls: ban/unban, delete user accounts, revoke media, force checkout, force disable beaconing, shadow-ban, throttle spam, freeze suspicious payments.
+5) Auditing: every admin action logged immutably with who/when/what/why and target entity.
+6) Alerts: real-time-ish signal panels for errors, abuse spikes, chargebacks/refunds, upload failures, beaconing anomalies.
+7) Safety: minors rules enforcement visibility; ability to instantly disable dating beaconing platform-wide if needed.
+8) Performance: dashboards must be fast; use rollups/materialized views; avoid giant queries per page render.
+
+ADMIN DASHBOARD MUST NOT HAVE “COMING SOON” SETTINGS.
+All modules must be functional, even if some are MVP-limited (but real).
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+1) DO NOT break existing user flows, settings, or UI layouts. Add modules; do not remove features.
+2) RBAC is mandatory:
+   - Roles: super_admin, admin, moderator, finance_admin, venue_admin
+   - Principle of least privilege
+3) Every admin action must be:
+   - authorized server-side
+   - logged in immutable audit log
+   - reversible where reasonable (unban, restore, unfreeze)
+4) No client-trusted accounting. All revenue & credits are derived from ledger tables and verified payment records.
+5) Feature flags:
+   - featureFlags.enableAdminGodModeV2 = true
+   - featureFlags.enableAdminAnalyticsV1 = true
+   - featureFlags.enableAdminFinanceV1 = true
+6) Deterministic audit mode:
+   - ?adminAudit=1 shows query timings, table counts, last rollup timestamps
+   - ?freezeAnimations=1 to stabilize screenshot diff tests
+7) Must preserve our glass overlay + PS5 Activity Card depth tokens (GlassV2, RGBHalo where already used).
+8) Security:
+   - never expose secrets or raw payment keys in UI
+   - mask PII in list views with drill-down requiring elevated role
+
+================================================================================
+FOUNDATION: WHAT WE ALREADY HAVE (ASSUME)
+================================================================================
+We already implemented:
+- Credits wallet + ledger (vv_wallets, vv_ledger)
+- Entitlements tiers (vv_entitlements)
+- Boosts (vv_boosts)
+- Matchbox / requests routing (inbox tabs)
+- Digital gifts (vv_gifts_transactions, vv_gifts_catalog)
+- Venue promos (vv_venue_plans, sponsored labels)
+- GlassV2 overlay + RGB halo tokens
+- Admin dashboard tiles exist but some are non-functional or missing controls
+
+Now we “hyper-configure” admin to operationalize ALL of that.
+
+================================================================================
+PHASE 0 — INVENTORY + HARD DIAGNOSTIC OVERLAY (DO FIRST)
+================================================================================
+Add Admin Debug Overlay (visible only for super_admin):
+- current admin role
+- active feature flags
+- rollup last-run timestamps
+- query durations by panel
+- data freshness indicator (real-time vs rollup)
+- table counts (users, venues, messages, checkins, stories, ledger entries)
+- error budget summary (client upload failures, server 5xx rate)
+
+HARD GATE PHASE 0:
+- /admin loads with overlay (adminAudit=1)
+- no runtime errors, no missing tiles, no “coming soon”
+
+================================================================================
+PHASE 1 — RBAC + ADMIN AUDIT LOG (IMMUTABLE)
+================================================================================
+A) RBAC tables (Supabase Postgres):
+Create migration: supabase/migrations/admin_godmode_v2_rbac_audit.sql
+
+Tables:
+1) vv_admin_roles
+- user_id text pk
+- role text not null  -- super_admin/admin/moderator/finance_admin/venue_admin
+- created_at timestamptz default now()
+- created_by text null
+
+2) vv_admin_audit_log (append-only, immutable)
+- id uuid pk default gen_random_uuid()
+- actor_user_id text not null
+- actor_role text not null
+- action text not null  -- BAN_USER, DELETE_USER, FREEZE_WALLET, REFUND_FLAG, REMOVE_MEDIA, FORCE_CHECKOUT, etc.
+- target_type text not null -- user/venue/media/message/payment/system
+- target_id text not null
+- reason text not null
+- metadata jsonb null
+- ip text null
+- created_at timestamptz default now()
+
+Rules:
+- no updates/deletes allowed on vv_admin_audit_log
+- insert only via server/admin endpoints
+
+B) Server-side authorization layer:
+Create AdminService:
+src/services/admin/AdminAuth.ts
+- assertRole(requiredRoles)
+- verifyRequestAuth()
+- attachAuditEntry(action, target, reason, metadata)
+
+HARD GATE PHASE 1:
+- Non-admin cannot access /admin routes
+- Moderator cannot access finance panels
+- Every admin action produces an audit log entry
+
+================================================================================
+PHASE 2 — FINANCE: REVENUE, SALES, PAYOUTS, LEDGER RECONCILIATION
+================================================================================
+Create Finance Center module with tabs:
+- Overview
+- Sales
+- Subscriptions
+- Refunds/Chargebacks
+- Gifts
+- Boosts
+- Venue Revenue
+- Payout Reconciliation (MVP)
+
+Data sources (must be accurate):
+- vv_ledger (credits in/out)
+- payment provider events tables (stripe events, iap verification results) if present
+- vv_gifts_transactions
+- vv_boosts (source credits/sub/free)
+- vv_entitlements (tiers)
+
+A) Create rollup tables for performance:
+Migration: supabase/migrations/admin_finance_rollups_v1.sql
+
+1) vv_rollup_daily_revenue
+- day date pk
+- gross_sales_cents bigint
+- net_sales_cents bigint
+- credits_sold bigint
+- boosts_sold_count int
+- gifts_sold_count int
+- subs_active_count int
+- refunds_cents bigint
+- updated_at timestamptz
+
+2) vv_rollup_daily_usage
+- day date pk
+- dau int
+- new_users int
+- checkins int
+- stories_posted int
+- story_video_posts int
+- messages_sent int
+- matches_created int
+- boosts_activated int
+- updated_at timestamptz
+
+3) vv_rollup_hourly_peaks
+- day date
+- hour int (0-23)
+- city text null
+- mode text null
+- active_beaconers int
+- checkins int
+- matches int
+- gifts int
+- updated_at timestamptz
+PK(day,hour,city,mode)
+
+B) Implement a scheduled rollup job (server cron-like):
+If no cron infra exists, implement:
+- /api/admin/rollups/run (super_admin only)
+- also auto-run when admin opens dashboard if last run > 2 hours (dev only)
+
+Rollup must compute:
+- gross sales: sum of provider confirmed payments (Stripe/IAP) in cents
+- net sales: gross - refunds - estimated platform fees (storeFeeRate config)
+- credits sold: sum credits granted from purchases
+- gifts/boosts: count + credits spent conversion to implied revenue (credits spent proportion based on credits purchased avg value)
+IMPORTANT: label implied revenue as “estimated” unless tied to exact transaction mapping.
+
+C) Finance dashboard widgets (must exist):
+- Today gross / net (estimated)
+- 7d / 30d trend charts
+- Conversion funnel:
+  - Visitors -> Registered -> Verified (if any) -> Beaconing -> Matches -> First Purchase -> Repeat Purchase
+- ARPDAU / ARPPU estimates
+- “Top revenue drivers”:
+  - credit packs
+  - boosts
+  - gifts
+  - subs
+  - venue promos
+- Refund rate & chargeback alerts
+
+HARD GATE PHASE 2:
+- Finance Overview shows numeric outputs (not placeholders)
+- “Estimated vs Actual” labels correct
+- Moderator cannot access finance screens
+- Rollup can be run and updates timestamps
+
+================================================================================
+PHASE 3 — PRODUCT ANALYTICS: USAGE, RETENTION, FUNNELS, COHORTS
+================================================================================
+Admin Analytics Center module tabs:
+- Growth
+- Engagement
+- Beaconing
+- Matching
+- Content (Stories/Media)
+- Venues
+
+A) Define event schema (MVP):
+Implement vv_events table (if not present) for app analytics:
+vv_events
+- id uuid pk
+- user_id text null
+- session_id text null
+- event_name text not null
+- properties jsonb
+- created_at timestamptz default now()
+
+Events to instrument (must be added at key touchpoints):
+- app_open
+- explore_view
+- beacon_toggle_on/off
+- beacon_mode_set
+- in_your_vue_view
+- profile_view
+- like_sent
+- match_created
+- message_sent
+- story_upload_started/succeeded/failed
+- gift_sent
+- boost_started
+- purchase_started/succeeded/failed
+- venue_page_view
+- checkin_started/succeeded/failed
+
+B) Cohorts/retention rollups:
+- D1/D7/D30 retention
+- cohort by signup week
+- cohort by first mode used (dating vs business etc.)
+
+C) Peak hours:
+- show heatmaps:
+  - hour x day-of-week
+  - by city
+  - by venue category
+  - by mode
+
+HARD GATE PHASE 3:
+- Events are actually recorded
+- Rollup dashboards render quickly using rollups
+- Peak heatmap panels are visible and correct
+
+================================================================================
+PHASE 4 — BEACONING + MATCHING OPS CONTROL PANEL
+================================================================================
+This is “platform control” for your core feature: real-time matchmaking.
+Add Beacon Ops panel:
+- Live beaconing count by mode
+- Live in-your-vue list sanity checks:
+  - if mode=dating, list excludes non-dating
+  - if checked-in required, confirm checks
+- Boost impact monitoring:
+  - boosted impressions vs organic
+  - interleaving ratio
+
+Matching Ops panel:
+- Match creation rate
+- Message-after-match rate
+- Drop-off diagnostics (funnel):
+  - like -> match -> first message -> first meetup marker (optional)
+- Rate limits & abuse throttles:
+  - likes/hour
+  - requests/hour
+  - gifts/day
+- Controls:
+  - globally disable dating beaconing (emergency toggle)
+  - adjust default caps (server config)
+  - throttle suspicious accounts (shadow throttle)
+
+All changes must log vv_admin_audit_log.
+
+HARD GATE PHASE 4:
+- Live beaconing/matching numbers show (even if near-real-time via last 5 min events)
+- Emergency toggle works and is logged
+- No unauthorized access
+
+================================================================================
+PHASE 5 — CONTENT + MEDIA MODERATION (STORIES, PROFILE MEDIA, REPORTS)
+================================================================================
+Build a Moderation Center:
+- Reports Queue (priority sorting)
+- Media Review (images/videos)
+- User safety flags
+- Venue complaints
+
+Capabilities:
+- Remove media (soft delete): remove from public views, keep evidence retained (policy)
+- Ban/unban user
+- Shadow-ban (user thinks they are visible but are not in discovery) — use carefully, must be logged
+- Force checkout
+- Disable beaconing for user for 24h / 7d
+- IP/device-based risk scoring (MVP heuristics)
+
+Add “Moderation Playbook” panel with quick actions and consistent reasons dropdown:
+- spam
+- harassment
+- minor safety risk
+- fraud
+- impersonation
+- explicit content
+
+HARD GATE PHASE 5:
+- Admin can remove media and it disappears
+- Admin can ban/unban and it takes effect
+- Every action creates audit log
+
+================================================================================
+PHASE 6 — USER MANAGEMENT (NO MORE MISSING FUNCTIONS)
+================================================================================
+User Management must include:
+- Search by: username/email/phone (if stored)/user_id
+- View full profile summary:
+  - modes used
+  - beacon status
+  - matches count
+  - message count
+  - purchases count
+  - refunds count
+  - reports count
+- Actions:
+  - Delete account (hard delete or GDPR delete) with confirmation workflow:
+     step 1: type DELETE + user_id
+     step 2: select reason
+  - Add/remove admin role (super_admin only)
+  - Reset/lock dating enable toggle
+  - Freeze wallet (block spend) if suspicious
+  - Disable uploads temporarily
+
+HARD GATE PHASE 6:
+- Delete user works (and is logged)
+- Admin role assignment works (and is logged)
+- Freeze wallet blocks spending (and is logged)
+
+================================================================================
+PHASE 7 — VENUE MANAGEMENT + B2B ANALYTICS
+================================================================================
+Venue Ops Center:
+- Search venues
+- View venue profile:
+  - checkins/day
+  - stories posted
+  - who’s here peaks
+  - conversion to follow/return
+  - venue promo spend and ROI estimate
+- Actions:
+  - verify venue
+  - suspend venue page
+  - manage staff/admins for venue (venue_admin role)
+  - manage menu/reservations module toggles
+  - create/edit venue (admin)
+
+B2B Analytics:
+- “Venue Leaderboard” by:
+  - checkins
+  - stories
+  - retention
+  - promo ROI
+
+HARD GATE PHASE 7:
+- Venue management actions work
+- Venue analytics show real numbers
+
+================================================================================
+PHASE 8 — SYSTEM HEALTH: LOGS, ERRORS, STORAGE, DB STATUS
+================================================================================
+System Health module must include:
+- Error logs (client + server)
+- Upload failures
+- Latency p95/p99 for key endpoints (MVP: measure in app logs)
+- Storage usage:
+  - total media bytes
+  - bytes/day
+  - top uploaders (risk)
+- DB status:
+  - table growth
+  - slow query report (MVP: log slow queries > 500ms)
+
+Admin controls:
+- toggle maintenance mode (banner to users)
+- disable story uploads temporarily
+- disable purchases temporarily (if provider outage)
+All actions logged.
+
+HARD GATE PHASE 8:
+- Health panels populate
+- Controls work and are logged
+
+================================================================================
+PHASE 9 — ADMIN UI IMPLEMENTATION: PS5 GLASS + DATA DENSITY + SAFE UX
+================================================================================
+UI constraints:
+- keep our GlassV2 surfaces
+- use Activity Card grids with nested drill-down
+- avoid clutter: top row “Executive Summary” cards; below: tabs
+
+Required screens/cards:
+- Reports & System Control (top, prominent)
+- Finance Overview cards
+- Usage Trend cards
+- Peak Hours heatmap
+- Moderation queue
+- Audit log viewer with filters
+- Quick actions panel
+
+Add data-testid for E2E:
+- data-testid="admin-finance-overview"
+- data-testid="admin-usage-dau"
+- data-testid="admin-peak-heatmap"
+- data-testid="admin-reports-queue"
+- data-testid="admin-audit-log"
+- data-testid="admin-emergency-toggle-dating"
+
+HARD GATE PHASE 9:
+- All required panels render
+- No placeholder text
+- Works on web + mobile admin view if applicable
+
+================================================================================
+PHASE 10 — TESTS / ACCEPTANCE (NO FALSE PASS)
+================================================================================
+Add /docs/admin-godmode-test.md runbook.
+
+Automated checks (Playwright on web at minimum):
+1) RBAC:
+- moderator cannot open finance
+- finance_admin cannot ban user
+2) Audit log:
+- performing action generates audit entry
+3) Finance packs:
+- shows credits sold, gifts sold, boosts sold (rollup)
+4) Peak hour panel:
+- loads and shows at least one heatmap cell
+5) User deletion:
+- requires typed confirmation and logs action
+
+Performance guard:
+- dashboard loads under 2s in dev with rollups
+- no panel issues > 500ms query without warning
+
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+1) No “coming soon” anywhere in Admin dashboard.
+2) Finance shows real values with correct “actual vs estimated” labels.
+3) Usage analytics show DAU/MAU, funnels, retention (MVP rollups).
+4) Peak hours heatmaps exist by mode/city/day/hour.
+5) Full user management: delete, ban/unban, role assign, freeze wallet, disable uploads.
+6) Full venue management: create/edit, staff roles, suspend, analytics, promo ROI.
+7) Moderation center: reports queue, media removal, shadow throttle, force checkout.
+8) System health: errors, storage usage, DB status, toggles.
+9) RBAC enforced server-side and audited.
+10) Every admin action creates immutable audit log entry.
+
+BEGIN PHASE 0 NOW. DO NOT PROCEED TO NEXT PHASE UNTIL HARD GATES PASS.
+================================================================================

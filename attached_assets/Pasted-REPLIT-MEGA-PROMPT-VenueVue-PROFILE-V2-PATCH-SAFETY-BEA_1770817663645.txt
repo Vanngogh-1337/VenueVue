@@ -1,0 +1,392 @@
+REPLIT MEGA PROMPT (VenueVue) — “PROFILE V2 PATCH (SAFETY + BEACON CARD ACCURACY + MODE TOGGLES REWORK + REAL CUSTOMIZE OPTIONS)”
+House style: hyper-specific, phased execution, hard acceptance gates, deterministic debug toggles, zero false passes.
+Scope: keep routes + layout structure exactly as-is. All work must be additive and behind flags. No business-logic regressions.
+
+================================================================================
+PRIMARY GOALS
+================================================================================
+A) Youth Safety + Guardian Consent (LOW-FRICTION, SAFER VERIFICATION)
+- Replace “guardian ID verification” with a safer, least-resistance method:
+  1) Guardian email verification link + OTP
+  2) Optional guardian selfie holding an on-screen code (NO ID) ONLY if risk triggers
+  3) Immediate delete of any uploaded guardian selfie after approval
+- Under 13 blocked. Under 18 restricted beaconing.
+
+B) In Your VUE “Beacon Card” must correctly render badges + selected categories
+- Mini profile beacon cards are not rendering mode-specific attributes, chips, badges, and category data.
+- Fix data mapping end-to-end: Profile fields → DB → API → UI card rendering.
+- Each mode (Dating/Business/Academic/Social) MUST show its correct “highlight panel” and chips.
+
+C) Mode Toggles are currently wasteful — refactor into two purposeful controls WITHOUT breaking beaconing:
+- “Beacon Mode” (functional): Dating/Business/Academic/Social (existing behavior)
+- “Energy / Intent” (descriptive): vibe chips that influence card presentation + optional sorting only
+- Must preserve existing beaconing behavior (do NOT alter matching logic except to FIX what’s broken).
+
+D) Customize button must become REAL customization (safe, cosmetic only)
+- Must allow fun user personalization that cannot break layout or structure:
+  - glass tint color themes (teal/purple/rose/amber)
+  - halo intensity (low/med/high) with accessibility bounds
+  - bubble RGB rotation speed (slow/standard) with reduced-motion respect
+  - profile accent gradient selection
+  - optional background bloom style (subtle variants)
+- Must not allow layout changes, font changes, or anything that can cause code breaks.
+- Customizations should apply to user UI surfaces consistently (profile + cards + overlays) via tokens.
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+1) DO NOT change route structure, page hierarchy, or core layout spacing.
+2) All changes behind feature flags:
+   - featureFlags.enableYouthSafetyV1 = true
+   - featureFlags.enableBeaconCardV2 = true
+   - featureFlags.enableProfileCustomizationV1 = true
+3) Under 13: block registration (hard stop).
+4) 13–17: guardian email required, consent required before beaconing/messaging/media.
+5) Minors restrictions:
+   - beaconing allowed only 06:00–22:00 local time
+   - allowed modes: Academic + Social only
+   - minors never appear to adults; adults never appear to minors in In Your VUE
+   - minors cannot message adults in any mode
+6) Dating is adult-only. Users can disable dating beaconing (adult setting).
+7) Relationship status:
+   - must be front-and-center on profile identity card
+   - must be visible on Dating Beacon Cards for transparency
+8) No “false pass”: each phase must include hard gates with verifiable checks.
+
+================================================================================
+PHASE 0 — AUDIT + DEBUG OVERLAY (DO THIS FIRST)
+================================================================================
+1) Add debug overlay when ?uiAudit=1:
+Show:
+- userId
+- age / dob
+- isMinor
+- minor_status: adult | minor_pending | minor_approved | minor_denied
+- guardian_email set? yes/no
+- beaconMode (functional)
+- energyTags (descriptive)
+- datingEnabled true/false
+- relationshipStatus value
+- allowedModes list
+- beaconAllowedNow true/false + reason (time window / pending consent)
+- Beacon Card mapping summary:
+   - “data source keys present” for each mode pack (dating/business/academic/social)
+   - number of chips for each pack
+
+2) Add deterministic test switches:
+- ?freezeAnimations=1 pauses RGB rotations and story progress (if present)
+- ?seed=123 uses stable sorting for in-your-vue list (so we can diff behavior)
+
+HARD GATE PHASE 0:
+- flags OFF => no behavior change
+- ?uiAudit=1 overlay renders and reports values without crashes
+
+================================================================================
+PHASE 1 — DB SCHEMA (SUPABASE) + SAFE GUARDIAN CONSENT FLOW
+================================================================================
+Create migration: supabase/migrations/profile_v2_safety_beacon_cards_customization.sql
+
+A) Extend user_profiles (if exists, alter; otherwise create carefully):
+- dob date null
+- age_int int generated or stored (optional)
+- is_minor boolean default false
+- minor_status text not null default 'adult'
+- guardian_email text null
+- guardian_verified_at timestamptz null
+- relationship_status text null
+- dating_enabled boolean not null default true
+- energy_tags text[] default '{}'
+- ui_theme jsonb default '{}'  -- customization tokens
+
+B) guardian_consents table (low-friction):
+guardian_consents
+- id uuid primary key default gen_random_uuid()
+- user_id text not null
+- guardian_email text not null
+- status text not null default 'pending' -- pending/approved/denied/expired
+- token_hash text not null
+- otp_hash text not null
+- requested_at timestamptz default now()
+- responded_at timestamptz null
+- guardian_selfie_path text null
+- guardian_selfie_deleted_at timestamptz null
+- risk_level text not null default 'low' -- low/medium/high
+
+C) Add mode_profile_packs if not already:
+mode_profile_packs
+- user_id text primary key
+- dating jsonb default '{}'
+- business jsonb default '{}'
+- academic jsonb default '{}'
+- social jsonb default '{}'
+- updated_at timestamptz default now()
+
+D) Add “chip_catalog” table for consistent suggestion sets (optional but recommended):
+chip_catalog
+- id uuid pk
+- category text not null  -- interests/skills/certs/music/etc
+- value text not null
+- locale text default 'en'
+- is_default boolean default true
+
+RLS:
+- user_profiles: user can read/write own rows
+- mode_profile_packs: user can read/write own
+- guardian_consents: user can create request; approval handled by server routes only
+- ui_theme is user-owned but sanitized server-side
+
+HARD GATE PHASE 1:
+- Migration file exists
+- App runs even if migration not applied (features disabled + warning banner)
+
+================================================================================
+PHASE 2 — REGISTRATION FLOW (DOB + GUARDIAN EMAIL + OTP CONSENT)
+================================================================================
+Implement registration logic:
+
+1) Collect DOB (required)
+- Compute age safely based on local date
+- If age < 13 => block registration with clear message
+- If 13–17:
+   - require guardian_email input (required)
+   - create guardian consent request (server):
+      - generate token (random)
+      - generate OTP (6 digits)
+      - store hashed token + hashed OTP
+      - email guardian:
+         - link: /guardian/consent?token=...
+         - OTP displayed in email
+   - user_profiles set:
+      - is_minor=true
+      - minor_status='minor_pending'
+      - dating_enabled=false (forced)
+      - relationship_status hidden/not required
+      - block beaconing/messaging/media until approved
+
+2) Guardian consent page (web route + mobile deep link fallback)
+- Guardian opens link, sees:
+   - child’s first name/username (minimal)
+   - “Approve” button
+   - OTP entry required (must match)
+   - OPTIONAL selfie verification only if risk triggers:
+      - Risk triggers:
+         a) multiple minors using same device/email domain anomalies
+         b) repeated failed OTP attempts
+         c) suspicious IP mismatch (optional)
+      - If risk_level != low => request selfie holding on-screen code (NO ID)
+- On approval:
+   - set guardian_consents.status='approved', responded_at
+   - set user_profiles.minor_status='minor_approved', guardian_verified_at=now()
+   - if selfie collected: delete immediately after approval; set guardian_selfie_deleted_at
+
+3) Denial:
+- guardian can deny => minor_status='minor_denied' (account restricted, no beaconing)
+
+HARD GATE PHASE 2:
+- Under 13 blocked
+- Minor cannot beacon/message/upload while pending
+- Guardian approval with OTP flips to approved
+- Optional selfie is NOT required by default and if uploaded, is deleted after approval
+
+================================================================================
+PHASE 3 — PROFILE: RELATIONSHIP STATUS + DATING ENABLE TOGGLE + EXPANDED CHIP OPTIONS
+================================================================================
+1) Relationship status field:
+Options: Single, Taken, Married, Open, Prefer not to say
+- Display front-and-center in profile identity card (near name/age)
+- Required only if adult AND dating_enabled=true AND beaconMode can be Dating
+
+2) Dating enable toggle (in profile settings):
+- Adults can disable/enable dating beaconing
+- If disabled:
+   - Dating mode hidden/disabled
+   - Dating preferences UI hidden
+- Minors:
+   - dating_enabled forced false and toggle locked with tooltip “Minors can’t use dating.”
+
+3) Expand chip catalogs (materially):
+Implement suggestion sets with searchable picker + categories:
+General:
+- Interests (50+)
+- Likes (50+)
+- Dislikes (30+)
+- Music taste (30+)
+- Languages (global list)
+- “I’m here for” (10–15)
+- Activities (30+)
+Mode-specific:
+Dating (adults only):
+- Intent (6–8)
+- Vibe tags (15–20)
+- Lifestyle (10–15)
+Business:
+- Skills (60+ baseline IT + general)
+- Certifications (30+ incl. IT + other)
+- Industries (30+)
+- Seeking (10+)
+Academic:
+- Fields (30+)
+- Topics (50+)
+- Study style (10+)
+Social:
+- Social energy (10+)
+- Going out style (10+)
+- Group size preference (6–8)
+
+Custom chip add:
+- max 24 chars
+- sanitize + profanity block
+- rate limit (N/day)
+- stored in user profile arrays, with moderation capability in admin
+
+HARD GATE PHASE 3:
+- Relationship status visible and saved
+- Dating toggle disables dating mode entirely
+- Chip options are extensive and actually appear in UI
+
+================================================================================
+PHASE 4 — MODE TOGGLES REWORK (MAKE IT USEFUL, DO NOT BREAK BEACONING)
+================================================================================
+Replace current “Mode toggle card” behavior with:
+
+A) Beacon Mode (functional, existing):
+- Dating / Business / Academic / Social
+- This controls who you see and who sees you (existing beaconing logic)
+
+B) Energy / Intent (descriptive, new):
+- Multi-select energy tags (Chill, Hype, Curious, Focused, Friendly, Adventurous, etc.)
+- Stored in user_profiles.energy_tags
+- Used to:
+   - display on Beacon Card as “energy chips”
+   - optional sorting preference INSIDE SAME MODE ONLY (do not filter people out)
+
+C) UI placement:
+- Keep layout stable:
+   - Beacon Mode stays where it is
+   - Energy tags appear as a horizontal scroll chips row directly beneath
+
+HARD GATE PHASE 4:
+- Beacon mode still works exactly as before
+- Energy tags show and persist
+- No accidental filtering that reduces discovery
+
+================================================================================
+PHASE 5 — “IN YOUR VUE” BEACON CARD V2 (ACCURATE BADGES + CATEGORY DATA)
+================================================================================
+Problem: cards are not showing badges/categories selected.
+Fix end-to-end.
+
+1) Define a BeaconCardViewModel mapping function:
+src/features/beaconing/mapBeaconCard.ts
+Inputs:
+- viewerBeaconMode
+- target user_profiles
+- target mode_profile_packs (jsonb)
+Outputs:
+- title line (name, age)
+- relationship status (dating mode only, adult only)
+- 3–6 “primary chips” appropriate to mode
+- 1–2 “badges” (e.g., cert badge, verified, top interest)
+- optional “energy chips” (from target.energy_tags)
+- safe fallback rules if pack empty
+
+2) Mode-specific mapping rules:
+Dating:
+- show relationship status tag + 3 vibe/interest chips + 1 “here for” chip
+Business:
+- show profession + top 3 skills + top cert badge
+Academic:
+- show field + top 3 topics + goal snippet
+Social:
+- show activities + social energy + group size
+Never show minors to adults and vice versa (enforced here too).
+
+3) Ensure UI rendering:
+- Update the existing mini profile card component to render:
+   - chip row(s)
+   - badge row
+   - iconography consistent with your glass/ps5 formula
+- Do not change card layout size; only fill existing space properly.
+
+4) Fix the spelling: “In Your VUE” (not view).
+
+HARD GATE PHASE 5:
+- Cards show real selected chips/badges per mode
+- No blank cards unless user truly has no data
+- Minor/adult segregation holds
+
+================================================================================
+PHASE 6 — CUSTOMIZE BUTTON REAL CUSTOMIZATION (SAFE TOKENS ONLY)
+================================================================================
+Current “Customize” is not real. Implement Profile Customization panel:
+- Cosmetic token changes only (no layout changes).
+
+Customization options:
+1) Glass tint color (select one):
+- Teal, Cyan, Purple, Rose, Amber, Neutral
+2) Halo intensity:
+- Low / Medium / High (bounded, accessible)
+3) RGB rotation speed:
+- Slow (14s) / Standard (10–12s)
+4) Accent gradient:
+- choose 6 curated gradients
+5) Background bloom style:
+- Subtle variants (A/B/C), no heavy neon
+
+Implementation:
+- Save in user_profiles.ui_theme jsonb:
+  { glassTint:"teal", halo:"med", rgbSpeed:"slow", accent:"cyanTeal", bloom:"A" }
+- Apply via CSS variables/tokens:
+  --vv-glass-tint, --vv-halo-opacity, --vv-rgb-duration, --vv-accent-grad
+- Must respect prefers-reduced-motion:
+  - disable rgb rotation
+- Must not impact layout or cause code breaks.
+
+HARD GATE PHASE 6:
+- Customization changes appearance immediately
+- No route/layout changes
+- Settings persist across reloads
+- Reduced motion works
+
+================================================================================
+PHASE 7 — YOUTH SAFETY ENFORCEMENT (STRICT)
+================================================================================
+Implement guards in:
+- beacon start/stop
+- in your vue query
+- messaging requests
+- story posting
+
+Rules:
+- minors only beacon 06:00–22:00 local time
+- minors allowed modes: Academic + Social
+- minors can only see minors
+- minors cannot message adults
+- minors cannot appear in venue “Who’s Here” for adults unless you explicitly add a supervised mode (not now)
+- minors cannot upload public stories until approved
+
+HARD GATE PHASE 7:
+- All restrictions enforced both client AND server-side (RLS or API checks)
+- No bypass by manual API call
+
+================================================================================
+PHASE 8 — QA / TEST HARNESS (NO FALSE PASSES)
+================================================================================
+Add uiAudit checklist buttons:
+- Create adult profile with business pack => In Your VUE business shows profession + skills + cert badge
+- Create adult dating-enabled with relationship status => dating card shows status
+- Disable dating => user disappears from dating list
+- Create minor => pending => cannot beacon/message
+- Approve minor => can beacon academic/social only within 06:00–22:00
+- Minor cannot see adults, cannot message adults
+- Customize theme => tokens apply & persist
+
+FINAL ACCEPTANCE GATES:
+- Guardian consent is OTP-based, selfie only if risk-triggered, and selfies are deleted post-approval.
+- Beacon cards correctly render mode-specific badges + chips + categories.
+- Mode toggles are purposeful: Beacon Mode + Energy Tags.
+- Customize provides safe cosmetic options via tokens with persistence.
+- Youth safety restrictions enforced server-side, not just UI.
+
+BEGIN PHASE 0 NOW. PROCEED ONLY AFTER EACH HARD GATE PASSES.
+================================================================================
