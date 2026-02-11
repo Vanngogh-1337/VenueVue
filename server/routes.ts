@@ -1,9 +1,9 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, gte } from "drizzle-orm";
+import { eq, and, sql, gte, desc, isNotNull } from "drizzle-orm";
 import crypto from "crypto";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -9159,6 +9159,296 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching badge stats:', error);
       res.status(500).json({ success: false, message: 'Failed to fetch stats' });
+    }
+  });
+
+  // =====================================================================
+  // VENUE-SPONSORED BADGES V1
+  // =====================================================================
+
+  app.get('/api/venue-badges', async (req, res) => {
+    try {
+      const listings = await db.select().from(venueBadgeListings)
+        .where(eq(venueBadgeListings.status, 'active'))
+        .orderBy(desc(venueBadgeListings.createdAt));
+      res.json(listings);
+    } catch (error) {
+      console.error('Error fetching venue badge listings:', error);
+      res.status(500).json({ message: 'Failed to fetch venue badge listings' });
+    }
+  });
+
+  app.get('/api/venue-badges/my-listings', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (req.user!.userType !== 'venue') {
+        return res.status(403).json({ message: 'Only venue accounts can access this endpoint' });
+      }
+      const listings = await db.select().from(venueBadgeListings)
+        .where(eq(venueBadgeListings.venueId, req.user!.id))
+        .orderBy(desc(venueBadgeListings.createdAt));
+      res.json(listings);
+    } catch (error) {
+      console.error('Error fetching my venue badge listings:', error);
+      res.status(500).json({ message: 'Failed to fetch venue badge listings' });
+    }
+  });
+
+  app.get('/api/venue-badges/owned', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const owned = await db.select({
+        id: userBadges.id,
+        userId: userBadges.userId,
+        badgeKey: userBadges.badgeKey,
+        earnedAt: userBadges.earnedAt,
+        metadata: userBadges.metadata,
+        venueBadgeId: userBadges.venueBadgeId,
+        source: userBadges.source,
+        listingTitle: venueBadgeListings.title,
+        listingDescription: venueBadgeListings.description,
+        listingImageUrl: venueBadgeListings.imageUrl,
+        listingVenueName: venueBadgeListings.venueName,
+        listingStatus: venueBadgeListings.status,
+      }).from(userBadges)
+        .leftJoin(venueBadgeListings, eq(userBadges.venueBadgeId, venueBadgeListings.id))
+        .where(and(
+          eq(userBadges.userId, req.user!.id),
+          isNotNull(userBadges.venueBadgeId)
+        ))
+        .orderBy(desc(userBadges.earnedAt));
+      res.json(owned);
+    } catch (error) {
+      console.error('Error fetching owned venue badges:', error);
+      res.status(500).json({ message: 'Failed to fetch owned venue badges' });
+    }
+  });
+
+  app.post('/api/venue-badges', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (req.user!.userType !== 'venue') {
+        return res.status(403).json({ message: 'Only venue accounts can create badge listings' });
+      }
+
+      const { title, description, imageUrl, imagePath } = req.body;
+
+      if (!title || typeof title !== 'string' || title.length > 32) {
+        return res.status(400).json({ message: 'Title is required and must be 32 characters or less' });
+      }
+      if (!imageUrl || typeof imageUrl !== 'string') {
+        return res.status(400).json({ message: 'Image URL is required' });
+      }
+      if (description && typeof description === 'string' && description.length > 120) {
+        return res.status(400).json({ message: 'Description must be 120 characters or less' });
+      }
+
+      const user = await storage.getUser(req.user!.id);
+      const venueName = (user as any)?.displayName || user?.username || 'Unknown Venue';
+
+      const [listing] = await db.insert(venueBadgeListings).values({
+        venueId: req.user!.id,
+        venueName,
+        title: sanitizeInput(title),
+        description: description ? sanitizeInput(description) : null,
+        imageUrl,
+        imagePath: imagePath || null,
+        priceCents: 999,
+        currency: 'USD',
+        status: 'active',
+      }).returning();
+
+      res.json(listing);
+    } catch (error) {
+      console.error('Error creating venue badge listing:', error);
+      res.status(500).json({ message: 'Failed to create venue badge listing' });
+    }
+  });
+
+  app.patch('/api/venue-badges/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (req.user!.userType !== 'venue') {
+        return res.status(403).json({ message: 'Only venue accounts can update badge listings' });
+      }
+
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) {
+        return res.status(400).json({ message: 'Invalid listing ID' });
+      }
+
+      const { status } = req.body;
+      if (!status || !['active', 'disabled'].includes(status)) {
+        return res.status(400).json({ message: 'Status must be "active" or "disabled"' });
+      }
+
+      const [existing] = await db.select().from(venueBadgeListings)
+        .where(and(eq(venueBadgeListings.id, listingId), eq(venueBadgeListings.venueId, req.user!.id)));
+
+      if (!existing) {
+        return res.status(404).json({ message: 'Listing not found or not owned by you' });
+      }
+
+      const [updated] = await db.update(venueBadgeListings)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(venueBadgeListings.id, listingId))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating venue badge listing:', error);
+      res.status(500).json({ message: 'Failed to update venue badge listing' });
+    }
+  });
+
+  app.delete('/api/venue-badges/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (req.user!.userType !== 'venue') {
+        return res.status(403).json({ message: 'Only venue accounts can delete badge listings' });
+      }
+
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) {
+        return res.status(400).json({ message: 'Invalid listing ID' });
+      }
+
+      const [existing] = await db.select().from(venueBadgeListings)
+        .where(and(eq(venueBadgeListings.id, listingId), eq(venueBadgeListings.venueId, req.user!.id)));
+
+      if (!existing) {
+        return res.status(404).json({ message: 'Listing not found or not owned by you' });
+      }
+
+      const [updated] = await db.update(venueBadgeListings)
+        .set({ status: 'deleted', updatedAt: new Date() })
+        .where(eq(venueBadgeListings.id, listingId))
+        .returning();
+
+      res.json({ success: true, listing: updated });
+    } catch (error) {
+      console.error('Error deleting venue badge listing:', error);
+      res.status(500).json({ message: 'Failed to delete venue badge listing' });
+    }
+  });
+
+  app.post('/api/venue-badges/:id/purchase', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) {
+        return res.status(400).json({ message: 'Invalid listing ID' });
+      }
+
+      const [listing] = await db.select().from(venueBadgeListings)
+        .where(and(eq(venueBadgeListings.id, listingId), eq(venueBadgeListings.status, 'active')));
+
+      if (!listing) {
+        return res.status(404).json({ message: 'Listing not found or not active' });
+      }
+
+      const [existingBadge] = await db.select().from(userBadges)
+        .where(and(
+          eq(userBadges.userId, req.user!.id),
+          eq(userBadges.venueBadgeId, listingId)
+        ));
+
+      if (existingBadge) {
+        return res.status(409).json({ message: 'You already own this badge' });
+      }
+
+      const BADGE_COIN_COST = 10;
+
+      const debitResult = await paymentManager.walletService.debitCoins(
+        req.user!.id,
+        BADGE_COIN_COST,
+        'venue_badge_purchase',
+        'venue_badge',
+        'system',
+        `venue_badge_${listingId}`
+      );
+
+      if (!debitResult.success) {
+        return res.status(400).json({ message: debitResult.error || 'Insufficient balance' });
+      }
+
+      const [badge] = await db.insert(userBadges).values({
+        userId: req.user!.id,
+        badgeKey: `venue_badge_${listingId}`,
+        venueBadgeId: listingId,
+        source: 'purchase',
+        metadata: {
+          venueName: listing.venueName,
+          title: listing.title,
+          imageUrl: listing.imageUrl,
+          priceCents: 999,
+        },
+      }).returning();
+
+      res.json({ success: true, badge });
+    } catch (error) {
+      console.error('Error purchasing venue badge:', error);
+      res.status(500).json({ message: 'Failed to purchase venue badge' });
+    }
+  });
+
+  app.patch('/api/admin/venue-badges/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const listingId = parseInt(req.params.id);
+      if (isNaN(listingId)) {
+        return res.status(400).json({ message: 'Invalid listing ID' });
+      }
+
+      const { status, reason } = req.body;
+      if (!status || !['disabled', 'deleted'].includes(status)) {
+        return res.status(400).json({ message: 'Status must be "disabled" or "deleted"' });
+      }
+
+      const [existing] = await db.select().from(venueBadgeListings)
+        .where(eq(venueBadgeListings.id, listingId));
+
+      if (!existing) {
+        return res.status(404).json({ message: 'Listing not found' });
+      }
+
+      const [updated] = await db.update(venueBadgeListings)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(venueBadgeListings.id, listingId))
+        .returning();
+
+      try {
+        await logAdminAction(
+          req.user!.id,
+          req.user!.role || 'admin',
+          `venue_badge_${status}`,
+          'venue_badge_listing',
+          String(listingId),
+          reason || `Admin set venue badge listing to ${status}`,
+          { previousStatus: existing.status, newStatus: status }
+        );
+      } catch (auditError) {
+        console.error('Failed to log admin audit:', auditError);
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error admin updating venue badge listing:', error);
+      res.status(500).json({ message: 'Failed to update venue badge listing' });
+    }
+  });
+
+  app.get('/api/admin/venue-badges', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const statusFilter = req.query.status as string | undefined;
+
+      let query = db.select().from(venueBadgeListings).orderBy(desc(venueBadgeListings.createdAt));
+
+      if (statusFilter && ['active', 'disabled', 'deleted'].includes(statusFilter)) {
+        const listings = await db.select().from(venueBadgeListings)
+          .where(eq(venueBadgeListings.status, statusFilter))
+          .orderBy(desc(venueBadgeListings.createdAt));
+        return res.json(listings);
+      }
+
+      const listings = await query;
+      res.json(listings);
+    } catch (error) {
+      console.error('Error admin listing venue badges:', error);
+      res.status(500).json({ message: 'Failed to list venue badge listings' });
     }
   });
 

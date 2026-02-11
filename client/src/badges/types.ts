@@ -27,3 +27,20 @@ export interface EarnedBadge {
   earnedAt: string;
   metadata: Record<string, any> | null;
 }
+
+export interface VenueBadgeOwned {
+  id: number;
+  userId: number;
+  badgeKey: string;
+  earnedAt: string;
+  venueBadgeId: number;
+  source: string;
+  metadata: Record<string, any> | null;
+  listing?: {
+    id: number;
+    title: string;
+    venueName: string;
+    imageUrl: string;
+    description: string | null;
+  };
+}

@@ -11,6 +11,10 @@ export default function BadgeCase() {
     queryKey: ['/api/badges'],
   });
 
+  const { data: ownedVenueBadges } = useQuery<any[]>({
+    queryKey: ['/api/venue-badges/owned'],
+  });
+
   const earnedBadges = badgeData?.badges || [];
   const earnedKeys = new Set(earnedBadges.map(b => b.badgeKey));
 
@@ -20,7 +24,7 @@ export default function BadgeCase() {
     .sort((a, b) => new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime())
     .slice(0, 8);
 
-  if (earnedBadges.length === 0) {
+  if (earnedBadges.length === 0 && (!ownedVenueBadges || ownedVenueBadges.length === 0)) {
     return (
       <div data-testid="badge-case" className="flex flex-col items-center justify-center py-4 text-center">
         <Award className="w-8 h-8 text-muted-foreground/40 mb-2" />
@@ -37,7 +41,7 @@ export default function BadgeCase() {
       <div>
         <div className="flex items-center justify-between mb-2">
           <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Featured Badges</span>
-          <span className="text-[10px] text-muted-foreground">{earnedBadges.length}/{BADGE_REGISTRY.length}</span>
+          <span className="text-[10px] text-muted-foreground">{earnedBadges.length + (ownedVenueBadges?.length || 0)}/{BADGE_REGISTRY.length + (ownedVenueBadges?.length || 0)}</span>
         </div>
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
           {featuredDefs.map(def => {
@@ -73,6 +77,56 @@ export default function BadgeCase() {
             </div>
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
+        </div>
+      )}
+
+      {ownedVenueBadges && ownedVenueBadges.length > 0 && (
+        <div>
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Purchased Badges</span>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+            {ownedVenueBadges.map((owned: any) => {
+              const listing = owned.listing;
+              if (!listing) return null;
+              return (
+                <BadgePopover 
+                  key={`venue-${owned.venueBadgeId}`} 
+                  badge={{
+                    key: `venue_badge_${owned.venueBadgeId}`,
+                    name: listing.title,
+                    description: listing.description || `From ${listing.venueName}`,
+                    iconName: 'Award',
+                    imageUrl: listing.imageUrl,
+                    rarity: 'rare' as const,
+                    category: 'milestone' as const,
+                    criteria: { type: 'registration' as const },
+                    howToEarn: `Purchase from ${listing.venueName} for $9.99`,
+                  }} 
+                  earned={true} 
+                  earnedAt={owned.earnedAt}
+                  venueName={listing.venueName}
+                  purchasePrice="$9.99"
+                >
+                  <div>
+                    <BadgeChip 
+                      badge={{
+                        key: `venue_badge_${owned.venueBadgeId}`,
+                        name: listing.title,
+                        description: listing.description || `From ${listing.venueName}`,
+                        iconName: 'Award',
+                        imageUrl: listing.imageUrl,
+                        rarity: 'rare' as const,
+                        category: 'milestone' as const,
+                        criteria: { type: 'registration' as const },
+                        howToEarn: `Purchase from ${listing.venueName}`,
+                      }} 
+                      earned={true} 
+                      earnedAt={owned.earnedAt}
+                    />
+                  </div>
+                </BadgePopover>
+              );
+            })}
+          </div>
         </div>
       )}
 

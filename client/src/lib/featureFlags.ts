@@ -34,6 +34,7 @@ export const featureFlags = {
   enableVibeMeterV1: true,
   enableStoreVenuesTabV1: true,
   badgeCaseV1: true,
+  venueBadgesV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

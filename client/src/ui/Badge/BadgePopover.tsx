@@ -17,9 +17,11 @@ interface BadgePopoverProps {
   earned: boolean;
   earnedAt?: string;
   children: React.ReactNode;
+  venueName?: string;
+  purchasePrice?: string;
 }
 
-export default function BadgePopover({ badge, earned, earnedAt, children }: BadgePopoverProps) {
+export default function BadgePopover({ badge, earned, earnedAt, children, venueName, purchasePrice }: BadgePopoverProps) {
   const Icon = ICON_MAP[badge.iconName] || Award;
   const rarityInfo = RARITY_LABELS[badge.rarity] || RARITY_LABELS.common;
 
@@ -57,6 +59,12 @@ export default function BadgePopover({ badge, earned, earnedAt, children }: Badg
           <Target className="w-3 h-3" />
           <span>{badge.howToEarn}</span>
         </div>
+        {venueName && (
+          <div className="text-[9px] text-purple-400/80 mt-1">
+            <span>From: {venueName}</span>
+            {purchasePrice && <span className="ml-2">• Purchased for {purchasePrice}</span>}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

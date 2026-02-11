@@ -1682,11 +1682,39 @@ export const userBadges = pgTable("user_badges", {
   badgeKey: text("badge_key").notNull(),
   earnedAt: timestamp("earned_at").defaultNow().notNull(),
   metadata: jsonb("metadata"),
+  venueBadgeId: integer("venue_badge_id"),
+  source: text("source").default("earned"),
 });
 
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
 export type UserBadge = typeof userBadges.$inferSelect;
+
+// =====================================================================
+// VENUE-SPONSORED BADGES V1
+// =====================================================================
+export const venueBadgeListings = pgTable("venue_badge_listings", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  venueName: text("venue_name").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url").notNull(),
+  imagePath: text("image_path"),
+  priceCents: integer("price_cents").notNull().default(999),
+  currency: text("currency").notNull().default("USD"),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueBadgeListingSchema = createInsertSchema(venueBadgeListings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertVenueBadgeListing = z.infer<typeof insertVenueBadgeListingSchema>;
+export type VenueBadgeListing = typeof venueBadgeListings.$inferSelect;
 
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,

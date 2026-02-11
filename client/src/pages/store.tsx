@@ -3,9 +3,13 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getDebugParams, useFeatureFlag } from "@/lib/featureFlags";
-import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2 } from "lucide-react";
+import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2, Upload, Shield, Trash2, Eye, EyeOff, ImageIcon, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { CREDIT_PACKS } from "@shared/schema";
 
@@ -84,12 +88,19 @@ const categoryColors: Record<string, string> = {
 
 export default function StorePage() {
   const { toast } = useToast();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { uiAudit } = getDebugParams();
   const storeVenuesTabEnabled = useFeatureFlag('enableStoreVenuesTabV1');
+  const venueBadgesEnabled = useFeatureFlag('venueBadgesV1');
   const [showHistory, setShowHistory] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [storeTab, setStoreTab] = useState<'users' | 'venues'>('users');
+  const [showCreateBadge, setShowCreateBadge] = useState(false);
+  const [badgeTitle, setBadgeTitle] = useState('');
+  const [badgeDescription, setBadgeDescription] = useState('');
+  const [badgeImagePreview, setBadgeImagePreview] = useState<string | null>(null);
+  const [badgeImageFile, setBadgeImageFile] = useState<File | null>(null);
+  const [imageConsent, setImageConsent] = useState(false);
 
   const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
     queryKey: ['/api/wallet'],
@@ -122,6 +133,21 @@ export default function StorePage() {
   });
   const boostPackages = boostPackagesData?.packages || [];
 
+  const { data: venueBadgeListings, isLoading: venueBadgesLoading } = useQuery<any[]>({
+    queryKey: ['/api/venue-badges'],
+    enabled: isAuthenticated && venueBadgesEnabled,
+  });
+
+  const { data: myVenueBadgeListings } = useQuery<any[]>({
+    queryKey: ['/api/venue-badges/my-listings'],
+    enabled: isAuthenticated && venueBadgesEnabled && user?.userType === 'venue',
+  });
+
+  const { data: ownedVenueBadges } = useQuery<any[]>({
+    queryKey: ['/api/venue-badges/owned'],
+    enabled: isAuthenticated && venueBadgesEnabled,
+  });
+
   const purchaseMutation = useMutation({
     mutationFn: async (productSlug: string) => {
       const res = await apiRequest('POST', '/api/store/purchase', { productSlug });
@@ -152,6 +178,111 @@ export default function StorePage() {
       toast({ title: "Error", description: "Failed to add dev credits", variant: "destructive" });
     },
   });
+
+  const createVenueBadgeMutation = useMutation({
+    mutationFn: async (data: { title: string; description: string; imageUrl: string }) => {
+      const res = await apiRequest('POST', '/api/venue-badges', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
+      setShowCreateBadge(false);
+      setBadgeTitle('');
+      setBadgeDescription('');
+      setBadgeImagePreview(null);
+      setBadgeImageFile(null);
+      setImageConsent(false);
+      toast({ title: "Badge Created!", description: "Your venue badge is now listed in the store." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed", description: err?.message || "Could not create badge listing", variant: "destructive" });
+    },
+  });
+
+  const purchaseVenueBadgeMutation = useMutation({
+    mutationFn: async (listingId: number) => {
+      const res = await apiRequest('POST', `/api/venue-badges/${listingId}/purchase`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/owned'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/badges'] });
+      toast({ title: "Badge Purchased!", description: "The badge has been added to your Badge Case." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Purchase Failed", description: err?.message || "Could not purchase badge", variant: "destructive" });
+    },
+  });
+
+  const toggleVenueBadgeMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await apiRequest('PATCH', `/api/venue-badges/${id}`, { status });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
+      toast({ title: "Updated", description: "Badge listing status updated." });
+    },
+  });
+
+  const deleteVenueBadgeMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/venue-badges/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
+      toast({ title: "Deleted", description: "Badge listing removed." });
+    },
+  });
+
+  const handleBadgeImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: "Invalid File", description: "Please upload a PNG, JPG, or WebP image.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: "File Too Large", description: "Maximum file size is 2MB.", variant: "destructive" });
+      return;
+    }
+    setBadgeImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setBadgeImagePreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateBadgeSubmit = async () => {
+    if (!badgeTitle.trim() || !badgeImageFile) return;
+    
+    const formData = new FormData();
+    formData.append('file', badgeImageFile);
+    formData.append('type', 'venue-badge');
+    try {
+      const uploadRes = await fetch('/api/media/upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!uploadRes.ok) throw new Error('Upload failed');
+      const uploadData = await uploadRes.json();
+      const imageUrl = uploadData.url || uploadData.publicUrl;
+      if (!imageUrl) throw new Error('No URL returned');
+      
+      createVenueBadgeMutation.mutate({
+        title: badgeTitle.trim(),
+        description: badgeDescription.trim(),
+        imageUrl,
+      });
+    } catch (err: any) {
+      toast({ title: "Upload Failed", description: err?.message || "Could not upload image", variant: "destructive" });
+    }
+  };
 
   const userProducts = (products || []).filter(p => p.purchaser !== 'venue');
   const categories = Array.from(new Set(userProducts.map(p => p.category)));
@@ -507,6 +638,196 @@ export default function StorePage() {
                 })}
               </div>
             </div>
+          )}
+
+          {venueBadgesEnabled && (
+            <>
+              <div className="vv-glass-card p-4 rounded-xl" data-testid="store-venue-badges">
+                <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-purple-400" />
+                  Collectible Venue Badges
+                </h3>
+                <p className="text-[10px] text-muted-foreground mb-4">
+                  Collect unique badges from your favorite venues. Each badge costs $9.99 and appears in your Badge Case.
+                </p>
+                
+                {venueBadgesLoading ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {[1,2].map(i => <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-32" />)}
+                  </div>
+                ) : !venueBadgeListings?.length ? (
+                  <p className="text-xs text-muted-foreground text-center py-4">No venue badges available yet.</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {venueBadgeListings.map((listing: any) => {
+                      const alreadyOwned = ownedVenueBadges?.some((b: any) => b.venueBadgeId === listing.id);
+                      return (
+                        <div key={listing.id} className="vv-glass-card p-3 rounded-xl flex flex-col items-center text-center" data-testid={`venue-badge-list-item-${listing.id}`}>
+                          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-purple-500/30 mb-2 bg-white/5 flex items-center justify-center">
+                            {listing.imageUrl ? (
+                              <img src={listing.imageUrl} alt={listing.title} className="w-full h-full object-cover" />
+                            ) : (
+                              <Award className="w-8 h-8 text-purple-400/40" />
+                            )}
+                          </div>
+                          <h4 className="text-xs font-semibold text-white">{listing.title}</h4>
+                          <p className="text-[9px] text-muted-foreground mt-0.5">{listing.venueName}</p>
+                          {listing.description && <p className="text-[9px] text-muted-foreground mt-1 line-clamp-2">{listing.description}</p>}
+                          <div className="mt-2 w-full">
+                            {alreadyOwned ? (
+                              <Badge className="w-full justify-center bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Owned</Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                className="w-full text-[10px] h-7"
+                                onClick={() => purchaseVenueBadgeMutation.mutate(listing.id)}
+                                disabled={purchaseVenueBadgeMutation.isPending || (wallet?.balance ?? 0) < 10}
+                              >
+                                <Coins className="w-3 h-3 mr-1 text-amber-400" /> 10 coins
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="vv-glass-card p-4 rounded-xl" data-testid="store-venue-tools">
+                <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-cyan-400" />
+                  Venue Badge Tools
+                </h3>
+                {user?.userType !== 'venue' ? (
+                  <div className="text-center py-6 border border-dashed border-white/10 rounded-lg mt-2">
+                    <Shield className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
+                    <p className="text-xs text-muted-foreground">Venue-only tools. Claim your venue to create badges and promotions.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 mt-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-muted-foreground">Create a collectible badge for your venue. Fixed price: $9.99</p>
+                      <Dialog open={showCreateBadge} onOpenChange={setShowCreateBadge}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" className="text-xs" data-testid="venue-badge-create">
+                            <Upload className="w-3 h-3 mr-1" /> Create Badge
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="vv-glass-card border-white/10 max-w-sm">
+                          <DialogHeader>
+                            <DialogTitle className="text-white">Create Venue Badge</DialogTitle>
+                          </DialogHeader>
+                          <div className="space-y-4 mt-2">
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Badge Image</Label>
+                              <div className="mt-1 flex items-center gap-3">
+                                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-dashed border-white/20 bg-white/5 flex items-center justify-center shrink-0">
+                                  {badgeImagePreview ? (
+                                    <img src={badgeImagePreview} alt="Preview" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <ImageIcon className="w-6 h-6 text-muted-foreground/40" />
+                                  )}
+                                </div>
+                                <div>
+                                  <label htmlFor="badge-image-upload" className="cursor-pointer">
+                                    <Button size="sm" variant="outline" className="text-xs pointer-events-none" data-testid="venue-badge-upload">
+                                      <Upload className="w-3 h-3 mr-1" /> Upload Image
+                                    </Button>
+                                  </label>
+                                  <input id="badge-image-upload" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBadgeImageUpload} />
+                                  <p className="text-[9px] text-muted-foreground mt-1">PNG, JPG, WebP. Max 2MB. Square recommended.</p>
+                                </div>
+                              </div>
+                            </div>
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Title</Label>
+                              <Input
+                                value={badgeTitle}
+                                onChange={(e) => setBadgeTitle(e.target.value.slice(0, 32))}
+                                placeholder="e.g., Cafe Milano Badge"
+                                className="mt-1 bg-white/5 border-white/10 text-white text-sm"
+                                maxLength={32}
+                              />
+                              <p className="text-[9px] text-muted-foreground mt-1">{badgeTitle.length}/32</p>
+                            </div>
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Description</Label>
+                              <Textarea
+                                value={badgeDescription}
+                                onChange={(e) => setBadgeDescription(e.target.value.slice(0, 120))}
+                                placeholder="A short description of your badge"
+                                className="mt-1 bg-white/5 border-white/10 text-white text-sm min-h-[60px]"
+                                maxLength={120}
+                              />
+                              <p className="text-[9px] text-muted-foreground mt-1">{badgeDescription.length}/120</p>
+                            </div>
+                            <div className="p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                              <label className="flex items-start gap-2 cursor-pointer">
+                                <input type="checkbox" checked={imageConsent} onChange={(e) => setImageConsent(e.target.checked)} className="mt-0.5" />
+                                <span className="text-[10px] text-yellow-400/90">
+                                  I confirm this image contains no nudity, hate symbols, or illegal content. I own the rights to this image.
+                                </span>
+                              </label>
+                            </div>
+                            <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                              <span className="text-sm font-semibold text-white">Price: $9.99</span>
+                              <Button
+                                onClick={handleCreateBadgeSubmit}
+                                disabled={!badgeTitle.trim() || !badgeImageFile || !imageConsent || createVenueBadgeMutation.isPending}
+                                className="text-xs"
+                                data-testid="venue-badge-submit"
+                              >
+                                {createVenueBadgeMutation.isPending ? 'Creating...' : 'Create Listing'}
+                              </Button>
+                            </div>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+
+                    {myVenueBadgeListings && myVenueBadgeListings.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Your Badge Listings</span>
+                        {myVenueBadgeListings.map((listing: any) => (
+                          <div key={listing.id} className="flex items-center gap-3 p-2 rounded-lg bg-white/5 border border-white/10">
+                            <div className="w-10 h-10 rounded-full overflow-hidden border border-purple-500/30 bg-white/5 shrink-0">
+                              {listing.imageUrl ? (
+                                <img src={listing.imageUrl} alt={listing.title} className="w-full h-full object-cover" />
+                              ) : (
+                                <Award className="w-5 h-5 text-purple-400/40 m-auto mt-2" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-white truncate">{listing.title}</p>
+                              <p className="text-[9px] text-muted-foreground">
+                                Status: <span className={listing.status === 'active' ? 'text-emerald-400' : listing.status === 'disabled' ? 'text-yellow-400' : 'text-red-400'}>{listing.status}</span>
+                              </p>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              {listing.status === 'active' ? (
+                                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleVenueBadgeMutation.mutate({ id: listing.id, status: 'disabled' })}>
+                                  <EyeOff className="w-3 h-3 text-yellow-400" />
+                                </Button>
+                              ) : listing.status === 'disabled' ? (
+                                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleVenueBadgeMutation.mutate({ id: listing.id, status: 'active' })}>
+                                  <Eye className="w-3 h-3 text-emerald-400" />
+                                </Button>
+                              ) : null}
+                              {listing.status !== 'deleted' && (
+                                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => deleteVenueBadgeMutation.mutate(listing.id)}>
+                                  <Trash2 className="w-3 h-3 text-red-400" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}
