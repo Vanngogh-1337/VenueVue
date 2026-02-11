@@ -262,7 +262,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 lg:pt-0 pt-14 overflow-auto">
+      <main className="flex-1 lg:pt-0 pt-14 overflow-auto" data-glass="true">
         {/* Page Header */}
         <header className="vv-glass-v3 vv-glass-card px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm" data-glass="true">
           <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
@@ -271,7 +271,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         </header>
 
         {/* Page Content */}
-        <div className="p-6">{children}</div>
+        <div className="p-6" data-glass="true">{children}</div>
       </main>
     </div>
   );

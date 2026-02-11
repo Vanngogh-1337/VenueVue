@@ -112,6 +112,20 @@
   isolation: isolate;
 }
 
+.vv-glass-v3.bg-card,
+.vv-glass-v3 .bg-card,
+.vv-glass-v3.bg-transparent,
+.vv-glass-menu.bg-background,
+.vv-glass-menu.bg-popover,
+.vv-glass-dropdown.bg-popover {
+  background: transparent !important;
+}
+
+.vv-glass-v3 > [class*="p-6"],
+.vv-glass-v3 > [class*="space-y"] {
+  background: transparent;
+}
+
 /* Specular Highlight Layer */
 .vv-glass-v3::before {
   content: "";
