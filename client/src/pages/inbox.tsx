@@ -932,10 +932,10 @@ export default function InboxPage() {
 
                 {/* Composer Bar */}
                 <div 
-                  className="p-4 border-t border-border bg-muted"
+                  className="p-4 border-t border-white/10 bg-white/5 backdrop-blur-md"
                   data-testid="inbox-composer-surface"
                 >
-                  <div className="flex items-center gap-2 rounded-full bg-muted border border-border px-2 py-1.5">
+                  <div className="flex items-center gap-2 rounded-full bg-white/5 border border-white/10 px-2 py-1.5">
                     <Button
                       variant="ghost"
                       size="icon"
