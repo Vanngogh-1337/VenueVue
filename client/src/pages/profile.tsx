@@ -684,13 +684,6 @@ function PhotoGalleryCard({
         
         <TabsContent value="photos">
           <div className="grid grid-cols-3 gap-2">
-            <button
-              onClick={() => cameraRef.current?.click()}
-              className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-            >
-              <Camera className="h-5 w-5 text-gray-400" />
-              <span className="text-[10px] text-gray-400">Camera</span>
-            </button>
             <input
               ref={cameraRef}
               type="file"
@@ -699,8 +692,17 @@ function PhotoGalleryCard({
               onChange={handleGalleryUpload}
               className="hidden"
             />
+            {visibleMedia.length === 0 && (
+              <button
+                onClick={() => galleryUploadRef.current?.click()}
+                className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+              >
+                <Camera className="h-5 w-5 text-gray-400" />
+                <span className="text-[10px] text-gray-400">Add</span>
+              </button>
+            )}
             
-            {visibleMedia.slice(0, 5).map((media) => (
+            {visibleMedia.slice(0, visibleMedia.length === 0 ? 5 : 6).map((media) => (
               <div 
                 key={media.id}
                 data-testid={`user-media-tile-${media.id}`}
