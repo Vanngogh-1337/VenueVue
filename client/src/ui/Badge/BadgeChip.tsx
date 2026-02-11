@@ -59,7 +59,7 @@ export default function BadgeChip({ badge, earned = false, earnedAt, onClick }: 
       {badge.imageUrl ? (
         <img src={badge.imageUrl} alt={badge.name} className={`w-[84px] h-[84px] object-contain drop-shadow-lg ${!earned ? 'opacity-50 grayscale' : ''}`} />
       ) : (
-        <Icon className={`w-5 h-5 ${earned ? 'text-foreground' : 'text-muted-foreground'}`} />
+        <Icon className={`w-[50px] h-[50px] ${earned ? 'text-foreground' : 'text-muted-foreground'}`} />
       )}
       <span className={`text-[9px] font-medium leading-tight text-center ${earned ? 'text-foreground/80' : 'text-muted-foreground/50'}`}>
         {badge.name}
