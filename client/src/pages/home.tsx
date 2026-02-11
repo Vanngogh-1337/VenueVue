@@ -489,7 +489,7 @@ export default function Home() {
             <img 
               src={logoImage} 
               alt="VenueVue" 
-              className="h-32 w-auto mx-auto mb-2 object-contain pointer-events-none"
+              className="h-48 w-auto mx-auto mb-2 object-contain pointer-events-none"
             />
             <h2 className="text-display text-2xl font-semibold text-foreground">Welcome to VenueVue</h2>
             <p className="text-caption mt-1 text-muted-foreground">Connect with people at real places</p>
