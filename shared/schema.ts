@@ -1254,6 +1254,96 @@ export const insertOpsVenueEventSchema = createInsertSchema(opsVenueEvents).omit
 export type InsertOpsVenueEvent = z.infer<typeof insertOpsVenueEventSchema>;
 export type OpsVenueEvent = typeof opsVenueEvents.$inferSelect;
 
+// =====================================================================
+// WALLET & PAYMENTS SYSTEM
+// =====================================================================
+
+export const wallets = pgTable("wallets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  balance: integer("balance").notNull().default(0),
+  lifetimeEarned: integer("lifetime_earned").notNull().default(0),
+  lifetimeSpent: integer("lifetime_spent").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertWalletSchema = createInsertSchema(wallets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertWallet = z.infer<typeof insertWalletSchema>;
+export type Wallet = typeof wallets.$inferSelect;
+
+export const walletLedger = pgTable("wallet_ledger", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  type: text("type").notNull(), // 'credit' | 'debit'
+  amount: integer("amount").notNull(),
+  reason: text("reason").notNull(), // 'purchase', 'boost', 'story_pack', 'signup_bonus', 'daily_reward', 'refund', 'admin_grant'
+  itemType: text("item_type"), // 'boost', 'story_pack', 'venue_sub', null for credits
+  referenceId: text("reference_id"), // stripe session id, product id, etc.
+  balanceAfter: integer("balance_after").notNull(),
+  provider: text("provider").notNull().default('dev_stub'), // 'dev_stub', 'stripe', 'iap'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWalletLedgerSchema = createInsertSchema(walletLedger).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWalletLedger = z.infer<typeof insertWalletLedgerSchema>;
+export type WalletLedgerEntry = typeof walletLedger.$inferSelect;
+
+export const storeProducts = pgTable("store_products", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(), // 'boost_5min', 'story_pack_3', 'venue_sub_monthly'
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category").notNull(), // 'boost', 'story_pack', 'venue_sub', 'coin_pack'
+  coinPrice: integer("coin_price"), // price in coins (null = real-money only)
+  stripePriceId: text("stripe_price_id"), // linked Stripe price (null = coins-only)
+  metadata: text("metadata"), // JSON for extra config (duration_minutes, story_count, etc.)
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStoreProductSchema = createInsertSchema(storeProducts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertStoreProduct = z.infer<typeof insertStoreProductSchema>;
+export type StoreProduct = typeof storeProducts.$inferSelect;
+
+export const purchaseCaps = pgTable("purchase_caps", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  action: text("action").notNull(), // 'boost', 'story_post', etc.
+  count: integer("count").notNull().default(0),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+});
+
+export const insertPurchaseCapSchema = createInsertSchema(purchaseCaps).omit({
+  id: true,
+});
+
+export type InsertPurchaseCap = z.infer<typeof insertPurchaseCapSchema>;
+export type PurchaseCap = typeof purchaseCaps.$inferSelect;
+
+export const CAP_LIMITS = {
+  boost: { daily: 5 },
+  story_post: { daily: 10 },
+} as const;
+
+export const SIGNUP_BONUS_COINS = 100;
+export const DAILY_REWARD_COINS = 10;
+
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
   DEFAULT_RADIUS_METERS: 1600,

@@ -14,6 +14,8 @@ export const featureFlags = {
   enableProfileV2: true,
   enableAdminHardeningV1: true,
   enableMediaFixV2: true,
+  enablePaymentsWeb: false,
+  enablePaymentsMobile: false,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;
