@@ -163,6 +163,7 @@ export default function AppearanceSettings() {
     try {
       await apiRequest('PUT', '/api/user/profile', { uiTheme: JSON.stringify(uiTheme) });
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
       toast({
         title: "Theme Saved",
         description: "Your customization preferences have been saved.",

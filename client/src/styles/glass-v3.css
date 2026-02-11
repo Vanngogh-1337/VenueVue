@@ -569,6 +569,10 @@
   --vv-glow-rgb: 0 0 8px rgba(20, 184, 166, 0.35), 0 0 16px rgba(122, 92, 255, 0.30), 0 0 28px rgba(255, 79, 216, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(20, 184, 166, 1), rgba(122, 92, 255, 1), rgba(255, 79, 216, 1), rgba(20, 184, 166, 1));
   --rgb-gradient: linear-gradient(90deg, #14b8a6, #ff4fd8, #7a5cff, #14b8a6);
+  --vv-glass-tint: rgba(20, 184, 166, 0.06);
+  --vv-bg-blob-1: rgba(20, 184, 166, 0.12);
+  --vv-sheen-accent: rgba(20, 184, 166, 0.08);
+  --vv-rim-1: rgba(20, 184, 166, 0.70);
 }
 
 [data-theme-tint="purple"] {
@@ -583,6 +587,10 @@
   --vv-glow-rgb: 0 0 8px rgba(168, 85, 247, 0.35), 0 0 16px rgba(139, 92, 246, 0.30), 0 0 28px rgba(99, 102, 241, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(168, 85, 247, 1), rgba(139, 92, 246, 1), rgba(99, 102, 241, 1), rgba(168, 85, 247, 1));
   --rgb-gradient: linear-gradient(90deg, #a855f7, #8b5cf6, #6366f1, #a855f7);
+  --vv-glass-tint: rgba(168, 85, 247, 0.06);
+  --vv-bg-blob-1: rgba(168, 85, 247, 0.12);
+  --vv-sheen-accent: rgba(168, 85, 247, 0.08);
+  --vv-rim-1: rgba(168, 85, 247, 0.70);
 }
 
 [data-theme-tint="rose"] {
@@ -597,6 +605,10 @@
   --vv-glow-rgb: 0 0 8px rgba(244, 63, 94, 0.35), 0 0 16px rgba(236, 72, 153, 0.30), 0 0 28px rgba(249, 115, 22, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(244, 63, 94, 1), rgba(236, 72, 153, 1), rgba(249, 115, 22, 1), rgba(244, 63, 94, 1));
   --rgb-gradient: linear-gradient(90deg, #f43f5e, #ec4899, #f97316, #f43f5e);
+  --vv-glass-tint: rgba(244, 63, 94, 0.06);
+  --vv-bg-blob-1: rgba(244, 63, 94, 0.12);
+  --vv-sheen-accent: rgba(244, 63, 94, 0.08);
+  --vv-rim-1: rgba(244, 63, 94, 0.70);
 }
 
 [data-theme-tint="amber"] {
@@ -611,6 +623,10 @@
   --vv-glow-rgb: 0 0 8px rgba(245, 158, 11, 0.35), 0 0 16px rgba(249, 115, 22, 0.30), 0 0 28px rgba(234, 179, 8, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(245, 158, 11, 1), rgba(249, 115, 22, 1), rgba(234, 179, 8, 1), rgba(245, 158, 11, 1));
   --rgb-gradient: linear-gradient(90deg, #f59e0b, #f97316, #eab308, #f59e0b);
+  --vv-glass-tint: rgba(245, 158, 11, 0.06);
+  --vv-bg-blob-1: rgba(245, 158, 11, 0.12);
+  --vv-sheen-accent: rgba(245, 158, 11, 0.08);
+  --vv-rim-1: rgba(245, 158, 11, 0.70);
 }
 
 /* ===== NEON EDGE - Renders above glass ===== */
@@ -1332,3 +1348,29 @@
     }
   }
 }
+
+/* ===== TINT-AWARE TAILWIND OVERRIDES ===== */
+/* Remap Tailwind cyan utilities to follow --neon-cyan tint */
+.text-cyan-300 { color: var(--neon-cyan) !important; opacity: 0.7; }
+.text-cyan-400 { color: var(--neon-cyan) !important; opacity: 0.85; }
+.text-cyan-500 { color: var(--neon-cyan) !important; }
+.text-cyan-600 { color: var(--neon-cyan) !important; filter: brightness(0.85); }
+.bg-cyan-500 { background-color: var(--neon-cyan) !important; }
+.bg-cyan-600 { background-color: var(--neon-cyan) !important; filter: brightness(0.85); }
+.bg-cyan-400 { background-color: var(--neon-cyan) !important; opacity: 0.85; }
+.border-cyan-500 { border-color: var(--neon-cyan) !important; }
+.border-cyan-400 { border-color: var(--neon-cyan) !important; opacity: 0.85; }
+.ring-cyan-500 { --tw-ring-color: var(--neon-cyan) !important; }
+.hover\:bg-cyan-600:hover { background-color: var(--neon-cyan) !important; filter: brightness(0.85); }
+.hover\:text-cyan-400:hover { color: var(--neon-cyan) !important; }
+.from-cyan-500 { --tw-gradient-from: var(--neon-cyan) !important; }
+.to-cyan-500 { --tw-gradient-to: var(--neon-cyan) !important; }
+.via-cyan-500 { --tw-gradient-via: var(--neon-cyan) !important; }
+
+/* Opacity variant overrides */
+.bg-cyan-500\/10 { background-color: color-mix(in srgb, var(--neon-cyan) 10%, transparent) !important; }
+.bg-cyan-500\/20 { background-color: color-mix(in srgb, var(--neon-cyan) 20%, transparent) !important; }
+.bg-cyan-500\/30 { background-color: color-mix(in srgb, var(--neon-cyan) 30%, transparent) !important; }
+.border-cyan-500\/30 { border-color: color-mix(in srgb, var(--neon-cyan) 30%, transparent) !important; }
+.border-cyan-500\/50 { border-color: color-mix(in srgb, var(--neon-cyan) 50%, transparent) !important; }
+.ring-cyan-500\/30 { --tw-ring-color: color-mix(in srgb, var(--neon-cyan) 30%, transparent) !important; }

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
@@ -24,12 +24,24 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const userAvatarRef = useRef<HTMLButtonElement>(null);
   const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
-  
+
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
     queryFn: () => getCurrentUser(),
     enabled: isAuthenticated
   });
+
+  useEffect(() => {
+    if (user && (user as any).uiTheme) {
+      try {
+        const parsed = JSON.parse((user as any).uiTheme);
+        if (parsed.glassTint) document.documentElement.setAttribute('data-theme-tint', parsed.glassTint);
+        if (parsed.haloIntensity) document.documentElement.setAttribute('data-halo', parsed.haloIntensity);
+        if (parsed.bubbleSpeed) document.documentElement.setAttribute('data-bubble-speed', parsed.bubbleSpeed);
+        if (parsed.bloomStyle) document.documentElement.setAttribute('data-bloom', parsed.bloomStyle);
+      } catch {}
+    }
+  }, [user]);
 
   const { data: unreadData } = useQuery({
     queryKey: ['/api/dm/unread-count'],
