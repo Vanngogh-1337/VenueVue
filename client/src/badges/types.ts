@@ -13,6 +13,7 @@ export interface BadgeDefinition {
   name: string;
   description: string;
   iconName: string;
+  imageUrl?: string;
   rarity: BadgeRarity;
   category: BadgeCategory;
   criteria: BadgeCriteria;

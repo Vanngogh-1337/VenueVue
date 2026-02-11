@@ -56,7 +56,11 @@ export default function BadgeChip({ badge, earned = false, earnedAt, onClick }: 
         <span className="absolute inset-0 rounded-xl animate-[spin_14s_linear_infinite] opacity-20"
           style={{ background: 'conic-gradient(from 0deg, transparent, rgba(34,211,238,0.3), transparent)' }} />
       )}
-      <Icon className={`w-5 h-5 ${earned ? 'text-foreground' : 'text-muted-foreground'}`} />
+      {badge.imageUrl ? (
+        <img src={badge.imageUrl} alt={badge.name} className={`w-6 h-6 object-contain ${!earned ? 'opacity-50' : ''}`} />
+      ) : (
+        <Icon className={`w-5 h-5 ${earned ? 'text-foreground' : 'text-muted-foreground'}`} />
+      )}
       <span className={`text-[9px] font-medium leading-tight text-center ${earned ? 'text-foreground/80' : 'text-muted-foreground/50'}`}>
         {badge.name}
       </span>

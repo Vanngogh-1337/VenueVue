@@ -1,4 +1,5 @@
 import type { BadgeDefinition } from './types';
+import logoImage from '@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png';
 
 export const BADGE_REGISTRY: BadgeDefinition[] = [
   {
@@ -6,6 +7,7 @@ export const BADGE_REGISTRY: BadgeDefinition[] = [
     name: 'Welcome to VenueVue',
     description: 'Joined the VenueVue community',
     iconName: 'Sparkles',
+    imageUrl: logoImage,
     rarity: 'common',
     category: 'milestone',
     criteria: { type: 'registration' },

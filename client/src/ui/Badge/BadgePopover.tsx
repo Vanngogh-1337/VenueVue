@@ -35,7 +35,11 @@ export default function BadgePopover({ badge, earned, earnedAt, children }: Badg
       >
         <div className="flex items-start gap-3">
           <div className="p-2 rounded-lg bg-white/5 border border-white/10">
-            <Icon className="w-6 h-6 text-foreground" />
+            {badge.imageUrl ? (
+              <img src={badge.imageUrl} alt={badge.name} className="w-6 h-6 object-contain" />
+            ) : (
+              <Icon className="w-6 h-6 text-foreground" />
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-semibold text-sm text-foreground">{badge.name}</h4>
