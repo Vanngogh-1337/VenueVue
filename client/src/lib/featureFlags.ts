@@ -30,6 +30,9 @@ export const featureFlags = {
   storeV3: true,
   storeVenueIncentivesV1: true,
   storiesV3: true,
+  enableVenueBoostV1: true,
+  enableVibeMeterV1: true,
+  enableStoreVenuesTabV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

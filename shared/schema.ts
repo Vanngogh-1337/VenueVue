@@ -1509,6 +1509,124 @@ export const insertRollupDailyUsageSchema = createInsertSchema(rollupDailyUsage)
 export type InsertRollupDailyUsage = z.infer<typeof insertRollupDailyUsageSchema>;
 export type RollupDailyUsage = typeof rollupDailyUsage.$inferSelect;
 
+// Venue Boost Packages Table
+export const venueBoostPackages = pgTable("venue_boost_packages", {
+  id: serial("id").primaryKey(),
+  sku: text("sku").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  boostCredits: integer("boost_credits").notNull().default(1),
+  maxDurationMinutes: integer("max_duration_minutes").notNull().default(180),
+  maxRadiusKm: integer("max_radius_km").notNull().default(5),
+  maxImpressions: integer("max_impressions").notNull().default(5000),
+  targetingModes: text("targeting_modes"), // JSON array string
+  priceCents: integer("price_cents").notNull(),
+  currency: text("currency").notNull().default("USD"),
+  market: text("market").notNull().default("GLOBAL"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueBoostPackageSchema = createInsertSchema(venueBoostPackages).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueBoostPackage = z.infer<typeof insertVenueBoostPackageSchema>;
+export type VenueBoostPackage = typeof venueBoostPackages.$inferSelect;
+
+// Venue Entitlements Table
+export const venueEntitlements = pgTable("venue_entitlements", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  boostCreditsBalance: integer("boost_credits_balance").notNull().default(0),
+  boostCreditsLifetime: integer("boost_credits_lifetime").notNull().default(0),
+  lastPurchaseAt: timestamp("last_purchase_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueEntitlementSchema = createInsertSchema(venueEntitlements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueEntitlement = z.infer<typeof insertVenueEntitlementSchema>;
+export type VenueEntitlement = typeof venueEntitlements.$inferSelect;
+
+// Venue Boosts Table
+export const venueBoosts = pgTable("venue_boosts", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  createdByUserId: integer("created_by_user_id").notNull(),
+  status: text("status").notNull().default("DRAFT"), // DRAFT, SCHEDULED, ACTIVE, PAUSED, ENDED, CANCELED
+  startAt: timestamp("start_at"),
+  endAt: timestamp("end_at"),
+  durationMinutes: integer("duration_minutes").notNull().default(60),
+  radiusKm: integer("radius_km").notNull().default(2),
+  mode: text("mode").notNull().default("SOCIAL"), // SOCIAL, DATING, NETWORKING
+  promoType: text("promo_type").notNull().default("CUSTOM"), // EARLY_ENTRY, 2FOR1, FREE_SOFT_DRINK, VIP_WRISTBAND, FEATURED_TONIGHTS_LOOK, CUSTOM
+  promoTitle: text("promo_title").notNull(),
+  promoDetails: text("promo_details"),
+  impressionsCap: integer("impressions_cap").notNull().default(1500),
+  approvalsRequired: boolean("approvals_required").default(true),
+  approvedByUserId: integer("approved_by_user_id"),
+  approvedAt: timestamp("approved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVenueBoostSchema = createInsertSchema(venueBoosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVenueBoost = z.infer<typeof insertVenueBoostSchema>;
+export type VenueBoost = typeof venueBoosts.$inferSelect;
+
+// Venue Boost Events Table
+export const venueBoostEvents = pgTable("venue_boost_events", {
+  id: serial("id").primaryKey(),
+  boostId: integer("boost_id").notNull(),
+  eventType: text("event_type").notNull(), // IMPRESSION, CLICK, VENUE_PAGE_VIEW, CHECKIN, STORY_POST
+  userId: integer("user_id"),
+  occurredAt: timestamp("occurred_at").defaultNow(),
+  metadata: text("metadata"), // JSON string
+});
+
+export const insertVenueBoostEventSchema = createInsertSchema(venueBoostEvents).omit({
+  id: true,
+});
+
+export type InsertVenueBoostEvent = z.infer<typeof insertVenueBoostEventSchema>;
+export type VenueBoostEvent = typeof venueBoostEvents.$inferSelect;
+
+// Vibe Timeseries Table
+export const vibeTimeseries = pgTable("vibe_timeseries", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  bucketStartAt: timestamp("bucket_start_at").notNull(),
+  checkinsCount: integer("checkins_count").notNull().default(0),
+  storiesCount: integer("stories_count").notNull().default(0),
+  matchesCount: integer("matches_count").notNull().default(0),
+  computedVibeScore: integer("computed_vibe_score").notNull().default(0), // store as 0-100 integer
+  computedVibeLabel: text("computed_vibe_label").notNull().default("QUIET"), // QUIET, WARM, LIVE, PEAK
+  trend: text("trend").notNull().default("STEADY"), // RISING, STEADY, FALLING
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVibeTimeseriesSchema = createInsertSchema(vibeTimeseries).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVibeTimeseries = z.infer<typeof insertVibeTimeseriesSchema>;
+export type VibeTimeseries = typeof vibeTimeseries.$inferSelect;
+
 // Monetization Config - Credit Packs SKU pricing
 export const CREDIT_PACKS = [
   { id: 'pack_120', credits: 120, priceEur: 1.99, label: '120 Credits' },

@@ -1,0 +1,305 @@
+PROJECT: VenueVue — Implement Venue Slow-Hour Boost + Live Vibe Meter + Store split (Users vs Venues)
+
+ROLE: You are the lead engineer. Implement exactly as specified. Do not skip steps. Do not claim “done” unless ALL acceptance gates pass. If something is unclear, make the most reasonable assumption and document it in a “Assumptions” section at the end.
+
+========================
+0) HARD CONSTRAINTS
+========================
+- Preserve existing design language: dark premium + glassmorphism; crisp typography; cards never touch screen edges.
+- No “gray tent” overlays; all panels must maintain glass shine.
+- No breaking changes to user flows already implemented.
+- All new features must be behind feature flags:
+  - FEATURE_VENUE_BOOST=true
+  - FEATURE_VIBE_METER=true
+  - FEATURE_STORE_VENUES_TAB=true
+- Ensure analytics events are emitted for every key step (see section 7).
+
+========================
+1) DATA MODEL (DB / TYPES)
+========================
+Add the following tables/collections (or equivalents). If using SQL, provide migrations. If using Prisma, provide schema updates. If NoSQL, provide collection structure.
+
+A) venue_boost_packages
+- id (pk)
+- sku (string, unique)  // e.g., "VENUE_BOOST_BASIC_1", "VENUE_BOOST_PRO_5"
+- name (string)
+- description (string)
+- boost_credits (int)   // how many boosts included
+- max_duration_minutes (int)  // per boost cap; e.g., 180
+- max_radius_km (int)   // cap; e.g., 5
+- max_impressions (int) // cap; e.g., 5000
+- targeting_modes (json array) // allowed: ["SOCIAL","DATING","NETWORKING"]
+- price_cents (int)
+- currency (string) // "USD" or "EUR"
+- market (string) // "US" or "DE" or "GLOBAL"
+- is_active (bool)
+- created_at, updated_at
+
+B) venue_entitlements
+- id (pk)
+- venue_id (fk)
+- boost_credits_balance (int)
+- boost_credits_lifetime (int)
+- last_purchase_at (datetime, nullable)
+- created_at, updated_at
+
+C) venue_boosts
+- id (pk)
+- venue_id (fk)
+- created_by_user_id (fk)  // must be a venue role holder
+- status (enum)            // DRAFT, SCHEDULED, ACTIVE, PAUSED, ENDED, CANCELED
+- start_at (datetime)
+- end_at (datetime)
+- duration_minutes (int)
+- radius_km (float)
+- mode (enum)              // SOCIAL, DATING, NETWORKING (or "MIXED" if allowed; default single)
+- promo_type (enum)        // EARLY_ENTRY, 2FOR1, FREE_SOFT_DRINK, VIP_WRISTBAND, FEATURED_TONIGHTS_LOOK, CUSTOM
+- promo_title (string)
+- promo_details (string)
+- budget_cap_cents (int, default 0) // if future paid boosting exists; for MVP keep 0
+- impressions_cap (int)
+- approvals_required (bool, default true)
+- approved_by_user_id (fk nullable)
+- approved_at (datetime nullable)
+- created_at, updated_at
+
+D) venue_boost_events (for funnel analytics)
+- id (pk)
+- boost_id (fk)
+- event_type (enum) // IMPRESSION, CLICK, VENUE_PAGE_VIEW, CHECKIN, STORY_POST
+- user_id (fk nullable)
+- occurred_at (datetime)
+- metadata (json)
+
+E) vibe_timeseries (privacy-safe aggregates; no individual presence)
+- id (pk)
+- venue_id (fk)
+- bucket_start_at (datetime) // e.g., 5-min buckets
+- checkins_count (int)
+- stories_count (int)
+- matches_count (int) // aggregated near venue
+- computed_vibe_score (float)
+- computed_vibe_label (enum) // QUIET, WARM, LIVE, PEAK
+- trend (enum) // RISING, STEADY, FALLING
+- created_at
+
+Also ensure RBAC exists for venues (Owner/Manager/Staff). If not, implement minimal RBAC:
+- Only Owner/Manager can purchase packages
+- Owner/Manager/Staff can create boosts (if entitlement exists)
+- Only Owner/Manager can approve boosts (MVP: self-approval allowed if verified venue)
+
+========================
+2) FEATURE (1): SLOW-HOUR BOOST — MVP
+========================
+Admin UI: Venue Admin → “Boosts”
+- Header: “Boosts”
+- Subtext: “Fill slow hours. Drive check-ins.”
+- Primary CTA: “Create Boost”
+- Show current Boost credits balance.
+- Show list of boosts (status, time window, mode, caps, promo title, results summary)
+
+Create Boost flow (MVP):
+Step 1: Select time window
+- Duration picker: 60 / 90 / 120 / 180 min (respect package max_duration_minutes)
+- Start: “Start now” OR schedule (date-time)
+- End auto-calculated
+Step 2: Targeting
+- Radius slider up to package max_radius_km (default 2km)
+- Mode: Social / Dating / Networking (single select)
+Step 3: Promo
+- Promo type picker + title/details
+- Provide template examples
+Step 4: Caps + Review
+- Impressions cap up to package max_impressions (default 1500)
+- Summary card
+- Confirm button “Launch Boost”
+
+Entitlement rules:
+- Must have boost_credits_balance >= 1 to launch
+- On launch: decrement balance by 1; create boost record
+- If scheduled: status SCHEDULED; transitions to ACTIVE at start_at
+- ACTIVE → ENDED at end_at
+- PAUSED allowed only by Owner/Manager
+
+Approvals (MVP):
+- approvals_required = true by default
+- If venue is “verified” (if your system has it): allow auto-approval; else require Owner manual approval in Admin.
+- If no verified concept exists, implement as: Owner/Manager can approve immediately in-review screen.
+
+Funnel events (write to venue_boost_events):
+- IMPRESSION: when boost card appears in user Explore feed
+- CLICK: when user taps the boost card
+- VENUE_PAGE_VIEW: when user arrives on venue page via boost
+- CHECKIN: user check-in attributed to boost within time window + venue_id match
+- STORY_POST: story posted attributed similarly
+
+User-side placement:
+- Explore feed/map: show Boost cards for ACTIVE boosts within radius
+- Card shows: venue name, promo_title, vibe label (from vibe meter), distance, “Live now” + time left
+- Must be glass card consistent with design; no edge touching; no gray overlay
+
+========================
+3) FEATURE (3): LIVE VIBE METER — MVP
+========================
+Compute vibe in 5-minute buckets:
+Inputs (aggregates):
+- check-ins in last 60 minutes (weighted)
+- stories in last 60 minutes (weighted)
+- matches in last 60 minutes (weighted; privacy safe)
+Weights (initial):
+- checkins_weight = 0.6
+- stories_weight = 0.3
+- matches_weight = 0.1
+Normalization:
+- Use per-venue rolling baselines (e.g., median of last 14 days same weekday hour) if data exists.
+- If insufficient history: fallback to simple thresholds.
+
+Labels (initial thresholds; adjust but keep simple):
+- QUIET: score < 0.25
+- WARM: 0.25–0.5
+- LIVE: 0.5–0.75
+- PEAK: > 0.75
+
+Trend:
+- Compare current bucket vs average of previous 3 buckets:
+  - +10% => RISING
+  - -10% => FALLING
+  - else STEADY
+
+Safety + privacy:
+- Never show exact counts publicly unless above minimum thresholds.
+- Require minimum activity threshold before showing LIVE/PEAK labels.
+- Display: label + trend arrow + “Updated X min ago”
+- Venue page must show a compact Vibe Meter module.
+- Explore cards should show the label only (QUIET/WARM/LIVE/PEAK).
+
+Implementation:
+- Scheduled job or server cron updates vibe_timeseries every 5 minutes.
+- Also update in real-time on relevant events (check-in/story/match) if feasible.
+
+========================
+4) STORE RECONFIGURATION: TWO TABS
+========================
+Store must be split into:
+TAB A: “Users”
+- Existing coin purchases, gifts, premium, etc. (do not break)
+TAB B: “Venues”
+- Venue Boost packages (SKU-based)
+- Show only if the logged-in user is associated with a venue role (Owner/Manager/Staff). Otherwise tab is visible but locked with explanation + CTA “Claim a venue / Join venue team”.
+
+Venues tab requirements:
+- Package cards show: name, boost_credits, max duration, max radius, impressions cap, price, market/currency
+- Purchase button triggers existing payments flow but uses venue SKUs.
+- On successful purchase:
+  - Add boost_credits to venue_entitlements.boost_credits_balance
+  - Record last_purchase_at
+  - Show toast confirmation + updated balance
+
+Payments provider:
+- Use your current payment gating system (DevStub provider for coins; Stripe fallback only when explicitly requested).
+- Add venue purchase pathway in same system, but separate receipts:
+  - receipt_type: USER_PURCHASE vs VENUE_PURCHASE
+  - sku preserved
+
+========================
+5) UI/UX DETAILS (must match VenueVue style)
+========================
+- Glass surfaces consistent with Inbox glass standard.
+- Buttons: premium, rounded, subtle glow on active selection only.
+- No gray overlays/tents; backgrounds should be transparent glass over blurred ambience.
+- Keep spacing: cards never touch edges; minimum 16px padding.
+
+========================
+6) ROUTES / NAV
+========================
+Add:
+- /admin/venue/boosts (Boost list + create flow)
+- /store (now tabbed: Users / Venues)
+- Venue page: add Vibe Meter component
+- Explore: add Boost card injection for ACTIVE boosts
+
+========================
+7) ANALYTICS (MUST IMPLEMENT)
+========================
+Emit events with consistent naming:
+- boost_created
+- boost_scheduled
+- boost_launched
+- boost_approved
+- boost_impression
+- boost_click
+- boost_venue_page_view
+- boost_checkin_attributed
+- boost_story_attributed
+- vibe_bucket_computed
+- store_tab_viewed (user/venue)
+- venue_package_viewed
+- venue_package_purchased
+
+Each event includes:
+- user_id (nullable if not logged)
+- venue_id (when relevant)
+- boost_id (when relevant)
+- timestamp
+- market (US/DE)
+- device/platform if available
+
+========================
+8) ACCEPTANCE GATES (HARD)
+========================
+A) DATA + ENTITLEMENTS
+1. Creating a venue package seed creates records in venue_boost_packages.
+2. Purchasing a package increments venue_entitlements.boost_credits_balance correctly.
+3. Launching a boost decrements boost credits by exactly 1.
+4. Scheduling transitions SCHEDULED→ACTIVE at start_at and ACTIVE→ENDED at end_at.
+
+B) BOOST FUNNEL
+1. Active boost appears in Explore for users within radius.
+2. Tapping the boost opens venue page and logs CLICK + VENUE_PAGE_VIEW.
+3. Check-in during boost window attributes to boost and logs CHECKIN.
+4. Story post during boost window attributes and logs STORY_POST.
+
+C) VIBE METER
+1. Venue page shows vibe label + trend + updated time.
+2. Explore cards show vibe label.
+3. Vibe never exposes individual presence; only label/trend.
+4. vibe_timeseries updates on schedule (or via events) and logs vibe_bucket_computed.
+
+D) STORE TABS
+1. Store renders two tabs: Users and Venues.
+2. Venues tab shows packages and purchase flow works.
+3. Users tab remains unchanged and functional.
+4. Non-venue users see venues tab locked with clear CTA.
+
+E) VISUAL QA
+1. No gray tent overlays; glass effect correct on Store tabs and Boost pages.
+2. Cards do not touch edges; consistent padding.
+3. Text readable; no micro-text.
+
+F) TESTS (must add)
+- Unit tests for vibe label thresholds and trend calculation.
+- Integration test for purchase→entitlement→launch boost.
+- E2E Playwright tests:
+  - test_store_tabs_render
+  - test_venue_purchase_adds_entitlements
+  - test_boost_launch_and_explore_visibility
+  - test_boost_attribution_checkin_story
+  - test_vibe_meter_renders
+
+Include DOM assertions (hard):
+- Store tab order: Users first, Venues second.
+- Boost card component has data-testid="boost-card"
+- Vibe meter has data-testid="vibe-meter"
+
+========================
+9) OUTPUT REQUIREMENTS
+========================
+Return:
+- Summary of changes
+- Files changed
+- How to run migrations
+- How to run tests
+- Screenshot list to capture for verification
+- A “Known limitations” section (if any)
+
+Proceed now. Do not skip acceptance gates.
