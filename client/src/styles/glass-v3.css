@@ -5,6 +5,8 @@
 
 /* ===== CANONICAL VV DESIGN TOKENS ===== */
 :root {
+  --vv-trim-opacity: 0.80;
+
   /* Base surfaces */
   --vv-bg-0: #05070c;
   --vv-bg-1: #070a12;
@@ -555,6 +557,62 @@
   --rgb-gradient: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-purple), var(--neon-cyan));
 }
 
+/* ===== THEME TINT OVERRIDES ===== */
+[data-theme-tint="teal"] {
+  --neon-cyan: #14b8a6;
+  --vv-cyan: #14b8a6;
+  --vv-magenta: #ff4fd8;
+  --vv-purple: #7a5cff;
+  --neon-glow-cyan: 0 0 12px rgba(20, 184, 166, 0.5), 0 0 24px rgba(20, 184, 166, 0.3);
+  --vv-glow-cyan: 0 0 8px rgba(20, 184, 166, 0.5), 0 0 20px rgba(20, 184, 166, 0.25), 0 0 40px rgba(20, 184, 166, 0.12);
+  --vv-glow-magenta: 0 0 8px rgba(255, 79, 216, 0.45), 0 0 20px rgba(255, 79, 216, 0.22), 0 0 40px rgba(255, 79, 216, 0.10);
+  --vv-glow-rgb: 0 0 8px rgba(20, 184, 166, 0.35), 0 0 16px rgba(122, 92, 255, 0.30), 0 0 28px rgba(255, 79, 216, 0.22);
+  --vv-rgb: linear-gradient(90deg, rgba(20, 184, 166, 1), rgba(122, 92, 255, 1), rgba(255, 79, 216, 1), rgba(20, 184, 166, 1));
+  --rgb-gradient: linear-gradient(90deg, #14b8a6, #ff4fd8, #7a5cff, #14b8a6);
+}
+
+[data-theme-tint="purple"] {
+  --neon-cyan: #a855f7;
+  --neon-magenta: #c084fc;
+  --vv-cyan: #a855f7;
+  --vv-magenta: #8b5cf6;
+  --vv-purple: #6366f1;
+  --neon-glow-cyan: 0 0 12px rgba(168, 85, 247, 0.5), 0 0 24px rgba(168, 85, 247, 0.3);
+  --vv-glow-cyan: 0 0 8px rgba(168, 85, 247, 0.5), 0 0 20px rgba(168, 85, 247, 0.25), 0 0 40px rgba(168, 85, 247, 0.12);
+  --vv-glow-magenta: 0 0 8px rgba(139, 92, 246, 0.45), 0 0 20px rgba(139, 92, 246, 0.22), 0 0 40px rgba(139, 92, 246, 0.10);
+  --vv-glow-rgb: 0 0 8px rgba(168, 85, 247, 0.35), 0 0 16px rgba(139, 92, 246, 0.30), 0 0 28px rgba(99, 102, 241, 0.22);
+  --vv-rgb: linear-gradient(90deg, rgba(168, 85, 247, 1), rgba(139, 92, 246, 1), rgba(99, 102, 241, 1), rgba(168, 85, 247, 1));
+  --rgb-gradient: linear-gradient(90deg, #a855f7, #8b5cf6, #6366f1, #a855f7);
+}
+
+[data-theme-tint="rose"] {
+  --neon-cyan: #f43f5e;
+  --neon-magenta: #fb7185;
+  --vv-cyan: #f43f5e;
+  --vv-magenta: #ec4899;
+  --vv-purple: #f97316;
+  --neon-glow-cyan: 0 0 12px rgba(244, 63, 94, 0.5), 0 0 24px rgba(244, 63, 94, 0.3);
+  --vv-glow-cyan: 0 0 8px rgba(244, 63, 94, 0.5), 0 0 20px rgba(244, 63, 94, 0.25), 0 0 40px rgba(244, 63, 94, 0.12);
+  --vv-glow-magenta: 0 0 8px rgba(236, 72, 153, 0.45), 0 0 20px rgba(236, 72, 153, 0.22), 0 0 40px rgba(236, 72, 153, 0.10);
+  --vv-glow-rgb: 0 0 8px rgba(244, 63, 94, 0.35), 0 0 16px rgba(236, 72, 153, 0.30), 0 0 28px rgba(249, 115, 22, 0.22);
+  --vv-rgb: linear-gradient(90deg, rgba(244, 63, 94, 1), rgba(236, 72, 153, 1), rgba(249, 115, 22, 1), rgba(244, 63, 94, 1));
+  --rgb-gradient: linear-gradient(90deg, #f43f5e, #ec4899, #f97316, #f43f5e);
+}
+
+[data-theme-tint="amber"] {
+  --neon-cyan: #f59e0b;
+  --neon-magenta: #fbbf24;
+  --vv-cyan: #f59e0b;
+  --vv-magenta: #f97316;
+  --vv-purple: #eab308;
+  --neon-glow-cyan: 0 0 12px rgba(245, 158, 11, 0.5), 0 0 24px rgba(245, 158, 11, 0.3);
+  --vv-glow-cyan: 0 0 8px rgba(245, 158, 11, 0.5), 0 0 20px rgba(245, 158, 11, 0.25), 0 0 40px rgba(245, 158, 11, 0.12);
+  --vv-glow-magenta: 0 0 8px rgba(249, 115, 22, 0.45), 0 0 20px rgba(249, 115, 22, 0.22), 0 0 40px rgba(249, 115, 22, 0.10);
+  --vv-glow-rgb: 0 0 8px rgba(245, 158, 11, 0.35), 0 0 16px rgba(249, 115, 22, 0.30), 0 0 28px rgba(234, 179, 8, 0.22);
+  --vv-rgb: linear-gradient(90deg, rgba(245, 158, 11, 1), rgba(249, 115, 22, 1), rgba(234, 179, 8, 1), rgba(245, 158, 11, 1));
+  --rgb-gradient: linear-gradient(90deg, #f59e0b, #f97316, #eab308, #f59e0b);
+}
+
 /* ===== NEON EDGE - Renders above glass ===== */
 .vv-neon-edge {
   position: relative;
@@ -576,7 +634,7 @@
   mask-composite: exclude;
   pointer-events: none;
   z-index: 5;
-  opacity: 0.85;
+  opacity: var(--vv-trim-opacity, 0.85);
 }
 
 /* Neon Edge Variants */
@@ -784,7 +842,7 @@
   mask-composite: exclude;
   pointer-events: none;
   z-index: 2;
-  opacity: 0.80;
+  opacity: var(--vv-trim-opacity, 0.80);
 }
 
 /* Soft halo bloom */
@@ -795,7 +853,7 @@
   border-radius: inherit;
   background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
   filter: blur(20px);
-  opacity: 0.28;
+  opacity: calc(var(--vv-trim-opacity, 0.80) * 0.35);
   z-index: 0;
   pointer-events: none;
 }
@@ -1225,6 +1283,36 @@
 :not(.glass-tablet-ui):not(.glass-tablet-v3) .vv-neon-glow::before {
   display: none;
 }
+
+/* ===== HALO INTENSITY OVERRIDES ===== */
+[data-halo="low"] .vv-trim-frame::after { opacity: 0.12; }
+[data-halo="med"] .vv-trim-frame::after { opacity: 0.28; }
+[data-halo="high"] .vv-trim-frame::after { opacity: 0.45; }
+
+/* ===== BLOOM STYLE OVERRIDES ===== */
+[data-bloom="none"] .vv-trim-frame::after { opacity: 0; }
+[data-bloom="subtle"] .vv-trim-frame::after { opacity: 0.15; filter: blur(20px); }
+[data-bloom="glow"] .vv-trim-frame::after { opacity: 0.4; filter: blur(25px); }
+[data-bloom="aurora"] .vv-trim-frame::after { opacity: 0.35; filter: blur(35px); animation: aurora-shift 6s ease-in-out infinite; }
+
+[data-bloom="none"] .vv-neon-edge::after { opacity: 0; }
+[data-bloom="subtle"] .vv-neon-edge::after { opacity: 0.15; }
+[data-bloom="glow"] .vv-neon-edge::after { opacity: 0.4; }
+[data-bloom="aurora"] .vv-neon-edge::after { opacity: 0.35; animation: aurora-shift 6s ease-in-out infinite; }
+
+@keyframes aurora-shift {
+  0%, 100% { filter: hue-rotate(0deg) blur(35px); }
+  33% { filter: hue-rotate(60deg) blur(40px); }
+  66% { filter: hue-rotate(-60deg) blur(30px); }
+}
+
+/* ===== BUBBLE SPEED OVERRIDES ===== */
+[data-bubble-speed="slow"] .vv-trim-frame--rgb::before { animation-duration: 12s; }
+[data-bubble-speed="standard"] .vv-trim-frame--rgb::before { animation-duration: 6s; }
+[data-bubble-speed="slow"] .vv-rgb-rotate { animation-duration: 12s; }
+[data-bubble-speed="standard"] .vv-rgb-rotate { animation-duration: 6s; }
+[data-bubble-speed="slow"] .vv-gemini-rgb { animation-duration: 8s; }
+[data-bubble-speed="standard"] .vv-gemini-rgb { animation-duration: 3s; }
 
 /* ===== ACCESSIBILITY: Reduced Motion ===== */
 @media (prefers-reduced-motion: reduce) {

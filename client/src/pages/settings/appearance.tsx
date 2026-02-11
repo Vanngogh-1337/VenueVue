@@ -97,9 +97,11 @@ export default function AppearanceSettings() {
 
   useEffect(() => {
     document.documentElement.style.setProperty("--neon-intensity", `${accentIntensity}%`);
+    document.documentElement.style.setProperty("--vv-trim-opacity", `${accentIntensity / 100}`);
   }, [accentIntensity]);
 
   useEffect(() => {
+    document.documentElement.style.setProperty("--vv-glass-blur", `${glassIntensity / 5}px`);
     document.documentElement.style.setProperty("--glass-blur", `${glassIntensity / 5}px`);
   }, [glassIntensity]);
 
