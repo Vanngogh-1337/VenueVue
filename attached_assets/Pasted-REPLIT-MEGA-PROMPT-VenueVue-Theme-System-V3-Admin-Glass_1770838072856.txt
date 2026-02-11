@@ -1,0 +1,248 @@
+REPLIT MEGA PROMPT (VenueVue) — “Theme System V3 + Admin Glass Uniformity + Remove White Tint + RBAC Admin Access Fix (Web + Expo)”
+YOU MUST IMPLEMENT EVERYTHING IN THIS SINGLE PROMPT. DO NOT DEFER WORK. DO NOT SUMMARIZE WITHOUT CHANGES.
+This prompt exists because Replit previously “validated” partial work and skipped config-heavy changes. That is unacceptable for this task.
+
+PRIMARY GOALS
+A) Theme changes must apply to the ENTIRE app with no missing areas (web + expo).
+B) Admin console must NOT have the white/gray tint wash. It must match VenueVue dark glass formula exactly.
+C) Theme transitions and color balance must be smooth, premium, PS5-like (no harsh gradients, no muddy gray panels).
+D) All “special” components (Admin inner content panel, Check-in UI, cards, nav, chips, badges) must become uniform and token-driven.
+E) Admin access must actually work with role enforcement (RBAC) and must not regress.
+
+NON-NEGOTIABLES (ABSOLUTE)
+- DO NOT redesign layouts, routes, spacing, or hierarchy.
+- DO NOT remove features.
+- No “future work” language: implement the changes now.
+- NO hardcoded colors in components (hex/rgb/hsl) except in token files.
+- Must support: Dark / Light / System theme AND Glass Tint: Teal / Purple / Rose / Amber.
+- Must fix Admin inner panel gray tint issue.
+- Must enforce Admin access checks and ensure admin-only UI is protected.
+- Must provide HARD PROOF (files changed, audit outputs, screenshots/logs).
+
+========================================================
+PHASE 0 — DIAGNOSE WHAT IS CAUSING “WHITE/GREY TINT” + THEME INCONSISTENCY
+========================================================
+0.1 Create a theme offender scanner and run it:
+- Add script: scripts/theme-audit.(js|ts)
+- Scan src/ for:
+  - hex colors (#xxxxxx)
+  - rgb()/rgba()
+  - hsl()/hsla()
+  - inline styles containing background/border/color/filter/backdropFilter
+  - tailwind-like literal palette classes (bg-slate-*, text-white/xx) if present
+- Output report to: /tmp/theme-audit.txt
+- Print top 50 offenders to console.
+
+0.2 Identify admin-specific offenders:
+- Specifically search for:
+  - Admin layout container background
+  - Admin “inner screen” panel styling
+  - any overlay gradient layer sitting above admin content
+  - any fallback default background from a generic Panel component
+
+HARD GATE 0:
+- You must paste the top 15 offender lines (file + line + snippet) into your completion output.
+- You must name the exact root cause(s) of the Admin gray/white tint (e.g. overlay gradient at container, wrong token, hardcoded bg, opacity stacking, etc.).
+
+========================================================
+PHASE 1 — CREATE A SINGLE SOURCE OF TRUTH THEME SYSTEM (WEB + EXPO)
+========================================================
+1.1 Create semantic token source (authoritative)
+Create:
+- src/theme/tokens.ts  (semantic tokens only)
+- src/theme/themes.ts  (dark/light + tint variants)
+- src/theme/themeStore.ts (mode/tint persistence)
+- src/theme/ThemeProvider.tsx (shared)
+- src/theme/applyCssVarsWeb.ts (web)
+- src/theme/useTheme.ts (hook)
+
+Tokens MUST include (minimum):
+- App background:
+  --app-bg-0, --app-bg-1, --app-bloom, --app-noise
+- Glass:
+  --glass-bg, --glass-bg-strong, --glass-border, --glass-border-strong
+  --glass-shadow-low, --glass-shadow-med, --glass-shadow-high
+  --glass-inset, --glass-blur, --glass-blur-strong
+- Text + icon:
+  --fg, --fg-muted, --fg-subtle, --placeholder, --icon, --divider
+- Accent + tint:
+  --accent-1, --accent-2, --accent-3 (optional)
+  --focus-glow, --focus-glow-opacity
+- Halo:
+  --halo-conic-stops (conic gradient stops)
+  --halo-opacity-cap, --halo-blur, --halo-cycle
+
+1.2 Theme mode/tint logic
+- Theme mode: dark/light/system
+- Glass tint: teal/purple/rose/amber
+- System respects OS preference (where possible)
+- Persist: localStorage (web) + AsyncStorage (expo if present)
+- Provide query override for debugging:
+  ?themeMode=dark|light|system
+  ?themeTint=teal|purple|rose|amber
+- Provide ?uiAudit=1 overlay showing:
+  active mode/tint, OS mode, and a swatch grid of tokens.
+
+1.3 Remove dual theme systems
+- If an older ThemeProvider exists, refactor it to use this one.
+- There must NOT be competing providers or hardcoded “admin theme”.
+- Admin must use the same theme pipeline.
+
+HARD GATE 1:
+- App logs once on boot: themeMode + themeTint + 8 token values.
+- uiAudit overlay displays accurate values.
+
+========================================================
+PHASE 2 — BUILD CANONICAL SURFACE PRIMITIVES (THE ONLY WAY TO STYLE PANELS)
+========================================================
+2.1 Create shared primitives:
+- src/ui/surfaces/GlassSurface.tsx
+- src/ui/surfaces/GlassSheet.tsx
+- src/ui/surfaces/GlassNav.tsx
+- src/ui/surfaces/GlassCard.tsx (optional alias)
+- src/ui/surfaces/NoiseOverlay.tsx (optional)
+- src/ui/surfaces/EdgeSpecular.tsx (optional)
+- src/ui/surfaces/RGBHalo.tsx (if used already, ensure token-driven)
+
+2.2 Rules for GlassSurface (must match VenueVue formula)
+- Background uses --glass-bg (or strong)
+- Border uses --glass-border
+- Shadow uses tiered shadows (low/med/high)
+- Add subtle specular edge and low-opacity noise ONLY within the surface.
+- Backdrop blur must apply to the surface ONLY:
+  - use backdrop-filter blur(var(--glass-blur)) saturate(120%)
+  - strong sheets only use --glass-blur-strong
+- Text remains crisp: do not blur text layer.
+
+2.3 Prohibit ad-hoc panel styling
+- Replace existing Panel/Card components (or wrap them) so they use GlassSurface internally.
+- No page should create its own “special gradient panel”.
+
+HARD GATE 2:
+- There is exactly one canonical way to render glass panels.
+- After Phase 2, the offender scanner must show a sharp reduction in hardcoded backgrounds/borders.
+
+========================================================
+PHASE 3 — FIX ADMIN WHITE/GREY TINT + UNIFORMITY (NO LAYOUT CHANGES)
+========================================================
+Observed issue from screenshot:
+- Admin inner content screen appears grey / washed / milky, not dark glass.
+- Some card edges are inconsistent and not aligned visually.
+- There is a high-opacity overlay (likely bloom/gradient) flattening contrast.
+
+3.1 Admin background stacking fix
+- Ensure admin page uses the same AppShell background as other pages:
+  - background gradient + bloom + noise at correct opacity
+- Remove any extra admin overlay layer that adds white/grey wash.
+- Ensure bloom is subtle and never exceeds a low alpha cap.
+
+3.2 Admin “inner screen” panel must be GlassSurfaceStrong
+- Identify the container responsible for the grey inner area.
+- Replace its styles with:
+  - GlassSheet or GlassSurfaceStrong
+  - uses --glass-bg-strong and --glass-border-strong
+  - uses proper blur + specular edge
+- Ensure the inner panel’s background is NOT:
+  - a flat grey
+  - a semi-opaque white overlay
+  - a mismatched alpha
+
+3.3 Admin card alignment consistency (visual uniformity without moving layout)
+- Do NOT change actual layout geometry.
+- Fix “not uniform” appearance by standardizing:
+  - border alpha
+  - shadow tier
+  - radius
+  - padding tokens (do not change element positions, only internal padding if needed for consistency)
+- Ensure cards are visually consistent within the grid.
+
+3.4 Admin nav and side rail
+- Must use GlassNav / GlassSurface
+- Remove any legacy background fills.
+
+HARD GATE 3:
+- Admin page has no grey wash and matches other pages.
+- Provide a screenshot or logged computed token values for:
+  - Admin root background
+  - Admin inner panel
+  - One admin card
+  - Admin nav
+
+========================================================
+PHASE 4 — SMOOTHER THEME TRANSITIONS + COLOR BALANCING (PREMIUM)
+========================================================
+4.1 Smooth transitions
+- Apply CSS transitions for web:
+  - background-color, border-color, box-shadow, color
+  - 180–260ms ease-out
+- Do NOT animate blur radius heavily (performance).
+- For Expo/native, use minimal transitions or immediate apply (unless existing animation infra exists).
+
+4.2 Fix “muddy” color blending
+- Reduce alpha stacking:
+  - bloom + glass + overlay should never sum to milky wash
+- Cap bloom opacity
+- Ensure glass bg alpha and border alpha are consistent.
+
+4.3 Check-in surfaces must use tokens (explicit requirement)
+- Locate Check-in UI (button, pill, status card, QR chip, presence banner).
+- Replace any hardcoded backgrounds/borders with tokens.
+- Ensure Check-in looks consistent with VenueVue formula.
+
+HARD GATE 4:
+- Switching theme in Appearance updates:
+  - Admin
+  - Explore
+  - Profile
+  - Check-in components
+  - Messages bubbles + composer surface
+- No missing bits.
+
+========================================================
+PHASE 5 — RBAC ADMIN ACCESS FIX (MUST WORK)
+========================================================
+Problem: “admin access we tried to configure earlier did not work”
+We must ensure Admin is protected and roles are enforced.
+
+5.1 Define roles
+- user
+- moderator
+- admin
+- super_admin
+If roles already exist, map to existing system; do not break schema.
+
+5.2 Enforcement points
+- UI: Admin tab should only show for roles >= admin
+- Route guard: /admin routes blocked unless role >= admin
+- Server/DB policy:
+  - Ensure admin actions require admin role server-side
+  - No client-only security
+
+5.3 Admin role management (minimum)
+- Ensure there is a way to assign admin role in dev:
+  - either seed data for a known admin user
+  - or a dev-only toggle
+- Ensure production does NOT expose role escalation.
+
+HARD GATE 5:
+- Log into non-admin -> cannot access Admin routes (redirect + toast).
+- Log into admin -> can access Admin.
+- Any admin action endpoint checks role.
+
+========================================================
+PHASE 6 — FINAL PROOF-OF-WORK OUTPUT (NO FALSE PASS)
+========================================================
+You MUST output:
+1) Full changed file list (paths)
+2) Results summary of offender scan after fixes:
+   - remaining offenders (should be only token files, if any)
+3) uiAudit overlay values (mode/tint + sample tokens)
+4) Proof Admin grey tint is fixed:
+   - either screenshot
+   - or computed style logs showing admin panel uses --glass-bg-strong
+5) RBAC proof:
+   - describe the exact guard locations (file + function)
+   - show a run log for non-admin vs admin access
+6) If any hard gate failed, explicitly say why and what is required next.
+
+START NOW. IMPLEMENT ALL PHASES IN THIS PROMPT. DO NOT DEFER WORK.
