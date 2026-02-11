@@ -2440,9 +2440,9 @@
 [data-bubble-speed="standard"] .vv-rgb-rotate { animation-duration: 4s; }
 
 [data-bloom="none"] .vv-bloom { display: none; }
-[data-bloom="subtle"] .vv-bloom { opacity: 0.3; filter: blur(40px); }
-[data-bloom="glow"] .vv-bloom { opacity: 0.6; filter: blur(30px); }
-[data-bloom="aurora"] .vv-bloom { opacity: 0.5; filter: blur(50px); animation: aurora-shift 6s ease-in-out infinite; }
+[data-bloom="subtle"] .vv-bloom { opacity: 0.15; filter: blur(40px); }
+[data-bloom="glow"] .vv-bloom { opacity: 0.25; filter: blur(35px); }
+[data-bloom="aurora"] .vv-bloom { opacity: 0.20; filter: blur(45px); animation: aurora-shift 8s ease-in-out infinite; }
 
 @keyframes aurora-shift {
   0%, 100% { transform: translateX(-10%) rotate(0deg); }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save } from "lucide-react";
+import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save, RotateCcw } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -42,6 +42,17 @@ const BLOOM_STYLES = [
   { value: 'glow', label: 'Glow' },
   { value: 'aurora', label: 'Aurora' },
 ];
+
+const DEFAULT_UI_THEME = {
+  glassTint: 'teal',
+  haloIntensity: 'med',
+  bubbleSpeed: 'standard',
+  bloomStyle: 'subtle',
+  accentGradient: 'default',
+};
+
+const DEFAULT_ACCENT_INTENSITY = 70;
+const DEFAULT_GLASS_INTENSITY = 50;
 
 export default function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
@@ -155,6 +166,31 @@ export default function AppearanceSettings() {
       description: checked
         ? "Animations and RGB effects have been disabled."
         : "Animations and RGB effects have been enabled.",
+    });
+  };
+
+  const handleResetDefaults = async () => {
+    const defaults = { ...DEFAULT_UI_THEME };
+    setUiTheme(defaults);
+    setAccentIntensity(DEFAULT_ACCENT_INTENSITY);
+    setGlassIntensity(DEFAULT_GLASS_INTENSITY);
+    setReduceMotion(false);
+    localStorage.setItem(STORAGE_KEYS.accentIntensity, String(DEFAULT_ACCENT_INTENSITY));
+    localStorage.setItem(STORAGE_KEYS.glassIntensity, String(DEFAULT_GLASS_INTENSITY));
+    localStorage.setItem(STORAGE_KEYS.reduceMotion, 'false');
+    document.documentElement.style.setProperty("--neon-intensity", `${DEFAULT_ACCENT_INTENSITY}%`);
+    document.documentElement.style.setProperty("--vv-trim-opacity", `${DEFAULT_ACCENT_INTENSITY / 100}`);
+    document.documentElement.style.setProperty("--vv-glass-blur", `${DEFAULT_GLASS_INTENSITY / 5}px`);
+    document.documentElement.style.setProperty("--glass-blur", `${DEFAULT_GLASS_INTENSITY / 5}px`);
+    document.documentElement.classList.remove("reduce-motion");
+    try {
+      await apiRequest('PUT', '/api/user/profile', { uiTheme: JSON.stringify(defaults) });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
+    } catch {}
+    toast({
+      title: "Defaults Restored",
+      description: "All appearance settings have been reset to defaults.",
     });
   };
 
@@ -363,7 +399,15 @@ export default function AppearanceSettings() {
           </p>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-between">
+          <Button
+            onClick={handleResetDefaults}
+            variant="outline"
+            className="vv-btn-glass-outline rounded-full px-5 py-2"
+          >
+            <RotateCcw className="h-4 w-4 mr-2" />
+            Reset Defaults
+          </Button>
           <Button
             onClick={handleSaveUiTheme}
             disabled={isSaving}

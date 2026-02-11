@@ -1328,20 +1328,58 @@
 [data-halo="high"] .vv-trim-frame::after { opacity: 0.45; }
 
 /* ===== BLOOM STYLE OVERRIDES ===== */
+/* Bloom controls the soft glow behind glass edges.
+   Kept subtle to preserve glass panel readability and
+   content visibility across the Glass Tablet UI. */
 [data-bloom="none"] .vv-trim-frame::after { opacity: 0; }
-[data-bloom="subtle"] .vv-trim-frame::after { opacity: 0.15; filter: blur(20px); }
-[data-bloom="glow"] .vv-trim-frame::after { opacity: 0.4; filter: blur(25px); }
-[data-bloom="aurora"] .vv-trim-frame::after { opacity: 0.35; filter: blur(35px); animation: aurora-shift 6s ease-in-out infinite; }
+[data-bloom="subtle"] .vv-trim-frame::after { opacity: 0.10; filter: blur(24px); }
+[data-bloom="glow"] .vv-trim-frame::after { opacity: 0.18; filter: blur(28px); }
+[data-bloom="aurora"] .vv-trim-frame::after { opacity: 0.14; filter: blur(32px); animation: aurora-shift 8s ease-in-out infinite; }
 
 [data-bloom="none"] .vv-neon-edge::after { opacity: 0; }
-[data-bloom="subtle"] .vv-neon-edge::after { opacity: 0.15; }
-[data-bloom="glow"] .vv-neon-edge::after { opacity: 0.4; }
-[data-bloom="aurora"] .vv-neon-edge::after { opacity: 0.35; animation: aurora-shift 6s ease-in-out infinite; }
+[data-bloom="subtle"] .vv-neon-edge::after { opacity: var(--vv-trim-opacity, 0.85); }
+[data-bloom="glow"] .vv-neon-edge::after { opacity: var(--vv-trim-opacity, 0.85); }
+[data-bloom="aurora"] .vv-neon-edge::after { opacity: var(--vv-trim-opacity, 0.85); }
+
+/* Bloom glow effects on glass surfaces - soft ambient only,
+   never overpower panel content or tint visibility */
+[data-bloom="none"] .vv-glass::before,
+[data-bloom="none"] .vv-glass-v3::before { opacity: 0; }
+[data-bloom="subtle"] .vv-glass::before,
+[data-bloom="subtle"] .vv-glass-v3::before { opacity: 0.30; }
+[data-bloom="glow"] .vv-glass::before,
+[data-bloom="glow"] .vv-glass-v3::before { opacity: 0.40; }
+[data-bloom="aurora"] .vv-glass::before,
+[data-bloom="aurora"] .vv-glass-v3::before { opacity: 0.35; }
+
+/* Bloom on background blobs - ambient glow behind page content */
+[data-bloom="none"] .vv-app-bg { --vv-bg-blob-1: transparent; --vv-bg-blob-2: transparent; --vv-bg-blob-3: transparent; }
+[data-bloom="subtle"] .vv-app-bg { opacity: 0.85; }
+[data-bloom="glow"] .vv-app-bg { opacity: 1; }
+[data-bloom="aurora"] .vv-app-bg { animation: aurora-bg-shift 10s ease-in-out infinite; }
 
 @keyframes aurora-shift {
-  0%, 100% { filter: hue-rotate(0deg) blur(35px); }
-  33% { filter: hue-rotate(60deg) blur(40px); }
-  66% { filter: hue-rotate(-60deg) blur(30px); }
+  0%, 100% { filter: hue-rotate(0deg) blur(32px); }
+  33% { filter: hue-rotate(30deg) blur(36px); }
+  66% { filter: hue-rotate(-30deg) blur(28px); }
+}
+
+@keyframes aurora-bg-shift {
+  0%, 100% { filter: hue-rotate(0deg); }
+  50% { filter: hue-rotate(20deg); }
+}
+
+/* ===== ADMIN PAGES: Bloom Disabled ===== */
+/* Admin dashboards are data-dense; bloom effects
+   reduce readability and interfere with glass panels */
+[data-admin-page="true"] .vv-trim-frame::after { opacity: 0 !important; }
+[data-admin-page="true"] .vv-bloom { display: none !important; }
+[data-admin-page="true"] .vv-glass::before { opacity: 0.20 !important; }
+[data-admin-page="true"] .vv-glass-v3::before { opacity: 0.20 !important; }
+[data-admin-page="true"] .vv-app-bg {
+  --vv-bg-blob-1: rgba(67, 213, 255, 0.06) !important;
+  --vv-bg-blob-2: rgba(255, 79, 216, 0.03) !important;
+  --vv-bg-blob-3: rgba(124, 58, 237, 0.03) !important;
 }
 
 /* ===== BUBBLE SPEED OVERRIDES ===== */

@@ -151,7 +151,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pageTitle = navItems.find((item) => isActive(item.path))?.label || "Admin";
 
   return (
-    <div className="min-h-screen flex relative" data-testid="admin-shell">
+    <div className="min-h-screen flex relative" data-testid="admin-shell" data-admin-page="true">
       {/* Admin gets the same rich gradient background as the main app */}
       <div className="vv-app-bg" aria-hidden="true" />
       <div className="vv-noise" aria-hidden="true" />
