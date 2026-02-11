@@ -791,8 +791,8 @@
 
 .ps5-desktop-nav {
   @apply fixed left-0 right-0 hidden md:flex justify-center;
-  top: 56px;
-  z-index: 100;
+  top: 72px;
+  z-index: 99;
   padding: 0;
   background: transparent;
   overflow: visible;
@@ -1196,7 +1196,7 @@
     height: 72px;
   }
   .header-spacer.with-nav {
-    height: 132px;
+    height: 140px;
   }
 }
 
