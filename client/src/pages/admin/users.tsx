@@ -31,6 +31,17 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Search,
   Filter,
   Users,
@@ -56,6 +67,9 @@ import {
   Trash2,
   RotateCcw,
   ImageIcon,
+  LogOut,
+  UserX,
+  ShieldAlert,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -68,6 +82,7 @@ import { User } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { featureFlags } from "@/lib/featureFlags";
 
 interface PaginatedResponse<T> {
   data: T[];
@@ -135,6 +150,8 @@ export default function AdminUsers() {
 
   const [editBio, setEditBio] = useState("");
   const [editVisibility, setEditVisibility] = useState("public");
+  const [banReason, setBanReason] = useState("");
+  const [editRole, setEditRole] = useState("");
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -184,6 +201,8 @@ export default function AdminUsers() {
     setSelectedUser(user);
     setEditBio(user.bio || "");
     setEditVisibility(user.profileVisibility || "public");
+    setEditRole((user as any).role || "user");
+    setBanReason("");
     setDrawerOpen(true);
   };
 
@@ -219,17 +238,77 @@ export default function AdminUsers() {
   });
 
   const banUserMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (reason?: string) => {
       if (!selectedUser) return;
-      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/ban`, {});
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/ban`, { reason: reason || 'Banned by admin' });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
       toast({ title: "User banned", description: "User has been removed from venues" });
+      setBanReason("");
       setDrawerOpen(false);
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to ban user", variant: "destructive" });
+    },
+  });
+
+  const unbanUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) return;
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/unban`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User unbanned", description: "User has been restored" });
+      setDrawerOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to unban user", variant: "destructive" });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) return;
+      return apiRequest('DELETE', `/api/admin/users/${selectedUser.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User deleted", description: "User has been permanently removed" });
+      setDrawerOpen(false);
+      setSelectedUser(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete user", variant: "destructive" });
+    },
+  });
+
+  const changeRoleMutation = useMutation({
+    mutationFn: async (role: string) => {
+      if (!selectedUser) return;
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/role`, { role });
+    },
+    onSuccess: (_, role) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "Role updated", description: `User role changed to ${role}` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to change user role", variant: "destructive" });
+    },
+  });
+
+  const forceCheckoutMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) return;
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/force-checkout`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "Force checkout complete", description: "User has been checked out of all venues" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to force checkout", variant: "destructive" });
     },
   });
 
@@ -434,12 +513,21 @@ export default function AdminUsers() {
                     </TableCell>
                     <TableCell className="text-[var(--text-muted)]">{user.city || "-"}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant="outline"
-                        className="bg-green-900/20 text-green-400 border-green-500/30"
-                      >
-                        Active
-                      </Badge>
+                      {(user as any).isBanned ? (
+                        <Badge
+                          variant="outline"
+                          className="bg-red-900/20 text-red-400 border-red-500/30"
+                        >
+                          Banned
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="bg-green-900/20 text-green-400 border-green-500/30"
+                        >
+                          Active
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
@@ -498,9 +586,16 @@ export default function AdminUsers() {
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <SheetTitle className="text-[var(--text-1)]">
-                      {selectedUser.displayName || selectedUser.username}
-                    </SheetTitle>
+                    <div className="flex items-center gap-2">
+                      <SheetTitle className="text-[var(--text-1)]">
+                        {selectedUser.displayName || selectedUser.username}
+                      </SheetTitle>
+                      {(selectedUser as any).isBanned && (
+                        <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-500/30">
+                          Banned
+                        </Badge>
+                      )}
+                    </div>
                     <p className="text-sm text-[var(--text-muted)]">@{selectedUser.username}</p>
                   </div>
                 </div>
@@ -872,6 +967,37 @@ export default function AdminUsers() {
                       </div>
                     </div>
 
+                    {featureFlags.enableAdminHardeningV1 && (
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                        <div className="flex items-center gap-3 mb-4">
+                          <ShieldAlert className="h-5 w-5 text-[var(--neon-purple)]" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">User Role</div>
+                            <div className="text-xs text-[var(--text-muted)]">Change the user's system role</div>
+                          </div>
+                        </div>
+                        <Select
+                          value={editRole}
+                          onValueChange={(value) => {
+                            setEditRole(value);
+                            changeRoleMutation.mutate(value);
+                          }}
+                          disabled={changeRoleMutation.isPending}
+                        >
+                          <SelectTrigger className="bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
+                            <SelectValue placeholder="Select role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="support">Support</SelectItem>
+                            <SelectItem value="moderator">Moderator</SelectItem>
+                            <SelectItem value="org_admin">Org Admin</SelectItem>
+                            <SelectItem value="super_admin">Super Admin</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
                     <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center gap-3 mb-4">
                         <Eye className="h-5 w-5 text-[var(--text-muted)]" />
@@ -896,6 +1022,51 @@ export default function AdminUsers() {
                       </div>
                     </div>
 
+                    {featureFlags.enableAdminHardeningV1 && (
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                        <div className="flex items-center gap-3 mb-3">
+                          <LogOut className="h-5 w-5 text-yellow-400" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Force Checkout</div>
+                            <div className="text-xs text-[var(--text-muted)]">Remove user from all active venue check-ins</div>
+                          </div>
+                        </div>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="w-full border-yellow-500/30 text-yellow-400 hover:bg-yellow-900/20"
+                              disabled={forceCheckoutMutation.isPending}
+                            >
+                              {forceCheckoutMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <LogOut className="h-4 w-4 mr-2" />
+                              )}
+                              Force Checkout
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[var(--text-1)]">Force Checkout</AlertDialogTitle>
+                              <AlertDialogDescription className="text-[var(--text-muted)]">
+                                This will remove {selectedUser.displayName || selectedUser.username} from all active venue check-ins. Are you sure?
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => forceCheckoutMutation.mutate()}
+                                className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                              >
+                                Confirm Checkout
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
+
                     <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-red-500/30">
                       <div className="flex items-center gap-3 mb-4">
                         <Ban className="h-5 w-5 text-red-400" />
@@ -904,19 +1075,138 @@ export default function AdminUsers() {
                           <div className="text-xs text-[var(--text-muted)]">Irreversible actions</div>
                         </div>
                       </div>
-                      <Button
-                        variant="destructive"
-                        className="w-full"
-                        onClick={() => banUserMutation.mutate()}
-                        disabled={banUserMutation.isPending}
-                      >
-                        {banUserMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <div className="space-y-3">
+                        {featureFlags.enableAdminHardeningV1 ? (
+                          <>
+                            {(selectedUser as any).isBanned ? (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    className="w-full border-green-500/30 text-green-400 hover:bg-green-900/20"
+                                    disabled={unbanUserMutation.isPending}
+                                  >
+                                    {unbanUserMutation.isPending ? (
+                                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    ) : (
+                                      <ShieldCheck className="h-4 w-4 mr-2" />
+                                    )}
+                                    Unban User
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle className="text-[var(--text-1)]">Unban User</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-[var(--text-muted)]">
+                                      This will restore {selectedUser.displayName || selectedUser.username}'s account and allow them to use the platform again.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => unbanUserMutation.mutate()}
+                                      className="bg-green-600 hover:bg-green-700 text-white"
+                                    >
+                                      Confirm Unban
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            ) : (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="destructive"
+                                    className="w-full"
+                                    disabled={banUserMutation.isPending}
+                                  >
+                                    {banUserMutation.isPending ? (
+                                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    ) : (
+                                      <Ban className="h-4 w-4 mr-2" />
+                                    )}
+                                    Ban User
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle className="text-[var(--text-1)]">Ban User</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-[var(--text-muted)]">
+                                      This will ban {selectedUser.displayName || selectedUser.username} and remove them from all venues.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <div className="py-2">
+                                    <Label className="text-[var(--text-muted)] text-sm">Reason (optional)</Label>
+                                    <Textarea
+                                      value={banReason}
+                                      onChange={(e) => setBanReason(e.target.value)}
+                                      placeholder="Reason for banning..."
+                                      className="mt-2 bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                                    />
+                                  </div>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => banUserMutation.mutate(banReason || undefined)}
+                                      className="bg-red-600 hover:bg-red-700 text-white"
+                                    >
+                                      Confirm Ban
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="destructive"
+                                  className="w-full bg-red-900/50 hover:bg-red-900/70 border border-red-500/30"
+                                  disabled={deleteUserMutation.isPending}
+                                >
+                                  {deleteUserMutation.isPending ? (
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                  ) : (
+                                    <UserX className="h-4 w-4 mr-2" />
+                                  )}
+                                  Delete User
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle className="text-[var(--text-1)]">Delete User</AlertDialogTitle>
+                                  <AlertDialogDescription className="text-[var(--text-muted)]">
+                                    Are you sure? This action cannot be undone. This will permanently delete {selectedUser.displayName || selectedUser.username}'s account and all associated data.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteUserMutation.mutate()}
+                                    className="bg-red-600 hover:bg-red-700 text-white"
+                                  >
+                                    Permanently Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </>
                         ) : (
-                          <Ban className="h-4 w-4 mr-2" />
+                          <Button
+                            variant="destructive"
+                            className="w-full"
+                            onClick={() => banUserMutation.mutate('Banned by admin')}
+                            disabled={banUserMutation.isPending}
+                          >
+                            {banUserMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <Ban className="h-4 w-4 mr-2" />
+                            )}
+                            Ban User & Remove from Venues
+                          </Button>
                         )}
-                        Ban User & Remove from Venues
-                      </Button>
+                      </div>
                     </div>
                   </TabsContent>
                 </ScrollArea>

@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2 } from "lucide-react";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2, Building2 } from "lucide-react";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +27,7 @@ import StoryPlayer from '@/components/story-player';
 import type { StoryItem } from '@/components/story-player';
 
 interface EnrichedStory extends Story {
-  user?: User & { displayName?: string };
+  user?: User & { displayName?: string; userType?: string };
   venue?: Venue;
   authorDisplayName?: string;
   authorUsername?: string;
@@ -546,9 +546,17 @@ export default function Stories() {
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-foreground text-sm truncate">
-                            {displayName}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-semibold text-foreground text-sm truncate">
+                              {displayName}
+                            </p>
+                            {featureFlags.enableMediaFixV2 && story.user?.userType === 'venue' && (
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 gap-0.5 bg-purple-500/20 text-purple-400 border-purple-500/30 shrink-0">
+                                <Building2 className="h-2.5 w-2.5" />
+                                Venue
+                              </Badge>
+                            )}
+                          </div>
                           <p className="text-xs text-muted-foreground">
                             {formatTimeAgo(new Date(story.createdAt!))}
                           </p>
@@ -628,9 +636,17 @@ export default function Stories() {
                       </div>
                     )}
                     <div className="text-left">
-                      <p className="text-white font-semibold text-sm">
-                        {viewerDisplayName}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-white font-semibold text-sm">
+                          {viewerDisplayName}
+                        </p>
+                        {featureFlags.enableMediaFixV2 && selectedStory.user?.userType === 'venue' && (
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 gap-0.5 bg-purple-500/20 text-purple-300 border-purple-500/30">
+                            <Building2 className="h-2.5 w-2.5" />
+                            Venue
+                          </Badge>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 text-white/70 text-xs">
                         <Clock className="h-3 w-3" />
                         <span data-testid="story-timer">{formatTimeRemaining(selectedStory.expiresAt)}</span>

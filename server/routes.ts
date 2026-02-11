@@ -22,6 +22,7 @@ interface AuthRequest extends Request {
     id: number;
     username: string;
     isAdmin: boolean;
+    role?: string;
   }
 }
 
@@ -73,7 +74,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.user = { 
         id: user.id, 
         username: user.username,
-        isAdmin: user.isAdmin ?? false
+        isAdmin: user.isAdmin ?? false,
+        role: (user as any).role || 'user'
       };
       
       next();
@@ -2781,27 +2783,179 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/admin/users/:userId/ban', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/users/:userId/ban', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
       
-      if (isNaN(userId)) {
-        return res.status(400).json({ message: 'Invalid user ID' });
+      const { reason } = req.body;
+      const target = await storage.getUser(userId);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      
+      if (target.role === 'super_admin') {
+        return res.status(403).json({ message: 'Cannot ban a super admin' });
       }
       
-      // Find and delete the user's check-in
+      await storage.updateUserProfile(userId, { 
+        isBanned: true, 
+        banReason: reason || 'No reason provided',
+        bannedAt: new Date()
+      } as any);
+      
       const sessionId = userId.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
+      if (checkIn) await storage.deleteCheckIn(checkIn.id);
       
-      if (checkIn) {
-        await storage.deleteCheckIn(checkIn.id);
-        return res.json({ success: true, message: 'User has been banned (check-in removed)' });
-      }
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_BAN',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ reason: reason || 'No reason provided', username: target.username }),
+      });
       
-      return res.json({ success: true, message: 'User was not checked in' });
+      res.json({ success: true, message: 'User banned successfully' });
     } catch (error) {
       console.error('Error banning user:', error);
       res.status(500).json({ message: 'Failed to ban user' });
+    }
+  });
+
+  app.post('/api/admin/users/:userId/unban', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      
+      const target = await storage.getUser(userId);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      
+      await storage.updateUserProfile(userId, { 
+        isBanned: false, 
+        banReason: null,
+        bannedAt: null
+      } as any);
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_UNBAN',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: target.username }),
+      });
+      
+      res.json({ success: true, message: 'User unbanned successfully' });
+    } catch (error) {
+      console.error('Error unbanning user:', error);
+      res.status(500).json({ message: 'Failed to unban user' });
+    }
+  });
+
+  app.post('/api/admin/users/:userId/role', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      
+      const { role } = req.body;
+      const validRoles = ['user', 'support', 'moderator', 'org_admin', 'super_admin'];
+      if (!role || !validRoles.includes(role)) {
+        return res.status(400).json({ message: 'Invalid role. Must be one of: ' + validRoles.join(', ') });
+      }
+      
+      const target = await storage.getUser(userId);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      
+      if (role === 'super_admin' && req.user!.role !== 'super_admin') {
+        return res.status(403).json({ message: 'Only super admins can promote to super admin' });
+      }
+      
+      const previousRole = target.role;
+      await storage.updateUserProfile(userId, { 
+        role,
+        isAdmin: role !== 'user'
+      } as any);
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_ROLE_CHANGE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ previousRole, newRole: role, username: target.username }),
+      });
+      
+      res.json({ success: true, message: `User role changed to ${role}` });
+    } catch (error) {
+      console.error('Error changing user role:', error);
+      res.status(500).json({ message: 'Failed to change user role' });
+    }
+  });
+
+  app.delete('/api/admin/users/:userId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      
+      const target = await storage.getUser(userId);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      
+      if (target.role === 'super_admin') {
+        return res.status(403).json({ message: 'Cannot delete a super admin' });
+      }
+      
+      if (userId === req.user!.id) {
+        return res.status(400).json({ message: 'Cannot delete your own account' });
+      }
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_DELETE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: target.username, email: target.email }),
+      });
+      
+      await storage.deleteUser(userId);
+      
+      res.json({ success: true, message: 'User deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      res.status(500).json({ message: 'Failed to delete user' });
+    }
+  });
+
+  app.post('/api/admin/users/:userId/force-checkout', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      
+      const target = await storage.getUser(userId);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      
+      const sessionId = userId.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      
+      if (!checkIn) {
+        return res.status(404).json({ message: 'User is not checked in' });
+      }
+      
+      await storage.deleteCheckIn(checkIn.id);
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'FORCE_CHECKOUT',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: target.username, venueId: checkIn.venueId }),
+      });
+      
+      res.json({ success: true, message: 'User force checked out' });
+    } catch (error) {
+      console.error('Error forcing checkout:', error);
+      res.status(500).json({ message: 'Failed to force checkout' });
     }
   });
   
@@ -3885,11 +4039,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user is checked in (required for Tonight's Look)
+      // Venue users can post stories without being checked in
       const sessionId = req.user.id.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
+      const fullUser = await storage.getUser(req.user.id);
+      const isVenueUser = fullUser?.userType === 'venue';
       
-      if (!checkIn) {
+      if (!checkIn && !isVenueUser) {
         return res.status(400).json({ message: 'You must be checked in to post a story' });
+      }
+      
+      // For venue users, resolve their owned venue if no venueId provided
+      let resolvedVenueId = venueId ? parseInt(venueId) : (checkIn ? checkIn.venueId : null);
+      if (isVenueUser && !resolvedVenueId) {
+        const venues = await storage.getVenues();
+        const ownedVenue = venues.find(v => v.ownerId === req.user!.id);
+        if (ownedVenue) {
+          resolvedVenueId = ownedVenue.id;
+        }
       }
       
       // Story expires in 24 hours
@@ -3897,7 +4064,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const story = await storage.createStory({
         userId: req.user.id,
-        venueId: venueId ? parseInt(venueId) : checkIn.venueId,
+        venueId: resolvedVenueId,
         imageUrl,
         caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
         storyType: storyType || 'user',
@@ -3934,7 +4101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           authorDisplayName,
           authorUsername: user?.username ?? 'unknown',
           authorProfilePictureUrl: user?.profilePictureUrl ?? null,
-          user: user ? { id: user.id, username: user.username, displayName: user.displayName, profilePictureUrl: user.profilePictureUrl } : null,
+          user: user ? { id: user.id, username: user.username, displayName: user.displayName, profilePictureUrl: user.profilePictureUrl, userType: user.userType } : null,
           venue: venue ? { id: venue.id, name: venue.name } : null,
         };
       }));

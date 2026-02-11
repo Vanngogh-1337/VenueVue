@@ -164,6 +164,14 @@ export const users = pgTable("users", {
   datingAgeMin: integer("dating_age_min"),
   datingAgeMax: integer("dating_age_max"),
   datingDistanceStrict: boolean("dating_distance_strict").default(false),
+  // Profile V2 fields
+  energyTags: text("energy_tags").array(), // mood/energy chips: chill, hype, curious, etc.
+  genderPref: text("gender_pref").array(), // dating preference: inclusive gender options
+  orientationPref: text("orientation_pref").array(), // dating preference: inclusive orientation options
+  modeProfilePacks: text("mode_profile_packs"), // JSONB string: { dating: {...}, business: {...}, academic: {...}, social: {...} }
+  isBanned: boolean("is_banned").default(false), // Admin hardening: ban status
+  banReason: text("ban_reason"), // Admin hardening: reason for ban
+  bannedAt: timestamp("banned_at"), // Admin hardening: when banned
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -228,6 +236,10 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   datingAgeMin: true,
   datingAgeMax: true,
   datingDistanceStrict: true,
+  energyTags: true,
+  genderPref: true,
+  orientationPref: true,
+  modeProfilePacks: true,
 }).partial();
 
 export const updateBeaconStateSchema = z.object({

@@ -17,6 +17,61 @@ const MODE_CONFIG = {
   academic: { label: 'Academic', icon: GraduationCap, color: 'text-purple-400', bgColor: 'bg-purple-500/10', borderColor: 'border-purple-500/30' },
 };
 
+function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: string; value: string }[] {
+  const snippets: { label: string; value: string }[] = [];
+
+  let packs: Record<string, any> = {};
+  try {
+    if ((candidate as any).modeProfilePacks) {
+      packs = JSON.parse((candidate as any).modeProfilePacks);
+    }
+  } catch {}
+
+  const energyTags: string[] = (candidate as any).energyTags || [];
+
+  switch (mode) {
+    case 'dating': {
+      const dPack = packs.dating || {};
+      if (dPack.relationship_intent) snippets.push({ label: '', value: dPack.relationship_intent });
+      if (dPack.vibe_tags?.length) snippets.push({ label: '', value: dPack.vibe_tags.slice(0, 2).join(', ') });
+      if (dPack.activities?.length) snippets.push({ label: '', value: dPack.activities.slice(0, 2).join(', ') });
+      break;
+    }
+    case 'business': {
+      const bPack = packs.business || {};
+      if (bPack.profession) snippets.push({ label: '', value: bPack.profession });
+      if (bPack.skills?.length) snippets.push({ label: '', value: bPack.skills.slice(0, 3).join(', ') });
+      if (bPack.seeking?.length) snippets.push({ label: '', value: bPack.seeking.slice(0, 2).join(', ') });
+      break;
+    }
+    case 'academic': {
+      const aPack = packs.academic || {};
+      if (aPack.field) snippets.push({ label: '', value: aPack.field });
+      if (aPack.current_goal) snippets.push({ label: '', value: aPack.current_goal });
+      if (aPack.study_style?.length) snippets.push({ label: '', value: aPack.study_style.slice(0, 2).join(', ') });
+      break;
+    }
+    case 'social': {
+      const sPack = packs.social || {};
+      if (sPack.activities?.length) snippets.push({ label: '', value: sPack.activities.slice(0, 3).join(', ') });
+      if (sPack.going_out_style?.length) snippets.push({ label: '', value: sPack.going_out_style.join(', ') });
+      if (sPack.group_size?.length) snippets.push({ label: '', value: sPack.group_size.join(', ') });
+      break;
+    }
+  }
+
+  if (snippets.length === 0) {
+    if (candidate.occupation) snippets.push({ label: '', value: candidate.occupation });
+    if (candidate.city) snippets.push({ label: '', value: candidate.city });
+  }
+
+  if (energyTags.length > 0 && snippets.length < 3) {
+    snippets.push({ label: 'Energy', value: energyTags.slice(0, 2).join(', ') });
+  }
+
+  return snippets.slice(0, 3);
+}
+
 function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
   return nearby
     .filter(n => n.profile)
@@ -40,7 +95,9 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
       dislikes: null,
       funFact: null,
       photoGallery: null,
-    }));
+      modeProfilePacks: (n.profile as any)?.modeProfilePacks || null,
+      energyTags: (n.profile as any)?.energyTags || null,
+    } as any));
 }
 
 interface InYourViewProps {
@@ -178,9 +235,17 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
                   {candidate.displayName || candidate.username}
                   {candidate.age ? `, ${candidate.age}` : ''}
                 </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {candidate.city || candidate.occupation || 'Nearby'}
-                </p>
+                {featureFlags.enableProfileV2 ? (
+                  <div className="space-y-0.5">
+                    {getModeSnippet(candidate, mode).map((s, i) => (
+                      <p key={i} className="text-[10px] text-muted-foreground truncate">{s.value}</p>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {candidate.occupation || candidate.city || ''}
+                  </p>
+                )}
               </div>
             </button>
           ))}

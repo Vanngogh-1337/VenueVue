@@ -1,0 +1,279 @@
+REPLIT MEGA PROMPT (VenueVue) — “Profile v2 (Beaconing Identity Expansion) + Dating Preferences + Multi-Mode Attribute Packs + Expanded ‘Energy’ Toggles + Admin Control Hardening”
+House style: phased execution, hard acceptance gates, deterministic audit toggles, zero false passes.
+Scope: Beaconing works. Now enrich profile configuration so “In Your VUE” cards render correct mode-specific attributes, add Dating Preferences tab (minimal), expand interest/likes/dislikes, expand energy toggles, and fully configure Admin controls (no “coming soon”, stringent safety).
+
+========================================================
+ROLE
+========================================================
+You are a senior full-stack engineer (Expo RN + Web React + Supabase/DB) implementing:
+- Profile schema expansion
+- Mode-specific profile attribute packs
+- In Your VUE card rendering logic (mode-specific)
+- Expanded “Energy/Mood” toggle system
+- Admin console hardening & completion (user admin groups, deletes, bans, moderation)
+You must preserve existing routes and layouts; only add tabs/fields within existing Profile & Admin layouts.
+
+========================================================
+NON-NEGOTIABLES (ABSOLUTE)
+========================================================
+1) DO NOT change route structure, navigation configuration, or major component hierarchy.
+2) DO NOT redesign pages. Add UI elements ONLY as:
+   - new tab sections inside existing Profile screen areas
+   - additional chips/fields inside existing cards
+   - admin buttons/controls inside existing admin panels
+3) Beaconing logic must NOT be altered or broken.
+4) All new behavior behind feature flags:
+   - featureFlags.enableProfileV2 = true (dev ON, prod OFF)
+   - featureFlags.enableAdminHardeningV1 = true (dev ON, prod OFF)
+5) Dating Preferences must be minimal and optionality-focused:
+   - Age range
+   - Gender preference (broad, inclusive)
+   - Orientation preference (broad)
+   - DO NOT over-filter discovery beyond these (no deep narrowing)
+6) Each beaconing category must have “enough optionality” to represent self accurately:
+   - Dating: lifestyle + interests + vibe + relationship intent
+   - Business: skills, profession, certifications, portfolio/links
+   - Academic: fields of study, research interests, learning goals
+   - Social: hobbies, nightlife energy, preferred activities
+7) Mode toggles currently used must be expanded into “Energy Types” (moods):
+   - allow more than current set without breaking existing UI
+   - must remain chips/pills; keep layout stable (horizontal scroll if needed)
+8) Admin section must have no “coming soon” placeholders:
+   - must support delete user
+   - promote/demote admin
+   - ban/unban
+   - content removal / media takedown
+   - force checkout
+   - view audit logs + actions are recorded
+9) Public safety: admin actions must be stringent:
+   - server-side authorization
+   - audit logging for every action
+   - confirm dialogs for destructive actions
+   - rate limiting (basic) to prevent abuse
+
+========================================================
+UX RULES (NO REDESIGN, BUT FUNCTIONAL)
+========================================================
+- Profile adds a “Dating Preferences” tab/section (within profile edit/config area), not a new screen.
+- Interests/likes/dislikes: use multi-select chips + custom add (“+ Add”) with moderation guardrails.
+- In Your VUE mini-card:
+  - must change its “info snippet” based on active beaconing mode
+  - must show different “highlight fields” for Dating vs Business vs Academic vs Social
+- Energy toggles:
+  - reflect “mood/energy” not just “dating/business”
+  - user can set:
+     (a) current beacon mode (dating/business/academic/social) — functional
+     (b) energy type (chill/hype/curious/etc) — descriptive
+  - Do NOT confuse these two concepts. Keep both.
+
+========================================================
+DATA MODEL (REQUIRED) — SINGLE SOURCE OF TRUTH
+========================================================
+We will NOT scatter fields across many tables unless necessary.
+Implement a clean profile schema with:
+- base_profile fields (general)
+- mode_profiles JSONB packs (per mode)
+- dating_preferences (minimal)
+- energy_tags array
+
+If using Supabase Postgres, implement these:
+
+A) user_profiles (extend existing or create if missing)
+- user_id text primary key
+- display_name text
+- age int
+- city text
+- bio text
+- languages text[] (optional)
+- interests text[] (optional)
+- likes text[] (optional)
+- dislikes text[] (optional)
+- energy_tags text[] (optional)  -- NEW: “mood/energy”
+- updated_at timestamptz default now()
+
+B) dating_preferences
+- user_id text primary key references user_profiles(user_id)
+- age_min int
+- age_max int
+- gender_pref text[]   -- inclusive options list
+- orientation_pref text[]  -- inclusive list
+- updated_at timestamptz default now()
+
+C) mode_profile_packs
+- user_id text primary key references user_profiles(user_id)
+- dating jsonb
+- business jsonb
+- academic jsonb
+- social jsonb
+- updated_at timestamptz default now()
+
+Example JSONB payloads (must implement defaults):
+- dating:
+  { "relationship_intent": "open_to_any|dating|serious|friends_first",
+    "vibe_tags": ["chill","adventurous"],
+    "activities": ["coffee","nightlife"],
+    "travel": ["cities_visited","bucket_list"],
+    "dealbreakers_soft": ["smoking"]  -- OPTIONAL, keep light
+  }
+
+- business:
+  { "profession": "Systems Admin",
+    "skills": ["VMware","Active Directory"],
+    "certifications": ["Security+","CCNA"],
+    "industries": ["IT","Defense"],
+    "portfolio_links": ["https://..."],
+    "seeking": ["clients","partners","job","investors"]
+  }
+
+- academic:
+  { "field": "Computer Science",
+    "topics": ["AI","Networks"],
+    "current_goal": "learn Spanish / finish degree",
+    "study_style": ["accountability","projects"],
+    "availability": ["weekends"]
+  }
+
+- social:
+  { "going_out_style": ["late_night","daytime"],
+    "activities": ["live music","gym","food"],
+    "social_energy": ["hype","chill"],
+    "group_size": ["1-1","small group"]
+  }
+
+========================================================
+ADMIN MODEL (REQUIRED)
+========================================================
+Admin must be server-authorized. Add:
+- admin_roles table OR use existing auth claims.
+Minimal approach if Supabase:
+A) admin_roles
+- user_id text primary key
+- role text check (role in ('admin','moderator','support'))
+- created_at timestamptz default now()
+
+B) admin_audit_log
+- id uuid primary key default gen_random_uuid()
+- admin_user_id text not null
+- action text not null
+- target_user_id text null
+- target_venue_id text null
+- metadata jsonb null
+- created_at timestamptz default now()
+
+Admin actions required:
+- delete user
+- ban/unban user
+- promote/demote admin
+- remove media item (takedown)
+- force checkout
+- unblock (if your app has blocks)
+All must write audit log.
+
+========================================================
+PHASE 0 — FEATURE FLAGS + UI AUDIT (NO BREAKAGE)
+========================================================
+1) Add feature flags:
+- enableProfileV2
+- enableAdminHardeningV1
+
+2) Add debug overlay (?uiAudit=1):
+- current beacon mode
+- energy tags selected
+- active mode pack keys present
+- dating preferences present
+- current In Your VUE card “mode snippet” source fields
+- admin role detected (true/false)
+
+HARD GATE (PHASE 0):
+- Flags OFF => no behavior change
+- Flags ON => overlay visible, but still no data writes yet
+
+========================================================
+PHASE 1 — SUPABASE SQL MIGRATION (PROFILE V2 + ADMIN)
+========================================================
+Create file: supabase/migrations/profile_v2_admin_v1.sql
+Include creation/alter statements:
+- add/extend user_profiles fields
+- create dating_preferences
+- create mode_profile_packs
+- create admin_roles
+- create admin_audit_log
+Add indexes on updated_at and JSONB if needed.
+
+Also print SQL in console logs and add README “Run in Supabase SQL Editor”.
+
+HARD GATE (PHASE 1):
+- SQL file exists
+- App still runs if SQL not applied (warn + disable ProfileV2 writes)
+
+========================================================
+PHASE 2 — PROFILE EDIT UI: DATING PREFERENCES TAB + INTERESTS/LIKES/DISLIKES
+========================================================
+Implement inside existing Profile configuration UI:
+A) Dating Preferences Tab/Section:
+- Age range slider/inputs
+- Gender preference multi-select (inclusive options)
+- Orientation preference multi-select (inclusive options)
+- Save + persist
+
+B) Interests / Likes / Dislikes:
+- Chip selector with:
+  - suggested list
+  - + Add custom
+- Custom additions must be sanitized:
+  - max length 24 chars
+  - profanity/unsafe word filter (basic)
+  - limit custom additions to N per day to prevent spam
+
+HARD GATE (PHASE 2):
+- Preferences save and re-load correctly
+- Interests/likes/dislikes save and re-load
+- No layout redesign; only added sections
+
+========================================================
+PHASE 3 — MODE PROFILE PACKS (Dating/Business/Academic/Social)
+========================================================
+Add UI sections for each mode (within profile edit, behind enableProfileV2):
+- Dating pack fields (intent, vibe tags, activities, travel, optional soft dealbreakers)
+- Business pack fields (profession, skills, certifications, industries, portfolio links, seeking)
+- Academic pack fields (field, topics, goal, study style, availability)
+- Social pack fields (going out style, activities, social energy, group size)
+
+Implementation rules:
+- Each pack has:
+  - suggested chip sets
+  - “+ add” custom chips (same sanitation)
+  - optional text fields where appropriate
+- Keep it optional. No required fields besides user_id.
+
+HARD GATE (PHASE 3):
+- Each mode pack saves to mode_profile_packs JSONB
+- uiAudit overlay shows pack keys present
+- No regressions to beacon mode toggle
+
+========================================================
+PHASE 4 — EXPANDED “ENERGY TYPE” TOGGLES (MOODS) WITHOUT BREAKING MODE
+========================================================
+Current state: mode toggles exist (Dating/Business/Academic/Social).
+We need additional “energy type” toggles (mood tags) in profile:
+- Example energy tags (expandable):
+  Chill, Hype, Curious, Flirty, Focused, Friendly, Adventurous, Low-key, Talkative, Introvert-friendly, Extrovert-friendly, Spontaneous, Planner
+Rules:
+- Energy tags are multi-select (or single-select + optional second) but keep UI consistent.
+- Store in user_profiles.energy_tags text[].
+- Do NOT change beacon mode mechanics; energy tags are descriptive only.
+
+HARD GATE (PHASE 4):
+- Energy tags save and re-load
+- Beaconing still filters by beacon mode, not energy tags
+- In Your VUE card can display energy tags as small chips (if space exists)
+
+========================================================
+PHASE 5 — “IN YOUR VUE” CARD MODE-SPECIFIC RENDERING
+========================================================
+Fix the “mode snippet” logic:
+When rendering a user card in In Your VUE:
+- Determine viewer’s current beacon mode (dating/business/academic/social)
+- Render a compact snippet using the corresponding mode pack:
+  Dating snippet:
+   - vibe_tags + activities + short_

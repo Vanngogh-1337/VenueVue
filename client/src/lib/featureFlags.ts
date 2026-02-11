@@ -11,6 +11,9 @@ export const featureFlags = {
   enableMatchEngineV1: true,
   enableAIRankingV1: true,
   enableMediaStackV1: true,
+  enableProfileV2: true,
+  enableAdminHardeningV1: true,
+  enableMediaFixV2: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

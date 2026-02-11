@@ -10,8 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { checkIn, updateUserProfile } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import type { CheckIn, User } from "@shared/schema";
-import { X, Plus, MapPin, Globe, Music, ThumbsDown, Sparkles, User as UserIcon, Camera, Briefcase } from "lucide-react";
+import { X, Plus, MapPin, Globe, Music, ThumbsDown, Sparkles, User as UserIcon, Camera, Briefcase, Heart, Zap } from "lucide-react";
 import ImageUpload from "./image-upload";
+import { featureFlags } from '@/lib/featureFlags';
 
 interface ProfileEditModalProps {
   show: boolean;
@@ -30,6 +31,17 @@ const PROFILE_MODE_OPTIONS = [
   { id: 'Social', emoji: '🎉' },
 ];
 const COMMON_LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Chinese', 'Japanese', 'Korean', 'Portuguese', 'Italian', 'Arabic', 'Hindi', 'Russian'];
+const ENERGY_TAG_OPTIONS = ['Chill', 'Hype', 'Curious', 'Flirty', 'Focused', 'Friendly', 'Adventurous', 'Low-key', 'Talkative', 'Introvert-friendly', 'Extrovert-friendly', 'Spontaneous', 'Planner'];
+const GENDER_OPTIONS = ['Women', 'Men', 'Non-binary', 'Trans', 'Everyone', 'Prefer not to say'];
+const ORIENTATION_OPTIONS = ['Straight', 'Gay', 'Lesbian', 'Bisexual', 'Pansexual', 'Queer', 'Asexual', 'Prefer not to say'];
+const RELATIONSHIP_INTENT_OPTIONS = ['Open to anything', 'Casual dating', 'Serious relationship', 'Friends first', 'Just looking'];
+const DATING_VIBE_OPTIONS = ['Chill', 'Adventurous', 'Romantic', 'Spontaneous', 'Intellectual', 'Playful', 'Laid-back'];
+const DATING_ACTIVITY_OPTIONS = ['Coffee', 'Drinks', 'Dinner', 'Nightlife', 'Outdoors', 'Movies', 'Art', 'Music', 'Fitness', 'Travel'];
+const BUSINESS_SEEKING_OPTIONS = ['Clients', 'Partners', 'Jobs', 'Investors', 'Mentors', 'Collaborators'];
+const ACADEMIC_STYLE_OPTIONS = ['Accountability', 'Study groups', 'Projects', 'Tutoring', 'Research', 'Hackathons'];
+const SOCIAL_STYLE_OPTIONS = ['Late night', 'Daytime', 'Weekends', 'Any time'];
+const SOCIAL_ACTIVITY_OPTIONS = ['Live music', 'Gym', 'Food', 'Sports', 'Gaming', 'Hiking', 'Beach', 'Clubbing'];
+const SOCIAL_GROUP_OPTIONS = ['1-on-1', 'Small group', 'Big group', 'Any size'];
 
 export default function ProfileEditModal({ 
   show, 
@@ -57,6 +69,12 @@ export default function ProfileEditModal({
     favoriteMusic: '',
     dislikes: '',
     funFact: '',
+    energyTags: [] as string[],
+    genderPref: [] as string[],
+    orientationPref: [] as string[],
+    modeProfilePacks: '' as string,
+    datingAgeMin: '',
+    datingAgeMax: '',
   });
   
   const [checkInData, setCheckInData] = useState({
@@ -86,6 +104,12 @@ export default function ProfileEditModal({
         favoriteMusic: currentUser.favoriteMusic || '',
         dislikes: currentUser.dislikes || '',
         funFact: currentUser.funFact || '',
+        energyTags: (currentUser as any).energyTags || [],
+        genderPref: (currentUser as any).genderPref || [],
+        orientationPref: (currentUser as any).orientationPref || [],
+        modeProfilePacks: (currentUser as any).modeProfilePacks || '',
+        datingAgeMin: (currentUser as any).datingAgeMin?.toString() || '',
+        datingAgeMax: (currentUser as any).datingAgeMax?.toString() || '',
       });
     }
     if (currentCheckIn) {
@@ -176,6 +200,57 @@ export default function ProfileEditModal({
     }
   };
 
+  const toggleEnergyTag = (tag: string) => {
+    setProfileData(prev => ({
+      ...prev,
+      energyTags: prev.energyTags.includes(tag)
+        ? prev.energyTags.filter(t => t !== tag)
+        : [...prev.energyTags, tag]
+    }));
+  };
+
+  const toggleGenderPref = (pref: string) => {
+    setProfileData(prev => ({
+      ...prev,
+      genderPref: prev.genderPref.includes(pref)
+        ? prev.genderPref.filter(p => p !== pref)
+        : [...prev.genderPref, pref]
+    }));
+  };
+
+  const toggleOrientationPref = (pref: string) => {
+    setProfileData(prev => ({
+      ...prev,
+      orientationPref: prev.orientationPref.includes(pref)
+        ? prev.orientationPref.filter(p => p !== pref)
+        : [...prev.orientationPref, pref]
+    }));
+  };
+
+  const getModePackData = (): Record<string, any> => {
+    try {
+      return profileData.modeProfilePacks ? JSON.parse(profileData.modeProfilePacks) : {};
+    } catch { return {}; }
+  };
+
+  const updateModePack = (mode: string, field: string, value: any) => {
+    const packs = getModePackData();
+    packs[mode] = { ...(packs[mode] || {}), [field]: value };
+    setProfileData(prev => ({ ...prev, modeProfilePacks: JSON.stringify(packs) }));
+  };
+
+  const toggleModePackChip = (mode: string, field: string, chip: string) => {
+    const packs = getModePackData();
+    const current: string[] = packs[mode]?.[field] || [];
+    const updated = current.includes(chip) ? current.filter(c => c !== chip) : [...current, chip];
+    updateModePack(mode, field, updated);
+  };
+
+  const getModePackField = (mode: string, field: string, defaultVal: any = []) => {
+    const packs = getModePackData();
+    return packs[mode]?.[field] || defaultVal;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -197,6 +272,12 @@ export default function ProfileEditModal({
         favoriteMusic: profileData.favoriteMusic || undefined,
         dislikes: profileData.dislikes || undefined,
         funFact: profileData.funFact || undefined,
+        energyTags: profileData.energyTags.length > 0 ? profileData.energyTags : undefined,
+        genderPref: profileData.genderPref.length > 0 ? profileData.genderPref : undefined,
+        orientationPref: profileData.orientationPref.length > 0 ? profileData.orientationPref : undefined,
+        modeProfilePacks: profileData.modeProfilePacks || undefined,
+        datingAgeMin: profileData.datingAgeMin ? parseInt(profileData.datingAgeMin) : undefined,
+        datingAgeMax: profileData.datingAgeMax ? parseInt(profileData.datingAgeMax) : undefined,
       });
       
       if (currentCheckIn && (checkInData.status !== currentCheckIn.status || checkInData.tag !== currentCheckIn.tag)) {
@@ -234,7 +315,7 @@ export default function ProfileEditModal({
         
         <form onSubmit={handleSubmit}>
           <Tabs defaultValue="basic" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-4">
+            <TabsList className={`grid w-full ${featureFlags.enableProfileV2 ? 'grid-cols-5' : 'grid-cols-3'} mb-4`}>
               <TabsTrigger value="basic" className="text-xs sm:text-sm">
                 <UserIcon className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                 Basic
@@ -243,6 +324,18 @@ export default function ProfileEditModal({
                 <Sparkles className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                 About
               </TabsTrigger>
+              {featureFlags.enableProfileV2 && (
+                <TabsTrigger value="dating" className="text-xs sm:text-sm">
+                  <Heart className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
+                  Dating
+                </TabsTrigger>
+              )}
+              {featureFlags.enableProfileV2 && (
+                <TabsTrigger value="modes" className="text-xs sm:text-sm">
+                  <Briefcase className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
+                  Modes
+                </TabsTrigger>
+              )}
               <TabsTrigger value="photos" className="text-xs sm:text-sm">
                 <Camera className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                 Photos
@@ -530,6 +623,338 @@ export default function ProfileEditModal({
                 />
               </div>
             </TabsContent>
+
+            {featureFlags.enableProfileV2 && (
+              <TabsContent value="dating" className="space-y-5">
+                <div>
+                  <Label className="flex items-center mb-2">
+                    <Heart className="h-4 w-4 mr-2 text-pink-500" />
+                    Age Preference
+                  </Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label htmlFor="ageMin" className="text-xs text-gray-500">Min Age</Label>
+                      <Input
+                        id="ageMin"
+                        type="number"
+                        min="18"
+                        max="99"
+                        value={profileData.datingAgeMin}
+                        onChange={(e) => setProfileData(prev => ({ ...prev, datingAgeMin: e.target.value }))}
+                        placeholder="18"
+                        className="w-full mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="ageMax" className="text-xs text-gray-500">Max Age</Label>
+                      <Input
+                        id="ageMax"
+                        type="number"
+                        min="18"
+                        max="99"
+                        value={profileData.datingAgeMax}
+                        onChange={(e) => setProfileData(prev => ({ ...prev, datingAgeMax: e.target.value }))}
+                        placeholder="99"
+                        className="w-full mt-1"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">Gender Preference</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {GENDER_OPTIONS.map((g) => (
+                      <Badge
+                        key={g}
+                        variant={profileData.genderPref.includes(g) ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          profileData.genderPref.includes(g)
+                            ? 'bg-pink-500 hover:bg-pink-600 text-white border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => toggleGenderPref(g)}
+                      >
+                        {g}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">Orientation</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {ORIENTATION_OPTIONS.map((o) => (
+                      <Badge
+                        key={o}
+                        variant={profileData.orientationPref.includes(o) ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          profileData.orientationPref.includes(o)
+                            ? 'bg-purple-500 hover:bg-purple-600 text-white border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => toggleOrientationPref(o)}
+                      >
+                        {o}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">
+                    <Zap className="h-4 w-4 mr-2 text-yellow-500" />
+                    Energy / Mood
+                  </Label>
+                  <p className="text-xs text-gray-500 mb-2">How are you feeling? Select your vibe.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ENERGY_TAG_OPTIONS.map((tag) => (
+                      <Badge
+                        key={tag}
+                        variant={profileData.energyTags.includes(tag) ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          profileData.energyTags.includes(tag)
+                            ? 'bg-yellow-500 hover:bg-yellow-600 text-black border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => toggleEnergyTag(tag)}
+                      >
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">Relationship Intent</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {RELATIONSHIP_INTENT_OPTIONS.map((intent) => (
+                      <Badge
+                        key={intent}
+                        variant={getModePackField('dating', 'relationship_intent', '') === intent ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          getModePackField('dating', 'relationship_intent', '') === intent
+                            ? 'bg-pink-500 hover:bg-pink-600 text-white border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => updateModePack('dating', 'relationship_intent', intent)}
+                      >
+                        {intent}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">Vibe Tags</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {DATING_VIBE_OPTIONS.map((vibe) => (
+                      <Badge
+                        key={vibe}
+                        variant={(getModePackField('dating', 'vibe_tags') as string[]).includes(vibe) ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          (getModePackField('dating', 'vibe_tags') as string[]).includes(vibe)
+                            ? 'bg-rose-400 hover:bg-rose-500 text-white border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => toggleModePackChip('dating', 'vibe_tags', vibe)}
+                      >
+                        {vibe}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="flex items-center mb-2">Date Activities</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {DATING_ACTIVITY_OPTIONS.map((act) => (
+                      <Badge
+                        key={act}
+                        variant={(getModePackField('dating', 'activities') as string[]).includes(act) ? "default" : "outline"}
+                        className={`cursor-pointer transition-colors ${
+                          (getModePackField('dating', 'activities') as string[]).includes(act)
+                            ? 'bg-orange-400 hover:bg-orange-500 text-white border-0'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                        onClick={() => toggleModePackChip('dating', 'activities', act)}
+                      >
+                        {act}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </TabsContent>
+            )}
+
+            {featureFlags.enableProfileV2 && (
+              <TabsContent value="modes" className="space-y-5">
+                <div className="border rounded-lg p-4 space-y-3">
+                  <Label className="flex items-center text-blue-400 font-semibold">
+                    <Briefcase className="h-4 w-4 mr-2" />
+                    Business Profile
+                  </Label>
+                  <div>
+                    <Label htmlFor="profession" className="text-xs text-gray-500">Profession</Label>
+                    <Input
+                      id="profession"
+                      value={getModePackField('business', 'profession', '')}
+                      onChange={(e) => updateModePack('business', 'profession', e.target.value)}
+                      placeholder="e.g., Software Engineer"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Skills</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['JavaScript', 'Python', 'Design', 'Marketing', 'Sales', 'Finance', 'Management', 'Data', 'AI/ML', 'DevOps'].map((skill) => (
+                        <Badge
+                          key={skill}
+                          variant={(getModePackField('business', 'skills') as string[]).includes(skill) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('business', 'skills') as string[]).includes(skill)
+                              ? 'bg-blue-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('business', 'skills', skill)}
+                        >
+                          {skill}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Seeking</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BUSINESS_SEEKING_OPTIONS.map((s) => (
+                        <Badge
+                          key={s}
+                          variant={(getModePackField('business', 'seeking') as string[]).includes(s) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('business', 'seeking') as string[]).includes(s)
+                              ? 'bg-blue-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('business', 'seeking', s)}
+                        >
+                          {s}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border rounded-lg p-4 space-y-3">
+                  <Label className="flex items-center text-purple-400 font-semibold">
+                    <span className="mr-2">🎓</span>
+                    Academic Profile
+                  </Label>
+                  <div>
+                    <Label htmlFor="field" className="text-xs text-gray-500">Field of Study</Label>
+                    <Input
+                      id="field"
+                      value={getModePackField('academic', 'field', '')}
+                      onChange={(e) => updateModePack('academic', 'field', e.target.value)}
+                      placeholder="e.g., Computer Science"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="currentGoal" className="text-xs text-gray-500">Current Goal</Label>
+                    <Input
+                      id="currentGoal"
+                      value={getModePackField('academic', 'current_goal', '')}
+                      onChange={(e) => updateModePack('academic', 'current_goal', e.target.value)}
+                      placeholder="e.g., Learn Spanish, Finish thesis"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Study Style</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ACADEMIC_STYLE_OPTIONS.map((s) => (
+                        <Badge
+                          key={s}
+                          variant={(getModePackField('academic', 'study_style') as string[]).includes(s) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('academic', 'study_style') as string[]).includes(s)
+                              ? 'bg-purple-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('academic', 'study_style', s)}
+                        >
+                          {s}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border rounded-lg p-4 space-y-3">
+                  <Label className="flex items-center text-green-400 font-semibold">
+                    <span className="mr-2">🎉</span>
+                    Social Profile
+                  </Label>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Going Out Style</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SOCIAL_STYLE_OPTIONS.map((s) => (
+                        <Badge
+                          key={s}
+                          variant={(getModePackField('social', 'going_out_style') as string[]).includes(s) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('social', 'going_out_style') as string[]).includes(s)
+                              ? 'bg-green-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('social', 'going_out_style', s)}
+                        >
+                          {s}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Activities</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SOCIAL_ACTIVITY_OPTIONS.map((a) => (
+                        <Badge
+                          key={a}
+                          variant={(getModePackField('social', 'activities') as string[]).includes(a) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('social', 'activities') as string[]).includes(a)
+                              ? 'bg-green-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('social', 'activities', a)}
+                        >
+                          {a}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500 mb-1">Group Size Preference</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SOCIAL_GROUP_OPTIONS.map((g) => (
+                        <Badge
+                          key={g}
+                          variant={(getModePackField('social', 'group_size') as string[]).includes(g) ? "default" : "outline"}
+                          className={`cursor-pointer text-xs ${
+                            (getModePackField('social', 'group_size') as string[]).includes(g)
+                              ? 'bg-green-500 text-white border-0'
+                              : ''
+                          }`}
+                          onClick={() => toggleModePackChip('social', 'group_size', g)}
+                        >
+                          {g}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            )}
 
             {/* Photos Tab */}
             <TabsContent value="photos" className="space-y-5">

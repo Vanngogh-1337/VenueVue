@@ -1,0 +1,70 @@
+REPLIT MEGA PROMPT (VenueVue) — “MEDIA FIX V2 (2026 baseline): Enable Video Selection + Hold-to-Record Stories + Venue Stories Posting + IG-Style Controls + Filters/Editing + Timers”
+House rules: phased execution, hard acceptance gates, deterministic debug modes, no false passes.
+Priority: media is a critical path. It MUST work end-to-end on real devices.
+
+========================================================
+ROLE
+========================================================
+You are a senior Expo (React Native) + Web TypeScript engineer specializing in camera, media pipelines, story viewers, and storage.
+You will fix media selection, recording, uploading, playback controls, filters, and timers.
+You must preserve current routes/layout. Only add missing controls inside existing media/Story areas.
+
+========================================================
+NON-NEGOTIABLES
+========================================================
+1) DO NOT change route structure, navigation config, or redesign pages.
+2) Must enable:
+   - Selecting VIDEO from gallery for profile uploads and stories
+   - Recording VIDEO stories via camera with hold-to-record (mobile)
+3) Must enforce:
+   - Story video max duration = 60 seconds
+   - Profile video max duration = 120 seconds
+4) Must implement IG-style Story Viewer controls:
+   - tap right/left => next/prev
+   - hold => pause (video + progress freeze instantly)
+   - release => resume
+   - buffering pauses progress
+   - segmented progress bars + accurate timers
+5) Must support VENUE posting:
+   - venues can post stories (and optionally “lives” placeholder if live streaming is not yet implemented)
+   - if true live streaming is not feasible now, implement “Live-style” story format (badge + higher prominence) WITHOUT claiming real live streaming.
+6) Must use feature flag:
+   - featureFlags.enableMediaFixV2 = true (dev ON, prod OFF)
+7) Must add debug modes:
+   - ?uiAudit=1 (media audit overlay)
+   - ?freezeAnimations=1 (freeze story progress)
+8) Must not break existing photo posting.
+
+========================================================
+PHASE 0 — INVENTORY + VERIFY DEPENDENCIES
+========================================================
+1) Detect existing media stack:
+- Identify current story uploader components, media picker usage, and storage usage.
+- Identify whether supabase storage is integrated; if not, implement it behind an abstraction.
+
+2) Ensure packages exist and are correctly configured:
+Mobile (Expo):
+- expo-image-picker (gallery selection)
+- expo-camera (recording)
+- expo-av or expo-video (playback)
+- expo-video-thumbnails (poster generation)
+- expo-file-system (file ops)
+- react-native-gesture-handler + react-native-reanimated (gestures)
+Web:
+- file input accept includes video/*
+- playback uses <video> element
+
+If any are missing, add them and wire config (permissions, plugins if needed).
+
+HARD GATE (PHASE 0):
+- App boots on mobile + web
+- uiAudit overlay renders when ?uiAudit=1
+- feature flag OFF => existing behavior unchanged
+
+========================================================
+PHASE 1 — FIX MEDIA PICKER: VIDEO MUST APPEAR
+========================================================
+Implement a single unified media picker module:
+- src/shared/media/MediaPicker.ts
+Exports:
+- pickF
