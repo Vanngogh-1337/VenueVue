@@ -2425,6 +2425,355 @@
   border-color: rgba(0, 0, 0, 0.08);
 }
 
+/* ============================================
+   LIGHT MODE COMPONENT OVERRIDES
+   White + Gold theme corrections
+   ============================================ */
+
+/* 1. Mobile Nav ::after pseudo-elements — gold gradients */
+.light .ps5-nav-item::after,
+:root:not(.dark) .ps5-nav-item::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.10),
+    rgba(201, 162, 39, 0.20),
+    rgba(184, 134, 11, 0.20),
+    rgba(184, 134, 11, 0.10)
+  );
+}
+.light .ps5-nav-item:hover::after,
+:root:not(.dark) .ps5-nav-item:hover::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.20),
+    rgba(201, 162, 39, 0.40),
+    rgba(184, 134, 11, 0.40),
+    rgba(184, 134, 11, 0.20)
+  );
+  box-shadow: 0 0 4px rgba(201, 162, 39, 0.25);
+}
+.light .ps5-nav-item.active::after,
+:root:not(.dark) .ps5-nav-item.active::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.40),
+    #C9A227,
+    rgba(184, 134, 11, 0.40)
+  );
+  box-shadow:
+    0 0 6px rgba(201, 162, 39, 0.50),
+    0 0 12px rgba(201, 162, 39, 0.25);
+}
+.light .ps5-nav-badge,
+:root:not(.dark) .ps5-nav-badge {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* 2. Desktop Nav ::after pseudo-elements — gold gradients */
+.light .ps5-desktop-nav-item::after,
+:root:not(.dark) .ps5-desktop-nav-item::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.05),
+    rgba(201, 162, 39, 0.15),
+    rgba(184, 134, 11, 0.15),
+    rgba(184, 134, 11, 0.05)
+  );
+}
+.light .ps5-desktop-nav-item:hover::after,
+:root:not(.dark) .ps5-desktop-nav-item:hover::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.15),
+    rgba(201, 162, 39, 0.35),
+    rgba(184, 134, 11, 0.35),
+    rgba(184, 134, 11, 0.15)
+  );
+  box-shadow: 0 0 4px rgba(201, 162, 39, 0.20);
+}
+.light .ps5-desktop-nav-item.active::after,
+:root:not(.dark) .ps5-desktop-nav-item.active::after {
+  background: linear-gradient(90deg,
+    rgba(201, 162, 39, 0.30),
+    #C9A227,
+    #B8860B,
+    rgba(184, 134, 11, 0.30)
+  );
+  box-shadow:
+    0 0 6px rgba(201, 162, 39, 0.50),
+    0 0 12px rgba(201, 162, 39, 0.30);
+}
+.light .ps5-desktop-nav-item.active .ps5-nav-item-icon,
+:root:not(.dark) .ps5-desktop-nav-item.active .ps5-nav-item-icon {
+  filter: drop-shadow(0 0 4px rgba(201, 162, 39, 0.50));
+}
+
+/* 3. PS5 Chips */
+.light .ps5-chip,
+:root:not(.dark) .ps5-chip {
+  background: rgba(255, 255, 255, 0.60);
+  color: rgba(10, 15, 25, 0.65);
+  border: 1px solid rgba(10, 15, 25, 0.10);
+}
+.light .ps5-chip:hover,
+:root:not(.dark) .ps5-chip:hover {
+  background: rgba(255, 255, 255, 0.78);
+  color: rgba(10, 15, 25, 0.85);
+  border-color: rgba(10, 15, 25, 0.14);
+}
+.light .ps5-chip.active,
+:root:not(.dark) .ps5-chip.active {
+  background: rgba(201, 162, 39, 0.12);
+  color: #B8860B;
+  border-color: rgba(201, 162, 39, 0.35);
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.15);
+}
+
+/* 4. Profile Mode Chips */
+.light .profile-mode-chip,
+:root:not(.dark) .profile-mode-chip {
+  color: rgba(10, 15, 25, 0.65);
+  border-color: rgba(10, 15, 25, 0.12);
+}
+.light .profile-mode-chip:hover,
+:root:not(.dark) .profile-mode-chip:hover {
+  background: rgba(10, 15, 25, 0.04);
+  border-color: rgba(10, 15, 25, 0.20);
+  color: rgba(10, 15, 25, 0.90);
+}
+.light .profile-mode-chip.active,
+:root:not(.dark) .profile-mode-chip.active {
+  background: rgba(201, 162, 39, 0.10);
+  border-color: rgba(201, 162, 39, 0.35);
+  color: #B8860B;
+  box-shadow: 0 0 12px rgba(201, 162, 39, 0.12);
+}
+
+/* 5. PS5 Outline Buttons */
+.light .ps5-btn-outline,
+:root:not(.dark) .ps5-btn-outline {
+  border-color: rgba(10, 15, 25, 0.14);
+}
+.light .ps5-btn-outline:hover,
+:root:not(.dark) .ps5-btn-outline:hover {
+  background: rgba(10, 15, 25, 0.04);
+  border-color: rgba(10, 15, 25, 0.22);
+}
+
+/* 6. VV Button Outline hover */
+.light .vv-btn-outline:hover,
+:root:not(.dark) .vv-btn-outline:hover {
+  background: rgba(201, 162, 39, 0.06);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.12);
+}
+
+/* 7. PS5 Ghost Button */
+.light .ps5-btn-ghost:hover,
+:root:not(.dark) .ps5-btn-ghost:hover {
+  background: rgba(10, 15, 25, 0.05);
+}
+
+/* 8. Hover Glow */
+.light .hover-glow:hover,
+:root:not(.dark) .hover-glow:hover {
+  box-shadow: 0 0 16px rgba(201, 162, 39, 0.12);
+}
+
+/* 9. Modal Backdrop */
+.light .modal-backdrop,
+:root:not(.dark) .modal-backdrop {
+  background: rgba(10, 15, 25, 0.45);
+}
+
+/* 10. Bottom Nav Item (legacy) */
+.light .bottom-nav-item,
+:root:not(.dark) .bottom-nav-item {
+  color: rgba(10, 15, 25, 0.50);
+}
+.light .bottom-nav-item.active,
+:root:not(.dark) .bottom-nav-item.active {
+  color: #B8860B;
+}
+
+/* 11. PS5 Activity Card */
+.light .ps5-activity-card,
+:root:not(.dark) .ps5-activity-card {
+  border-color: rgba(10, 15, 25, 0.08);
+}
+.light .ps5-activity-card:hover,
+.light .ps5-activity-card:focus,
+:root:not(.dark) .ps5-activity-card:hover,
+:root:not(.dark) .ps5-activity-card:focus {
+  border-color: rgba(201, 162, 39, 0.25);
+  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.15), 0 0 18px rgba(201, 162, 39, 0.10), 0 16px 40px rgba(0, 0, 0, 0.08);
+}
+
+/* 12. Vignette */
+.light .ps5-background::after,
+:root:not(.dark) .ps5-background::after {
+  background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.04) 100%);
+  opacity: 0.3;
+}
+
+/* 15. Venue card hover */
+.light .venue-card:hover,
+:root:not(.dark) .venue-card:hover {
+  box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(201, 162, 39, 0.18);
+}
+
+/* Profile page light mode overrides */
+.light .profile-avatar-inner,
+:root:not(.dark) .profile-avatar-inner {
+  border-color: hsl(0, 0%, 100%);
+}
+
+.light .profile-stats-row,
+:root:not(.dark) .profile-stats-row {
+  border-color: rgba(10, 15, 25, 0.08);
+}
+
+.light .profile-stat-value,
+:root:not(.dark) .profile-stat-value {
+  color: rgba(10, 15, 25, 0.90);
+}
+
+.light .profile-stat-label,
+:root:not(.dark) .profile-stat-label {
+  color: rgba(10, 15, 25, 0.50);
+}
+
+.light .about-card-title,
+:root:not(.dark) .about-card-title {
+  color: rgba(10, 15, 25, 0.90);
+}
+
+.light .profile-header-card::before,
+:root:not(.dark) .profile-header-card::before {
+  background: linear-gradient(135deg, rgba(201, 162, 39, 0.10), rgba(233, 216, 166, 0.10));
+}
+
+.light .tonights-look-card,
+:root:not(.dark) .tonights-look-card {
+  background: linear-gradient(145deg, rgba(201, 162, 39, 0.06), rgba(233, 216, 166, 0.06));
+  border-color: rgba(201, 162, 39, 0.20);
+}
+
+.light .tonights-look-card::before,
+:root:not(.dark) .tonights-look-card::before {
+  background: linear-gradient(to bottom, transparent 60%, rgba(255, 255, 255, 0.85));
+}
+
+.light .tonights-look-badge,
+:root:not(.dark) .tonights-look-badge {
+  background: rgba(201, 162, 39, 0.12);
+  color: #B8860B;
+  border-color: rgba(201, 162, 39, 0.25);
+}
+
+.light .story-viewer-modal,
+:root:not(.dark) .story-viewer-modal {
+  background: hsl(0, 0%, 100%);
+  border-color: rgba(201, 162, 39, 0.15);
+  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.08), 0 0 30px rgba(201, 162, 39, 0.10), 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+/* Camera overlay gold accents in light mode */
+.light .camera-overlay-icon-btn.active,
+:root:not(.dark) .camera-overlay-icon-btn.active {
+  background: rgba(201, 162, 39, 0.10);
+  border-color: rgba(201, 162, 39, 0.35);
+  color: #B8860B;
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.18);
+}
+
+.light .camera-overlay-dock-btn.active,
+:root:not(.dark) .camera-overlay-dock-btn.active {
+  background: rgba(201, 162, 39, 0.10);
+  border-color: rgba(201, 162, 39, 0.35);
+  color: #B8860B;
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.15);
+}
+
+.light .camera-overlay-dock-btn-inline.active,
+:root:not(.dark) .camera-overlay-dock-btn-inline.active {
+  background: rgba(201, 162, 39, 0.08);
+  border-color: rgba(201, 162, 39, 0.30);
+  color: #B8860B;
+}
+
+.light .camera-overlay-privacy-btn.active,
+:root:not(.dark) .camera-overlay-privacy-btn.active {
+  background: rgba(201, 162, 39, 0.08);
+  border-color: rgba(201, 162, 39, 0.30);
+  color: #B8860B;
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.15);
+}
+
+.light .camera-overlay-filter-chip.active,
+:root:not(.dark) .camera-overlay-filter-chip.active {
+  background: linear-gradient(135deg, rgba(201, 162, 39, 0.12), rgba(233, 216, 166, 0.10));
+  border-color: #C9A227;
+  color: #B8860B;
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.18);
+}
+
+.light .camera-overlay-shutter,
+:root:not(.dark) .camera-overlay-shutter {
+  background: linear-gradient(135deg, rgba(201, 162, 39, 0.15), rgba(233, 216, 166, 0.10));
+  border-color: #C9A227;
+  box-shadow: 0 0 16px rgba(201, 162, 39, 0.20), inset 0 0 8px rgba(201, 162, 39, 0.08);
+}
+
+.light .camera-overlay-shutter:hover,
+:root:not(.dark) .camera-overlay-shutter:hover {
+  box-shadow: 0 0 24px rgba(201, 162, 39, 0.30), inset 0 0 12px rgba(201, 162, 39, 0.12);
+}
+
+.light .camera-overlay-btn-primary,
+:root:not(.dark) .camera-overlay-btn-primary {
+  background: linear-gradient(135deg, #C9A227, #B8860B);
+  box-shadow: 0 0 14px rgba(201, 162, 39, 0.22);
+}
+
+.light .camera-overlay-btn-primary:hover,
+:root:not(.dark) .camera-overlay-btn-primary:hover {
+  box-shadow: 0 0 22px rgba(201, 162, 39, 0.35);
+}
+
+.light .camera-overlay-input:focus,
+:root:not(.dark) .camera-overlay-input:focus {
+  border-color: #C9A227;
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.12);
+}
+
+/* Mode bubble active states in light mode — keep mode colors but darken for contrast */
+.light .mode-bubble[data-mode="social"].active,
+:root:not(.dark) .mode-bubble[data-mode="social"].active {
+  color: hsl(187, 92%, 35%);
+}
+
+.light .mode-bubble[data-mode="dating"].active,
+:root:not(.dark) .mode-bubble[data-mode="dating"].active {
+  color: hsl(330, 81%, 45%);
+}
+
+.light .mode-bubble[data-mode="academic"].active,
+:root:not(.dark) .mode-bubble[data-mode="academic"].active {
+  color: hsl(142, 71%, 30%);
+}
+
+.light .mode-bubble[data-mode="business"].active,
+:root:not(.dark) .mode-bubble[data-mode="business"].active {
+  color: hsl(263, 70%, 45%);
+}
+
+/* Scrollbar light mode */
+.light ::-webkit-scrollbar-thumb,
+:root:not(.dark) ::-webkit-scrollbar-thumb {
+  background: rgba(10, 15, 25, 0.15);
+}
+
+.light ::-webkit-scrollbar-thumb:hover,
+:root:not(.dark) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(10, 15, 25, 0.25);
+}
+
 /* Profile Customization Theme Variables */
 [data-theme-tint="teal"] { --vv-accent: #14b8a6; --vv-glow: rgba(20,184,166,0.3); }
 [data-theme-tint="purple"] { --vv-accent: #a855f7; --vv-glow: rgba(168,85,247,0.3); }

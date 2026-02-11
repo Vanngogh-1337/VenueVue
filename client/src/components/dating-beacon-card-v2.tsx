@@ -158,7 +158,7 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
       {quickChips.length > 0 && (
         <div className="px-2.5 flex gap-1 flex-wrap" data-testid="dating-card-quickchips">
           {quickChips.slice(0, 4).map((chip, i) => (
-            <span key={i} className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground truncate max-w-[80px]">
+            <span key={i} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[80px]">
               {chip}
             </span>
           ))}
@@ -170,7 +170,7 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="w-4 h-4 rounded-full bg-white/5 border border-white/10 shadow-[0_0_4px_rgba(255,255,255,0.05)]"
+            className="w-4 h-4 rounded-full bg-muted/50 border border-border"
           />
         ))}
         <span className="text-[8px] text-muted-foreground ml-0.5">New here</span>
@@ -180,12 +180,12 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
       {interests.length > 0 && (
         <div className="px-2.5 flex gap-1 flex-wrap" data-testid="dating-card-interests">
           {shownInterests.map((interest, i) => (
-            <span key={i} className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground truncate max-w-[70px]">
+            <span key={i} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[70px]">
               {interest}
             </span>
           ))}
           {extraCount > 0 && (
-            <span className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
+            <span className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground">
               +{extraCount}
             </span>
           )}
@@ -206,7 +206,7 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
             <Button
               variant="outline"
               size="sm"
-              className="flex-1 h-7 text-[10px] px-2 border-white/10"
+              className="flex-1 h-7 text-[10px] px-2 border-border"
               onClick={handlePass}
               data-testid="dating-card-actions-pass"
             >
@@ -230,7 +230,7 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
             <Button
               size="sm"
               disabled
-              className="w-full h-7 text-[10px] bg-pink-500/20 text-pink-300 border border-pink-400/30 shadow-[0_0_8px_rgba(236,72,153,0.15)]"
+              className="w-full h-7 text-[10px] bg-pink-500/20 text-pink-400 dark:text-pink-300 border border-pink-400/30 shadow-[0_0_8px_rgba(236,72,153,0.15)]"
             >
               <Heart className="h-3 w-3 mr-0.5 fill-current" />
               Liked ✓
