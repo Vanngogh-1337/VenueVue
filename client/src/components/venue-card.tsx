@@ -137,10 +137,10 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
             </Button>
           ) : (
             <Button
-              className="flex-1 vv-bubble-btn vv-btn-accent text-sm font-medium rounded-full press-scale"
+              className="flex-1 vv-btn-glass-rgb text-sm font-medium rounded-full press-scale"
               onClick={checkIntoVenue}
             >
-              Check In
+              <span>Check In</span>
             </Button>
           )}
         </div>

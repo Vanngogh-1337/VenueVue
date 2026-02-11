@@ -157,40 +157,38 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "vv-glass vv-glass-v3 vv-glass-card vv-glass-panel hidden lg:flex flex-col border-r border-[var(--border-soft)] transition-all duration-300 relative z-10",
+          "vv-panel-glass-rgb rounded-2xl hidden lg:flex flex-col border-r border-[var(--vv-border)] transition-all duration-300 relative z-10",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
-        data-glass="true"
-        data-golden="true"
       >
         {/* Header */}
-        <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between">
+        <div className="p-4 border-b border-[var(--vv-border)] flex items-center justify-between relative z-10">
           {!collapsed && (
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
-              <span className="font-semibold text-[var(--text-1)]">Admin</span>
+              <span className="font-semibold text-white">Admin</span>
             </div>
           )}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setCollapsed(!collapsed)}
-            className="h-8 w-8 text-[var(--text-muted)] hover:text-[var(--text-1)]"
+            className="h-8 w-8 text-[var(--vv-text-dim)] hover:text-white"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-2 space-y-1">
+        <nav className="flex-1 p-2 space-y-1 relative z-10">
           {navItems.map((item) => (
             <Link key={item.path} href={item.path}>
               <button
                 data-testid={item.testId}
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
-                  "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                  "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
                   isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30",
                   collapsed && "justify-center"
                 )}
@@ -203,32 +201,32 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         </nav>
 
         {/* Role Badge */}
-        <div className="p-4 border-t border-[var(--border-soft)]">
+        <div className="p-4 border-t border-[var(--vv-border)] relative z-10">
           <div
             className={cn(
-              "flex items-center gap-2 px-2 py-1 rounded-lg bg-[var(--border-soft)]/50",
+              "flex items-center gap-2 px-2 py-1 rounded-lg bg-white/5",
               collapsed && "justify-center"
             )}
           >
             <div className="h-2 w-2 rounded-full bg-[var(--neon-cyan)]" />
             {!collapsed && (
-              <span className="text-xs text-[var(--text-muted)] uppercase">{userRole.replace("_", " ")}</span>
+              <span className="text-xs text-[var(--vv-text-dim)] uppercase">{userRole.replace("_", " ")}</span>
             )}
           </div>
         </div>
       </aside>
 
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 vv-glass-v3 vv-glass-nav border-b border-[var(--border-soft)] px-4 py-3 flex items-center justify-between" data-glass="true">
-        <div className="flex items-center gap-2">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 vv-panel-glass-rgb rounded-none px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2 relative z-10">
           <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
-          <span className="font-semibold text-[var(--text-1)]">Admin</span>
+          <span className="font-semibold text-white">Admin</span>
         </div>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="text-[var(--text-muted)]"
+          className="text-[var(--vv-text-dim)] relative z-10"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
@@ -241,11 +239,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="vv-glass-v3 vv-glass-card absolute top-14 left-0 right-0 bg-[var(--surface-1)] border-b border-[var(--border-soft)] p-4"
+            className="vv-panel-glass-rgb absolute top-14 left-0 right-0 rounded-t-none p-4"
             onClick={(e) => e.stopPropagation()}
-            data-glass="true"
           >
-            <nav className="space-y-1">
+            <nav className="space-y-1 relative z-10">
               {navItems.map((item) => (
                 <Link key={item.path} href={item.path}>
                   <button
@@ -253,7 +250,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
-                      "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                      "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
                       isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
                     )}
                   >
@@ -268,16 +265,16 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 lg:pt-0 pt-14 overflow-auto relative z-10">
+      <main className="flex-1 lg:pt-0 pt-14 overflow-auto relative z-10" data-testid="admin-canvas">
         {/* Page Header */}
-        <header className="vv-glass-v3 vv-glass-nav px-6 py-4 border-b border-[var(--border-soft)]" data-glass="true">
-          <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
+        <header className="vv-panel-glass-rgb rounded-none px-6 py-4 border-b border-[var(--vv-border)]">
+          <h1 className="text-xl font-bold text-white relative z-10" data-testid="admin-page-title">
             {pageTitle}
           </h1>
         </header>
 
         {/* Page Content */}
-        <div className="p-6">{children}</div>
+        <div className="p-6" data-testid="admin-grid">{children}</div>
       </main>
     </div>
   );

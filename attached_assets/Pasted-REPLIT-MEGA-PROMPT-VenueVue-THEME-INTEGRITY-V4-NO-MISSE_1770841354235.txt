@@ -1,0 +1,513 @@
+REPLIT MEGA PROMPT (VenueVue) — THEME INTEGRITY V4 “NO MISSED BITS”
+Web + Expo (single prompt, single run, no skipping)
+
+MISSION CRITICAL CONTEXT
+We have a premium PS5 + glass UI formula. Theme settings exist (Appearance + Glass Tint), but theme does NOT apply globally.
+Replit repeatedly “fixes some parts” while leaving:
+- gray inner admin canvas
+- white tint overlays / milky film
+- inconsistent borders/shadows across pages
+- messaging thread surfaces + bubbles not using our tokens
+- check-in UI and random components not respecting tint
+We need deterministic enforcement: the theme MUST apply everywhere, or the build fails.
+
+PRIMARY GOAL
+1) Appearance switch (Dark/Light/System) updates the ENTIRE UI deterministically.
+2) Glass Tint (Teal/Purple/Rose/Amber) updates ENTIRE UI deterministically.
+3) Remove all “white tint / gray canvas” surfaces (esp Admin).
+4) Enforce: no hardcoded colors or rogue background layers remain outside token files.
+5) Must work on BOTH web and mobile (Expo) with a shared design language.
+
+ABSOLUTE NON-NEGOTIABLES
+- Do NOT redesign or rearrange layout, routes, spacing, component hierarchy.
+- Do NOT remove features.
+- DO NOT “solve” by lowering opacity so everything looks same: we need correct layered glass.
+- Do NOT leave partial pages undone. If you cannot find a file path, you MUST locate the real equivalent by searching repo.
+- ALL changes behind feature flag:
+  featureFlags.themeIntegrityV4 = true
+  Dev default ON, Prod default OFF (follow existing env conventions).
+- Must include tests + audits that prevent regression and false passes.
+
+SUCCESS MUST BE PROVABLE (NO FALSE-PASS)
+You MUST implement:
+- Theme debug overlay (?themeAudit=1)
+- Animation freeze switch (?freezeAnimations=1)
+- Offender scan command that fails if hardcoded colors exist
+- Computed-style tests to detect near-white/gray backgrounds on critical containers
+- Layout drift guard: theme changes must not move elements (only style changes)
+
+================================================================================
+PHASE 0 — REPO DISCOVERY + PATH LOCKING (DO NOT ASSUME STRUCTURE)
+================================================================================
+0.1 Locate by search:
+- Where featureFlags live
+- Where Theme/Appearance settings live
+- Where glass styles live (tokens, css, tailwind theme, styled components)
+- Where Admin layout wrapper lives (outer shell + inner content canvas)
+- Where Messages thread + bubbles are implemented
+- Where Explore, Profile, Store, Map top-level page wrappers exist
+- Where global root wrapper exists (App.tsx, _app.tsx, Layout.tsx, RootNavigator, etc.)
+
+Use ripgrep searches:
+- “Appearance”
+- “Glass Tint”
+- “theme”
+- “tint”
+- “bg-white”
+- “#fff”
+- “Admin”
+- “Messages”
+- “ChatBubble”
+- “backdrop-filter”
+- “rgba(255”
+- “container bg”
+
+0.2 Output a “Path Map” in console
+At the start of the run, print a JSON object that lists exact file paths discovered:
+- theme controller/provider path
+- settings appearance page path
+- token files path
+- admin layout path
+- messages screen path
+- top-level app wrapper path
+- tailwind config path (if present)
+If any are missing, create them and wire them properly (no placeholders).
+
+HARD GATE 0:
+- Print Path Map JSON and store it in /tmp/vv-theme-path-map.json (generated during dev run).
+- This is mandatory so we can verify Replit didn’t guess.
+
+================================================================================
+PHASE 1 — SINGLE SOURCE OF TRUTH THEME ENGINE (CSS VARS + TS BRIDGE)
+================================================================================
+Problem: Theme currently exists “piecemeal” (some pages read it, others don’t).
+Fix: Establish ONE authority for tokens and apply it at the root of web AND expo.
+
+1.1 Create canonical token files
+Create or extend:
+- src/styles/vv.tokens.css         (ALL CSS variables live here)
+- src/styles/vv.theme.css          (mode/tint switching rules live here)
+- src/styles/vv.surfaces.css       (glass surface classes live here)
+- src/styles/vv.animations.css     (rgb halo + freeze motion live here)
+
+Token groups (REQUIRED):
+A) Background/canvas
+--vv-bg0          (app background base, dark gradient start)
+--vv-bg1          (app background secondary)
+--vv-canvas       (inner page canvas behind cards)
+--vv-scrim        (modal scrim color)
+
+B) Surfaces (glass)
+--vv-surface          rgba(16,18,24,0.50)
+--vv-surface-strong   rgba(16,18,24,0.62)
+--vv-surface-nav      rgba(16,18,24,0.46)
+--vv-border           rgba(255,255,255,0.10)
+--vv-border-strong    rgba(255,255,255,0.16)
+--vv-specular         rgba(255,255,255,0.10)
+--vv-noise-opacity    0.03–0.05 max
+--vv-blur             16–20px base
+--vv-blur-strong      24–28px sheets only
+
+C) Shadows/elevation (3 layers)
+--vv-shadow-low    0 6px 18px rgba(0,0,0,0.30)
+--vv-shadow-med    0 14px 42px rgba(0,0,0,0.40)
+--vv-shadow-high   0 24px 70px rgba(0,0,0,0.55)
+
+D) Typography colors
+--vv-text          rgba(255,255,255,0.92)
+--vv-text-muted    rgba(255,255,255,0.70)
+--vv-text-faint    rgba(255,255,255,0.55)
+
+E) Accent + halo
+--vv-accent        (tint-dependent)
+--vv-accent-2      (tint-dependent)
+--vv-halo-opacity  <=0.55 cap
+--vv-halo-sat      110–120%
+--vv-halo-bright   105–115%
+
+F) Status colors (must be theme-safe)
+--vv-danger
+--vv-warning
+--vv-success
+--vv-info
+
+1.2 Theme modes and tints
+Implement data attributes:
+- Web root element gets:
+  data-vv-mode="dark|light"
+  data-vv-tint="teal|purple|rose|amber"
+
+In vv.theme.css define overrides:
+- For dark mode: bg0/bg1 are #0B0F14→#111827 gradient
+- For light mode: still premium (no stark white). Use a soft slate gradient.
+- Tint changes MUST NOT reduce readability: only accent/halo/surface tint shift.
+
+1.3 TS bridge for Expo + shared components
+Create:
+- src/theme/vvTheme.ts
+Export:
+- getResolvedTheme({appearance, systemMode, tint}) -> {mode, tint, vars}
+- applyThemeToDOM(vars) for web
+- getRNTheme(vars) for expo components if RN used
+
+If expo uses RN styles:
+- Provide a mapping:
+  colors.background = vars['--vv-bg0']
+  colors.card = vars['--vv-surface']
+  colors.border = vars['--vv-border']
+etc.
+
+1.4 Theme controller + persistence
+Create:
+- src/theme/ThemeController.tsx
+
+It must:
+- Read saved appearance + tint from storage
+- Listen to system theme if appearance=system
+- Expose hooks:
+  useVVTheme()
+  setAppearance()
+  setGlassTint()
+
+Persistence:
+- Web: localStorage (key: vv.theme.v1)
+- Expo: AsyncStorage (or existing storage wrapper)
+Must share same schema:
+{ appearance: "dark|light|system", tint: "teal|purple|rose|amber" }
+
+HARD GATE 1:
+- Changing Appearance + Tint updates:
+  a) nav active glow
+  b) at least one card border highlight
+  c) at least one button gradient / accent
+- Must persist across refresh/relaunch.
+
+================================================================================
+PHASE 2 — GLOBAL ROOT APPLICATION (WHERE REPLIT KEEPS MISSING BITS)
+================================================================================
+This is the main failure area: theme applied to “some” components but root/canvas layers still use fallback backgrounds.
+
+2.1 Identify the true root wrappers
+Web:
+- App root wrapper (Layout / AppShell)
+- Page wrapper (e.g., <main>, <div className="app">)
+Expo:
+- Root navigator wrapper / top container
+
+2.2 Apply theme at root
+Web:
+- Attach data-vv-mode and data-vv-tint on <html> or #root container
+- Ensure global background gradient is drawn at root:
+  background: radial-gradient(... subtle blooms ...) + linear-gradient(var(--vv-bg0)→var(--vv-bg1))
+- Ensure no other top-level wrapper applies “gray/white background”.
+
+Expo:
+- Wrap NavigationContainer or root view with a themed background view using the same tokens.
+- Ensure any safe-area container is transparent to allow background to show through.
+
+2.3 Add “Canvas Layer” primitive
+Create:
+- src/ui/CanvasLayer.tsx
+
+This is a wrapper used for pages that need an inner canvas:
+- It must be transparent by default and only apply --vv-canvas if needed.
+- Admin is REQUIRED to use CanvasLayer.
+
+HARD GATE 2:
+- There must be EXACTLY one global background layer (root).
+- No page wrapper reintroduces a different solid background color.
+
+================================================================================
+PHASE 3 — GLASS SURFACE PRIMITIVES (STOP RANDOM STYLING)
+================================================================================
+Replit misses components because surfaces are styled in too many places.
+Fix: Create and enforce a single GlassSurface component + utility classes.
+
+3.1 GlassSurface component
+Create:
+- src/ui/GlassSurface/GlassSurface.tsx
+- src/ui/GlassSurface/glassSurface.module.css (or tailwind + css vars)
+
+Props:
+- variant: "card" | "strong" | "nav" | "chip" | "input" | "bubble"
+- elevated: "low|med|high"
+- interactive: boolean (hover/focus)
+- rgbHalo: boolean (adds halo)
+- testId
+
+It must implement:
+- background using --vv-surface variants
+- border using --vv-border
+- specular edge highlight (inset shadow)
+- noise overlay (subtle)
+- shadows by elevation
+- NO layout modifications (padding should be external unless already part of the component)
+
+3.2 Utility classes
+In vv.surfaces.css define:
+.vv-glass
+.vv-glass-strong
+.vv-glass-nav
+.vv-edge
+.vv-noise
+.vv-depth-low|med|high
+
+3.3 Migration rule
+Whenever a component uses:
+- backgroundColor inline
+- hardcoded tailwind bg class
+Replace with GlassSurface or vv-glass classes.
+
+HARD GATE 3:
+- Messages thread container MUST use GlassSurface or vv-glass.
+- Admin canvas MUST use CanvasLayer + GlassSurface for inner panels.
+- Explore/Store/Profile cards MUST remain layout-identical.
+
+================================================================================
+PHASE 4 — THE “WHITE TINT / MILKY FILM” BUG (ROOT CAUSE FIX)
+================================================================================
+This “white tint ruining admin” is usually caused by:
+- overlay gradients using rgba(255,255,255,0.1+)
+- a blur layer that uses white overlay
+- a modal scrim accidentally applied globally
+- background bloom too strong with additive blending
+
+4.1 Find all scrims/overlays
+Search for:
+- opacity, scrim, overlay, backdrop, modal background
+- rgba(255,255,255
+- filter blur overlay layers
+
+4.2 Correct scrim tokens
+Use --vv-scrim = rgba(0,0,0,0.55) in dark mode
+No white scrims.
+
+4.3 Correct bloom layers
+If background uses blurred glow blobs:
+- Cap opacity very low (0.08–0.12)
+- Use multiply/normal, not additive
+- Ensure bloom does not wash out text
+
+4.4 Computed-style guard
+Implement a runtime dev assertion (in theme audit mode):
+- Sample computed background-color of key containers
+- If near-white/gray, log a warning listing selector + computed color.
+
+HARD GATE 4:
+- Admin content area background must not be gray:
+  computed background RGB must be < 60 for all channels OR alpha < 0.08.
+- No element in admin subtree may have backgroundColor ~#f0f0f0 or rgba(255,255,255,>0.05)
+
+================================================================================
+PHASE 5 — ADMIN PAGE SPECIFIC FIX (GRAY INNER CANVAS + MISALIGNMENT)
+================================================================================
+Your screenshot shows:
+- outer shell correct
+- inner admin “content canvas” looks gray
+- cards not uniform / alignment off visually (borders inconsistent)
+
+5.1 Locate AdminLayout and AdminMainCanvas
+Fix:
+- Admin main content wrapper must be transparent
+- The “grid container” must not add a gray background; only cards do
+- Ensure admin grid gap/padding unchanged (DO NOT move layout), but unify borders/shadows
+
+5.2 Enforce admin card uniformity
+- All admin cards must use GlassSurface variant="card"
+- Ensure border thickness consistent
+- Ensure corner radius consistent
+- Ensure inner padding consistent
+- Ensure any nested sub-panels use variant="strong" only for sheets/modals, not random
+
+5.3 Fix the “inner screen” container
+If there’s a wrapper like:
+<div className="adminContent" style={{ background: '#2d2d2d' }}>
+Remove that background entirely or replace with --vv-canvas (dark).
+NEVER use neutral gray that fights tint.
+
+HARD GATE 5:
+- Admin route has:
+  data-testid="admin-canvas"
+  data-testid="admin-grid"
+  data-testid="admin-card-<name>"
+- Computed style for admin-canvas background is transparent or vv-canvas dark.
+
+================================================================================
+PHASE 6 — MESSAGES THEME FIX (THREAD + BUBBLES + INPUT BAR)
+================================================================================
+You said: messaging tab + chat bubbles do not match the standard UI theme.
+
+6.1 Identify messages screens
+- Inbox list screen
+- Thread screen
+- Composer/input bar
+- Bubble components
+
+6.2 Apply theme primitives:
+- Inbox list items -> GlassSurface card variant (or chips)
+- Thread container -> CanvasLayer + GlassSurface
+- Bubble styling:
+  - Outgoing bubble uses accent-tint glass (still dark, not bright)
+  - Incoming bubble uses vv-surface
+  - Both use consistent radius and subtle borders
+- Input bar:
+  - GlassSurface nav/input variant
+  - placeholder uses --vv-text-faint
+  - icons tinted with --vv-text-muted
+
+6.3 “Requests vs Direct” Tabs
+Make sure the tabs use themed pills (no plain gray).
+No layout change: keep existing.
+
+HARD GATE 6:
+- Thread screen has no default gray.
+- Input bar uses vv-glass-nav or GlassSurface variant="nav|input".
+- Bubbles use tokens; no #fff backgrounds.
+
+================================================================================
+PHASE 7 — MAP PAGE UI FIX (THEME + SIDE GUTTERS)
+================================================================================
+User requirement:
+Map needs borders/gutters so it can scroll properly and match theme.
+
+7.1 Do NOT resize map incorrectly
+We keep map itself functional, but wrap it with CanvasLayer and safe gutters:
+- Add left/right padding so map is not edge-to-edge behind nav
+- Add a themed overlay panel for controls (search chips, etc)
+
+7.2 Ensure vertical scroll works
+- The page scroll is vertical
+- Map controls remain stable
+- No gray fallback
+
+HARD GATE 7:
+- Map container background is theme-consistent
+- Side gutters present without breaking map gestures.
+
+================================================================================
+PHASE 8 — SMOOTH RGB PS5 ROTATION (ONLY WHERE IT BELONGS)
+================================================================================
+Add vv-rgbHalo with premium rotation:
+- 12–14s hue-rotate
+- conic gradient base (cyan→blue→purple→magenta→cyan)
+- opacity capped via var
+- blur 8–12px
+
+Apply only to:
+- Trending badge
+- Boost button (home + beacon menu)
+- People counter bubble (venue / in-your-vue)
+- selected toggle states (subtle)
+
+Add:
+prefers-reduced-motion: disable animation, keep static halo.
+?freezeAnimations=1 -> pauses all CSS animations and transitions.
+
+HARD GATE 8:
+- freezeAnimations works globally
+- no cheap neon; halo opacity obeys cap.
+
+================================================================================
+PHASE 9 — OFFENDER SCAN (FAIL THE BUILD IF REPLIT MISSES A BIT)
+================================================================================
+This is the enforcement layer that prevents “missing pieces each time”.
+
+9.1 Add a scanner script
+Create:
+scripts/themeOffenderScan.ts
+
+Scan for offenders:
+- #fff, #ffffff, rgb(255,255,255), rgba(255,255,255,...)
+- bg-white, text-black, border-gray-200 etc
+- hardcoded backgroundColor inline
+- “#e5e7eb”, “#f3f4f6”, etc
+
+Allowlist ONLY:
+- token files
+- test fixtures
+- docs
+
+Write JSON output:
+.theme-offenders.json
+
+Fail if offenders > 0 (excluding allowlist).
+Add npm script:
+npm run theme:audit
+
+9.2 Optional: ESLint rule
+If project uses ESLint:
+- Add custom rule or lint config to disallow inline styles for backgroundColor unless using var()
+
+HARD GATE 9:
+- theme:audit must pass.
+- If it fails, print top 50 offender lines.
+
+================================================================================
+PHASE 10 — COMPUTED STYLE TESTS (CATCH THE GRAY CANVAS BUG)
+================================================================================
+Add Playwright or existing test harness:
+tests/themeIntegrityV4.spec.ts
+
+Test pages:
+- Explore
+- Profile
+- Messages (thread)
+- Store
+- Admin
+- Map
+
+For each page:
+- Query known containers by data-testid
+- Get computed backgroundColor
+- Assert:
+  - Not near-white/near-gray
+  - alpha is not “milky overlay”
+Use thresholds:
+- If rgb > 200 for any channel -> fail
+- If alpha > 0.10 AND rgb > 120 -> fail
+
+Also test:
+- Toggle tint to Rose
+- Confirm CSS var --vv-accent changes
+- Confirm at least 3 components visually reflect tint by reading computed border-color or box-shadow color.
+
+HARD GATE 10:
+- Tests must pass.
+- If tests missing, create minimal harness; do not skip.
+
+================================================================================
+PHASE 11 — LAYOUT DRIFT GUARD (THEME MUST NOT MOVE UI)
+================================================================================
+We must ensure theme application doesn’t alter spacing.
+Add a dev utility:
+- baseline bounding boxes for key selectors on Explore and Admin
+- compare before/after theme toggle
+- allow <=1px drift
+
+Implement:
+?layoutParity=1
+- records bounding boxes and prints JSON
+?layoutParity=compare
+- compares to baseline stored in localStorage (dev)
+
+HARD GATE 11:
+- Layout parity passes on Explore + Admin (pixel identical positioning).
+
+================================================================================
+DELIVERABLES (MANDATORY OUTPUT)
+At completion, print:
+1) List of changed files
+2) Where tokens live (paths)
+3) How theme is applied at root (paths + attributes)
+4) How to run audits/tests:
+   - npm run theme:audit
+   - npm test (or playwright command)
+5) A “Theme Coverage Checklist” with ticked items:
+   - admin canvas fixed
+   - messages fixed
+   - map fixed
+   - freezeAnimations works
+   - themeAudit overlay works
+
+IMPLEMENT EVERYTHING NOW IN ONE RUN.
+DO NOT CLAIM SUCCESS UNTIL ALL HARD GATES PASS.
