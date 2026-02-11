@@ -183,7 +183,7 @@ export default function Following() {
                       data-glass="true"
                     >
                       <div 
-                        className="w-14 h-14 mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
+                        className="w-[84px] h-[84px] mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
                       >
                         {person.profilePictureUrl ? (
                           <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
@@ -241,7 +241,7 @@ export default function Following() {
                         className="w-full min-h-[44px]"
                       >
                         <div 
-                          className="w-14 h-14 mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
+                          className="w-[84px] h-[84px] mx-auto rounded-full flex items-center justify-center mb-2 overflow-hidden bg-muted border-2 border-border"
                         >
                           {person.profilePictureUrl ? (
                             <img src={person.profilePictureUrl} alt="" className="w-full h-full rounded-full object-cover" />
