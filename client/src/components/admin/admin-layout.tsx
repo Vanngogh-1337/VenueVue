@@ -269,7 +269,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 lg:pt-0 pt-14 overflow-auto relative z-10" data-testid="admin-canvas">
         {/* Page Header */}
-        <header className="vv-panel-glass-rgb rounded-none px-6 py-4 border-b border-[var(--vv-border)]">
+        <header className="rounded-none px-6 py-4 border-b border-[var(--vv-border)]">
           <h1 className="text-xl font-bold text-white relative z-10" data-testid="admin-page-title">
             {pageTitle}
           </h1>
