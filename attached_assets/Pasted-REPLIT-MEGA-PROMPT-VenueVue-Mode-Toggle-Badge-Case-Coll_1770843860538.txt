@@ -1,0 +1,296 @@
+REPLIT MEGA PROMPT (VenueVue) — “Mode Toggle → Badge Case (Collectibles)” V1
+Web + Expo in one run. Do NOT shorten. Do NOT redesign layouts.
+
+========================================================
+GOAL (HOOK UPGRADE WITHOUT BREAKING BEACONING)
+========================================================
+We are replacing the existing Profile “Mode Toggle” UI card with a more addictive, social, collectible system.
+
+The old card currently shows pill toggles (Dating/Business/Academic/Social).
+We are NOT removing beaconing. Beaconing remains configured elsewhere (profile beacon settings / beacon button / existing logic).
+We are ONLY changing this specific Profile card’s purpose and UI.
+
+New card purpose:
+- A “Badge Case” (collectible display) that shows earned badges like scout patches.
+- Badges represent:
+  1) Activities (e.g., “First Check-In”, “Night Owl”, “Social Butterfly”)
+  2) Locations (e.g., “Stuttgart Starter”, “Berlin Weekender”, “Cafe Milano Regular”)
+  3) Social encounters (e.g., “First Match”, “First Wave”, “First DM”, “Met 10 People”)
+  4) System/Account milestones (e.g., “Joined VenueVue” — auto-awarded at signup)
+- Uses the icon set already embedded in the app (DO NOT add new icon libraries unless absolutely necessary).
+- Must feel premium/PS5 Activity Cards + glass: floating, small depth, subtle halo for “rare” badges.
+
+NON-NEGOTIABLES
+- DO NOT change route structure, page layout spacing, or component hierarchy.
+- Replace content inside the existing “Mode Toggle” card only.
+- The Profile page must remain visually pixel-identical in spacing and layout footprint (bounding boxes must not drift).
+- Keep existing beaconing modes and logic intact (do not rename, remove, or repurpose beacon mode settings).
+- Feature flag: featureFlags.badgeCaseV1 = true (dev ON, prod OFF).
+- Must support web + mobile (Expo) and reuse shared components.
+
+========================================================
+USER EXPERIENCE REQUIREMENTS
+========================================================
+A) Card title changes from:
+“Mode Toggle” → “Badge Case”
+Right-side label “Bubble” becomes “Collection” (or “Case”).
+
+B) Badge rows:
+- Primary row: “Featured Badges” (shows 4–6 badges)
+- Secondary row: “Recent Earned” (horizontal scroll)
+- Optional micro text: “Earn badges by checking in, meeting people, attending events.”
+
+C) Badge design:
+- Rounded patch/badge tokens (not plain pills).
+- Each badge has:
+  - icon (existing app icon set; reuse lucide/react-icons already present)
+  - short name
+  - rarity color trim:
+    Common: subtle border
+    Rare: mild RGB halo (smooth rotation)
+    Legendary: stronger halo + tiny sparkle dot (very subtle)
+- For accessibility: text remains crisp; halo does not reduce contrast.
+
+D) Interactions:
+- Clicking/tapping a badge opens a small glass popover (NOT a new page) showing:
+  - badge name
+  - description
+  - earned date/time
+  - “How to earn” criteria
+- Long-press on mobile triggers the same popover (peek & pop style).
+- If no badges: show “Start collecting — Check in to earn your first badge” + CTA “View How Badges Work”.
+
+========================================================
+DATA + EARNING RULES (MINIMUM VIABLE COLLECTIBLES)
+========================================================
+We must implement actual awarding logic (not static UI).
+At minimum, implement these badges:
+
+1) AUTO AWARDED:
+- “Welcome to VenueVue” (award immediately on first successful registration/login creation)
+Use icon already embedded (use VenueVue emblem or existing icon like Sparkles/BadgeCheck).
+
+2) CHECK-IN BASED:
+- “First Check-In” (first time user checks into any venue)
+- “Regular” (5 check-ins total)
+- “Local Legend” (25 check-ins total)
+
+3) SOCIAL ENCOUNTER BASED:
+- “First Wave” (first time user sends Wave interaction)
+- “First DM” (first sent message)
+- “First Match” (first mutual match in dating mode)
+
+4) LOCATION/ATTENDANCE BASED (LIGHTWEIGHT)
+- “Cafe Milano Regular” (3 check-ins at same venueId) — configurable by venueId
+- “Stuttgart Starter” (first check-in within Stuttgart geo boundary) — use existing city label if we have it; if not, fallback to venue.city === "Stuttgart"
+
+IMPORTANT: If we don’t have full location metadata, don’t block. Use fallbacks:
+- venue.city if available
+- otherwise award only venueId-based badges
+
+========================================================
+TECHNICAL IMPLEMENTATION PLAN
+========================================================
+PHASE 0 — DISCOVERY (DO NOT GUESS PATHS)
+- Locate the Profile “Mode Toggle” card component file.
+- Locate featureFlags file.
+- Locate icon system currently used (lucide-react or similar).
+- Locate user profile data model and events: checkIn, wave, dm, match.
+
+Output a console “Path Map” (JSON) listing:
+- Profile card component path
+- Badge store/logic path (new)
+- featureFlags path
+
+HARD GATE 0:
+- Must print this path map at runtime in dev when ?uiAudit=1
+
+--------------------------------------------------------
+PHASE 1 — DATA MODEL + STORAGE (Supabase-friendly, but can be local dev stub)
+--------------------------------------------------------
+We need badges to persist per user.
+
+If Supabase is configured:
+- Create table: user_badges
+  columns:
+    id (uuid)
+    user_id (uuid)
+    badge_key (text)
+    earned_at (timestamp)
+    metadata (jsonb) (optional: venueId/city)
+
+- Add unique constraint (user_id, badge_key) so awarding is idempotent.
+
+If Supabase is NOT configured or unavailable in dev:
+- Implement a local fallback store:
+  - web: localStorage key "vv.badges.<userId>"
+  - expo: AsyncStorage same key
+Use same schema so we can later switch to Supabase without refactors.
+
+Create:
+- src/badges/badgeRegistry.ts  (definitions)
+- src/badges/badgeService.ts   (award + query + persistence)
+- src/badges/types.ts
+
+BadgeDefinition fields:
+- key
+- name
+- description
+- iconName (must map to existing icon library)
+- rarity: common|rare|legendary
+- criteria: { type, threshold, venueId?, city? }
+- displayGroup: featured|recent|all
+
+HARD GATE 1:
+- Awarding same badge twice must NOT duplicate.
+- Must work offline/local dev (fallback store).
+
+--------------------------------------------------------
+PHASE 2 — AWARDING HOOKS (IDEMPOTENT, EVENT-DRIVEN)
+--------------------------------------------------------
+We must award badges by listening to existing events WITHOUT changing business logic.
+
+Where to hook:
+- On registration/first login success → award("welcome")
+- On successful check-in mutation success → award check-in badges
+- On successful wave send → award("first_wave")
+- On successful DM send → award("first_dm")
+- On mutual match confirmed → award("first_match")
+
+Rules:
+- Badge awarding must be idempotent.
+- Must not slow UI: award asynchronously.
+- Must not block network calls.
+
+Implementation:
+- In each event handler, call badgeService.tryAward(userId, badgeKey, metadata)
+- If Supabase available: insert with ON CONFLICT DO NOTHING behavior
+- If local store: check existing then append
+
+HARD GATE 2:
+- Simulate each event in dev using a debug panel (only in ?uiAudit=1):
+  Buttons:
+    “Simulate Check-In”
+    “Simulate Wave”
+    “Simulate DM”
+    “Simulate Match”
+  Each updates Badge Case instantly.
+
+--------------------------------------------------------
+PHASE 3 — UI COMPONENT: “Badge Case” (REPLACES MODE TOGGLE CARD CONTENT)
+--------------------------------------------------------
+We keep the card container identical:
+- same size
+- same padding
+- same location in Profile layout
+
+Inside, replace pills with badge tiles.
+
+Create UI components:
+- src/ui/BadgeCase/BadgeCase.tsx
+- src/ui/Badge/BadgeChip.tsx
+- src/ui/Badge/BadgePopover.tsx
+
+BadgeChip visual:
+- patch-like shape (rounded squircle)
+- glass fill
+- subtle border
+- icon centered
+- tiny label under icon or to the right depending on space
+- rarity trim:
+  common: border alpha only
+  rare: subtle RGBHalo ring (slow)
+  legendary: RGBHalo + micro “spark” dot top-right
+
+Use existing halo system if present; if not, implement small halo with:
+- conic-gradient layer + blur + hue-rotate(360deg) over 12–14s linear
+- obey prefers-reduced-motion
+- obey freezeAnimations=1 query to pause animations
+
+Popover:
+- glass strong surface
+- anchored to badge chip
+- shows details + earned time
+- includes “How to earn” line (generated from criteria)
+
+Add test IDs:
+- data-testid="badge-case"
+- data-testid="badge-chip-<badge_key>"
+- data-testid="badge-popover"
+
+HARD GATE 3:
+- Badge Case loads actual earned badges for logged in user.
+- Popover works on click (web) and long-press (mobile).
+- No layout drift: bounding box of the card container unchanged.
+
+--------------------------------------------------------
+PHASE 4 — FEATURE FLAG + SAFE ROLLOUT
+--------------------------------------------------------
+- Add featureFlags.badgeCaseV1
+- If flag OFF: render old Mode Toggle card EXACTLY as before.
+- If flag ON: render Badge Case.
+
+Dev default ON.
+Prod default OFF.
+
+Add debug overlay line:
+- BadgeCaseV1: ON/OFF
+
+HARD GATE 4:
+- Toggling feature flag does not crash.
+- Flag OFF preserves old UI.
+
+--------------------------------------------------------
+PHASE 5 — QA TESTS + “NO FALSE PASS”
+--------------------------------------------------------
+1) Unit-ish checks:
+- badgeService.tryAward is idempotent
+- awarding uses unique constraint or local dedupe
+
+2) Playwright/Cypress (whatever exists):
+- Login as user
+- Assert badge-case exists (if flag ON)
+- Simulate check-in action (or click debug simulate)
+- Expect badge “first_checkin” appears
+
+3) Visual/layout parity test:
+- Capture bounding box of original card container selector
+- Compare before/after BadgeCase
+- Delta must be <= 1px
+
+4) Performance guard:
+- Only badges with rare/legendary use halo animation.
+- common badges do not animate.
+
+HARD GATE 5:
+- Tests must run and pass or provide actionable output.
+
+========================================================
+DELIVERABLES
+========================================================
+1) New files:
+- src/badges/badgeRegistry.ts
+- src/badges/badgeService.ts
+- src/badges/types.ts
+- src/ui/BadgeCase/BadgeCase.tsx
+- src/ui/Badge/BadgeChip.tsx
+- src/ui/Badge/BadgePopover.tsx
+
+2) Modified files:
+- Profile card component: replace Mode Toggle content behind flag
+- featureFlags: add badgeCaseV1
+- event handlers: check-in/wave/dm/match hooks awarding badges (NO LOGIC CHANGES)
+
+3) Debug tools:
+- ?uiAudit=1 panel with simulate buttons + path map
+- ?freezeAnimations=1 support
+
+FINAL ACCEPTANCE (DO NOT CLAIM DONE UNTIL TRUE)
+- Badge Case replaces Mode Toggle in Profile (flag ON).
+- Welcome badge auto-awards for new users.
+- Check-in/Wave/DM/Match badges award correctly and persist.
+- Badge popover works.
+- No layout drift.
+- Beaconing modes remain fully functional and unchanged elsewhere.
+
+START NOW. COMPLETE ALL PHASES IN THIS SINGLE RUN.

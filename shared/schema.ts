@@ -1673,6 +1673,21 @@ export const CAP_LIMITS = {
 export const SIGNUP_BONUS_COINS = 100;
 export const DAILY_REWARD_COINS = 10;
 
+// =====================================================================
+// BADGE CASE V1
+// =====================================================================
+export const userBadges = pgTable("user_badges", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  badgeKey: text("badge_key").notNull(),
+  earnedAt: timestamp("earned_at").defaultNow().notNull(),
+  metadata: jsonb("metadata"),
+});
+
+export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
+export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
+export type UserBadge = typeof userBadges.$inferSelect;
+
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
   DEFAULT_RADIUS_METERS: 1600,

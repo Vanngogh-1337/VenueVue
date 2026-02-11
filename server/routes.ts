@@ -9104,6 +9104,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // =====================================================================
+  // BADGE CASE V1 ROUTES
+  // =====================================================================
+  
+  // Get current user's badges
+  app.get('/api/badges', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const badges = await storage.getUserBadges(userId);
+      res.json({ success: true, badges });
+    } catch (error) {
+      console.error('Error fetching badges:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch badges' });
+    }
+  });
+
+  // Get another user's badges
+  app.get('/api/badges/:userId', async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const badges = await storage.getUserBadges(userId);
+      res.json({ success: true, badges });
+    } catch (error) {
+      console.error('Error fetching user badges:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch badges' });
+    }
+  });
+
+  // Award a badge (internal use - called by event hooks)
+  app.post('/api/badges/award', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { badgeKey, metadata } = req.body;
+      if (!badgeKey) {
+        return res.status(400).json({ success: false, message: 'badgeKey is required' });
+      }
+      const badge = await storage.awardBadge({ userId, badgeKey, metadata: metadata || null });
+      if (!badge) {
+        return res.json({ success: true, alreadyEarned: true });
+      }
+      res.json({ success: true, badge, alreadyEarned: false });
+    } catch (error) {
+      console.error('Error awarding badge:', error);
+      res.status(500).json({ success: false, message: 'Failed to award badge' });
+    }
+  });
+
+  // Get user's check-in stats for badge progress
+  app.get('/api/badges/stats', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const totalCheckIns = await storage.getUserCheckInCount(userId);
+      res.json({ success: true, stats: { totalCheckIns } });
+    } catch (error) {
+      console.error('Error fetching badge stats:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch stats' });
+    }
+  });
+
+  // =====================================================================
   // TEST HELPER ENDPOINTS - Development Only
   // =====================================================================
   if (process.env.NODE_ENV !== 'production') {

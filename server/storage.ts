@@ -48,7 +48,8 @@ import {
   venueEntitlements, type VenueEntitlement, type InsertVenueEntitlement,
   venueBoosts, type VenueBoost, type InsertVenueBoost,
   venueBoostEvents, type VenueBoostEvent, type InsertVenueBoostEvent,
-  vibeTimeseries, type VibeTimeseries, type InsertVibeTimeseries
+  vibeTimeseries, type VibeTimeseries, type InsertVibeTimeseries,
+  userBadges, type UserBadge, type InsertUserBadge
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
@@ -407,6 +408,13 @@ export interface IStorage {
   getVibeTimeseries(venueId: number, limit?: number): Promise<VibeTimeseries[]>;
   getLatestVibeBucket(venueId: number): Promise<VibeTimeseries | undefined>;
   upsertVibeBucket(data: InsertVibeTimeseries): Promise<VibeTimeseries>;
+
+  // Badge operations
+  getUserBadges(userId: number): Promise<UserBadge[]>;
+  awardBadge(data: InsertUserBadge): Promise<UserBadge | null>;
+  getUserBadge(userId: number, badgeKey: string): Promise<UserBadge | undefined>;
+  getUserCheckInCount(userId: number): Promise<number>;
+  getUserVenueCheckInCount(userId: number, venueId: number): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -2156,6 +2164,13 @@ export class MemStorage implements IStorage {
   async getBeaconLike(): Promise<BeaconLike | undefined> { return undefined; }
   async getBeaconLikesByUser(): Promise<BeaconLike[]> { return []; }
   async updateUserLocation(): Promise<User | undefined> { return undefined; }
+
+  // Badge operations (stubs)
+  async getUserBadges(): Promise<UserBadge[]> { return []; }
+  async awardBadge(): Promise<UserBadge | null> { return null; }
+  async getUserBadge(): Promise<UserBadge | undefined> { return undefined; }
+  async getUserCheckInCount(): Promise<number> { return 0; }
+  async getUserVenueCheckInCount(): Promise<number> { return 0; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -4367,6 +4382,41 @@ export class DatabaseStorage implements IStorage {
   async upsertVibeBucket(data: InsertVibeTimeseries): Promise<VibeTimeseries> {
     const [result] = await db.insert(vibeTimeseries).values(data).returning();
     return result;
+  }
+
+  // Badge operations
+  async getUserBadges(userId: number): Promise<UserBadge[]> {
+    return db.select().from(userBadges)
+      .where(eq(userBadges.userId, userId))
+      .orderBy(desc(userBadges.earnedAt));
+  }
+
+  async awardBadge(data: InsertUserBadge): Promise<UserBadge | null> {
+    const existing = await this.getUserBadge(data.userId, data.badgeKey);
+    if (existing) return null;
+    const [result] = await db.insert(userBadges).values(data).returning();
+    return result;
+  }
+
+  async getUserBadge(userId: number, badgeKey: string): Promise<UserBadge | undefined> {
+    const [result] = await db.select().from(userBadges)
+      .where(and(eq(userBadges.userId, userId), eq(userBadges.badgeKey, badgeKey)))
+      .limit(1);
+    return result;
+  }
+
+  async getUserCheckInCount(userId: number): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(checkIns)
+      .where(eq(checkIns.sessionId, String(userId)));
+    return result?.count ?? 0;
+  }
+
+  async getUserVenueCheckInCount(userId: number, venueId: number): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(checkIns)
+      .where(and(eq(checkIns.sessionId, String(userId)), eq(checkIns.venueId, venueId)));
+    return result?.count ?? 0;
   }
 }
 
