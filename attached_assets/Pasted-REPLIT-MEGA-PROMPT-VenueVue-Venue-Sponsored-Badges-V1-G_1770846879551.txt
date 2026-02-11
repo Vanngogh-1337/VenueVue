@@ -1,0 +1,296 @@
+REPLIT MEGA PROMPT (VenueVue) — “Venue-Sponsored Badges” V1
+Goal: Allow venues to create and sell their own collectible badge for $9.99 in the Store by uploading an image file.
+Web + Expo in ONE prompt. Do NOT shorten. Do NOT redesign layouts. Add feature flags, tests, and admin controls.
+
+========================================================
+SCOPE / INTENT
+========================================================
+We are adding a new monetization item type: VenueBadgeSKU.
+Venues (only verified venue accounts / venue admins) can create a badge listing in the Store for a fixed price: $9.99.
+Creation requires uploading a badge image file (PNG/JPG/WebP), cropping to square, and previewing it on a “badge chip” mock.
+Users can purchase a venue badge as a collectible (cosmetic) and it appears in their Badge Case on Profile.
+
+IMPORTANT NOTE: This is NOT “pay-to-win” and MUST NOT affect dating/beaconing ranking directly.
+It’s cosmetic + social status only.
+
+NON-NEGOTIABLES
+- Do NOT break existing Store, payments foundation, or DevStub provider.
+- Keep all existing routes/layouts pixel-identical; only add new sections/components.
+- Feature flag gate: featureFlags.venueBadgesV1 = true (dev ON, prod OFF).
+- Price is fixed: 9.99 USD (or existing currency format), not editable by venues.
+- Only venues can purchase “venue incentives” items; but these badges are purchasable by users (collectible) AND created only by venues.
+- Must include validation + abuse prevention: no hateful/sexual/illegal imagery, no minors sexual content, no logos infringement warnings.
+- Must include admin kill switch to remove a badge listing quickly.
+- Must include deterministic test IDs and automated checks.
+
+TECH STACK ASSUMPTIONS (DO NOT GUESS; DISCOVER)
+- Discover current store + payments provider (DevStub, Stripe fallback).
+- Discover current media storage setup (Supabase Storage likely).
+- If Supabase not configured, implement local dev fallback but keep architecture switchable to Google Cloud later.
+
+========================================================
+PHASE 0 — REPO DISCOVERY + PATH MAP (MANDATORY)
+========================================================
+Use repo search to find:
+- Store pages/components (web + mobile)
+- Payments provider (DevStub + Stripe integration points)
+- Supabase client initialization (if present)
+- Auth user role model (how we know someone is a venue or admin)
+- Existing “items” schema (coins, packs, boosts, roses, etc.)
+- Badge Case / badges registry/service (from prior work)
+
+Print Path Map JSON with exact paths:
+- Store UI path(s)
+- Payments path(s)
+- Supabase client path
+- Auth/roles path
+- Badge Case path
+- featureFlags path
+
+HARD GATE 0:
+- Path Map printed in dev when ?uiAudit=1 and saved at /tmp/vv-venue-badges-path-map.json
+
+========================================================
+PHASE 1 — DATA MODEL (SUPABASE FIRST, FALLBACK SECOND)
+========================================================
+1.1 Create DB tables (Supabase)
+Create migration SQL (store in /supabase/migrations or existing pattern):
+A) venue_badge_listings
+- id uuid primary key
+- venue_id uuid (owner)
+- venue_name text (denormalized display)
+- title text (e.g., “Cafe Milano Badge”)
+- description text (short)
+- image_url text (storage public URL)
+- image_path text (storage path)
+- price_cents int NOT NULL DEFAULT 999
+- currency text NOT NULL DEFAULT 'USD'
+- status text NOT NULL DEFAULT 'active'  (active|disabled|deleted)
+- created_at timestamp default now()
+- updated_at timestamp default now()
+
+Constraints:
+- price_cents must be 999 (enforce in DB with CHECK constraint)
+- venue_id required
+
+B) user_owned_badges (if not already present)
+- id uuid
+- user_id uuid
+- badge_key text nullable (for system badges)
+- venue_badge_id uuid nullable references venue_badge_listings(id)
+- earned_at timestamp default now()
+- source text (purchase|earned|gift)
+- metadata jsonb
+
+Unique constraints:
+- unique(user_id, venue_badge_id) when venue_badge_id not null (prevent duplicates unless you explicitly allow multi-buy; default: no duplicates)
+
+1.2 RLS policies (CRITICAL)
+- Only the venue owner can insert/update their venue_badge_listings.
+- Users can read active listings.
+- Admin can disable/delete any listing.
+- Users can insert into user_owned_badges only via server-side purchase verification path (see Phase 3).
+If serverless is unavailable, implement secure “transaction log + signature” gating with DevStub (still not fully secure in prod; mark as dev-only).
+
+If Supabase not present:
+- Implement a local dev fallback JSON store (server file or localStorage) to keep UI moving.
+- But STILL create the SQL migration files for later.
+
+HARD GATE 1:
+- Venue listing cannot change price away from 9.99 (DB + client enforce).
+- Non-venue users cannot create listings.
+
+========================================================
+PHASE 2 — MEDIA UPLOAD (BADGE IMAGE PIPELINE)
+========================================================
+We need a venue upload flow:
+- Accept file: PNG/JPG/WebP
+- Max size: 2MB (configurable)
+- Auto enforce square crop (1:1) with a minimal cropper UI (do NOT add heavy libs unless already present).
+- Generate:
+  - Original image stored
+  - Optional thumbnail (512x512) for performance
+- Storage path conventions:
+  storage bucket: "venue-badges"
+  path: venue/<venueId>/<badgeId>/badge.png
+
+If Supabase Storage exists:
+- Use supabase.storage.from('venue-badges').upload(...)
+- Return public URL (or signed URL if private; if signed, cache in DB and refresh as needed)
+
+If no storage:
+- Implement dev-only base64 storage (NOT production) with a TODO marker.
+- Must keep the interface same so switching to Google later is easy.
+
+Image moderation:
+- Add a lightweight client-side warning screen:
+  “No nudity, hate symbols, illegal content. You confirm you own rights to the image.”
+  with checkbox required.
+- Add server-side (or admin) reporting hook. If you cannot do ML moderation, at least add:
+  - manual admin disable
+  - user report button on badge listing
+
+HARD GATE 2:
+- Upload rejects non-image files.
+- Upload rejects too-large files.
+- Cropper enforces 1:1 output preview.
+
+========================================================
+PHASE 3 — PAYMENTS / PURCHASE FLOW (MUST BE CORRECT)
+========================================================
+We already have DevStub provider + Stripe fallback foundation.
+Implement “Venue Badge SKU” as a store item type.
+
+3.1 Store item type
+Add a new store item model:
+type StoreItem =
+  | CoinPack
+  | BoostPack
+  | GiftItem
+  | VenueIncentive (venue-only)
+  | VenueBadgeSKU  <-- NEW
+
+VenueBadgeSKU fields:
+- id (venue_badge_listings.id)
+- title, description, image_url
+- price_cents = 999
+- seller_venue_id
+
+3.2 Purchase mechanics
+When user buys a VenueBadgeSKU:
+- Charge via existing provider (DevStub coins OR Stripe if requested/available)
+- On successful “payment confirmed”:
+  - Insert into user_owned_badges with venue_badge_id
+  - Also reflect in Badge Case UI immediately
+
+Security:
+- If you have a server action / edge function pattern:
+  - Verify purchase server-side and insert owned badge server-side
+If not:
+  - Keep this as DevStub-only with clear separation:
+    featureFlags.venueBadgesV1 must be OFF in prod until server verification exists
+  - Still implement structure so server verification can be added later without UI rewrite.
+
+HARD GATE 3:
+- User cannot receive badge without successful purchase confirmation event.
+- Duplicate purchase prevented (unless “gift” variant later; default no duplicates).
+
+========================================================
+PHASE 4 — VENUE CREATION UI (STORE: “VENUE DASH” SECTION)
+========================================================
+We must make it visible to all users but only usable by venues.
+
+4.1 Store UI additions (NO layout redesign)
+- Add a new Store section/tab: “Venue Tools” (visible to all)
+Inside it:
+- If user is NOT a venue: show locked panel:
+  “Venue-only tools. Claim your venue to create badges and promotions.”
+- If user IS a venue:
+  Show “Create Venue Badge” card:
+    - Fixed price label: $9.99
+    - Upload button
+    - Title input (max 32 chars)
+    - Description input (max 120 chars)
+    - Cropper modal
+    - Preview chip must show final badge
+    - Create button (disabled until all valid)
+
+After creation:
+- Show “Your Badges” list:
+  - badge preview
+  - status (active/disabled)
+  - actions: Disable, Enable, Delete (Delete should soft delete)
+  - view sales stats (stub if not available yet)
+
+Test IDs:
+- data-testid="store-venue-tools"
+- data-testid="venue-badge-create"
+- data-testid="venue-badge-upload"
+- data-testid="venue-badge-submit"
+- data-testid="venue-badge-list-item-<id>"
+
+HARD GATE 4:
+- Non-venue users cannot reach the create form (only see locked panel).
+- Venues can create badge end-to-end including upload.
+
+========================================================
+PHASE 5 — ADMIN CONTROLS (KILL SWITCH + AUDIT)
+========================================================
+Add to Admin Dashboard:
+- “Venue Badges” panel (list)
+  - filter by status
+  - search by venue name
+  - actions:
+    - Disable listing (immediate)
+    - Delete listing (soft delete)
+    - View reports count (if reporting exists)
+
+Add audit log entry when admin disables/deletes:
+- who did it
+- when
+- why (optional text)
+If audit log system exists, hook it. If not, create a minimal admin_actions table.
+
+HARD GATE 5:
+- Admin can disable any badge listing and it disappears from store immediately.
+
+========================================================
+PHASE 6 — BADGE CASE INTEGRATION (USER SIDE)
+========================================================
+In Profile Badge Case:
+- Add a “Purchased” group section OR merge into “Featured/Recent”
+- Venue badge chips must display the uploaded image inside the badge patch
+- Popover details include:
+  - venue name
+  - “Purchased for $9.99”
+  - date/time
+  - (optional) “View Venue” button (if venue page exists)
+
+HARD GATE 6:
+- After purchase, badge appears instantly in Badge Case.
+- Badge persists after reload.
+
+========================================================
+PHASE 7 — TESTS + NO FALSE PASS
+========================================================
+1) Unit tests:
+- validate price locked to 999 cents
+- venue role gating works
+
+2) E2E:
+- As venue user:
+  - open store → venue tools → upload image → create listing
+  - verify listing visible in store items
+- As normal user:
+  - open store → find venue badge → attempt purchase → owned badge appears
+
+3) Audit script:
+- Verify no UI shows editable price fields (search “price” inputs)
+- Verify creation is impossible without upload/title
+
+HARD GATE 7:
+- Tests must pass OR provide actionable failures.
+- Must not claim success without passing gates.
+
+========================================================
+DELIVERABLES (MANDATORY)
+========================================================
+- SQL migration(s) for Supabase + RLS policies
+- New components:
+  src/store/venueBadges/...
+  src/badges/venueBadges/...
+  src/ui/ImageCropper (if needed)
+- Updates to Store item types + purchase flow
+- Admin dashboard section for badge moderation
+- Badge Case renders purchased venue badges
+- featureFlags.venueBadgesV1
+
+FINAL ACCEPTANCE
+- Venue can create a badge listing for fixed $9.99 by uploading an image file.
+- Badge listing appears in store.
+- Users can buy it and it appears in Badge Case.
+- Admin can disable any listing instantly.
+- Price is locked, role gating enforced, and changes are behind feature flag.
+
+START NOW. COMPLETE ALL PHASES IN THIS SINGLE RUN.
+DO NOT SKIP. DO NOT REDESIGN.
