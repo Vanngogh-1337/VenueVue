@@ -1369,18 +1369,10 @@
   50% { filter: hue-rotate(20deg); }
 }
 
-/* ===== ADMIN PAGES: Bloom Disabled ===== */
-/* Admin dashboards are data-dense; bloom effects
-   reduce readability and interfere with glass panels */
-[data-admin-page="true"] .vv-trim-frame::after { opacity: 0 !important; }
+/* ===== ADMIN PAGES: Bloom Only Disabled ===== */
+/* Admin dashboards suppress bloom for readability,
+   but keep RGB ring, glass effects, and theme reactivity */
 [data-admin-page="true"] .vv-bloom { display: none !important; }
-[data-admin-page="true"] .vv-glass::before { opacity: 0.20 !important; }
-[data-admin-page="true"] .vv-glass-v3::before { opacity: 0.20 !important; }
-[data-admin-page="true"] .vv-app-bg {
-  --vv-bg-blob-1: rgba(67, 213, 255, 0.06) !important;
-  --vv-bg-blob-2: rgba(255, 79, 216, 0.03) !important;
-  --vv-bg-blob-3: rgba(124, 58, 237, 0.03) !important;
-}
 
 /* ===== BUBBLE SPEED OVERRIDES ===== */
 [data-bubble-speed="slow"] .vv-trim-frame--rgb::before { animation-duration: 12s; }
