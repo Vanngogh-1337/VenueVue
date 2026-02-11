@@ -335,7 +335,7 @@ export default function Venues() {
           </div>
           <div
             ref={trendingScrollRef}
-            className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory"
+            className="flex gap-4 overflow-x-auto pt-4 pb-2 -mt-2 snap-x snap-mandatory"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             data-testid="explore.rail.trending"
           >
@@ -581,7 +581,7 @@ export default function Venues() {
       ) : (
         <div
           ref={venuesScrollRef}
-          className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory"
+          className="flex gap-4 overflow-x-auto pt-4 pb-2 -mt-2 snap-x snap-mandatory"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           data-testid="explore.rail.venues"
         >
