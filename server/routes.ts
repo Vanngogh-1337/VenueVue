@@ -1472,7 +1472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const ageMin = user.datingAgeMin ?? 18;
         const ageMax = user.datingAgeMax ?? 99;
         candidates = candidates.filter(c => {
-          if (!c.age) return true;
+          if (!c.age) return false;
           return c.age >= ageMin && c.age <= ageMax;
         });
       }
@@ -1513,6 +1513,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         beaconMode: c.beaconMode,
         liked: likedIds.has(c.id),
         photoGallery: c.photoGallery,
+        relationshipStatus: c.relationshipStatus || null,
+        favoriteMusic: c.favoriteMusic || null,
+        modeProfilePacks: (c as any).modeProfilePacks || null,
+        energyTags: (c as any).energyTags || null,
+        aboutShort: (c as any).bio ? (c.bio?.substring(0, 90) || null) : null,
+        latitude: mode === 'dating' ? (c as any).latitude || null : null,
+        longitude: mode === 'dating' ? (c as any).longitude || null : null,
+        lastSeenAt: (c as any).lastSeenAt || null,
       }));
       
       res.json({ candidates: result, mode, radiusMeters });

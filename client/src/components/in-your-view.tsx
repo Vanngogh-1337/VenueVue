@@ -1,10 +1,11 @@
 import { useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
-import { getBeaconCandidates, type BeaconCandidate } from '@/lib/api';
+import { getBeaconCandidates, sendBeaconLike, type BeaconCandidate } from '@/lib/api';
 import { featureFlags, getDebugParams } from '@/lib/featureFlags';
 import { fetchNearbyPresence, getDeviceLocation, type NearbyCandidate } from '@/lib/presenceService';
 import { normalizeBeaconMode } from '@/lib/presenceNormalize';
+import { DatingBeaconCardV2 } from '@/components/dating-beacon-card-v2';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -90,13 +91,19 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
       lookingFor: null,
       company: null,
       education: null,
-      languages: null,
+      languages: (n.profile as any)?.languages || null,
       citiesTraveled: null,
       dislikes: null,
       funFact: null,
       photoGallery: null,
       modeProfilePacks: (n.profile as any)?.modeProfilePacks || null,
       energyTags: (n.profile as any)?.energyTags || null,
+      relationshipStatus: (n.profile as any)?.relationshipStatus || null,
+      favoriteMusic: (n.profile as any)?.favoriteMusic || null,
+      aboutShort: (n.profile as any)?.bio?.substring(0, 90) || null,
+      latitude: n.lat ?? null,
+      longitude: n.lng ?? null,
+      lastSeenAt: n.updated_at ?? null,
     } as any));
 }
 
@@ -105,9 +112,20 @@ interface InYourViewProps {
 }
 
 export function InYourView({ onSelectUser }: InYourViewProps) {
-  const { enabled, mode, radiusMeters } = useBeaconStore();
+  const { enabled, mode, radiusMeters, latitude, longitude } = useBeaconStore();
   const { seed } = getDebugParams();
   const railRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+  const useDatingV2 = featureFlags.datingBeaconCardV2 && mode === 'dating';
+
+  const likeMutation = useMutation({
+    mutationFn: ({ candidateId, action }: { candidateId: number; action: 'like' | 'pass' }) =>
+      sendBeaconLike(candidateId, mode, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/beacon/discover'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/beacon/matches'] });
+    },
+  });
 
   const usePresenceBackend = featureFlags.enablePresenceBackendV1;
 
@@ -179,11 +197,12 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
       {isLoading ? (
         <div className="flex gap-3 overflow-hidden" data-testid="inYourVue.rail">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="flex-shrink-0 w-[160px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden" data-glass="true">
-              <Skeleton className="h-32 w-full" />
+            <div key={i} className={`flex-shrink-0 ${useDatingV2 ? 'w-[220px]' : 'w-[160px]'} vv-glass-v3 vv-glass-card rounded-xl overflow-hidden`} data-glass="true">
+              <Skeleton className={`${useDatingV2 ? 'h-36' : 'h-32'} w-full`} />
               <div className="p-2">
                 <Skeleton className="h-4 w-3/4 mb-1" />
                 <Skeleton className="h-3 w-1/2" />
+                {useDatingV2 && <Skeleton className="h-3 w-2/3 mt-1" />}
               </div>
             </div>
           ))}
@@ -202,6 +221,17 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
           data-testid="inYourVue.rail"
         >
           {candidates.map((candidate) => (
+            useDatingV2 ? (
+              <DatingBeaconCardV2
+                key={candidate.id}
+                candidate={candidate}
+                userLat={latitude}
+                userLng={longitude}
+                onSelect={onSelectUser}
+                onLike={(id) => likeMutation.mutate({ candidateId: id, action: 'like' })}
+                onPass={(id) => likeMutation.mutate({ candidateId: id, action: 'pass' })}
+              />
+            ) : (
             <button
               key={candidate.id}
               onClick={() => onSelectUser(candidate)}
@@ -262,6 +292,7 @@ export function InYourView({ onSelectUser }: InYourViewProps) {
                 )}
               </div>
             </button>
+            )
           ))}
         </div>
       )}

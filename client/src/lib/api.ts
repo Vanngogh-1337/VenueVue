@@ -592,6 +592,14 @@ export interface BeaconCandidate {
   beaconMode: string | null;
   liked: boolean;
   photoGallery: string[] | null;
+  relationshipStatus: string | null;
+  favoriteMusic: string | null;
+  modeProfilePacks: string | null;
+  energyTags: string[] | null;
+  aboutShort: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  lastSeenAt: string | null;
 }
 
 export async function getBeaconCandidates(params?: { radius?: number; seed?: number; limit?: number }) {

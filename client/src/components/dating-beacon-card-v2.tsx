@@ -1,0 +1,262 @@
+import { useState, useEffect } from 'react';
+import { type BeaconCandidate } from '@/lib/api';
+import { haversineDistance, formatWalkingTime } from '@/lib/walkingTime';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Heart, X, MessageCircle, Users, Clock, MapPin, Sparkles, Shield, MoreHorizontal } from 'lucide-react';
+
+type CardState = 'idle' | 'likedPending' | 'matched' | 'blocked';
+
+interface DatingBeaconCardV2Props {
+  candidate: BeaconCandidate;
+  userLat?: number | null;
+  userLng?: number | null;
+  onSelect: (candidate: BeaconCandidate) => void;
+  onLike: (candidateId: number) => void;
+  onPass: (candidateId: number) => void;
+}
+
+export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLike, onPass }: DatingBeaconCardV2Props) {
+  const [cardState, setCardState] = useState<CardState>('idle');
+  const [undoVisible, setUndoVisible] = useState(false);
+
+  let datingPack: Record<string, any> = {};
+  try {
+    if (candidate.modeProfilePacks) {
+      const packs = JSON.parse(candidate.modeProfilePacks);
+      datingPack = packs.dating || {};
+    }
+  } catch {}
+
+  const relStatus = (candidate as any).relationshipStatus || datingPack.relationship_status || 'Prefer not';
+
+  const hereForRaw = datingPack.relationship_intent || (candidate as any).hereFor;
+  const hereForItems: string[] = Array.isArray(hereForRaw)
+    ? hereForRaw.slice(0, 2)
+    : hereForRaw
+      ? [hereForRaw]
+      : ['Meeting new people'];
+
+  let walkingLabel: string | null = null;
+  if (userLat && userLng && candidate.latitude && candidate.longitude) {
+    const dist = haversineDistance(userLat, userLng, candidate.latitude, candidate.longitude);
+    walkingLabel = formatWalkingTime(dist);
+  }
+
+  const isActiveNow = candidate.lastSeenAt
+    ? Date.now() - new Date(candidate.lastSeenAt).getTime() < 5 * 60 * 1000
+    : false;
+
+  const quickChips: string[] = [];
+  if (candidate.languages) {
+    quickChips.push(...candidate.languages.slice(0, 2));
+  }
+  const vibeTag = datingPack.vibe_tags?.[0] || (candidate.energyTags as string[] | null)?.[0];
+  if (vibeTag && quickChips.length < 4) quickChips.push(vibeTag);
+  if (candidate.favoriteMusic && quickChips.length < 4) quickChips.push(candidate.favoriteMusic);
+
+  const interests = candidate.interests || [];
+  const shownInterests = interests.slice(0, 6);
+  const extraCount = interests.length - 6;
+
+  const microBio = candidate.aboutShort || candidate.bio?.substring(0, 90) || null;
+
+  useEffect(() => {
+    if (cardState === 'likedPending') {
+      setUndoVisible(true);
+      const timer = setTimeout(() => setUndoVisible(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [cardState]);
+
+  const handleLike = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCardState('likedPending');
+    onLike(candidate.id);
+  };
+
+  const handlePass = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onPass(candidate.id);
+  };
+
+  const handleMessage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    window.location.href = '/inbox';
+  };
+
+  if (cardState === 'blocked') return null;
+
+  return (
+    <div
+      className="flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 hover:ring-pink-400/30"
+      data-testid="dating-card-v2"
+      data-glass="true"
+      onClick={() => onSelect(candidate)}
+    >
+      {/* (A) HERO IMAGE */}
+      <div className="relative h-36 bg-muted">
+        {candidate.profilePictureUrl ? (
+          <img
+            src={candidate.profilePictureUrl}
+            alt={candidate.displayName || candidate.username}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-muted">
+            <Users className="h-10 w-10 text-muted-foreground opacity-40" />
+          </div>
+        )}
+        <div className="absolute top-1.5 left-1.5">
+          <Badge variant="secondary" className="bg-pink-500/20 text-pink-300 border border-pink-400/30 text-[9px] px-1.5 py-0 gap-0.5">
+            <Heart className="h-2.5 w-2.5" />
+            Dating
+          </Badge>
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/60 to-transparent" />
+      </div>
+
+      {/* (B) IDENTITY STRIP */}
+      <div className="px-2.5 py-1.5" data-testid="dating-card-identity">
+        <div className="flex items-start justify-between gap-1">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-foreground truncate">
+              {candidate.displayName || candidate.username}
+              {candidate.age ? `, ${candidate.age}` : ''}
+            </p>
+            <Badge
+              variant="outline"
+              className="text-[8px] px-1 py-0 border-pink-400/30 text-pink-400 mt-0.5"
+              data-testid="dating-card-relstatus"
+            >
+              {relStatus}
+            </Badge>
+          </div>
+          <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+            {walkingLabel && (
+              <span className="text-[8px] text-muted-foreground flex items-center gap-0.5">
+                <MapPin className="h-2 w-2" />
+                {walkingLabel}
+              </span>
+            )}
+            <span className={`text-[8px] flex items-center gap-0.5 ${isActiveNow ? 'text-green-400' : 'text-muted-foreground'}`}>
+              <Clock className="h-2 w-2" />
+              {isActiveNow ? 'Active now' : 'Recently'}
+            </span>
+          </div>
+        </div>
+        <div className="flex gap-1 mt-1 flex-wrap" data-testid="dating-card-herefor">
+          {hereForItems.map((item, i) => (
+            <span key={i} className="text-[9px] px-1.5 rounded-full bg-pink-500/10 text-pink-300 border border-pink-500/20">
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* (C) QUICK SIGNALS ROW */}
+      {quickChips.length > 0 && (
+        <div className="px-2.5 flex gap-1 flex-wrap" data-testid="dating-card-quickchips">
+          {quickChips.slice(0, 4).map((chip, i) => (
+            <span key={i} className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground truncate max-w-[80px]">
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* (D) BADGE MINI CASE */}
+      <div className="px-2.5 py-1 flex items-center gap-1.5" data-testid="dating-card-badges">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="w-4 h-4 rounded-full bg-white/5 border border-white/10 shadow-[0_0_4px_rgba(255,255,255,0.05)]"
+          />
+        ))}
+        <span className="text-[8px] text-muted-foreground ml-0.5">New here</span>
+      </div>
+
+      {/* (E) INTERESTS */}
+      {interests.length > 0 && (
+        <div className="px-2.5 flex gap-1 flex-wrap" data-testid="dating-card-interests">
+          {shownInterests.map((interest, i) => (
+            <span key={i} className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground truncate max-w-[70px]">
+              {interest}
+            </span>
+          ))}
+          {extraCount > 0 && (
+            <span className="text-[9px] px-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
+              +{extraCount}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* (F) MICRO BIO */}
+      {microBio && (
+        <div className="px-2.5 py-0.5">
+          <p className="text-[10px] text-muted-foreground truncate">{microBio}</p>
+        </div>
+      )}
+
+      {/* (G) ACTIONS BAR */}
+      <div className="px-2.5 pb-2 pt-1">
+        {cardState === 'idle' && (
+          <div className="flex gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1 h-7 text-[10px] px-2 border-white/10"
+              onClick={handlePass}
+              data-testid="dating-card-actions-pass"
+            >
+              <X className="h-3 w-3 mr-0.5" />
+              Pass
+            </Button>
+            <Button
+              size="sm"
+              className="flex-1 h-7 text-[10px] px-2 bg-pink-500 hover:bg-pink-600 text-white"
+              onClick={handleLike}
+              data-testid="dating-card-actions-like"
+            >
+              <Heart className="h-3 w-3 mr-0.5" />
+              Like
+            </Button>
+          </div>
+        )}
+
+        {cardState === 'likedPending' && (
+          <div data-testid="dating-card-state-banner">
+            <Button
+              size="sm"
+              disabled
+              className="w-full h-7 text-[10px] bg-pink-500/20 text-pink-300 border border-pink-400/30 shadow-[0_0_8px_rgba(236,72,153,0.15)]"
+            >
+              <Heart className="h-3 w-3 mr-0.5 fill-current" />
+              Liked ✓
+            </Button>
+          </div>
+        )}
+
+        {cardState === 'matched' && (
+          <div data-testid="dating-card-state-banner">
+            <div className="text-center mb-1">
+              <span className="text-[9px] font-medium text-pink-400 flex items-center justify-center gap-0.5">
+                <Sparkles className="h-2.5 w-2.5" />
+                It's a match!
+              </span>
+            </div>
+            <Button
+              size="sm"
+              className="w-full h-7 text-[10px] bg-cyan-500 hover:bg-cyan-600 text-white"
+              onClick={handleMessage}
+            >
+              <MessageCircle className="h-3 w-3 mr-0.5" />
+              Message
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

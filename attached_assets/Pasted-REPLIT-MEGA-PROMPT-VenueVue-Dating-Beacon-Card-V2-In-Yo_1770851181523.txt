@@ -1,0 +1,275 @@
+REPLIT MEGA PROMPT (VenueVue) — Dating Beacon Card V2 (“In Your VUE: Dating”)
+DO NOT SHORTEN. DO NOT SUMMARIZE. IMPLEMENT EXACTLY.
+Goal: upgrade the Dating Beacon Card content + matching state transitions while preserving existing explore layout (vertical page scroll + horizontal rails) and existing route/component hierarchy.
+
+================================================================================
+0) NON-NEGOTIABLES
+================================================================================
+- Do NOT redesign Explore page layout. “In Your VUE: Dating” stays where it is and still scrolls horizontally.
+- Do NOT change routing.
+- Do NOT remove features.
+- All changes must be incremental: add fields + render logic + components inside the existing card.
+- Must remain compatible with current data (fallbacks if fields missing).
+- Must not break Business/Academic/Social cards (they can continue to show their current simplified card for now).
+
+Feature Flag:
+- Add `featureFlags.datingBeaconCardV2 = true` (dev ON, prod OFF).
+- All new rendering uses this flag and defaults to existing card when OFF.
+
+Data Safety:
+- Never show exact distance in meters; show “~X min walk” or “Nearby”.
+- Never reveal exact venue name until mutual match OR user has already allowed “share venue on match” (existing rule).
+- Minors must not appear in Dating rail at all (hard filter: age < 18 excluded). If no age known → treat as not eligible for dating.
+
+================================================================================
+1) PROBLEM STATEMENT
+================================================================================
+Current Dating card is underconfigured: it lacks:
+- relationship status transparency
+- “here for” intent
+- quick identity signals (age range, vibe, languages)
+- location context (walking-time proximity)
+- safety/report entrypoints
+- match state transitions (like → mutual match → message)
+- badge case visibility (earned identity)
+- enough chips/options to “feel real” without opening profile
+
+We will implement “Dating Beacon Card V2”:
+- A compact, premium “Activity Card” overlay with 3 information bands + actions.
+- 1 image hero remains, but the bottom overlay becomes a structured decision UI.
+- Must remain performant and not cluttered.
+
+================================================================================
+2) SPEC — DATING BEACON CARD V2 (CONTENT + UI)
+================================================================================
+The card must show, in this order:
+
+(A) HERO IMAGE (unchanged)
+- Keep existing hero image slot.
+- Overlay top-left: small “Beaconing: Dating” pill + halo (existing style).
+- Overlay top-right: close “X” already exists for modal, keep.
+
+(B) IDENTITY STRIP (new; under image, above interests)
+Left:
+- Display Name
+- Age (exact or range; prefer exact if available)
+- Relationship Status (MANDATORY and prominent): Single / Taken / Married / Open / Prefer not
+Right:
+- “~X min walk” (derived from geo distance, not exact meters)
+- Online/Active indicator: “Active now” if presence within last 5 min, else “Active recently”
+Below line:
+- 1-line “Here for:” chips (max 2): Dating / Friends / Vibes / Something Serious / Casual (user selectable)
+- If none: fallback “Here for: Meeting new people”
+
+(C) QUICK SIGNALS ROW (new; compact chips, max 4)
+Show up to 4 from:
+- Languages (max 2): English, German, Spanish, etc
+- “Vibe” (1): Chill / Hype / Cozy / Wild / Artsy / Athletic / Nerdy / Romantic / Spontaneous (single select)
+- “Music” (1): Hip-Hop, Techno, Afrobeats, Pop, etc (single select)
+- “Smoke/Drink” (optional): Social drinker / Non-smoker / etc (optional)
+
+(D) BADGE MINI CASE (new; super compact, NOT the full Badge Case)
+- Show 3–5 earned badges as tiny icons with halo ring if rare.
+- On hover/tap: popover shows badge name + how earned.
+- If no badges: show “New here” badge placeholder.
+
+(E) INTERESTS GRID (upgrade)
+- Replace tiny 5 chips with:
+  - 8 visible interests (2 rows of 4 on desktop; 1 row scroll on mobile)
+  - “+N more” chip at end opens mini popover listing remaining.
+- Interests come from profile “interests[]” taxonomy.
+
+(F) MICRO BIO (new)
+- 1 short sentence (max 90 chars) from profile “aboutShort”.
+- If missing: hide entire row.
+
+(G) SAFETY + ACTIONS
+Left (always visible):
+- Report (flag icon) + Block (slash icon) inside a “More” 3-dot menu or small icon row.
+Right (primary actions):
+- Pass button (subtle)
+- Like button (primary)
+Behavior:
+- Like triggers “pending like” state; if mutual match becomes “Matched” state and unlocks CTA to Message.
+- When matched, replace Like button with:
+  - “Message” (primary)
+  - optional “Send Rose” upsell (small icon button) if store gifts enabled.
+
+(H) MATCH STATE UI (new)
+Card has 4 states:
+1) idle (Pass / Like)
+2) likedPending (Like becomes “Liked ✓” + subtle glow; undo available for 5 sec)
+3) matched (show “It’s a match!” banner; reveal Message CTA)
+4) blocked/reported (card disappears)
+
+================================================================================
+3) DATA MODEL — MINIMUM FIELDS REQUIRED (SUPABASE-FRIENDLY)
+================================================================================
+We must not require a new backend beyond existing. If Supabase exists, add/alter tables; if not, create minimal local mock store but keep interfaces identical so switching to Supabase later is trivial.
+
+(A) Profiles: ensure these fields exist (nullable OK):
+- id (uuid)
+- display_name (text)
+- avatar_url (text)
+- hero_media_url (text)
+- birthdate (date) OR age (int) OR age_range_min/max (int)
+- city (text)
+- relationship_status (enum/text)  // REQUIRED for dating UI; if missing show “Prefer not”
+- about_short (text)
+- languages (text[])
+- vibe (text) // single select
+- music_taste (text) // single select
+- interests (text[])
+- here_for (text[]) // max 2
+- privacy_share_venue_on_match (bool default false)
+
+(B) Beaconing presence:
+Existing system says beaconing works. We need fields to filter & compute proximity:
+- beacon_mode (text: dating|business|academic|social)
+- beacon_enabled (bool)
+- last_seen_at (timestamptz)
+- location_lat (float)
+- location_lng (float)
+- location_accuracy_m (float optional)
+- checked_in_venue_id (uuid nullable)
+- out_and_about (bool default false)
+
+Rules:
+- dating eligibility requires: beacon_mode=dating AND beacon_enabled=true AND (checked_in_venue_id NOT NULL OR out_and_about=true)
+- exclude minors: computed age < 18 => NOT eligible for dating rail
+
+(C) Likes/Matches/Messages:
+If already present, reuse. Otherwise add:
+- likes table: id, from_user, to_user, created_at
+- matches table: id, user_a, user_b, created_at
+- message_threads table: id, user_a, user_b, created_at, last_message_at
+- messages table: thread_id, sender_id, body, created_at
+
+Matching rule:
+- mutual like => match row exists (canonical ordering user_a<user_b)
+- after match => messaging allowed
+- until match => messaging not allowed in dating
+
+================================================================================
+4) PROXIMITY — “20 MIN WALK” DISPLAY
+================================================================================
+We display a walking-time approximation.
+IMPORTANT: user said “20 min walk = 60km” which is incorrect.
+We must implement a sane model:
+- Default walking speed: 5 km/h (≈ 1.4 m/s)
+- 20 min walk ≈ 1.6–1.8 km.
+We will:
+- Use radiusMeters = 1800 by default
+- Allow admin config override:
+  - env VITE_VV_BEACON_RADIUS_M (web)
+  - expo config VV_BEACON_RADIUS_M (mobile)
+If user wants 60km later, they can set radius to 60000, but we do NOT ship that as default.
+
+Display:
+- If within 5 min: “~5 min walk”
+- within 10: “~10 min walk”
+- within 20: “~20 min walk”
+- else: not shown (card should not appear in dating rail)
+
+Compute distance:
+- Use Haversine formula client-side for now (fast).
+- If server filtering exists, also filter server-side.
+
+================================================================================
+5) UI COMPONENT IMPLEMENTATION (NO LAYOUT DRIFT)
+================================================================================
+We do not move the card container. We replace interior markup with a structured layout.
+
+Create:
+- `src/components/beacon/cards/DatingBeaconCardV2.tsx`
+or equivalent repo path discovered.
+
+Use data-testid for all critical nodes:
+- dating-card-v2
+- dating-card-identity
+- dating-card-relstatus
+- dating-card-herefor
+- dating-card-quickchips
+- dating-card-badges
+- dating-card-interests
+- dating-card-actions-like
+- dating-card-actions-pass
+- dating-card-state-banner
+
+Style:
+- Reuse existing glass + halo primitives.
+- Keep typography hierarchy readable.
+- Keep it “PS5 Activity Card” with subtle gradients.
+- No neon cheap pink. Like button can remain soft rose but constrained.
+
+================================================================================
+6) BUG FIXES REQUIRED (MATCHING TRANSITION)
+================================================================================
+User reports:
+- Beaconing is working but In Your VUE matching/category display is wrong sometimes
+- Like → match → message transition broken
+
+We will enforce:
+- After like, we write to likes table.
+- Then query if reciprocal like exists.
+- If yes, create match row (idempotent).
+- On match, create thread row (idempotent) so “Message” works instantly.
+- Update UI state in-place: “It’s a match!” banner + Message CTA.
+- Add “Matchbox” inbox sub-tab (if exists already, ensure matches appear). If not implemented, minimally add a “Matches” segment in messages view that lists threads created from matches.
+
+Also fix spelling:
+- The rail label must be “In Your VUE: Dating” everywhere (no “View”).
+
+================================================================================
+7) HARD CHECKS / ACCEPTANCE GATES (NO FALSE PASS)
+================================================================================
+A) Visual/DOM gates:
+- If featureFlags.datingBeaconCardV2=true, the card must include:
+  - relationship status visible (data-testid dating-card-relstatus non-empty)
+  - here_for row
+  - badges row (even if empty placeholder)
+  - interests shows >= 8 or +N more
+- Layout drift check:
+  - bounding box of the entire card container must remain unchanged vs V1 (delta <= 1px)
+  - only interior content changes
+
+B) Functional gates:
+- Two users in same venue with dating beacon enabled:
+  - They must appear in each other’s “In Your VUE: Dating” rail if within radiusMeters
+- Like flow:
+  - User A likes B => A sees “Liked ✓”
+  - User B likes A => both see “It’s a match!” and Message button appears
+  - Message button opens a thread (existing Messages UI) and allows sending
+- No minors:
+  - Under 18 users never appear in dating rail
+- Privacy:
+  - Venue name does NOT show until match (unless explicitly allowed)
+
+C) Deterministic testing:
+- Implement a dev-only “Simulate Nearby User” button behind ?uiAudit=1 to insert a mocked beacon record so QA can validate without real GPS.
+
+================================================================================
+8) IMPLEMENTATION PLAN (DO IN ORDER)
+================================================================================
+STEP 1: repo discovery + Path Map printout (required)
+STEP 2: add feature flag datingBeaconCardV2
+STEP 3: ensure data interfaces exist (types)
+STEP 4: implement distance + “min walk” formatter + radius env
+STEP 5: implement DatingBeaconCardV2 component + styling with tokens
+STEP 6: connect Like/Match/Thread logic (idempotent)
+STEP 7: fix label string to “In Your VUE: Dating”
+STEP 8: add acceptance gate tests (playwright if present, else minimal test harness)
+STEP 9: manual QA checklist output printed to console
+
+STOP ONLY WHEN:
+- All acceptance gates pass and you print:
+  “DATING BEACON CARD V2: ALL GATES PASSED”
+
+================================================================================
+9) OUTPUT REQUIRED AT END
+================================================================================
+- list of changed files
+- list of new files
+- how to enable/disable flag
+- exact env var used for radius
+- QA steps for two real devices

@@ -1,0 +1,235 @@
+REPLIT MEGA PROMPT (VenueVue) — Light Mode Contrast + Token Unification Fix (NO LAYOUT CHANGES)
+DO NOT SHORTEN. DO NOT SUMMARIZE. IMPLEMENT EXACTLY. ONE PROMPT ONLY.
+
+================================================================================
+GOAL
+================================================================================
+Light mode looks great overall, but multiple UI pieces remain gray/black/low-contrast because they’re still using dark-mode surfaces or hard-coded colors. Fix theme switching so ALL components become readable and visually consistent in light mode (white + gold) with our exact UI language (PS5 Activity Card depth + glass polish).
+
+IMPORTANT: Do NOT redesign any pages. Do NOT change routing. Do NOT move layout spacing.
+This is a styling + theming correctness pass.
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+- Do NOT change component hierarchy, routes, or layout spacing/bounding boxes.
+- Do NOT remove any features.
+- Light mode must flip the entire app coherently (no “partial invert”).
+- All color usage must come from theme tokens (NO hard-coded hex/rgba in components except in token files).
+- Add hard validation gates so this cannot false-pass.
+
+================================================================================
+PHASE 0 — REPO DISCOVERY + PATH MAP (REQUIRED)
+================================================================================
+1) Print a “Theme Path Map” in console: list every file that currently sets:
+   - background colors
+   - glass surfaces
+   - borders
+   - shadows
+   - text colors
+   - icon colors
+   - overlay gradients
+2) Identify all hard-coded colors in components and replace with tokens.
+   - Search: "#", "rgba(", "rgb(", "hsl(", "backdrop-filter"
+   - Exempt: token files ONLY.
+
+STOP if you cannot locate theme entrypoints; do not guess.
+
+================================================================================
+PHASE 1 — SINGLE SOURCE OF TRUTH TOKENS (LIGHT + DARK)
+================================================================================
+Create/Update:
+- src/styles/tokens.css  (or existing global tokens file used everywhere)
+
+Define semantic tokens (NOT component-specific):
+A) Common
+--radius-card: 24px
+--radius-pill: 999px
+--border-hairline: 1px
+
+B) DARK (existing, keep)
+--bg-0, --bg-1, --surface-0, --surface-1, --text-0, --text-1, --muted-0, --border-0, --shadow-0, etc.
+
+C) LIGHT (NEW, WHITE + GOLD)
+Light mode must be crisp, premium, “white & gold” (not gray, not dull).
+Add tokens like:
+
+/* Light backgrounds */
+--l-bg-0: #f7f7fb;                /* near-white */
+--l-bg-1: #ffffff;                /* pure surface */
+--l-bloom: rgba(255, 214, 102, .18); /* warm gold bloom */
+
+/* Light glass surfaces (must NOT look gray) */
+--l-glass-bg: rgba(255,255,255,0.62);
+--l-glass-bg-strong: rgba(255,255,255,0.78);
+--l-glass-border: rgba(15, 23, 42, 0.10);   /* subtle slate */
+--l-glass-border-strong: rgba(15, 23, 42, 0.16);
+--l-glass-blur: 18px;
+--l-glass-blur-strong: 26px;
+
+/* Light text */
+--l-text-0: rgba(10, 15, 25, 0.92);
+--l-text-1: rgba(10, 15, 25, 0.72);
+--l-muted-0: rgba(10, 15, 25, 0.54);
+--l-muted-1: rgba(10, 15, 25, 0.40);
+
+/* Gold accent */
+--l-accent-gold-0: #d4a843;
+--l-accent-gold-1: #f3d37a;
+--l-accent-gold-2: rgba(212,168,67,.35);
+
+/* Light shadows (NO black mud) */
+--l-shadow-low: 0 6px 18px rgba(10,15,25,0.10);
+--l-shadow-med: 0 14px 40px rgba(10,15,25,0.12);
+--l-shadow-high: 0 24px 70px rgba(10,15,25,0.16);
+--l-inset: inset 0 1px 0 rgba(255,255,255,0.55);
+
+D) Semantic aliases (MUST be used by components)
+Create unified tokens used everywhere, switching by [data-theme]:
+--bg-0, --bg-1, --surface-0, --surface-1, --glass-bg, --glass-bg-strong,
+--glass-border, --glass-border-strong, --text-0, --text-1, --muted-0, --muted-1,
+--shadow-low, --shadow-med, --shadow-high, --inset, --accent-0, --accent-1
+
+Implement:
+:root[data-theme="dark"] { map --bg-0.. etc to dark values }
+:root[data-theme="light"] { map --bg-0.. etc to light values }
+
+RESULT:
+Any component referencing --glass-bg automatically becomes correct in both modes.
+
+================================================================================
+PHASE 2 — GLASS + OVERLAY FIXES (LIGHT MODE SHOULD NOT TURN GRAY)
+================================================================================
+Update:
+- src/styles/glass-v3.css (or glass surface file currently used)
+Ensure all glass classes use ONLY semantic tokens:
+background: var(--glass-bg)
+border: 1px solid var(--glass-border)
+box-shadow: var(--shadow-med)
+backdrop-filter: blur(var(--glass-blur)) saturate(1.18)
+
+CRITICAL:
+- Remove any dark-only overlay gradients baked into glass surfaces.
+- If you need specular highlight:
+  use ::before with a top-to-bottom subtle white gradient in BOTH modes:
+  opacity is lower in light mode (or computed via token).
+
+NOISE:
+- Noise overlay must remain ultra subtle in light mode (<= 0.04) and not dirty.
+
+================================================================================
+PHASE 3 — FIX THE “BLACK/GRAY ISLANDS” (TARGETED COMPONENT SWEEP)
+================================================================================
+We must fix the exact areas that are visually wrong in light mode.
+Do NOT move their layout; only update tokens/styles.
+
+A) Search bar (top)
+Problems: still using dark background / dark inset / placeholder too faint.
+Fix:
+- background: var(--surface-1) or var(--glass-bg-strong) (in light mode it becomes white glass)
+- icon color: var(--muted-0)
+- placeholder: var(--muted-1) with minimum contrast
+- border: var(--glass-border-strong)
+- focus ring: subtle gold glow (not neon), using --accent-1 at low opacity
+- ensure text is var(--text-0)
+
+B) “In Your VUE: Dating” empty-state panel
+Problems: large dark/gray panel becomes unreadable.
+Fix:
+- Use same glass surface tokens as other cards
+- Ensure empty-state text uses var(--text-1), headline var(--text-0)
+- empty-state icon uses var(--muted-0)
+- Remove any dark gradient overlay
+
+C) Rail cards (Trending / Venues / Events)
+Problems: some cards have dark overlays or black text.
+Fix:
+- Card container uses vv-glass and semantic tokens
+- Any overlay gradient on image must be adapted:
+  In light mode, bottom overlay should be slightly darker tint (e.g. rgba(10,15,25,0.18)) to preserve white text if needed,
+  OR switch to dark text on light overlay if the card has no image.
+- Ensure “labels” and “chips” don’t inherit dark-mode fills.
+
+D) Nav pills / top bar / tab icons
+Problems: icons become low contrast; selected tab sometimes stays “dark pill”.
+Fix:
+- nav background uses glass tokens
+- inactive icon color: var(--muted-0)
+- active icon/text color: var(--text-0)
+- active tab outline / glow uses gold accent at low opacity
+- ensure badges/counters remain readable (text contrast).
+
+E) Buttons (including Boost Now)
+Problems: some button gradients invert incorrectly or remain neon.
+Fix:
+- In light mode, primary CTA becomes gold/cream gradient:
+  background: linear-gradient(90deg, --accent-0, --accent-1)
+  text: near-black (var(--bg-0) is too light; use var(--text-0) or a dedicated token)
+- Secondary buttons become white glass with border.
+- Remove black drop shadows; use var(--shadow-low/med).
+
+F) “Check in” surfaces and chips
+Problems: chips become gray/black; borders inconsistent.
+Fix:
+- All chips must use tokens:
+  background: var(--glass-bg)
+  border: var(--glass-border)
+  text: var(--text-1)
+  active chip: slightly stronger border + subtle accent glow (gold in light mode).
+
+================================================================================
+PHASE 4 — ICONS + SVG STROKES (COMMON SOURCE OF INVISIBLE UI)
+================================================================================
+If icons are SVGs with fixed stroke colors (e.g., stroke="#fff"), they break in light mode.
+Fix all icon components:
+- Use currentColor for stroke/fill
+- Parent sets color via tokens:
+  icon color = var(--muted-0) or var(--text-0) for active
+
+================================================================================
+PHASE 5 — HARD VALIDATION GATES (NO FALSE PASS)
+================================================================================
+Implement a dev audit overlay triggered by ?uiAudit=1 that prints:
+- theme = light/dark
+- computed values for: --bg-0, --glass-bg, --text-0, --muted-0, --accent-0
+- a “contrast quick check” result (PASS/FAIL) for key nodes listed below
+
+Add data-testid to key nodes if missing (NO layout change):
+- explore-search
+- in-your-vue-empty
+- trending-rail
+- nav-bar
+- boost-now
+- top-tabs
+- rail-card-title
+- rail-card-chip
+
+Contrast Gate:
+- For each key node, compute contrast between text color and its background (approx OK).
+- Hard fail if any is below 4.0:1 for body text or 3.0:1 for large text.
+(Implement simple JS util that samples computed styles. Not perfect, but it catches the “invisible gray” problem.)
+
+Freeze mode:
+- ?freezeAnimations=1 must pause glow/halo animations so visual diffs are stable.
+
+================================================================================
+PHASE 6 — ACCEPTANCE CRITERIA (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+1) Light mode: no dark/gray islands remain on Explore page.
+2) Search bar, In Your VUE empty-state panel, nav pills, and rail cards are fully readable.
+3) All icons remain visible and match theme.
+4) No hard-coded colors remain in components (except token files).
+5) Contrast gate PASS on all key nodes.
+6) Layout drift: bounding boxes unchanged (delta <= 1px) for:
+   - search bar container
+   - in-your-vue rail container
+   - trending rail container
+   - nav bar container
+
+END OUTPUT:
+- list of changed files
+- list of removed hard-coded colors (with grep summary)
+- screenshot checklist steps for manual validation
+Print: “LIGHT MODE THEME UNIFICATION: ALL GATES PASSED”
+
+START NOW WITH PHASE 0, THEN PROCEED SEQUENTIALLY. DO NOT SKIP GATES.
