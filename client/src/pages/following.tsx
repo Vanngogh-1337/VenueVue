@@ -173,8 +173,8 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
-                  {filteredFollowers.slice(0, 12).map((person: User) => (
+                <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2">
+                  {filteredFollowers.slice(0, 14).map((person: User) => (
                     <button
                       key={person.id}
                       data-testid="mini-profile-view-profile-btn"
@@ -228,7 +228,7 @@ export default function Following() {
                   {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+                <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2">
                   {filteredFollowing.map((person: User) => (
                     <div
                       key={person.id}

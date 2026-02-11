@@ -405,7 +405,7 @@
 .vv-rgb-rim::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -3px;
   border-radius: inherit;
   background: conic-gradient(
     from 0deg,
@@ -414,10 +414,10 @@
     var(--vv-rim-3),
     var(--vv-rim-1)
   );
-  filter: blur(8px);
-  opacity: 0.45;
+  filter: blur(3px);
+  opacity: 0.9;
   z-index: -1;
-  animation: vvSpin 6s linear infinite;
+  animation: vvSpin 3s linear infinite;
 }
 
 @keyframes vvSpin {
