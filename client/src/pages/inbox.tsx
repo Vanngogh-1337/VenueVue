@@ -930,6 +930,41 @@ export default function InboxPage() {
                   )}
                 </ScrollArea>
 
+                {/* Composer Bar */}
+                <div 
+                  className="p-4 border-t border-white/10 bg-white/5 backdrop-blur-md"
+                  data-testid="inbox-composer-surface"
+                >
+                  <div className="flex items-center gap-2 rounded-full bg-white/5 border border-white/10 px-2 py-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled
+                      className="text-muted-foreground hover:text-foreground hover:bg-white/5 h-8 w-8"
+                      title="Attachments coming soon"
+                    >
+                      <Paperclip className="h-4 w-4" />
+                    </Button>
+                    <Input
+                      ref={inputRef}
+                      data-testid="inbox-send-input"
+                      placeholder="Type a message..."
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      onKeyPress={handleKeyPress}
+                      disabled={sendMutation.isPending}
+                      className="flex-1 bg-transparent border-0 text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 h-8"
+                    />
+                    <button
+                      data-testid="inbox-send-button"
+                      onClick={handleSend}
+                      disabled={!message.trim() || sendMutation.isPending}
+                      className="bg-cyan-500 hover:bg-cyan-600 text-white h-8 w-8 rounded-full flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+                    >
+                      <Send className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
               </>
             ) : (
               <div className="hidden md:flex flex-1 items-center justify-center">
