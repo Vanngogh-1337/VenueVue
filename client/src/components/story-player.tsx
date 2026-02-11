@@ -16,6 +16,7 @@ export interface StoryItem {
   authorProfilePictureUrl?: string | null;
   expiresAt?: Date | string;
   venueId?: number;
+  filterCss?: string;
 }
 
 interface StoryPlayerProps {
@@ -28,6 +29,7 @@ interface StoryPlayerProps {
 }
 
 const IMAGE_DURATION = 6;
+const SWIPE_DISMISS_THRESHOLD = 100;
 
 export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction, isPaused: externalPaused }: StoryPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
@@ -35,6 +37,9 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [isBuffering, setIsBuffering] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [remainingTime, setRemainingTime] = useState(0);
+  const [showPaused, setShowPaused] = useState(false);
+  const [translateY, setTranslateY] = useState(0);
+  const [isDismissing, setIsDismissing] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const rafRef = useRef<number>(0);
@@ -44,6 +49,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const isPausedRef = useRef(false);
   const isBufferingRef = useRef(false);
   const currentIndexRef = useRef(currentIndex);
+  const touchStartYRef = useRef<number | null>(null);
+  const isSwiping = useRef(false);
 
   const currentStory = stories[currentIndex];
   const { freezeAnimations } = getDebugParams();
@@ -114,6 +121,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     setIsBuffering(false);
     isBufferingRef.current = false;
     isPausedRef.current = false;
+    setShowPaused(false);
     pauseStartRef.current = 0;
     totalPausedRef.current = 0;
 
@@ -132,6 +140,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const handleHoldStart = useCallback(() => {
     if (isPausedRef.current) return;
     isPausedRef.current = true;
+    setShowPaused(true);
     pauseStartRef.current = performance.now();
     if (currentStory?.type === 'video' && videoRef.current) {
       videoRef.current.pause();
@@ -141,6 +150,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const handleHoldEnd = useCallback(() => {
     if (!isPausedRef.current) return;
     isPausedRef.current = false;
+    setShowPaused(false);
     if (pauseStartRef.current > 0) {
       totalPausedRef.current += performance.now() - pauseStartRef.current;
       pauseStartRef.current = 0;
@@ -202,6 +212,38 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     }
   }, []);
 
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartYRef.current = e.touches[0].clientY;
+    isSwiping.current = false;
+    setIsDismissing(false);
+    handleHoldStart();
+  }, [handleHoldStart]);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchStartYRef.current === null) return;
+    const deltaY = e.touches[0].clientY - touchStartYRef.current;
+    if (deltaY > 10) {
+      isSwiping.current = true;
+      setTranslateY(Math.max(0, deltaY));
+    }
+  }, []);
+
+  const handleTouchEnd = useCallback(() => {
+    if (isSwiping.current && translateY > SWIPE_DISMISS_THRESHOLD) {
+      setIsDismissing(true);
+      setTranslateY(window.innerHeight);
+      stopAnimation();
+      setTimeout(() => onClose(), 200);
+    } else {
+      setIsDismissing(true);
+      setTranslateY(0);
+      setTimeout(() => setIsDismissing(false), 300);
+    }
+    touchStartYRef.current = null;
+    isSwiping.current = false;
+    handleHoldEnd();
+  }, [translateY, onClose, stopAnimation, handleHoldEnd]);
+
   useEffect(() => {
     if (externalPaused === undefined) return;
     if (externalPaused) {
@@ -231,15 +273,28 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
 
   if (!stories.length || !currentStory) return null;
 
+  const swipeOpacity = translateY > 0 ? Math.max(0.3, 1 - translateY / 400) : 1;
+  const containerStyle: React.CSSProperties = {
+    transform: translateY > 0 ? `translateY(${translateY}px)` : undefined,
+    opacity: swipeOpacity,
+    transition: isDismissing ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : undefined,
+  };
+
+  const filterStyle: React.CSSProperties = currentStory.filterCss
+    ? { filter: currentStory.filterCss }
+    : {};
+
   return (
     <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center">
       <div
         className="relative w-full h-full max-w-md max-h-[100dvh] mx-auto overflow-hidden select-none"
+        style={containerStyle}
         onMouseDown={handleHoldStart}
         onMouseUp={handleHoldEnd}
         onMouseLeave={handleHoldEnd}
-        onTouchStart={handleHoldStart}
-        onTouchEnd={handleHoldEnd}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
         <div className="absolute top-0 left-0 right-0 z-30 flex gap-1 px-2 pt-2">
           {stories.map((_, idx) => (
@@ -314,6 +369,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
               muted={isMuted}
               playsInline
               className="w-full h-full object-contain"
+              style={filterStyle}
               onWaiting={handleVideoWaiting}
               onPlaying={handleVideoPlaying}
               onEnded={handleVideoEnded}
@@ -324,6 +380,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
               src={currentStory.url}
               alt={currentStory.caption || 'Story'}
               className="w-full h-full object-contain"
+              style={filterStyle}
             />
           )}
         </div>
@@ -331,6 +388,14 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         {isBuffering && (
           <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
             <Loader2 className="h-10 w-10 text-white/70 animate-spin" />
+          </div>
+        )}
+
+        {showPaused && !isBuffering && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+            <div className="px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-sm">
+              <span className="text-white/50 text-xs font-semibold tracking-wider uppercase">Paused</span>
+            </div>
           </div>
         )}
 

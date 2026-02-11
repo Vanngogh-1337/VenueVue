@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte } from "drizzle-orm";
 import crypto from "crypto";
@@ -31,6 +31,7 @@ interface AuthRequest extends Request {
     username: string;
     isAdmin: boolean;
     role?: string;
+    userType?: string;
   }
 }
 
@@ -83,7 +84,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         id: user.id, 
         username: user.username,
         isAdmin: user.isAdmin ?? false,
-        role: (user as any).role || 'user'
+        role: (user as any).role || 'user',
+        userType: (user as any).userType || 'user',
       };
       
       next();
@@ -5845,6 +5847,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       await ensureStoreSeeded();
+
+      const [product] = await db.select().from(storeProducts)
+        .where(and(eq(storeProducts.slug, productSlug), eq(storeProducts.active, true)));
+
+      if (!product) {
+        return res.status(404).json({ message: 'Product not found' });
+      }
+
+      if (product.purchaser === 'venue' && req.user!.userType !== 'venue') {
+        return res.status(403).json({ message: 'Only venue accounts can purchase this item' });
+      }
+      if (product.purchaser === 'user' && req.user!.userType === 'venue') {
+        return res.status(403).json({ message: 'This item is for user accounts only' });
+      }
 
       let provider: any = paymentManager.devStub;
       

@@ -28,10 +28,11 @@ import {
   Lock,
   Settings,
   Grid3X3,
-  FlipHorizontal
+  FlipHorizontal,
+  Sliders
 } from 'lucide-react';
 import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
-import { FILTER_PRESETS, applyFilterPreset, getFilterById, type FilterPreset } from './utils/filters';
+import { FILTER_PRESETS, applyFilterPreset, getFilterById, buildFilterString, serializeFilterMeta, DEFAULT_ADJUSTMENTS, type FilterPreset, type FilterAdjustments } from './utils/filters';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { getVenues } from '@/lib/api';
 import type { Venue } from '@shared/schema';
@@ -64,6 +65,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [isVideo, setIsVideo] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [adjustments, setAdjustments] = useState<FilterAdjustments>({ ...DEFAULT_ADJUSTMENTS });
+  const [showAdjustments, setShowAdjustments] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,7 +94,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   });
 
   const createStoryMutation = useMutation({
-    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number }) => {
+    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number; filterMeta?: string }) => {
       const res = await apiRequest('POST', '/api/stories', data);
       return res.json();
     },
@@ -130,6 +133,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setSelectedFilter(FILTER_PRESETS[0]);
     setShowFilters(false);
     setShowSettings(false);
+    setShowAdjustments(false);
+    setAdjustments({ ...DEFAULT_ADJUSTMENTS });
     setCaption('');
     setVenueId('');
     setPrivacy('public');
@@ -146,13 +151,12 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   };
 
   const getFilterCssString = (filter: FilterPreset): string => {
-    const style = applyFilterPreset(filter);
-    return style.filter || 'none';
+    return buildFilterString(filter, adjustments);
   };
 
   const handleCapture = useCallback(() => {
     if (videoRef.current) {
-      const filterCss = getFilterCssString(selectedFilter);
+      const filterCss = buildFilterString(selectedFilter, adjustments);
       const dataUrl = captureFrame(videoRef.current, filterCss);
       if (dataUrl) {
         stopCamera();
@@ -211,6 +215,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const handlePost = async () => {
     if (!capturedImage) return;
 
+    const filterMeta = serializeFilterMeta(selectedFilter, adjustments);
+
     if (featureFlags.enableMediaStackV1 && isVideo && videoFile) {
       try {
         const mediaResult = await uploadMedia({
@@ -226,7 +232,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             caption: caption || undefined,
             venueId: venueId ? parseInt(venueId) : undefined,
             privacy,
-            expiresInHours: parseInt(expiration)
+            expiresInHours: parseInt(expiration),
+            filterMeta
           });
           return;
         }
@@ -240,7 +247,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       caption: caption || undefined,
       venueId: venueId ? parseInt(venueId) : undefined,
       privacy,
-      expiresInHours: parseInt(expiration)
+      expiresInHours: parseInt(expiration),
+      filterMeta
     });
   };
 
@@ -393,7 +401,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               className="w-full h-full object-cover"
               style={{
                 transform: shouldMirror ? 'scaleX(-1)' : 'none',
-                ...applyFilterPreset(selectedFilter)
+                filter: buildFilterString(selectedFilter, adjustments)
               }}
             />
             {gridEnabled && renderGridOverlay()}
@@ -447,6 +455,51 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     </>
   );
 
+  const renderAdjustmentSlider = (
+    label: string,
+    key: keyof FilterAdjustments,
+    min: number,
+    max: number,
+    step: number,
+    formatValue?: (v: number) => string
+  ) => (
+    <div className="flex items-center gap-3">
+      <span className="text-xs text-white/70 w-20 shrink-0">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={adjustments[key]}
+        onChange={(e) => setAdjustments(prev => ({ ...prev, [key]: parseFloat(e.target.value) }))}
+        className="flex-1 h-1 bg-white/10 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-cyan-400 [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(0,255,255,0.6)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-cyan-400 [&::-moz-range-thumb]:shadow-[0_0_8px_rgba(0,255,255,0.6)] [&::-moz-range-thumb]:border-0"
+      />
+      <span className="text-xs text-cyan-400 w-10 text-right shrink-0">
+        {formatValue ? formatValue(adjustments[key]) : adjustments[key].toFixed(2)}
+      </span>
+    </div>
+  );
+
+  const renderAdjustmentsPanel = () => (
+    <div className="px-4 py-3 space-y-3 vv-glass backdrop-blur-xl rounded-xl border border-cyan-500/20 mx-4 mb-2">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-white/80">Adjustments</span>
+        <button
+          onClick={() => setAdjustments({ ...DEFAULT_ADJUSTMENTS })}
+          className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors"
+        >
+          Reset
+        </button>
+      </div>
+      {renderAdjustmentSlider('Brightness', 'brightness', 0.5, 1.5, 0.01)}
+      {renderAdjustmentSlider('Contrast', 'contrast', 0.5, 1.5, 0.01)}
+      {renderAdjustmentSlider('Saturation', 'saturation', 0, 2, 0.01)}
+      {renderAdjustmentSlider('Temperature', 'temperature', -50, 50, 1, (v) => `${v > 0 ? '+' : ''}${v}`)}
+      {renderAdjustmentSlider('Vignette', 'vignette', 0, 1, 0.01)}
+      {renderAdjustmentSlider('Grain', 'grain', 0, 1, 0.01)}
+    </div>
+  );
+
   const renderPreviewMode = () => (
     <>
       <div className="relative flex-1 bg-black rounded-2xl overflow-hidden">
@@ -455,6 +508,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             <video
               src={capturedImage}
               className="w-full h-full object-cover"
+              style={{ filter: buildFilterString(selectedFilter, adjustments) }}
               muted
               playsInline
               autoPlay
@@ -465,10 +519,31 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               src={capturedImage}
               alt="Captured"
               className="w-full h-full object-cover"
-              style={applyFilterPreset(selectedFilter)}
+              style={{ filter: buildFilterString(selectedFilter, adjustments) }}
             />
           )
         )}
+
+        {adjustments.vignette > 0 && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, transparent 50%, rgba(0,0,0,${adjustments.vignette}) 100%)`
+            }}
+          />
+        )}
+
+        {adjustments.grain > 0 && (
+          <div
+            className="absolute inset-0 pointer-events-none mix-blend-overlay"
+            style={{
+              opacity: adjustments.grain,
+              backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.5'/%3E%3C/svg%3E")`,
+              backgroundSize: '128px 128px'
+            }}
+          />
+        )}
+
         {isVideo && videoDuration !== null && (
           <div className="absolute bottom-4 left-4 bg-black/60 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
             <span>🎬</span>
@@ -495,6 +570,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         )}
       </div>
 
+      {showAdjustments && renderAdjustmentsPanel()}
+
       <div className="flex items-center gap-3 p-4">
         <Button
           variant="outline"
@@ -513,13 +590,20 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         </Button>
       </div>
 
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-4 flex gap-2">
         <button
           className={`camera-overlay-dock-btn-inline ${showFilters ? 'active' : ''}`}
-          onClick={() => setShowFilters(!showFilters)}
+          onClick={() => { setShowFilters(!showFilters); if (!showFilters) setShowAdjustments(false); }}
         >
           <Sparkles className="w-5 h-5" />
           <span>Filters</span>
+        </button>
+        <button
+          className={`camera-overlay-dock-btn-inline ${showAdjustments ? 'active' : ''}`}
+          onClick={() => { setShowAdjustments(!showAdjustments); if (!showAdjustments) setShowFilters(false); }}
+        >
+          <Sliders className="w-5 h-5" />
+          <span>Adjust</span>
         </button>
       </div>
     </>
@@ -543,7 +627,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               src={capturedImage}
               alt="Preview"
               className="w-full h-full object-cover"
-              style={applyFilterPreset(selectedFilter)}
+              style={{ filter: buildFilterString(selectedFilter, adjustments) }}
             />
           )
         )}

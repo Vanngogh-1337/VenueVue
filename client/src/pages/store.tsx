@@ -3,7 +3,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getDebugParams } from "@/lib/featureFlags";
-import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp } from "lucide-react";
+import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
@@ -28,6 +28,8 @@ interface StoreProduct {
   metadata: string | null;
   active: boolean;
   sortOrder: number;
+  purchaser: string;
+  usdPrice: number | null;
 }
 
 interface LedgerEntry {
@@ -52,6 +54,10 @@ const categoryIcons: Record<string, any> = {
   story_pack: Camera,
   coin_pack: Coins,
   venue_sub: ShoppingBag,
+  romance: Heart,
+  gift: Gift,
+  cosmetic: Sparkles,
+  venue_incentive: Building2,
 };
 
 const categoryLabels: Record<string, string> = {
@@ -59,6 +65,10 @@ const categoryLabels: Record<string, string> = {
   story_pack: 'Story Packs',
   coin_pack: 'Coin Packs',
   venue_sub: 'Subscriptions',
+  romance: 'Romance',
+  gift: 'Gifts',
+  cosmetic: 'Cosmetics',
+  venue_incentive: 'Venue Incentives',
 };
 
 const categoryColors: Record<string, string> = {
@@ -66,6 +76,10 @@ const categoryColors: Record<string, string> = {
   story_pack: 'from-purple-500 to-pink-600',
   coin_pack: 'from-emerald-500 to-teal-600',
   venue_sub: 'from-blue-500 to-indigo-600',
+  romance: 'from-pink-500 to-rose-600',
+  gift: 'from-orange-500 to-red-600',
+  cosmetic: 'from-violet-500 to-purple-600',
+  venue_incentive: 'from-cyan-500 to-blue-600',
 };
 
 export default function StorePage() {
@@ -264,15 +278,31 @@ export default function StorePage() {
             const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
             const meta = product.metadata ? JSON.parse(product.metadata) : {};
             const isCoinPack = product.category === 'coin_pack';
+            const isVenueOnly = product.purchaser === 'venue';
             const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
             
             return (
               <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
-                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center mb-3`}>
-                  <Icon className="w-5 h-5 text-white" />
+                <div className="flex items-start justify-between mb-3">
+                  <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                    {meta.emoji ? (
+                      <span className="text-xl">{meta.emoji}</span>
+                    ) : (
+                      <Icon className="w-5 h-5 text-white" />
+                    )}
+                  </div>
+                  {isVenueOnly && (
+                    <Badge className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30 text-[9px] flex items-center gap-1">
+                      <Building2 className="w-3 h-3" />
+                      Venue Only
+                    </Badge>
+                  )}
                 </div>
                 <h4 className="text-sm font-semibold text-white">{product.name}</h4>
                 <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
+                {meta.quantity && (
+                  <Badge variant="outline" className="text-[9px] w-fit mt-1">x{meta.quantity}{meta.unit ? ` ${meta.unit}` : ''}</Badge>
+                )}
                 {meta.duration_minutes && (
                   <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.duration_minutes} min</Badge>
                 )}
@@ -280,14 +310,34 @@ export default function StorePage() {
                   <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.story_count} stories</Badge>
                 )}
                 <div className="mt-3">
-                  {product.coinPrice !== null ? (
+                  {isVenueOnly ? (
+                    product.usdPrice != null ? (
+                      <Button
+                        size="sm"
+                        className="w-full text-xs"
+                        disabled={purchaseMutation.isPending}
+                        onClick={() => purchaseMutation.mutate(product.slug)}
+                      >
+                        ${(product.usdPrice / 100).toFixed(2)}
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full text-xs opacity-60"
+                        disabled
+                      >
+                        Venue accounts only
+                      </Button>
+                    )
+                  ) : product.coinPrice !== null ? (
                     <Button
                       size="sm"
                       className="w-full text-xs"
                       disabled={!canBuy || purchaseMutation.isPending}
                       onClick={() => purchaseMutation.mutate(product.slug)}
                     >
-                      <Coins className="w-3 h-3 mr-1" />
+                      <Coins className="w-3 h-3 mr-1 text-amber-400" />
                       {product.coinPrice} coins
                     </Button>
                   ) : isCoinPack ? (
