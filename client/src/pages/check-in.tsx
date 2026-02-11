@@ -439,9 +439,9 @@ export default function CheckIn() {
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={handleCheckInClick}
-                  className="bg-cyan-500 hover:bg-cyan-600 text-white press-scale"
+                  className="vv-btn-glass-rgb text-sm font-medium rounded-full press-scale"
                 >
-                  <span className="mr-2">📍</span> Check In Here
+                  <span>Check In</span>
                 </Button>
                 <Button
                   onClick={() => setShowCodeEntryModal(true)}
