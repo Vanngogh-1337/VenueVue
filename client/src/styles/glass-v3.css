@@ -1479,3 +1479,86 @@
   border-color: color-mix(in srgb, var(--neon-cyan) 50%, transparent) !important;
   box-shadow: 0 0 12px color-mix(in srgb, var(--neon-cyan) 20%, transparent);
 }
+
+/* ===== PHASE 4: SMOOTH THEME TRANSITIONS ===== */
+/* Smooth color transitions when switching theme mode or tint */
+.vv-glass-v3,
+.vv-glass,
+.vv-glass-panel,
+.vv-glass-pill,
+.vv-glass-menu,
+.vv-glass-dropdown,
+.vv-glass-surface,
+.vv-neon-bubble,
+.vv-neon-edge,
+.vv-badge-neon,
+.vv-activity-card,
+.vv-nav-capsule,
+.vv-btn-accent,
+.vv-btn-glass-outline,
+.vv-glass-input,
+.vv-glass-toast {
+  transition: background-color 220ms ease-out, border-color 220ms ease-out, box-shadow 220ms ease-out, color 220ms ease-out;
+}
+
+.vv-glass-v3::before,
+.vv-glass-v3::after,
+.vv-glass::before,
+.vv-glass::after,
+.vv-neon-edge::after,
+.vv-trim-frame::before,
+.vv-trim-frame::after,
+.vv-neon-bubble::after {
+  transition: background 220ms ease-out, opacity 220ms ease-out;
+}
+
+.vv-app-bg {
+  transition: background 260ms ease-out;
+}
+
+/* Bloom opacity cap - prevent milky wash */
+.vv-app-bg::before,
+.vv-app-bg::after {
+  opacity: 1;
+}
+
+/* Global text and border transitions for theme switching */
+body,
+[data-testid="admin-shell"],
+.ps5-header,
+.ps5-bottom-nav,
+.ps5-desktop-nav {
+  transition: background-color 220ms ease-out, color 220ms ease-out, border-color 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-glass-v3,
+  .vv-glass,
+  .vv-glass-panel,
+  .vv-glass-pill,
+  .vv-glass-menu,
+  .vv-glass-dropdown,
+  .vv-glass-surface,
+  .vv-neon-bubble,
+  .vv-neon-edge,
+  .vv-badge-neon,
+  .vv-activity-card,
+  .vv-nav-capsule,
+  .vv-btn-accent,
+  .vv-btn-glass-outline,
+  .vv-app-bg,
+  body {
+    transition: none !important;
+  }
+  
+  .vv-glass-v3::before,
+  .vv-glass-v3::after,
+  .vv-glass::before,
+  .vv-glass::after,
+  .vv-neon-edge::after,
+  .vv-trim-frame::before,
+  .vv-trim-frame::after,
+  .vv-neon-bubble::after {
+    transition: none !important;
+  }
+}

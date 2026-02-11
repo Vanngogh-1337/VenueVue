@@ -110,8 +110,9 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[var(--app-bg-solid)]" data-testid="admin-loading">
-        <div className="text-center">
+      <div className="flex items-center justify-center min-h-screen relative" data-testid="admin-loading">
+        <div className="vv-app-bg" aria-hidden="true" />
+        <div className="text-center relative z-10">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--neon-cyan)] mx-auto mb-4" />
           <p className="text-[var(--text-muted)]">Loading admin console...</p>
         </div>
@@ -121,7 +122,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   if (!hasAccess) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[var(--app-bg-solid)]" data-testid="admin-access-denied">
+      <div className="flex items-center justify-center min-h-screen relative" data-testid="admin-access-denied">
+        <div className="vv-app-bg" aria-hidden="true" />
         <div className="vv-glass-v3 vv-glass-card p-8 max-w-md text-center" data-glass="true">
           <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center">
             <ShieldX className="h-8 w-8 text-red-400" />
@@ -147,11 +149,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pageTitle = navItems.find((item) => isActive(item.path))?.label || "Admin";
 
   return (
-    <div className="min-h-screen bg-[var(--app-bg-solid)] flex" data-testid="admin-shell">
+    <div className="min-h-screen flex relative" data-testid="admin-shell">
+      {/* Admin gets the same rich gradient background as the main app */}
+      <div className="vv-app-bg" aria-hidden="true" />
+      <div className="vv-noise" aria-hidden="true" />
+
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "vv-glass vv-glass-v3 vv-glass-card vv-glass-panel hidden lg:flex flex-col border-r border-[var(--border-soft)] transition-all duration-300",
+          "vv-glass vv-glass-v3 vv-glass-card vv-glass-panel hidden lg:flex flex-col border-r border-[var(--border-soft)] transition-all duration-300 relative z-10",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-nav"
@@ -213,7 +219,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       </aside>
 
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[var(--surface-1)] border-b border-[var(--border-soft)] px-4 py-3 flex items-center justify-between">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 vv-glass-v3 vv-glass-nav border-b border-[var(--border-soft)] px-4 py-3 flex items-center justify-between" data-glass="true">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
           <span className="font-semibold text-[var(--text-1)]">Admin</span>
@@ -262,16 +268,16 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 lg:pt-0 pt-14 overflow-auto" data-glass="true">
+      <main className="flex-1 lg:pt-0 pt-14 overflow-auto relative z-10">
         {/* Page Header */}
-        <header className="vv-glass-v3 vv-glass-card px-6 py-4 border-b border-[var(--border-soft)] bg-[var(--surface-1)]/50 backdrop-blur-sm" data-glass="true">
+        <header className="vv-glass-v3 vv-glass-nav px-6 py-4 border-b border-[var(--border-soft)]" data-glass="true">
           <h1 className="text-xl font-bold text-[var(--text-1)]" data-testid="admin-page-title">
             {pageTitle}
           </h1>
         </header>
 
         {/* Page Content */}
-        <div className="p-6" data-glass="true">{children}</div>
+        <div className="p-6">{children}</div>
       </main>
     </div>
   );

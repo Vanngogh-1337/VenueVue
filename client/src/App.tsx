@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { UIAuditOverlay } from "@/components/ui-audit-overlay";
+import { VVThemeProvider } from "@/theme/VVThemeProvider";
+import { UIAuditOverlay as VVUIAuditOverlay } from "@/theme/UIAuditOverlay";
 import { AppBackground } from "@/components/app-background";
 import NotFound from "@/pages/not-found";
 import MainLayout from "@/components/layouts/main-layout";
@@ -283,14 +285,17 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <TooltipProvider>
-          <AppBackground />
-          <MainLayout>
-            <Router />
-          </MainLayout>
-          <Toaster />
-          <UIAuditOverlay />
-        </TooltipProvider>
+        <VVThemeProvider>
+          <TooltipProvider>
+            <AppBackground />
+            <MainLayout>
+              <Router />
+            </MainLayout>
+            <Toaster />
+            <UIAuditOverlay />
+            <VVUIAuditOverlay />
+          </TooltipProvider>
+        </VVThemeProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
