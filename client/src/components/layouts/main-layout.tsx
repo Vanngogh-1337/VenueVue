@@ -232,7 +232,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
       )}
 
       {/* Main content with proper spacing for sticky header and bottom nav */}
-      <main className={`flex-grow ${showNavigation ? 'pb-24 md:pb-8' : 'pb-6 md:pb-8'}`}>
+      <main className={`flex-grow ${showNavigation ? 'pb-28 md:pb-8' : 'pb-6 md:pb-8'}`}>
         <div className="vv-page-content app-shell-content">
           {children}
         </div>

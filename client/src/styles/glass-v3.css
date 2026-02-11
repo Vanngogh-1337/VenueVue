@@ -77,14 +77,46 @@
 
 /* Light Mode Overrides */
 .light, :root:not(.dark) {
-  --vv-glass-tint: rgba(255, 255, 255, 0.18);
-  --vv-glass-border: rgba(20, 20, 20, 0.08);
-  --vv-glass-inner: rgba(255, 255, 255, 0.22);
-  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.18);
-  --vv-sheen-1: rgba(255, 255, 255, 0.35);
-  --vv-sheen-radial: rgba(255, 255, 255, 0.30);
-  --vv-text: rgba(10, 10, 10, 0.88);
-  --vv-text-muted: rgba(10, 10, 10, 0.60);
+  --vv-bg-0: #f4f6fb;
+  --vv-bg-1: #edf0f8;
+  --vv-surface: rgba(255, 255, 255, 0.62);
+  --vv-surface-strong: rgba(255, 255, 255, 0.78);
+  --vv-surface-weak: rgba(255, 255, 255, 0.42);
+
+  --vv-glass-tint: rgba(255, 255, 255, 0.52);
+  --vv-glass-border: rgba(0, 0, 0, 0.10);
+  --vv-glass-inner: rgba(255, 255, 255, 0.65);
+  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.12);
+
+  --vv-glass-blur: 24px;
+  --vv-glass-sat: 1.6;
+  --vv-glass-bright: 1.12;
+  --vv-glass-saturate: 190%;
+
+  --vv-border: rgba(0, 0, 0, 0.10);
+  --vv-border-strong: rgba(0, 0, 0, 0.16);
+
+  --vv-sheen-1: rgba(255, 255, 255, 0.55);
+  --vv-sheen-2: rgba(255, 255, 255, 0.12);
+  --vv-sheen-radial: rgba(255, 255, 255, 0.50);
+  --vv-sheen-accent: rgba(100, 180, 255, 0.14);
+
+  --vv-text: rgba(10, 12, 20, 0.90);
+  --vv-text-dim: rgba(10, 12, 20, 0.65);
+  --vv-text-mute: rgba(10, 12, 20, 0.45);
+  --vv-text-muted: rgba(10, 12, 20, 0.55);
+
+  --vv-glow-cyan: 0 0 6px rgba(8, 145, 178, 0.25), 0 0 14px rgba(8, 145, 178, 0.12);
+  --vv-glow-magenta: 0 0 6px rgba(219, 39, 119, 0.22), 0 0 14px rgba(219, 39, 119, 0.10);
+  --vv-glow-rgb: 0 0 6px rgba(8, 145, 178, 0.18), 0 0 12px rgba(124, 58, 237, 0.14), 0 0 20px rgba(219, 39, 119, 0.10);
+
+  --vv-rim-1: rgba(8, 145, 178, 0.45);
+  --vv-rim-2: rgba(219, 39, 119, 0.40);
+  --vv-rim-3: rgba(124, 58, 237, 0.40);
+
+  --vv-bg-blob-1: rgba(67, 213, 255, 0.07);
+  --vv-bg-blob-2: rgba(255, 79, 216, 0.05);
+  --vv-bg-blob-3: rgba(124, 58, 237, 0.04);
 }
 
 /* Dark Mode Explicit */
@@ -108,7 +140,7 @@
   backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
   -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
   box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
 }
 
@@ -228,7 +260,7 @@
   border: 1px solid var(--vv-border);
   backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
   -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-sat)) brightness(var(--vv-glass-bright));
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
 }
 
@@ -418,10 +450,116 @@
 .light .vv-app-bg,
 :root:not(.dark) .vv-app-bg {
   background: 
-    radial-gradient(ellipse 800px 600px at 20% 15%, rgba(67, 213, 255, 0.06), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 80% 20%, rgba(255, 79, 216, 0.04), transparent 55%),
-    radial-gradient(ellipse 600px 400px at 50% 80%, rgba(124, 58, 237, 0.03), transparent 50%),
-    linear-gradient(180deg, hsl(220, 20%, 96%) 0%, hsl(220, 15%, 92%) 100%);
+    radial-gradient(ellipse 800px 600px at 20% 15%, rgba(67, 213, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 80% 20%, rgba(255, 79, 216, 0.05), transparent 55%),
+    radial-gradient(ellipse 600px 400px at 50% 80%, rgba(124, 58, 237, 0.04), transparent 50%),
+    linear-gradient(180deg, hsl(220, 25%, 97%) 0%, hsl(220, 18%, 94%) 100%);
+}
+
+/* ===== LIGHT MODE COMPONENT OVERRIDES ===== */
+
+.light .vv-glass,
+:root:not(.dark) .vv-glass {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+}
+
+.light .vv-glass::before,
+:root:not(.dark) .vv-glass::before {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.25), transparent 55%),
+    radial-gradient(80% 60% at 100% 0%, rgba(8, 145, 178, 0.06), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(219, 39, 119, 0.04), transparent 60%);
+}
+
+.light .vv-glass.vv-glass-v3,
+:root:not(.dark) .vv-glass.vv-glass-v3 {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow: var(--vv-glow-rgb), 0 8px 28px rgba(0, 0, 0, 0.08);
+}
+
+.light .vv-glass-v3::before,
+:root:not(.dark) .vv-glass-v3::before {
+  opacity: 0.6;
+}
+
+.light .vv-badge-neon,
+:root:not(.dark) .vv-badge-neon {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: var(--vv-text);
+  box-shadow: var(--vv-glow-rgb);
+}
+
+.light .vv-nav-capsule,
+:root:not(.dark) .vv-nav-capsule {
+  background: rgba(255, 255, 255, 0.60);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.10);
+}
+
+.light .vv-glass-menu,
+:root:not(.dark) .vv-glass-menu {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  backdrop-filter: blur(24px) saturate(1.8) brightness(1.1) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.1) !important;
+  box-shadow: var(--vv-glow-rgb), 0 16px 48px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.60);
+}
+
+.light .vv-glass-menu::before,
+:root:not(.dark) .vv-glass-menu::before {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.20), transparent 50%),
+    radial-gradient(80% 60% at 100% 0%, rgba(8, 145, 178, 0.04), transparent 55%);
+}
+
+.light .ps5-nav-item,
+:root:not(.dark) .ps5-nav-item {
+  color: rgba(10, 15, 30, 0.50);
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(0, 0, 0, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.light .ps5-nav-item:hover,
+:root:not(.dark) .ps5-nav-item:hover {
+  color: rgba(10, 15, 30, 0.80);
+  background: rgba(255, 255, 255, 0.70);
+  border-color: rgba(8, 145, 178, 0.15);
+}
+
+.light .ps5-nav-item.active,
+:root:not(.dark) .ps5-nav-item.active {
+  color: hsl(187, 80%, 35%);
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(8, 145, 178, 0.25);
+  box-shadow: 0 -4px 16px rgba(8, 145, 178, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+}
+
+.light .ps5-desktop-nav-item,
+:root:not(.dark) .ps5-desktop-nav-item {
+  color: rgba(10, 15, 30, 0.50);
+  background: rgba(255, 255, 255, 0.40);
+  border-color: rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.50), 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.light .ps5-desktop-nav-item:hover,
+:root:not(.dark) .ps5-desktop-nav-item:hover {
+  color: rgba(10, 15, 30, 0.80);
+  background: rgba(255, 255, 255, 0.60);
+  border-color: rgba(8, 145, 178, 0.12);
+}
+
+.light .ps5-desktop-nav-item.active,
+:root:not(.dark) .ps5-desktop-nav-item.active {
+  color: hsl(187, 80%, 35%);
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(8, 145, 178, 0.22);
+  box-shadow: 0 6px 16px rgba(8, 145, 178, 0.10), 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 -1px 0 rgba(255, 255, 255, 0.60);
 }
 
 /* ===== UTILITY CLASSES ===== */
@@ -1077,7 +1215,7 @@
   backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
   -webkit-backdrop-filter: blur(var(--vv-glass-blur)) saturate(var(--vv-glass-saturate));
   box-shadow: var(--vv-glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .vv-glass-surface > * {

@@ -768,11 +768,10 @@
 .ps5-header {
   @apply fixed top-0 left-0 right-0;
   z-index: 100;
-  /* Glass Plate style - matching UserMenuPopover GOLDEN reference */
-  background: hsla(220, 16%, 96%, 0.54);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border-bottom: 1px solid hsla(187, 92%, 49%, 0.12);
+  background: hsla(220, 16%, 96%, 0.62);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   padding-top: env(safe-area-inset-top, 0);
 }
 
@@ -1188,7 +1187,7 @@
    ============================================ */
 
 .header-spacer {
-  height: 64px;
+  height: 72px;
   padding-top: env(safe-area-inset-top, 0);
 }
 
@@ -1197,7 +1196,7 @@
     height: 72px;
   }
   .header-spacer.with-nav {
-    height: 120px;
+    height: 132px;
   }
 }
 
