@@ -252,6 +252,14 @@ export async function deleteMessage(messageId: number) {
   return res.json();
 }
 
+export async function adminDeleteUser(userId: number): Promise<void> {
+  const res = await apiRequest('DELETE', `/api/admin/users/${userId}`);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Failed to delete user');
+  }
+}
+
 export async function updateUserProfile(profile: UpdateUserProfile) {
   const res = await apiRequest('PUT', '/api/user/profile', profile);
   return res.json();

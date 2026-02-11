@@ -469,7 +469,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[hsl(225,15%,8%)] via-[hsl(225,15%,10%)] to-[hsl(225,15%,8%)] flex items-center justify-center py-8 animate-fade-in">
+    <div className="min-h-screen bg-[#05070c] flex items-center justify-center py-8 animate-fade-in">
       <div className="w-full max-w-md">
         <div 
           className="relative overflow-hidden rounded-[24px] vv-glass vv-glass-v3 vv-glass-card" 

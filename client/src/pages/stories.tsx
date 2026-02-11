@@ -430,7 +430,6 @@ export default function Stories() {
       <div 
         className="vv-trim-frame vv-trim-frame--cyan" 
         data-testid="stories-rim"
-        style={{ overflow: 'visible' }}
       >
         <div 
           className="vv-glass vv-glass-v3 vv-glass-card p-4 md:p-6 rounded-[20px]"

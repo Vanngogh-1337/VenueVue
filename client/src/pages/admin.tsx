@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { getVenues, createVenue, deleteVenue, getVenueStats, createAnnouncement, banUser, getAllCheckIns, getAllUsers, adminUpdateUser, toggleAdminStatus, getAllReservations, updateReservationStatus, getAllMessages, deleteMessage } from "@/lib/api";
+import { getVenues, createVenue, deleteVenue, getVenueStats, createAnnouncement, banUser, getAllCheckIns, getAllUsers, adminUpdateUser, toggleAdminStatus, getAllReservations, updateReservationStatus, getAllMessages, deleteMessage, adminDeleteUser } from "@/lib/api";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Pencil, Trash, Ban, Megaphone, Users, BarChart3, ShieldX, Shield, ShieldCheck, Calendar, MessageSquare, Check, X } from "lucide-react";
+import { Pencil, Trash, Trash2, Ban, Megaphone, Users, BarChart3, ShieldX, Shield, ShieldCheck, Calendar, MessageSquare, Check, X } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -208,6 +208,17 @@ export default function Admin() {
     }
   });
   
+  const deleteUserMutation = useMutation({
+    mutationFn: adminDeleteUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "User Deleted", description: "User has been permanently deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+  
   const updateReservationMutation = useMutation({
     mutationFn: ({ reservationId, status }: { reservationId: number; status: 'pending' | 'confirmed' | 'cancelled' }) => 
       updateReservationStatus(reservationId, status),
@@ -346,6 +357,13 @@ export default function Admin() {
     const action = user.isAdmin ? 'remove admin privileges from' : 'grant admin privileges to';
     if (window.confirm(`Are you sure you want to ${action} ${user.username}?`)) {
       toggleAdminMutation.mutate({ userId: user.id, isAdmin: !user.isAdmin });
+    }
+  };
+  
+  const handleDeleteUser = (u: User) => {
+    if (u.id === user?.id) return;
+    if (window.confirm(`Are you sure you want to permanently delete user "${u.username}"? This action cannot be undone.`)) {
+      deleteUserMutation.mutate(u.id);
     }
   };
   
@@ -734,6 +752,16 @@ export default function Admin() {
                               Grant
                             </>
                           )}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteUser(u)}
+                          className="text-red-400 hover:text-red-300 hover:bg-red-500/10 ml-2 press-scale"
+                          disabled={deleteUserMutation.isPending || u.id === user?.id}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
                         </Button>
                       </TableCell>
                     </TableRow>
