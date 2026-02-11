@@ -257,8 +257,8 @@ export default function Admin() {
     return (
       <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--neon-cyan)] mx-auto mb-4"></div>
-          <p className="text-[hsl(220,10%,58%)]">Loading...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400 mx-auto mb-4"></div>
+          <p className="text-white/50">Loading...</p>
         </div>
       </div>
     );
@@ -273,7 +273,7 @@ export default function Admin() {
               <ShieldX className="h-8 w-8 text-red-400" />
             </div>
             <CardTitle className="text-2xl text-red-400">Access Denied</CardTitle>
-            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">
+            <CardDescription className="text-caption text-white/50">
               You do not have permission to access this page. Admin privileges are required.
             </CardDescription>
           </CardHeader>
@@ -380,36 +380,36 @@ export default function Admin() {
   return (
     <div className="space-y-6 animate-fade-in pt-16" data-glass="true">
       <div className="mb-6">
-        <h1 className="text-headline text-[hsl(220,14%,92%)] vv-neon-text">Admin Dashboard</h1>
-        <p className="text-caption text-[hsl(220,10%,58%)] mt-1">Manage venues, users, and platform settings</p>
+        <h1 className="text-headline text-white/90 vv-neon-text">Admin Dashboard</h1>
+        <p className="text-caption text-white/50 mt-1">Manage venues, users, and platform settings</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-glass="true">
-        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
-            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Venues</CardTitle>
+            <CardTitle className="text-sm font-medium text-white/90">Total Venues</CardTitle>
             <BarChart3 className="h-4 w-4 vv-neon-text" />
           </CardHeader>
           <CardContent className="bg-transparent">
-            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{venues?.length ?? 0}</div>
+            <div className="text-2xl font-bold text-white/90">{venues?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
-            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Active Check-ins</CardTitle>
+            <CardTitle className="text-sm font-medium text-white/90">Active Check-ins</CardTitle>
             <Users className="h-4 w-4 vv-neon-text" />
           </CardHeader>
           <CardContent className="bg-transparent">
-            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">{checkIns?.length ?? 0}</div>
+            <div className="text-2xl font-bold text-white/90">{checkIns?.length ?? 0}</div>
           </CardContent>
         </Card>
-        <Card className="vv-glass vv-glass-v3 vv-glass-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
-            <CardTitle className="text-sm font-medium text-[hsl(220,14%,92%)]">Total Active Users</CardTitle>
+            <CardTitle className="text-sm font-medium text-white/90">Total Active Users</CardTitle>
             <Users className="h-4 w-4 vv-neon-text" />
           </CardHeader>
           <CardContent className="bg-transparent">
-            <div className="text-2xl font-bold text-[hsl(220,14%,92%)]">
+            <div className="text-2xl font-bold text-white/90">
               {venues?.reduce((sum, v) => sum + (v.activeUsers ?? 0), 0) ?? 0}
             </div>
           </CardContent>
@@ -417,28 +417,28 @@ export default function Admin() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-glass="true">
-        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
           <CardHeader className="bg-transparent">
-            <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+            <CardTitle className="flex items-center gap-2 text-white/90">
               <Megaphone className="h-5 w-5 vv-neon-text--magenta" />
               Create Announcement
             </CardTitle>
-            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">
+            <CardDescription className="text-caption text-white/50">
               Send announcements to all users or a specific venue
             </CardDescription>
           </CardHeader>
           <CardContent className="bg-transparent">
             <form onSubmit={handleCreateAnnouncement} className="space-y-4">
               <div>
-                <Label htmlFor="venue-select" className="text-[hsl(220,14%,92%)]">Target</Label>
+                <Label htmlFor="venue-select" className="text-white/90">Target</Label>
                 <Select value={selectedVenueForAnnouncement} onValueChange={setSelectedVenueForAnnouncement}>
-                  <SelectTrigger className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)]">
+                  <SelectTrigger className="w-full mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90">
                     <SelectValue placeholder="Select target" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="global" className="text-[hsl(220,14%,92%)]">Global (All Venues)</SelectItem>
+                    <SelectItem value="global" className="text-white/90">Global (All Venues)</SelectItem>
                     {venues?.map(venue => (
-                      <SelectItem key={venue.id} value={venue.id.toString()} className="text-[hsl(220,14%,92%)]">
+                      <SelectItem key={venue.id} value={venue.id.toString()} className="text-white/90">
                         {venue.name}
                       </SelectItem>
                     ))}
@@ -446,14 +446,14 @@ export default function Admin() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="announcement-content" className="text-[hsl(220,14%,92%)]">Message</Label>
+                <Label htmlFor="announcement-content" className="text-white/90">Message</Label>
                 <Textarea
                   id="announcement-content"
                   value={announcementContent}
                   onChange={(e) => setAnnouncementContent(e.target.value)}
                   placeholder="Enter your announcement..."
                   rows={3}
-                  className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
                 />
               </div>
               <Button 
@@ -467,37 +467,37 @@ export default function Admin() {
           </CardContent>
         </Card>
 
-        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+        <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
           <CardHeader className="bg-transparent">
-            <CardTitle className="text-[hsl(220,14%,92%)]">Add New Venue</CardTitle>
-            <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Create a new venue for users to check in</CardDescription>
+            <CardTitle className="text-white/90">Add New Venue</CardTitle>
+            <CardDescription className="text-caption text-white/50">Create a new venue for users to check in</CardDescription>
           </CardHeader>
           <CardContent className="bg-transparent">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="name" className="text-[hsl(220,14%,92%)]">Venue Name</Label>
+                <Label htmlFor="name" className="text-white/90">Venue Name</Label>
                 <Input
                   id="name"
                   name="name"
                   value={newVenue.name}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
                 />
               </div>
               <div>
-                <Label htmlFor="location" className="text-[hsl(220,14%,92%)]">Location</Label>
+                <Label htmlFor="location" className="text-white/90">Location</Label>
                 <Input
                   id="location"
                   name="location"
                   value={newVenue.location}
                   onChange={handleChange}
                   required
-                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
                 />
               </div>
               <div>
-                <Label htmlFor="description" className="text-[hsl(220,14%,92%)]">Description</Label>
+                <Label htmlFor="description" className="text-white/90">Description</Label>
                 <Textarea
                   id="description"
                   name="description"
@@ -505,18 +505,18 @@ export default function Admin() {
                   onChange={handleChange}
                   required
                   rows={2}
-                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
                 />
               </div>
               <div>
-                <Label htmlFor="imageUrl" className="text-[hsl(220,14%,92%)]">Image URL</Label>
+                <Label htmlFor="imageUrl" className="text-white/90">Image URL</Label>
                 <Input
                   id="imageUrl"
                   name="imageUrl"
                   value={newVenue.imageUrl}
                   onChange={handleChange}
                   placeholder="Leave empty for default image"
-                  className="w-full mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                  className="w-full mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
                 />
               </div>
               <Button 
@@ -531,32 +531,32 @@ export default function Admin() {
         </Card>
       </div>
 
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
-          <CardTitle className="text-[hsl(220,14%,92%)]">Venues & Statistics</CardTitle>
-          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage venues and view check-in statistics</CardDescription>
+          <CardTitle className="text-white/90">Venues & Statistics</CardTitle>
+          <CardDescription className="text-caption text-white/50">Manage venues and view check-in statistics</CardDescription>
         </CardHeader>
         <CardContent className="bg-transparent">
           {venuesLoading ? (
-            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading venues...</div>
+            <div className="text-center py-4 text-white/50">Loading venues...</div>
           ) : venues && venues.length > 0 ? (
             <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                    <TableHead className="w-[200px] text-[hsl(220,10%,58%)]">Name</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Location</TableHead>
-                    <TableHead className="text-center text-[hsl(220,10%,58%)]">Active Users</TableHead>
-                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="w-[200px] text-white/50">Name</TableHead>
+                    <TableHead className="text-white/50">Location</TableHead>
+                    <TableHead className="text-center text-white/50">Active Users</TableHead>
+                    <TableHead className="text-right text-white/50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {venues.map((venue) => (
-                    <TableRow key={venue.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{venue.name}</TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">{venue.location}</TableCell>
+                    <TableRow key={venue.id} className="border-white/10 hover:bg-white/5">
+                      <TableCell className="font-medium text-white/90">{venue.name}</TableCell>
+                      <TableCell className="text-white/50">{venue.location}</TableCell>
                       <TableCell className="text-center">
-                        <span className="bg-[hsl(217,91%,60%)]/10 text-[hsl(217,91%,60%)] text-xs font-medium px-2 py-1 rounded-full">
+                        <span className="bg-cyan-400/10 text-cyan-400 text-xs font-medium px-2 py-1 rounded-full">
                           {venue.activeUsers ?? 0}
                         </span>
                       </TableCell>
@@ -565,7 +565,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEdit(venue.id)}
-                          className="text-[hsl(217,91%,60%)] hover:text-[hsl(217,91%,70%)] hover:bg-[hsl(217,91%,60%)]/10 press-scale"
+                          className="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-400/10 press-scale"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -585,51 +585,51 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
+            <div className="text-center py-8 text-white/50">
               No venues have been added yet.
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
-          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+          <CardTitle className="flex items-center gap-2 text-white/90">
             <Users className="h-5 w-5 vv-neon-text" />
             Currently Checked-in Users
           </CardTitle>
-          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage users who are currently checked in at venues</CardDescription>
+          <CardDescription className="text-caption text-white/50">Manage users who are currently checked in at venues</CardDescription>
         </CardHeader>
         <CardContent className="bg-transparent">
           {checkInsLoading ? (
-            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading check-ins...</div>
+            <div className="text-center py-4 text-white/50">Loading check-ins...</div>
           ) : checkIns && checkIns.length > 0 ? (
             <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                    <TableHead className="text-[hsl(220,10%,58%)]">Display Name</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Status</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Tag</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Venue ID</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Boosted</TableHead>
-                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="text-white/50">Display Name</TableHead>
+                    <TableHead className="text-white/50">Status</TableHead>
+                    <TableHead className="text-white/50">Tag</TableHead>
+                    <TableHead className="text-white/50">Venue ID</TableHead>
+                    <TableHead className="text-white/50">Boosted</TableHead>
+                    <TableHead className="text-right text-white/50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {checkIns.map((checkIn) => (
-                    <TableRow key={checkIn.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{checkIn.displayName}</TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">{checkIn.status}</TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">{checkIn.tag || '-'}</TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">
+                    <TableRow key={checkIn.id} className="border-white/10 hover:bg-white/5">
+                      <TableCell className="font-medium text-white/90">{checkIn.displayName}</TableCell>
+                      <TableCell className="text-white/50">{checkIn.status}</TableCell>
+                      <TableCell className="text-white/50">{checkIn.tag || '-'}</TableCell>
+                      <TableCell className="text-white/50">
                         {venues?.find(v => v.id === checkIn.venueId)?.name ?? checkIn.venueId}
                       </TableCell>
                       <TableCell>
                         {checkIn.boosted ? (
                           <span className="text-green-400 font-medium">Yes</span>
                         ) : (
-                          <span className="text-[hsl(220,10%,58%)]">No</span>
+                          <span className="text-white/50">No</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -650,50 +650,50 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
+            <div className="text-center py-8 text-white/50">
               No users are currently checked in.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
-          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+          <CardTitle className="flex items-center gap-2 text-white/90">
             <Shield className="h-5 w-5 vv-neon-text--magenta" />
             All Registered Users
           </CardTitle>
-          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Manage all registered users, edit profiles, and control admin status</CardDescription>
+          <CardDescription className="text-caption text-white/50">Manage all registered users, edit profiles, and control admin status</CardDescription>
         </CardHeader>
         <CardContent className="bg-transparent">
           {usersLoading ? (
-            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading users...</div>
+            <div className="text-center py-4 text-white/50">Loading users...</div>
           ) : allUsers && allUsers.length > 0 ? (
             <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                    <TableHead className="text-[hsl(220,10%,58%)]">User</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Username</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Type</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Admin</TableHead>
-                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="text-white/50">User</TableHead>
+                    <TableHead className="text-white/50">Username</TableHead>
+                    <TableHead className="text-white/50">Type</TableHead>
+                    <TableHead className="text-white/50">Admin</TableHead>
+                    <TableHead className="text-right text-white/50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {allUsers.map((u) => (
-                    <TableRow key={u.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
+                    <TableRow key={u.id} className="border-white/10 hover:bg-white/5">
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8 ring-1 ring-[hsl(225,10%,18%)]">
+                          <Avatar className="h-8 w-8 ring-1 ring-white/10">
                             <AvatarImage src={u.profilePictureUrl || undefined} alt={u.username} />
-                            <AvatarFallback className="bg-[hsl(225,12%,15%)] text-[hsl(220,14%,92%)]">{u.username.charAt(0).toUpperCase()}</AvatarFallback>
+                            <AvatarFallback className="bg-white/10 text-white/90">{u.username.charAt(0).toUpperCase()}</AvatarFallback>
                           </Avatar>
                         </div>
                       </TableCell>
-                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">{u.username}</TableCell>
+                      <TableCell className="font-medium text-white/90">{u.username}</TableCell>
                       <TableCell>
-                        <Badge variant={u.userType === 'venue' ? 'secondary' : 'outline'} className="bg-[hsl(225,12%,15%)] text-[hsl(220,10%,58%)] border-[hsl(225,10%,18%)]">
+                        <Badge variant={u.userType === 'venue' ? 'secondary' : 'outline'} className="bg-white/10 text-white/50 border-white/10">
                           {u.userType || 'user'}
                         </Badge>
                       </TableCell>
@@ -704,7 +704,7 @@ export default function Admin() {
                             Admin
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="border-[hsl(225,10%,18%)] text-[hsl(220,10%,58%)]">User</Badge>
+                          <Badge variant="outline" className="border-white/10 text-white/50">User</Badge>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -712,7 +712,7 @@ export default function Admin() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEditUser(u)}
-                          className="text-[hsl(217,91%,60%)] hover:text-[hsl(217,91%,70%)] hover:bg-[hsl(217,91%,60%)]/10 press-scale"
+                          className="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-400/10 press-scale"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -742,50 +742,50 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
+            <div className="text-center py-8 text-white/50">
               No users registered yet.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
-          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+          <CardTitle className="flex items-center gap-2 text-white/90">
             <Calendar className="h-5 w-5 vv-neon-text" />
             All Reservations
           </CardTitle>
-          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">View and manage all venue reservations</CardDescription>
+          <CardDescription className="text-caption text-white/50">View and manage all venue reservations</CardDescription>
         </CardHeader>
         <CardContent className="bg-transparent">
           {reservationsLoading ? (
-            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading reservations...</div>
+            <div className="text-center py-4 text-white/50">Loading reservations...</div>
           ) : reservations && reservations.length > 0 ? (
             <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                    <TableHead className="text-[hsl(220,10%,58%)]">Date</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Time</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Party Size</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Venue</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Booked By</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Status</TableHead>
-                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="text-white/50">Date</TableHead>
+                    <TableHead className="text-white/50">Time</TableHead>
+                    <TableHead className="text-white/50">Party Size</TableHead>
+                    <TableHead className="text-white/50">Venue</TableHead>
+                    <TableHead className="text-white/50">Booked By</TableHead>
+                    <TableHead className="text-white/50">Status</TableHead>
+                    <TableHead className="text-right text-white/50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {reservations.map((reservation) => (
-                    <TableRow key={reservation.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                      <TableCell className="text-[hsl(220,14%,92%)]">
+                    <TableRow key={reservation.id} className="border-white/10 hover:bg-white/5">
+                      <TableCell className="text-white/90">
                         {reservation.date ? new Date(reservation.date).toLocaleDateString() : '-'}
                       </TableCell>
-                      <TableCell className="text-[hsl(220,14%,92%)]">{reservation.time}</TableCell>
-                      <TableCell className="text-[hsl(220,14%,92%)]">{reservation.partySize}</TableCell>
-                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">
+                      <TableCell className="text-white/90">{reservation.time}</TableCell>
+                      <TableCell className="text-white/90">{reservation.partySize}</TableCell>
+                      <TableCell className="font-medium text-white/90">
                         {reservation.venue?.name ?? `Venue #${reservation.venueId}`}
                       </TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">
+                      <TableCell className="text-white/50">
                         {reservation.user?.username ?? `User #${reservation.userId}`}
                       </TableCell>
                       <TableCell>{getStatusBadge(reservation.status)}</TableCell>
@@ -833,49 +833,49 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
+            <div className="text-center py-8 text-white/50">
               No reservations yet.
             </div>
           )}
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card border-[hsl(225,10%,18%)]" data-glass="true">
+      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
-          <CardTitle className="flex items-center gap-2 text-[hsl(220,14%,92%)]">
+          <CardTitle className="flex items-center gap-2 text-white/90">
             <MessageSquare className="h-5 w-5 vv-neon-text" />
             Message Moderation
           </CardTitle>
-          <CardDescription className="text-caption text-[hsl(220,10%,58%)]">Review and moderate recent venue chat messages</CardDescription>
+          <CardDescription className="text-caption text-white/50">Review and moderate recent venue chat messages</CardDescription>
         </CardHeader>
         <CardContent className="bg-transparent">
           {messagesLoading ? (
-            <div className="text-center py-4 text-[hsl(220,10%,58%)]">Loading messages...</div>
+            <div className="text-center py-4 text-white/50">Loading messages...</div>
           ) : messages && messages.length > 0 ? (
             <div className="overflow-x-auto vv-glass-subtle rounded-xl" data-glass="true">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                    <TableHead className="text-[hsl(220,10%,58%)]">Sender</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Venue</TableHead>
-                    <TableHead className="w-[400px] text-[hsl(220,10%,58%)]">Message</TableHead>
-                    <TableHead className="text-[hsl(220,10%,58%)]">Time</TableHead>
-                    <TableHead className="text-right text-[hsl(220,10%,58%)]">Actions</TableHead>
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="text-white/50">Sender</TableHead>
+                    <TableHead className="text-white/50">Venue</TableHead>
+                    <TableHead className="w-[400px] text-white/50">Message</TableHead>
+                    <TableHead className="text-white/50">Time</TableHead>
+                    <TableHead className="text-right text-white/50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {messages.map((message) => (
-                    <TableRow key={message.id} className="border-[hsl(225,10%,18%)] hover:bg-[hsl(225,12%,15%)]">
-                      <TableCell className="font-medium text-[hsl(220,14%,92%)]">
+                    <TableRow key={message.id} className="border-white/10 hover:bg-white/5">
+                      <TableCell className="font-medium text-white/90">
                         {message.sender?.username ?? `User #${message.senderId}`}
                       </TableCell>
-                      <TableCell className="text-[hsl(220,10%,58%)]">
+                      <TableCell className="text-white/50">
                         {message.venue?.name ?? `Venue #${message.venueId}`}
                       </TableCell>
-                      <TableCell className="max-w-[400px] truncate text-[hsl(220,14%,92%)]">
+                      <TableCell className="max-w-[400px] truncate text-white/90">
                         {message.content}
                       </TableCell>
-                      <TableCell className="text-sm text-[hsl(220,10%,58%)]">
+                      <TableCell className="text-sm text-white/50">
                         {message.createdAt ? new Date(message.createdAt).toLocaleString() : '-'}
                       </TableCell>
                       <TableCell className="text-right">
@@ -896,7 +896,7 @@ export default function Admin() {
               </Table>
             </div>
           ) : (
-            <div className="text-center py-8 text-[hsl(220,10%,58%)]">
+            <div className="text-center py-8 text-white/50">
               No messages to moderate.
             </div>
           )}
@@ -906,31 +906,31 @@ export default function Admin() {
       <Dialog open={editUserModalOpen} onOpenChange={setEditUserModalOpen}>
         <DialogContent className="vv-glass vv-glass-v3 vv-glass-sheet" data-glass="true">
           <DialogHeader>
-            <DialogTitle className="text-[hsl(220,14%,92%)] vv-neon-text">Edit User Profile</DialogTitle>
-            <DialogDescription className="text-caption text-[hsl(220,10%,58%)]">
+            <DialogTitle className="text-white/90 vv-neon-text">Edit User Profile</DialogTitle>
+            <DialogDescription className="text-caption text-white/50">
               Update the profile information for {editingUser?.username}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div>
-              <Label htmlFor="edit-profile-picture" className="text-[hsl(220,14%,92%)]">Profile Picture URL</Label>
+              <Label htmlFor="edit-profile-picture" className="text-white/90">Profile Picture URL</Label>
               <Input
                 id="edit-profile-picture"
                 value={editUserForm.profilePictureUrl}
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, profilePictureUrl: e.target.value }))}
                 placeholder="https://example.com/avatar.jpg"
-                className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                className="mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
               />
             </div>
             <div>
-              <Label htmlFor="edit-bio" className="text-[hsl(220,14%,92%)]">Bio</Label>
+              <Label htmlFor="edit-bio" className="text-white/90">Bio</Label>
               <Textarea
                 id="edit-bio"
                 value={editUserForm.bio}
                 onChange={(e) => setEditUserForm(prev => ({ ...prev, bio: e.target.value }))}
                 placeholder="User bio..."
                 rows={3}
-                className="mt-1 vv-glass-input bg-[hsl(225,15%,8%)] border-[hsl(225,10%,18%)] text-[hsl(220,14%,92%)] placeholder:text-[hsl(220,10%,58%)]"
+                className="mt-1 vv-glass-input bg-white/5 border-white/10 text-white/90 placeholder:text-white/40"
               />
             </div>
           </div>
