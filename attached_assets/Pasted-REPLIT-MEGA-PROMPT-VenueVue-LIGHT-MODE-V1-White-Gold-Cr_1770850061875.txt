@@ -1,0 +1,431 @@
+REPLIT MEGA PROMPT (VenueVue) — “LIGHT MODE V1 (White + Gold)”
+Cross-platform (Web + Expo) in ONE prompt. MAX LENGTH REQUIRED. DO NOT SHORTEN.
+This is a SYSTEM-WIDE theme refactor with HARD GATES. No partial pass. No skipped areas.
+
+========================================================
+GOAL (CRITICAL)
+========================================================
+Implement a true Light Mode that flips the Profile experience “180 degrees”:
+- Same UI specifications, same layout, same spacing, same component structure
+- But rendered in a premium LIGHT system: White + Gold (luxury) with PS5 Activity Cards depth + Material You softness
+- This MUST switch every single aspect of the Profile UI and all nested components (including overlays/popovers/modals, chips, badges, story trays, gallery, hover states, focus, borders, shadows, icons, placeholders, skeletons, empty states)
+- Avoid “gray fog” / washed tint. Avoid leftover dark tokens.
+
+This task MUST NOT redesign the app. It is a theme system overhaul + thorough refactor to eliminate hardcoded colors and fix incomplete propagation.
+
+========================================================
+NON-NEGOTIABLES
+========================================================
+- DO NOT change route structure, component hierarchy, or any layout spacing.
+- Home/Explore “fire” layouts must remain pixel-identical in spacing and positioning.
+- Light Mode must switch every surface, text, stroke, shadow, and halo behavior for Profile (and shared components used by Profile).
+- Theme switching must be global and deterministic:
+  - Theme = Dark | Light | System
+  - Persist user choice.
+  - System follows OS preference.
+- Use tokens only. No hardcoded colors in UI components (except rare constants, documented).
+- Feature flags:
+  - featureFlags.themeV2 = true (dev ON, prod OFF until audited)
+  - featureFlags.badgeCaseV1 must remain functional in both themes
+  - featureFlags.venueBadgesV1 must remain functional in both themes
+- Provide uiAudit and freezeAnimations support:
+  - ?uiAudit=1 shows debug overlay + active tokens summary
+  - ?freezeAnimations=1 pauses all animations to allow screenshot tests
+- Accessibility:
+  - Contrast must remain readable (WCAG-ish intent).
+  - prefers-reduced-motion disables hue-rotation halos and shimmer.
+
+========================================================
+VISUAL SPEC (LIGHT MODE: WHITE + GOLD)
+========================================================
+Design language in Light Mode:
+- Background: soft warm white gradient, extremely subtle grain and bloom
+  - base: #F8FAFC → #FFF7ED (very subtle warm)
+- Primary surfaces (cards):
+  - “Glass” in light mode is NOT dark translucency:
+    - Use frosted “milky glass” with slight blur
+    - White translucent fills with faint warmth
+- Borders:
+  - Light: thin subtle strokes with warm specular highlight
+- Gold accents:
+  - Primary accent is premium gold, not yellow:
+    - Gold base: #D4AF37 (or slightly muted #C9A227)
+    - Gold glow must be subtle (not neon)
+- Selected state:
+  - PS5 focus effect remains: small scale (1.02–1.03) + elegant glow
+  - In light mode: glow is warm gold (not cyan)
+- Buttons:
+  - Primary CTA: gold gradient pill, dark label (or near-black)
+  - Secondary: white glass pill with gold outline
+- Chips / badges:
+  - Common: thin warm-gray border
+  - Rare: soft gold halo
+  - Legendary: gold halo + extremely subtle sparkle dot
+- Typography:
+  - Must remain crisp; no blur on text. Use consistent font tokens.
+
+========================================================
+IMPLEMENTATION STRATEGY (MANDATORY)
+========================================================
+We implement a unified Theme V2 token system and refactor Profile + shared UI primitives to consume tokens.
+
+Key principle:
+- Theme changes should require changing token values, not component logic.
+- Components should reference tokens like: var(--vv-bg), var(--vv-surface), var(--vv-text)
+- No leftover dark-only tokens in “Profile” rendering path.
+
+========================================================
+PHASE 0 — DISCOVERY / INVENTORY (NO GUESSING)
+========================================================
+1) Locate:
+- Theme storage/setting UI (Appearance settings page: Dark / Light / System)
+- Current token system (tokens.css, tailwind config, theme provider, CSS vars, etc.)
+- Profile page + all subcomponents:
+  - Identity card
+  - Badge Case card (replacing Mode Toggle)
+  - Tonight’s Look tray
+  - About Me
+  - Gallery
+  - Popovers/modals
+  - Upload dialogs
+  - Badge chips / halos
+- Identify all hard-coded color usage impacting Profile.
+
+2) Create an “Audit Output” file:
+- /tmp/theme-audit-profile.json
+Include:
+- list of files touching Profile UI
+- list of CSS variables used
+- list of hard-coded colors found (#, rgb, rgba, hsl, named colors)
+- list of components that must be tokenized
+
+HARD GATE 0:
+- When ?uiAudit=1, show:
+  - current theme (dark/light/system + resolved)
+  - featureFlags.themeV2 state
+  - count of hardcoded colors remaining for Profile path
+  - link/button “Dump Theme Audit” that writes /tmp/theme-audit-profile.json
+
+========================================================
+PHASE 1 — THEME V2 TOKENS (SINGLE SOURCE OF TRUTH)
+========================================================
+Create or extend: src/styles/tokens-v2.css (or existing tokens file)
+Implement CSS variables for both themes using [data-theme="dark"] and [data-theme="light"].
+
+Core tokens (MUST EXIST)
+A) Background + text
+- --vv-bg
+- --vv-bg-grad-1
+- --vv-bg-grad-2
+- --vv-text
+- --vv-text-muted
+- --vv-text-subtle
+- --vv-icon
+- --vv-placeholder
+
+B) Surfaces
+- --vv-surface-1 (cards)
+- --vv-surface-2 (panels)
+- --vv-surface-3 (strong sheets/modals)
+- --vv-surface-overlay
+
+C) Borders + highlights
+- --vv-border
+- --vv-border-strong
+- --vv-specular
+- --vv-divider
+
+D) Shadows + elevation
+- --vv-shadow-low
+- --vv-shadow-med
+- --vv-shadow-high
+
+E) Glass blur (theme-specific)
+- --vv-blur-card
+- --vv-blur-strong
+
+F) Accent / halo system
+- --vv-accent (cyan in dark, gold in light)
+- --vv-accent-2 (teal/purple alt in dark; warm champagne in light)
+- --vv-halo-opacity
+- --vv-halo-sat
+- --vv-halo-bright
+
+G) Component tokens
+- --vv-pill-bg
+- --vv-pill-border
+- --vv-pill-text
+- --vv-input-bg
+- --vv-input-border
+- --vv-input-text
+- --vv-nav-bg
+- --vv-nav-border
+
+LIGHT THEME VALUES (EXPLICIT)
+[data-theme="light"] minimum recommended set:
+- --vv-bg: #F8FAFC
+- --vv-bg-grad-1: #F8FAFC
+- --vv-bg-grad-2: #FFF7ED
+- --vv-text: #0B1220
+- --vv-text-muted: rgba(11,18,32,0.72)
+- --vv-text-subtle: rgba(11,18,32,0.54)
+- --vv-icon: rgba(11,18,32,0.85)
+- --vv-placeholder: rgba(11,18,32,0.45)
+
+- --vv-surface-1: rgba(255,255,255,0.72)
+- --vv-surface-2: rgba(255,255,255,0.62)
+- --vv-surface-3: rgba(255,255,255,0.82)
+- --vv-surface-overlay: rgba(255,255,255,0.68)
+
+- --vv-border: rgba(11,18,32,0.08)
+- --vv-border-strong: rgba(11,18,32,0.14)
+- --vv-specular: rgba(255,255,255,0.65)
+- --vv-divider: rgba(11,18,32,0.06)
+
+- --vv-shadow-low: 0 6px 18px rgba(11,18,32,0.10)
+- --vv-shadow-med: 0 14px 36px rgba(11,18,32,0.14)
+- --vv-shadow-high: 0 24px 70px rgba(11,18,32,0.18)
+
+- --vv-blur-card: 14px
+- --vv-blur-strong: 22px
+
+- --vv-accent: #C9A227 (gold)
+- --vv-accent-2: #E9D8A6 (champagne)
+- --vv-halo-opacity: 0.28   (lower than dark)
+- --vv-halo-sat: 112%
+- --vv-halo-bright: 108%
+
+- --vv-pill-bg: rgba(255,255,255,0.72)
+- --vv-pill-border: rgba(201,162,39,0.45)
+- --vv-pill-text: #0B1220
+- --vv-input-bg: rgba(255,255,255,0.78)
+- --vv-input-border: rgba(11,18,32,0.10)
+- --vv-input-text: #0B1220
+- --vv-nav-bg: rgba(255,255,255,0.60)
+- --vv-nav-border: rgba(11,18,32,0.10)
+
+DARK THEME MUST REMAIN UNCHANGED VISUALLY
+Your current dark theme look is good; ensure token values map to existing visuals.
+
+HARD GATE 1:
+- All Profile components must pull colors from tokens-v2.
+- No hardcoded colors remain in Profile path except:
+  - image gradients
+  - special effects defined in one place (halo gradients), token-driven.
+
+========================================================
+PHASE 2 — GLOBAL THEME PROVIDER + PERSISTENCE (NO BREAKS)
+========================================================
+Implement ThemeV2 engine:
+- Provide ThemeContext with:
+  - theme: "dark" | "light" | "system"
+  - resolvedTheme: "dark" | "light"
+  - setTheme(...)
+- Persist to:
+  - web: localStorage "vv.theme"
+  - expo: AsyncStorage "vv.theme"
+- Apply to root:
+  - <html data-theme="light|dark"> for web
+  - for native, apply token mapping in style layer (if using RN WebView style not possible, ensure you already use CSS-in-JS tokens or a theme provider; if true native, implement equivalent token object and ensure components reference it).
+
+If app is mostly web-styled even in Expo (common):
+- Ensure the container uses the same CSS variables.
+
+Appearance settings page:
+- Theme selector (Dark/Light/System) must call setTheme and update instantly.
+- Ensure it affects Profile ENTIRELY (this is the reported issue).
+
+HARD GATE 2:
+- Switch theme → Profile changes every surface (no leftover dark tint).
+- Reload persists theme.
+- System theme follows OS if "system" selected.
+
+========================================================
+PHASE 3 — GLASS SYSTEM V2: DARK + LIGHT IMPLEMENTATIONS
+========================================================
+Update your glass utility classes to be theme aware:
+- vv-glass, vv-glass--strong, vv-glass--nav, vv-edge, vv-noise, vv-depth
+
+For LIGHT:
+- background uses --vv-surface-* tokens
+- border uses --vv-border/--vv-border-strong
+- specular highlight stronger but soft
+- noise is even lower opacity (<= 0.035)
+- avoid “gray interior tint” (reported admin issue in light/dark mixed)
+- blur should be present but not so heavy it muddies text.
+
+Make sure:
+- Text is never inside an element that gets blurred by filter/backdrop in a way that impacts text rendering.
+- Use backdrop-filter on container; text stays crisp.
+
+HARD GATE 3:
+- In light mode, Profile cards feel like milky glass on warm white.
+- No unexpected gray overlays.
+- No white tint “washing out” content; maintain readable contrast.
+
+========================================================
+PHASE 4 — HALO SYSTEM: DARK RGB vs LIGHT GOLD (BADGES + CHIPS)
+========================================================
+Update RGBHalo / Halo component:
+- In dark theme:
+  - conic gradient rotates smoothly (12–14s)
+  - cyan/blue/purple/magenta premium rotation
+- In light theme:
+  - replace neon RGB with “warm gold spectrum” rotation:
+    - conic gradient from champagne → gold → soft copper → back
+    - still slow and subtle
+  - keep opacity lower to avoid cheap neon effect.
+
+Rules:
+- Common badges: no animation.
+- Rare: soft halo.
+- Legendary: soft halo + subtle sparkle dot.
+- prefers-reduced-motion: disable rotation; keep static gradient.
+- freezeAnimations=1: pause rotation.
+
+HARD GATE 4:
+- Badge Case looks premium in both themes.
+- Halo never looks neon cheap.
+- No motion when reduce motion is on.
+
+========================================================
+PHASE 5 — PROFILE-SPECIFIC “EVERYTHING MUST FLIP” TOKENIZATION
+========================================================
+This is the critical cleanup. We will refactor Profile and ALL shared subcomponents used there:
+- Profile Identity card
+- Badge Case card + chips + popovers
+- Tonight’s Look tray + preview/peek overlays
+- Media Gallery cards + upload tiles
+- About Me section + chips
+- Buttons: Edit, Customize, Upload, View, etc.
+- Inputs: any text fields or selectors
+- Skeleton loading
+- Empty states
+- Tooltips/popovers/modals used in Profile
+
+Eliminate:
+- hard-coded rgba(0,0,0,...) shadows baked in components
+- hard-coded “dark blur overlays”
+- any #111827 / #0B0F14 leaks
+
+Replace all of them with tokens:
+- backgrounds → --vv-surface-*
+- borders → --vv-border
+- text → --vv-text, --vv-text-muted
+- shadows → --vv-shadow-*
+- nav/backdrop → --vv-nav-bg, --vv-nav-border
+
+HARD GATE 5:
+- In light mode, Profile has ZERO dark tint artifacts.
+- Upload tiles, dashed outlines, focus states all flip correctly.
+- Every nested popover/modal uses light tokens.
+
+========================================================
+PHASE 6 — “CUSTOMIZE” APPLIES THEME ACCENTS (WHITE+GOLD VARIANTS)
+========================================================
+You already have “Glass Tint” options (Teal/Purple/Rose/Amber).
+Light mode needs its own compatible tint mapping:
+- In light mode, “tint” should affect:
+  - subtle border gradient
+  - halo accent second color
+  - small highlights on chips
+NOT the full background (keep background premium white).
+
+Implement a “Theme Accent Map”:
+- For dark: teal/purple/rose/amber map to neon trims
+- For light: teal/purple/rose/amber map to refined pastel accent edges with gold foundation
+Gold remains primary; tint adds secondary flavor.
+
+HARD GATE 6:
+- Changing tint updates the entire Profile styling without breaking readability.
+- Tint does not cause layout change.
+
+========================================================
+PHASE 7 — NO LAYOUT DRIFT + AUTOMATED VALIDATIONS
+========================================================
+We must guarantee “no spacing / no component layout changes”.
+
+Implement bounding-box tests for Profile:
+- Capture x,y,w,h for:
+  - profile identity card container
+  - badge case container
+  - tonight’s look container
+  - about me container
+  - media gallery container
+Compare before/after theme switching:
+- Delta must be <= 1px
+
+Add deterministic screenshot mode:
+- ?freezeAnimations=1
+- Disable shimmer animations
+
+Add UI audit panel (?uiAudit=1):
+- shows theme + resolvedTheme + tint
+- shows count of hardcoded colors remaining in Profile module
+- shows computed token values (top 12 tokens) in a table
+
+HARD GATE 7:
+- Bounding boxes unchanged across themes.
+- Hardcoded color count for Profile path is 0 (or explicitly documented exceptions).
+
+========================================================
+PHASE 8 — FIX KNOWN FAILURES (FROM SCREENSHOTS)
+========================================================
+Address these observed issues:
+1) “Theme changes aren’t smooth / missing bits”
+Root cause usually:
+- some components use local CSS classes with hardcoded colors
+- some overlays use fixed rgba values
+- some pages not wrapped in theme provider / data-theme not applied to root
+
+Fix approach:
+- ensure theme provider wraps entire app
+- ensure all major layout roots derive from tokens
+- ensure there are no “old tokens” conflicting with new tokens
+- ensure all CSS var files are imported globally (web + expo)
+
+2) “White tint ruining admin / gray inner screen”
+Even though this prompt is Profile-critical, we must avoid shared component issues:
+- glass class vv-glass--strong should be theme-specific
+- remove any “always white overlay” gradient in glass-v2
+- ensure backdrop blur doesn’t double-stack in Admin container
+
+Implement guard:
+- vv-glass backgrounds must be computed from tokens, not hard-coded white overlays.
+
+HARD GATE 8:
+- Profile light mode perfect.
+- Admin page no longer shows random gray/white fog due to shared glass classes.
+
+========================================================
+DELIVERABLES (REQUIRED)
+========================================================
+1) New/updated files:
+- src/styles/tokens-v2.css (or tokens.css refactor)
+- src/styles/glass-v2.css (theme-aware)
+- src/theme/ThemeProviderV2.tsx (or equivalent)
+- Profile components updated to consume tokens
+- Halo component updated for light gold mode
+- Audit panel and bounding-box test scripts
+
+2) Tests:
+- bounding box parity tests for Profile
+- theme persistence test
+- reduced motion + freezeAnimations test
+
+========================================================
+FINAL ACCEPTANCE GATES (NO CLAIMS UNTIL ALL PASS)
+========================================================
+- Switching theme to Light changes EVERY aspect of Profile visuals to white+gold spec.
+- No leftover dark tint artifacts in Profile, popovers, badges, chips, inputs, upload tiles.
+- Layout/spacing unchanged (bounding box parity <= 1px).
+- Theme persists (web localStorage + expo AsyncStorage).
+- System theme works.
+- prefers-reduced-motion disables halos.
+- freezeAnimations=1 pauses all animations for deterministic tests.
+- Shared glass classes no longer cause gray/white fog overlays in Admin.
+
+START NOW.
+IMPLEMENT PHASES IN ORDER.
+DO NOT PROCEED TO NEXT PHASE UNTIL HARD GATE PASSES.
+COMPLETE IN THIS SINGLE RUN.

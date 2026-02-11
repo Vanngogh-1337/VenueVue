@@ -13,11 +13,14 @@ export const THEME_TOKENS = {
   FG_MUTED: '--vv-text-muted',
   FG_SUBTLE: '--vv-text-mute',
   ACCENT_1: '--neon-cyan',
-  ACCENT_2: '--neon-magenta',
+  ACCENT_NEON_2: '--neon-magenta',
   ACCENT_3: '--neon-purple',
   FOCUS_GLOW: '--neon-glow-cyan',
   HALO_OPACITY: '--halo-opacity',
   HALO_DURATION: '--halo-duration',
+  ACCENT: '--vv-accent',
+  ACCENT_2: '--vv-accent-2',
+  ACCENT_GLOW: '--vv-accent-glow',
 } as const;
 
 export type ThemeMode = 'dark' | 'light' | 'system';

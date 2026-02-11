@@ -10,6 +10,7 @@ export function applyCssVarsWeb(config: ThemeConfig): void {
   root.classList.toggle('dark', resolvedMode === 'dark');
   root.classList.toggle('light', resolvedMode === 'light');
 
+  root.setAttribute('data-theme', resolvedMode);
   root.setAttribute('data-theme-tint', config.tint);
 
   console.log(

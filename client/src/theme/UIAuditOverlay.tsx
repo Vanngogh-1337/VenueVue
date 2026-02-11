@@ -15,6 +15,7 @@ export function UIAuditOverlay() {
       for (const [key, cssVar] of Object.entries(THEME_TOKENS)) {
         vals[key] = computed.getPropertyValue(cssVar).trim() || '(unset)';
       }
+      vals['data-theme'] = root.getAttribute('data-theme') || '(unset)';
       vals['data-theme-tint'] = root.getAttribute('data-theme-tint') || '(unset)';
       vals['class'] = root.className;
       vals['OS prefers-dark'] = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'yes' : 'no';

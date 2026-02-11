@@ -73,50 +73,68 @@
   --vv-bg-blob-1: rgba(67, 213, 255, 0.12);
   --vv-bg-blob-2: rgba(255, 79, 216, 0.08);
   --vv-bg-blob-3: rgba(124, 58, 237, 0.07);
+
+  /* Theme-aware accent */
+  --vv-accent: #2DE2E6;
+  --vv-accent-2: #7A5CFF;
+  --vv-accent-glow: 0 0 12px rgba(45, 226, 230, 0.5), 0 0 24px rgba(45, 226, 230, 0.3);
 }
 
-/* Light Mode Overrides */
+/* Light Mode Overrides — White + Gold */
 .light, :root:not(.dark) {
-  --vv-bg-0: #f4f6fb;
-  --vv-bg-1: #edf0f8;
-  --vv-surface: rgba(255, 255, 255, 0.62);
-  --vv-surface-strong: rgba(255, 255, 255, 0.78);
-  --vv-surface-weak: rgba(255, 255, 255, 0.42);
+  /* Warm white background */
+  --vv-bg-0: #F8FAFC;
+  --vv-bg-1: #FFF7ED;
+  --vv-surface: rgba(255, 255, 255, 0.72);
+  --vv-surface-strong: rgba(255, 255, 255, 0.82);
+  --vv-surface-weak: rgba(255, 255, 255, 0.52);
 
-  --vv-glass-tint: rgba(255, 255, 255, 0.52);
-  --vv-glass-border: rgba(0, 0, 0, 0.10);
-  --vv-glass-inner: rgba(255, 255, 255, 0.65);
-  --vv-glass-shadow: 0 18px 45px rgba(0, 0, 0, 0.12);
+  /* Glass — milky frosted white */
+  --vv-glass-tint: rgba(255, 255, 255, 0.62);
+  --vv-glass-border: rgba(11, 18, 32, 0.08);
+  --vv-glass-inner: rgba(255, 255, 255, 0.70);
+  --vv-glass-shadow: 0 6px 18px rgba(11, 18, 32, 0.10);
 
-  --vv-glass-blur: 24px;
-  --vv-glass-sat: 1.6;
-  --vv-glass-bright: 1.12;
-  --vv-glass-saturate: 190%;
+  --vv-glass-blur: 14px;
+  --vv-glass-sat: 1.4;
+  --vv-glass-bright: 1.06;
+  --vv-glass-saturate: 160%;
 
-  --vv-border: rgba(0, 0, 0, 0.10);
-  --vv-border-strong: rgba(0, 0, 0, 0.16);
+  /* Borders */
+  --vv-border: rgba(11, 18, 32, 0.08);
+  --vv-border-strong: rgba(11, 18, 32, 0.14);
 
-  --vv-sheen-1: rgba(255, 255, 255, 0.55);
-  --vv-sheen-2: rgba(255, 255, 255, 0.12);
+  /* Specular — warm gold specular */
+  --vv-sheen-1: rgba(201, 162, 39, 0.12);
+  --vv-sheen-2: rgba(201, 162, 39, 0.04);
   --vv-sheen-radial: rgba(255, 255, 255, 0.50);
-  --vv-sheen-accent: rgba(100, 180, 255, 0.14);
+  --vv-sheen-accent: rgba(201, 162, 39, 0.10);
 
-  --vv-text: rgba(10, 12, 20, 0.90);
-  --vv-text-dim: rgba(10, 12, 20, 0.65);
-  --vv-text-mute: rgba(10, 12, 20, 0.45);
-  --vv-text-muted: rgba(10, 12, 20, 0.55);
+  /* Text */
+  --vv-text: #0B1220;
+  --vv-text-dim: rgba(11, 18, 32, 0.72);
+  --vv-text-mute: rgba(11, 18, 32, 0.54);
+  --vv-text-muted: rgba(11, 18, 32, 0.60);
 
-  --vv-glow-cyan: 0 0 6px rgba(8, 145, 178, 0.25), 0 0 14px rgba(8, 145, 178, 0.12);
-  --vv-glow-magenta: 0 0 6px rgba(219, 39, 119, 0.22), 0 0 14px rgba(219, 39, 119, 0.10);
-  --vv-glow-rgb: 0 0 6px rgba(8, 145, 178, 0.18), 0 0 12px rgba(124, 58, 237, 0.14), 0 0 20px rgba(219, 39, 119, 0.10);
+  /* Glow — subtle gold instead of neon */
+  --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.20), 0 0 14px rgba(201, 162, 39, 0.10);
+  --vv-glow-magenta: 0 0 6px rgba(201, 162, 39, 0.18), 0 0 14px rgba(201, 162, 39, 0.08);
+  --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.22), 0 0 12px rgba(233, 216, 166, 0.16), 0 0 20px rgba(201, 162, 39, 0.08);
 
-  --vv-rim-1: rgba(8, 145, 178, 0.45);
-  --vv-rim-2: rgba(219, 39, 119, 0.40);
-  --vv-rim-3: rgba(124, 58, 237, 0.40);
+  /* Rim — gold spectrum instead of RGB neon */
+  --vv-rim-1: rgba(201, 162, 39, 0.65);
+  --vv-rim-2: rgba(233, 216, 166, 0.55);
+  --vv-rim-3: rgba(180, 130, 20, 0.60);
 
-  --vv-bg-blob-1: rgba(67, 213, 255, 0.07);
-  --vv-bg-blob-2: rgba(255, 79, 216, 0.05);
-  --vv-bg-blob-3: rgba(124, 58, 237, 0.04);
+  /* Background blobs — warm gold tint */
+  --vv-bg-blob-1: rgba(201, 162, 39, 0.06);
+  --vv-bg-blob-2: rgba(233, 216, 166, 0.05);
+  --vv-bg-blob-3: rgba(180, 130, 20, 0.04);
+
+  /* Gold accent system */
+  --vv-accent: #C9A227;
+  --vv-accent-2: #E9D8A6;
+  --vv-accent-glow: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 18px rgba(201, 162, 39, 0.12);
 }
 
 /* Dark Mode Explicit */
@@ -450,10 +468,10 @@
 .light .vv-app-bg,
 :root:not(.dark) .vv-app-bg {
   background: 
-    radial-gradient(ellipse 800px 600px at 20% 15%, rgba(67, 213, 255, 0.08), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 80% 20%, rgba(255, 79, 216, 0.05), transparent 55%),
-    radial-gradient(ellipse 600px 400px at 50% 80%, rgba(124, 58, 237, 0.04), transparent 50%),
-    linear-gradient(180deg, hsl(220, 25%, 97%) 0%, hsl(220, 18%, 94%) 100%);
+    radial-gradient(ellipse 800px 600px at 20% 15%, rgba(201, 162, 39, 0.06), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 80% 20%, rgba(233, 216, 166, 0.05), transparent 55%),
+    radial-gradient(ellipse 600px 400px at 50% 80%, rgba(180, 130, 20, 0.04), transparent 50%),
+    linear-gradient(180deg, #F8FAFC 0%, #FFF7ED 100%);
 }
 
 /* ===== LIGHT MODE COMPONENT OVERRIDES ===== */
@@ -468,16 +486,16 @@
 .light .vv-glass::before,
 :root:not(.dark) .vv-glass::before {
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.25), transparent 55%),
-    radial-gradient(80% 60% at 100% 0%, rgba(8, 145, 178, 0.06), transparent 60%),
-    radial-gradient(90% 70% at 100% 100%, rgba(219, 39, 119, 0.04), transparent 60%);
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.30), transparent 55%),
+    radial-gradient(80% 60% at 100% 0%, rgba(201, 162, 39, 0.06), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(233, 216, 166, 0.04), transparent 60%);
 }
 
 .light .vv-glass.vv-glass-v3,
 :root:not(.dark) .vv-glass.vv-glass-v3 {
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  box-shadow: var(--vv-glow-rgb), 0 8px 28px rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(11, 18, 32, 0.08);
+  box-shadow: var(--vv-glow-rgb), 0 6px 18px rgba(11, 18, 32, 0.08);
 }
 
 .light .vv-glass-v3::before,
@@ -512,8 +530,8 @@
 .light .vv-glass-menu::before,
 :root:not(.dark) .vv-glass-menu::before {
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.20), transparent 50%),
-    radial-gradient(80% 60% at 100% 0%, rgba(8, 145, 178, 0.04), transparent 55%);
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.25), transparent 50%),
+    radial-gradient(80% 60% at 100% 0%, rgba(201, 162, 39, 0.05), transparent 55%);
 }
 
 .light .ps5-nav-item,
@@ -528,15 +546,15 @@
 :root:not(.dark) .ps5-nav-item:hover {
   color: rgba(10, 15, 30, 0.80);
   background: rgba(255, 255, 255, 0.70);
-  border-color: rgba(8, 145, 178, 0.15);
+  border-color: rgba(201, 162, 39, 0.15);
 }
 
 .light .ps5-nav-item.active,
 :root:not(.dark) .ps5-nav-item.active {
-  color: hsl(187, 80%, 35%);
+  color: #B8860B;
   background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(8, 145, 178, 0.25);
-  box-shadow: 0 -4px 16px rgba(8, 145, 178, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+  border-color: rgba(201, 162, 39, 0.25);
+  box-shadow: 0 -4px 16px rgba(201, 162, 39, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
 }
 
 .light .ps5-desktop-nav-item,
@@ -551,15 +569,15 @@
 :root:not(.dark) .ps5-desktop-nav-item:hover {
   color: rgba(10, 15, 30, 0.80);
   background: rgba(255, 255, 255, 0.60);
-  border-color: rgba(8, 145, 178, 0.12);
+  border-color: rgba(201, 162, 39, 0.12);
 }
 
 .light .ps5-desktop-nav-item.active,
 :root:not(.dark) .ps5-desktop-nav-item.active {
-  color: hsl(187, 80%, 35%);
+  color: #B8860B;
   background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(8, 145, 178, 0.22);
-  box-shadow: 0 6px 16px rgba(8, 145, 178, 0.10), 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 -1px 0 rgba(255, 255, 255, 0.60);
+  border-color: rgba(201, 162, 39, 0.22);
+  box-shadow: 0 6px 16px rgba(201, 162, 39, 0.10), 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 -1px 0 rgba(255, 255, 255, 0.60);
 }
 
 /* ===== UTILITY CLASSES ===== */
@@ -787,6 +805,67 @@
   --vv-bg-blob-1: rgba(245, 158, 11, 0.12);
   --vv-sheen-accent: rgba(245, 158, 11, 0.08);
   --vv-rim-1: rgba(245, 158, 11, 0.70);
+}
+
+/* ===== LIGHT MODE TINT OVERRIDES ===== */
+/* In light mode, gold remains the primary accent. These selectors have higher
+   specificity than the global [data-theme-tint] blocks above, so they override
+   --neon-cyan back to gold while allowing tints to only affect secondary
+   environmental properties (glass tint, blobs, sheens). */
+.light[data-theme-tint="teal"],
+:root:not(.dark)[data-theme-tint="teal"] {
+  --primary: 46 68% 47%;
+  --ring: 46 68% 47%;
+  --neon-cyan: #B8860B;
+  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
+  --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
+  --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
+  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
+  --vv-glass-tint: rgba(13, 148, 136, 0.04);
+  --vv-bg-blob-1: rgba(13, 148, 136, 0.05);
+  --vv-sheen-accent: rgba(13, 148, 136, 0.06);
+}
+
+.light[data-theme-tint="purple"],
+:root:not(.dark)[data-theme-tint="purple"] {
+  --primary: 46 68% 47%;
+  --ring: 46 68% 47%;
+  --neon-cyan: #B8860B;
+  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
+  --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
+  --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
+  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
+  --vv-glass-tint: rgba(124, 58, 237, 0.04);
+  --vv-bg-blob-1: rgba(124, 58, 237, 0.05);
+  --vv-sheen-accent: rgba(124, 58, 237, 0.06);
+}
+
+.light[data-theme-tint="rose"],
+:root:not(.dark)[data-theme-tint="rose"] {
+  --primary: 46 68% 47%;
+  --ring: 46 68% 47%;
+  --neon-cyan: #B8860B;
+  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
+  --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
+  --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
+  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
+  --vv-glass-tint: rgba(225, 29, 72, 0.04);
+  --vv-bg-blob-1: rgba(225, 29, 72, 0.05);
+  --vv-sheen-accent: rgba(225, 29, 72, 0.06);
+}
+
+.light[data-theme-tint="amber"],
+:root:not(.dark)[data-theme-tint="amber"] {
+  --primary: 46 68% 47%;
+  --ring: 46 68% 47%;
+  --neon-cyan: #B8860B;
+  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
+  --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
+  --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
+  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
+  --vv-glass-tint: rgba(217, 119, 6, 0.04);
+  --vv-bg-blob-1: rgba(217, 119, 6, 0.05);
+  --vv-sheen-accent: rgba(217, 119, 6, 0.06);
 }
 
 /* ===== NEON EDGE - Renders above glass ===== */
@@ -1590,6 +1669,18 @@
 .hover\:bg-cyan-500\/30:hover { background-color: color-mix(in srgb, var(--neon-cyan) 30%, transparent) !important; }
 .hover\:border-cyan-400:hover { border-color: var(--neon-cyan) !important; }
 .hover\:border-cyan-400\/60:hover { border-color: color-mix(in srgb, var(--neon-cyan) 60%, transparent) !important; }
+.hover\:border-cyan-500\/50:hover { border-color: color-mix(in srgb, var(--neon-cyan) 50%, transparent) !important; }
+.hover\:border-cyan-500\/60:hover { border-color: color-mix(in srgb, var(--neon-cyan) 60%, transparent) !important; }
+.hover\:border-cyan-500\/70:hover { border-color: color-mix(in srgb, var(--neon-cyan) 70%, transparent) !important; }
+.border-cyan-500\/60 { border-color: color-mix(in srgb, var(--neon-cyan) 60%, transparent) !important; }
+.border-cyan-500\/70 { border-color: color-mix(in srgb, var(--neon-cyan) 70%, transparent) !important; }
+.bg-cyan-500\/5 { background-color: color-mix(in srgb, var(--neon-cyan) 5%, transparent) !important; }
+.hover\:bg-cyan-500\/5:hover { background-color: color-mix(in srgb, var(--neon-cyan) 5%, transparent) !important; }
+.bg-cyan-400\/50 { background-color: color-mix(in srgb, var(--neon-cyan) 50%, transparent) !important; }
+.border-cyan-400\/10 { border-color: color-mix(in srgb, var(--neon-cyan) 10%, transparent) !important; }
+.border-cyan-400\/60 { border-color: color-mix(in srgb, var(--neon-cyan) 60%, transparent) !important; }
+.text-cyan-400\/10 { color: var(--neon-cyan) !important; opacity: 0.1; }
+.hover\:bg-cyan-400\/20:hover { background-color: color-mix(in srgb, var(--neon-cyan) 20%, transparent) !important; }
 
 .from-teal-500 { --tw-gradient-from: var(--neon-cyan) !important; }
 .to-teal-500 { --tw-gradient-to: var(--neon-cyan) !important; }

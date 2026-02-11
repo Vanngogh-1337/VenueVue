@@ -35,7 +35,7 @@
   --border-strong: rgba(30,90,200,0.18);
 
   /* Neon Glow Effects */
-  --glow-cyan: 0 0 0 1px rgba(8,145,178,0.30), 0 0 18px rgba(8,145,178,0.20);
+  --glow-cyan: 0 0 0 1px rgba(201,162,39,0.30), 0 0 18px rgba(201,162,39,0.20);
   --glow-magenta: 0 0 0 1px rgba(219,39,119,0.28), 0 0 18px rgba(219,39,119,0.18);
   --glow-purple: 0 0 0 1px rgba(124,58,237,0.28), 0 0 18px rgba(124,58,237,0.18);
 
@@ -57,7 +57,7 @@
   --grain-opacity: 0.008;
 
   /* Focus Ring (Accessibility) */
-  --focus-ring: 0 0 0 3px rgba(8,145,178,0.35);
+  --focus-ring: 0 0 0 3px rgba(201,162,39,0.35);
 
   /* === GLASS V2 TOKENS (Spatial Glass) === */
   --glass-bg: rgba(255,255,255,0.50);
@@ -79,7 +79,7 @@
   --rgb-gradient: conic-gradient(from 180deg, #43d5ff, #6f7cff, #b06cff, #ff4fd8, #43d5ff);
 
   /* Neon Accent Colors - Muted for light */
-  --neon-cyan: #0891b2;
+  --neon-cyan: #B8860B;
   --neon-magenta: #db2777;
   --neon-purple: #7c3aed;
   --neon-blue: #2563eb;
@@ -95,7 +95,7 @@
   --card-foreground: 220 9% 20%;
   --border: 220 12% 88%;
   --input: 220 12% 88%;
-  --primary: 187 80% 42%;
+  --primary: 46 68% 47%;
   --primary-foreground: 0 0% 100%;
   --secondary: 220 12% 91%;
   --secondary-foreground: 220 9% 20%;
@@ -103,7 +103,7 @@
   --accent-foreground: 220 9% 20%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --ring: 187 80% 42%;
+  --ring: 46 68% 47%;
   --radius: 1rem;
 
   /* Surface Elevations (legacy compat) */
@@ -112,7 +112,7 @@
   --surface-overlay: 220 14% 100%;
 
   /* Accent colors */
-  --accent-cyan: 187 80% 42%;
+  --accent-cyan: 46 68% 47%;
   --accent-purple: 263 70% 58%;
   --accent-pink: 330 81% 60%;
   --accent-green: 142 71% 45%;
