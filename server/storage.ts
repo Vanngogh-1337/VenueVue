@@ -43,7 +43,12 @@ import {
   orderTickets, type OrderTicket, type InsertOrderTicket,
   opsVenueEvents, type OpsVenueEvent, type InsertOpsVenueEvent,
   beaconLikes, type BeaconLike, type InsertBeaconLike,
-  matchThreads, type MatchThread, type InsertMatchThread
+  matchThreads, type MatchThread, type InsertMatchThread,
+  venueBoostPackages, type VenueBoostPackage, type InsertVenueBoostPackage,
+  venueEntitlements, type VenueEntitlement, type InsertVenueEntitlement,
+  venueBoosts, type VenueBoost, type InsertVenueBoost,
+  venueBoostEvents, type VenueBoostEvent, type InsertVenueBoostEvent,
+  vibeTimeseries, type VibeTimeseries, type InsertVibeTimeseries
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
@@ -381,6 +386,27 @@ export interface IStorage {
   getOpsVenueEvent(id: number): Promise<OpsVenueEvent | undefined>;
   createOpsVenueEvent(data: InsertOpsVenueEvent): Promise<OpsVenueEvent>;
   updateOpsVenueEvent(id: number, data: Partial<OpsVenueEvent>): Promise<OpsVenueEvent | undefined>;
+
+  // Venue Boost operations
+  getVenueBoostPackages(): Promise<VenueBoostPackage[]>;
+  getVenueBoostPackage(id: number): Promise<VenueBoostPackage | undefined>;
+  getVenueBoostPackageBySku(sku: string): Promise<VenueBoostPackage | undefined>;
+  getVenueEntitlement(venueId: number): Promise<VenueEntitlement | undefined>;
+  createVenueEntitlement(data: InsertVenueEntitlement): Promise<VenueEntitlement>;
+  updateVenueEntitlementBalance(venueId: number, delta: number): Promise<VenueEntitlement | undefined>;
+  getVenueBoosts(venueId: number): Promise<VenueBoost[]>;
+  getVenueBoost(id: number): Promise<VenueBoost | undefined>;
+  getActiveVenueBoosts(): Promise<VenueBoost[]>;
+  createVenueBoost(data: InsertVenueBoost): Promise<VenueBoost>;
+  updateVenueBoost(id: number, data: Partial<VenueBoost>): Promise<VenueBoost | undefined>;
+  createVenueBoostEvent(data: InsertVenueBoostEvent): Promise<VenueBoostEvent>;
+  getVenueBoostEvents(boostId: number): Promise<VenueBoostEvent[]>;
+  getVenueBoostEventCount(boostId: number, eventType: string): Promise<number>;
+
+  // Vibe Meter operations
+  getVibeTimeseries(venueId: number, limit?: number): Promise<VibeTimeseries[]>;
+  getLatestVibeBucket(venueId: number): Promise<VibeTimeseries | undefined>;
+  upsertVibeBucket(data: InsertVibeTimeseries): Promise<VibeTimeseries>;
 }
 
 export class MemStorage implements IStorage {
@@ -4244,6 +4270,104 @@ export class DatabaseStorage implements IStorage {
     }).where(eq(users.id, userId)).returning();
     return updated;
   }
+
+  // Venue Boost operations
+  async getVenueBoostPackages(): Promise<VenueBoostPackage[]> {
+    return db.select().from(venueBoostPackages).where(eq(venueBoostPackages.isActive, true));
+  }
+
+  async getVenueBoostPackage(id: number): Promise<VenueBoostPackage | undefined> {
+    const [result] = await db.select().from(venueBoostPackages).where(eq(venueBoostPackages.id, id));
+    return result;
+  }
+
+  async getVenueBoostPackageBySku(sku: string): Promise<VenueBoostPackage | undefined> {
+    const [result] = await db.select().from(venueBoostPackages).where(eq(venueBoostPackages.sku, sku));
+    return result;
+  }
+
+  async getVenueEntitlement(venueId: number): Promise<VenueEntitlement | undefined> {
+    const [result] = await db.select().from(venueEntitlements).where(eq(venueEntitlements.venueId, venueId));
+    return result;
+  }
+
+  async createVenueEntitlement(data: InsertVenueEntitlement): Promise<VenueEntitlement> {
+    const [result] = await db.insert(venueEntitlements).values(data).returning();
+    return result;
+  }
+
+  async updateVenueEntitlementBalance(venueId: number, delta: number): Promise<VenueEntitlement | undefined> {
+    const [result] = await db.update(venueEntitlements)
+      .set({ 
+        boostCreditsBalance: sql`${venueEntitlements.boostCreditsBalance} + ${delta}`,
+        boostCreditsLifetime: delta > 0 ? sql`${venueEntitlements.boostCreditsLifetime} + ${delta}` : undefined,
+        lastPurchaseAt: delta > 0 ? new Date() : undefined,
+        updatedAt: new Date()
+      })
+      .where(eq(venueEntitlements.venueId, venueId))
+      .returning();
+    return result;
+  }
+
+  async getVenueBoosts(venueId: number): Promise<VenueBoost[]> {
+    return db.select().from(venueBoosts).where(eq(venueBoosts.venueId, venueId)).orderBy(desc(venueBoosts.createdAt));
+  }
+
+  async getVenueBoost(id: number): Promise<VenueBoost | undefined> {
+    const [result] = await db.select().from(venueBoosts).where(eq(venueBoosts.id, id));
+    return result;
+  }
+
+  async getActiveVenueBoosts(): Promise<VenueBoost[]> {
+    return db.select().from(venueBoosts).where(eq(venueBoosts.status, 'ACTIVE'));
+  }
+
+  async createVenueBoost(data: InsertVenueBoost): Promise<VenueBoost> {
+    const [result] = await db.insert(venueBoosts).values(data).returning();
+    return result;
+  }
+
+  async updateVenueBoost(id: number, data: Partial<VenueBoost>): Promise<VenueBoost | undefined> {
+    const [result] = await db.update(venueBoosts).set({ ...data, updatedAt: new Date() }).where(eq(venueBoosts.id, id)).returning();
+    return result;
+  }
+
+  async createVenueBoostEvent(data: InsertVenueBoostEvent): Promise<VenueBoostEvent> {
+    const [result] = await db.insert(venueBoostEvents).values(data).returning();
+    return result;
+  }
+
+  async getVenueBoostEvents(boostId: number): Promise<VenueBoostEvent[]> {
+    return db.select().from(venueBoostEvents).where(eq(venueBoostEvents.boostId, boostId));
+  }
+
+  async getVenueBoostEventCount(boostId: number, eventType: string): Promise<number> {
+    const [result] = await db.select({ count: sql<number>`count(*)` }).from(venueBoostEvents)
+      .where(and(eq(venueBoostEvents.boostId, boostId), eq(venueBoostEvents.eventType, eventType)));
+    return Number(result?.count || 0);
+  }
+
+  // Vibe Meter operations
+  async getVibeTimeseries(venueId: number, limit?: number): Promise<VibeTimeseries[]> {
+    const q = db.select().from(vibeTimeseries)
+      .where(eq(vibeTimeseries.venueId, venueId))
+      .orderBy(desc(vibeTimeseries.bucketStartAt));
+    if (limit) return q.limit(limit);
+    return q;
+  }
+
+  async getLatestVibeBucket(venueId: number): Promise<VibeTimeseries | undefined> {
+    const [result] = await db.select().from(vibeTimeseries)
+      .where(eq(vibeTimeseries.venueId, venueId))
+      .orderBy(desc(vibeTimeseries.bucketStartAt))
+      .limit(1);
+    return result;
+  }
+
+  async upsertVibeBucket(data: InsertVibeTimeseries): Promise<VibeTimeseries> {
+    const [result] = await db.insert(vibeTimeseries).values(data).returning();
+    return result;
+  }
 }
 
 export const storage = new DatabaseStorage();
@@ -4254,4 +4378,8 @@ storage.seedDefaultFeatureFlags().catch(err => {
 
 storage.seedDefaultVenueEvents().catch(err => {
   console.error('Failed to seed default venue events:', err);
+});
+
+import("./seedBoostPackages").then(m => m.seedBoostPackages()).catch(err => {
+  console.error('Failed to seed boost packages:', err);
 });

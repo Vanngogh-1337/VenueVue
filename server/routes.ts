@@ -8953,6 +8953,157 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // =====================================================================
+  // VENUE BOOST ENDPOINTS
+  // =====================================================================
+
+  app.get('/api/venue-boost/packages', async (req, res) => {
+    try {
+      const packages = await storage.getVenueBoostPackages();
+      res.json({ success: true, packages });
+    } catch (error) {
+      console.error('Error fetching boost packages:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch boost packages' });
+    }
+  });
+
+  app.get('/api/venue-boost/packages/:id', async (req, res) => {
+    try {
+      const pkg = await storage.getVenueBoostPackage(parseInt(req.params.id));
+      if (!pkg) return res.status(404).json({ success: false, message: 'Package not found' });
+      res.json({ success: true, package: pkg });
+    } catch (error) {
+      console.error('Error fetching boost package:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch boost package' });
+    }
+  });
+
+  app.get('/api/venues/:venueId/entitlement', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const entitlement = await storage.getVenueEntitlement(venueId);
+      res.json({ success: true, entitlement: entitlement || null });
+    } catch (error) {
+      console.error('Error fetching venue entitlement:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch entitlement' });
+    }
+  });
+
+  app.get('/api/venues/:venueId/boosts', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const boosts = await storage.getVenueBoosts(venueId);
+      res.json({ success: true, boosts });
+    } catch (error) {
+      console.error('Error fetching venue boosts:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch boosts' });
+    }
+  });
+
+  app.post('/api/venues/:venueId/boosts', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+      const boost = await storage.createVenueBoost({
+        ...req.body,
+        venueId,
+        createdByUserId: userId,
+      });
+      res.status(201).json({ success: true, boost });
+    } catch (error) {
+      console.error('Error creating venue boost:', error);
+      res.status(500).json({ success: false, message: 'Failed to create boost' });
+    }
+  });
+
+  app.get('/api/venue-boost/active', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const boosts = await storage.getActiveVenueBoosts();
+      res.json({ success: true, boosts });
+    } catch (error) {
+      console.error('Error fetching active boosts:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch active boosts' });
+    }
+  });
+
+  app.patch('/api/venue-boost/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const boost = await storage.updateVenueBoost(id, req.body);
+      if (!boost) return res.status(404).json({ success: false, message: 'Boost not found' });
+      res.json({ success: true, boost });
+    } catch (error) {
+      console.error('Error updating venue boost:', error);
+      res.status(500).json({ success: false, message: 'Failed to update boost' });
+    }
+  });
+
+  app.post('/api/venue-boost/:boostId/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const boostId = parseInt(req.params.boostId);
+      const event = await storage.createVenueBoostEvent({
+        ...req.body,
+        boostId,
+      });
+      res.status(201).json({ success: true, event });
+    } catch (error) {
+      console.error('Error creating boost event:', error);
+      res.status(500).json({ success: false, message: 'Failed to create boost event' });
+    }
+  });
+
+  app.get('/api/venue-boost/:boostId/events', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const boostId = parseInt(req.params.boostId);
+      const events = await storage.getVenueBoostEvents(boostId);
+      res.json({ success: true, events });
+    } catch (error) {
+      console.error('Error fetching boost events:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch boost events' });
+    }
+  });
+
+  // =====================================================================
+  // VIBE METER ENDPOINTS
+  // =====================================================================
+
+  app.get('/api/venues/:venueId/vibe', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const latest = await storage.getLatestVibeBucket(venueId);
+      res.json({ success: true, vibe: latest || null });
+    } catch (error) {
+      console.error('Error fetching vibe:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch vibe' });
+    }
+  });
+
+  app.get('/api/venues/:venueId/vibe/timeseries', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const data = await storage.getVibeTimeseries(venueId, limit);
+      res.json({ success: true, timeseries: data });
+    } catch (error) {
+      console.error('Error fetching vibe timeseries:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch vibe timeseries' });
+    }
+  });
+
+  app.post('/api/venues/:venueId/vibe', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const bucket = await storage.upsertVibeBucket({
+        ...req.body,
+        venueId,
+      });
+      res.status(201).json({ success: true, bucket });
+    } catch (error) {
+      console.error('Error upserting vibe bucket:', error);
+      res.status(500).json({ success: false, message: 'Failed to upsert vibe bucket' });
+    }
+  });
+
+  // =====================================================================
   // TEST HELPER ENDPOINTS - Development Only
   // =====================================================================
   if (process.env.NODE_ENV !== 'production') {

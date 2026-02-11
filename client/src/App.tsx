@@ -46,6 +46,7 @@ import AdminSystem from "@/pages/admin/system";
 import AdminValidator from "@/pages/admin/validator";
 import AdminSettings from "@/pages/admin/settings";
 import AdminModeration from "@/pages/admin/moderation";
+import AdminVenueBoosts from "@/pages/admin/venue-boosts";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
 
@@ -235,6 +236,12 @@ function Router() {
       <Route path="/admin/moderation">
         <AdminLayout>
           <AdminModeration />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/venue-boosts">
+        <AdminLayout>
+          <AdminVenueBoosts />
         </AdminLayout>
       </Route>
 

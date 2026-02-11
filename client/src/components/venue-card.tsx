@@ -1,4 +1,6 @@
 import { Users, QrCode, Heart } from "lucide-react";
+import VibeMeter from "@/components/vibe-meter";
+import { useFeatureFlag } from "@/lib/featureFlags";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -16,6 +18,7 @@ interface VenueCardProps {
 
 export default function VenueCard({ venue, showActiveCount = false, showLikeButton = true, userCheckedInVenueId }: VenueCardProps) {
   const [_, setLocation] = useLocation();
+  const vibeMeterEnabled = useFeatureFlag('enableVibeMeterV1');
   
   const { data: likeStatus } = useQuery<{ success: boolean; liked: boolean }>({
     queryKey: ['/api/venues', venue.id, 'like'],
@@ -85,6 +88,7 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
               QR Check-in
             </div>
           )}
+          {vibeMeterEnabled && <VibeMeter venueId={venue.id} compact />}
         </div>
         
         {/* Like/Save button */}

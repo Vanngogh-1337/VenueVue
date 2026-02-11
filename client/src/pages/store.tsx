@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { getDebugParams } from "@/lib/featureFlags";
+import { getDebugParams, useFeatureFlag } from "@/lib/featureFlags";
 import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -86,8 +86,10 @@ export default function StorePage() {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const { uiAudit } = getDebugParams();
+  const storeVenuesTabEnabled = useFeatureFlag('enableStoreVenuesTabV1');
   const [showHistory, setShowHistory] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [storeTab, setStoreTab] = useState<'users' | 'venues'>('users');
 
   const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
     queryKey: ['/api/wallet'],
@@ -113,6 +115,12 @@ export default function StorePage() {
     queryKey: ['/api/gifts/catalog'],
     enabled: isAuthenticated,
   });
+
+  const { data: boostPackagesData, isLoading: packagesLoading } = useQuery<{ success: boolean; packages: any[] }>({
+    queryKey: ['/api/venue-boost/packages'],
+    enabled: isAuthenticated && storeTab === 'venues',
+  });
+  const boostPackages = boostPackagesData?.packages || [];
 
   const purchaseMutation = useMutation({
     mutationFn: async (productSlug: string) => {
@@ -145,10 +153,11 @@ export default function StorePage() {
     },
   });
 
-  const categories = Array.from(new Set((products || []).map(p => p.category)));
+  const userProducts = (products || []).filter(p => p.purchaser !== 'venue');
+  const categories = Array.from(new Set(userProducts.map(p => p.category)));
   const filteredProducts = activeCategory 
-    ? (products || []).filter(p => p.category === activeCategory)
-    : (products || []);
+    ? userProducts.filter(p => p.category === activeCategory)
+    : userProducts;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
@@ -239,177 +248,268 @@ export default function StorePage() {
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-        <Button
-          variant={activeCategory === null ? "default" : "outline"}
-          size="sm"
-          onClick={() => setActiveCategory(null)}
-          className="text-xs whitespace-nowrap rounded-full"
-        >
-          All
-        </Button>
-        {categories.map(cat => {
-          const Icon = categoryIcons[cat] || ShoppingBag;
-          return (
-            <Button
-              key={cat}
-              variant={activeCategory === cat ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveCategory(cat)}
-              className="text-xs whitespace-nowrap rounded-full"
-            >
-              <Icon className="w-3 h-3 mr-1" />
-              {categoryLabels[cat] || cat}
-            </Button>
-          );
-        })}
-      </div>
-
-      {productsLoading ? (
-        <div className="grid grid-cols-2 gap-3">
-          {[1,2,3,4].map(i => (
-            <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-40" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {filteredProducts.map(product => {
-            const Icon = categoryIcons[product.category] || ShoppingBag;
-            const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
-            const meta = product.metadata ? JSON.parse(product.metadata) : {};
-            const isCoinPack = product.category === 'coin_pack';
-            const isVenueOnly = product.purchaser === 'venue';
-            const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
-            
-            return (
-              <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
-                <div className="flex items-start justify-between mb-3">
-                  <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-                    {meta.emoji ? (
-                      <span className="text-xl">{meta.emoji}</span>
-                    ) : (
-                      <Icon className="w-5 h-5 text-white" />
-                    )}
-                  </div>
-                  {isVenueOnly && (
-                    <Badge className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30 text-[9px] flex items-center gap-1">
-                      <Building2 className="w-3 h-3" />
-                      Venue Only
-                    </Badge>
-                  )}
-                </div>
-                <h4 className="text-sm font-semibold text-white">{product.name}</h4>
-                <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
-                {meta.quantity && (
-                  <Badge variant="outline" className="text-[9px] w-fit mt-1">x{meta.quantity}{meta.unit ? ` ${meta.unit}` : ''}</Badge>
-                )}
-                {meta.duration_minutes && (
-                  <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.duration_minutes} min</Badge>
-                )}
-                {meta.story_count && (
-                  <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.story_count} stories</Badge>
-                )}
-                <div className="mt-3">
-                  {isVenueOnly ? (
-                    product.usdPrice != null ? (
-                      <Button
-                        size="sm"
-                        className="w-full text-xs"
-                        disabled={purchaseMutation.isPending}
-                        onClick={() => purchaseMutation.mutate(product.slug)}
-                      >
-                        ${(product.usdPrice / 100).toFixed(2)}
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full text-xs opacity-60"
-                        disabled
-                      >
-                        Venue accounts only
-                      </Button>
-                    )
-                  ) : product.coinPrice !== null ? (
-                    <Button
-                      size="sm"
-                      className="w-full text-xs"
-                      disabled={!canBuy || purchaseMutation.isPending}
-                      onClick={() => purchaseMutation.mutate(product.slug)}
-                    >
-                      <Coins className="w-3 h-3 mr-1 text-amber-400" />
-                      {product.coinPrice} coins
-                    </Button>
-                  ) : isCoinPack ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full text-xs opacity-60"
-                      disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
-                    >
-                      {paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
-                        ? 'Buy with Card' 
-                        : 'Requires Stripe Setup'}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full text-xs opacity-60"
-                      disabled
-                    >
-                      Requires payment setup
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {storeVenuesTabEnabled && (
+        <div className="flex gap-1 p-1 bg-white/5 rounded-xl">
+          <button
+            onClick={() => setStoreTab('users')}
+            className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${
+              storeTab === 'users'
+                ? 'bg-gradient-to-r from-teal-500/30 to-cyan-500/30 text-white border border-teal-500/40'
+                : 'text-muted-foreground hover:text-white hover:bg-white/5'
+            }`}
+          >
+            For You
+          </button>
+          <button
+            onClick={() => setStoreTab('venues')}
+            className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${
+              storeTab === 'venues'
+                ? 'bg-gradient-to-r from-cyan-500/30 to-blue-500/30 text-white border border-cyan-500/40'
+                : 'text-muted-foreground hover:text-white hover:bg-white/5'
+            }`}
+          >
+            For Venues
+          </button>
         </div>
       )}
 
-      {/* Credit Packs Pricing */}
-      <div className="vv-glass-card p-4 rounded-xl">
-        <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-          <Coins className="w-4 h-4 text-amber-400" />
-          VV Credits
-        </h3>
-        <div className="space-y-2">
-          {CREDIT_PACKS.map((pack) => (
-            <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
-                <span className="text-xs text-muted-foreground">credits</span>
-                {(pack as any).bestValue && (
-                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
-                )}
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-xs"
-                disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
-              >
-                €{pack.priceEur.toFixed(2)}
-              </Button>
-            </div>
-          ))}
-        </div>
-      </div>
+      {storeTab === 'users' && (
+        <>
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <Button
+              variant={activeCategory === null ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveCategory(null)}
+              className="text-xs whitespace-nowrap rounded-full"
+            >
+              All
+            </Button>
+            {categories.map(cat => {
+              const Icon = categoryIcons[cat] || ShoppingBag;
+              return (
+                <Button
+                  key={cat}
+                  variant={activeCategory === cat ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setActiveCategory(cat)}
+                  className="text-xs whitespace-nowrap rounded-full"
+                >
+                  <Icon className="w-3 h-3 mr-1" />
+                  {categoryLabels[cat] || cat}
+                </Button>
+              );
+            })}
+          </div>
 
-      {/* Gift Shop */}
-      <div className="vv-glass-card p-4 rounded-xl">
-        <h3 className="text-sm font-semibold text-white mb-3">🎁 Digital Gifts</h3>
-        <div className="grid grid-cols-3 gap-2">
-          {giftsCatalog?.map((gift: any) => (
-            <div key={gift.giftId} className="text-center p-2 rounded-lg bg-white/5 border border-white/10">
-              <span className="text-2xl">{gift.emoji}</span>
-              <p className="text-[10px] text-white mt-1">{gift.label}</p>
-              <p className="text-[9px] text-amber-400">{gift.costCredits} credits</p>
+          {productsLoading ? (
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-40" />
+              ))}
             </div>
-          ))}
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {filteredProducts.map(product => {
+                const Icon = categoryIcons[product.category] || ShoppingBag;
+                const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
+                const meta = product.metadata ? JSON.parse(product.metadata) : {};
+                const isCoinPack = product.category === 'coin_pack';
+                const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
+                
+                return (
+                  <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                        {meta.emoji ? (
+                          <span className="text-xl">{meta.emoji}</span>
+                        ) : (
+                          <Icon className="w-5 h-5 text-white" />
+                        )}
+                      </div>
+                    </div>
+                    <h4 className="text-sm font-semibold text-white">{product.name}</h4>
+                    <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
+                    {meta.quantity && (
+                      <Badge variant="outline" className="text-[9px] w-fit mt-1">x{meta.quantity}{meta.unit ? ` ${meta.unit}` : ''}</Badge>
+                    )}
+                    {meta.duration_minutes && (
+                      <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.duration_minutes} min</Badge>
+                    )}
+                    {meta.story_count && (
+                      <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.story_count} stories</Badge>
+                    )}
+                    <div className="mt-3">
+                      {product.coinPrice !== null ? (
+                        <Button
+                          size="sm"
+                          className="w-full text-xs"
+                          disabled={!canBuy || purchaseMutation.isPending}
+                          onClick={() => purchaseMutation.mutate(product.slug)}
+                        >
+                          <Coins className="w-3 h-3 mr-1 text-amber-400" />
+                          {product.coinPrice} coins
+                        </Button>
+                      ) : isCoinPack ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full text-xs opacity-60"
+                          disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
+                        >
+                          {paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
+                            ? 'Buy with Card' 
+                            : 'Requires Stripe Setup'}
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full text-xs opacity-60"
+                          disabled
+                        >
+                          Requires payment setup
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="vv-glass-card p-4 rounded-xl">
+            <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+              <Coins className="w-4 h-4 text-amber-400" />
+              VV Credits
+            </h3>
+            <div className="space-y-2">
+              {CREDIT_PACKS.map((pack) => (
+                <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
+                    <span className="text-xs text-muted-foreground">credits</span>
+                    {(pack as any).bestValue && (
+                      <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs"
+                    disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
+                  >
+                    €{pack.priceEur.toFixed(2)}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="vv-glass-card p-4 rounded-xl">
+            <h3 className="text-sm font-semibold text-white mb-3">🎁 Digital Gifts</h3>
+            <div className="grid grid-cols-3 gap-2">
+              {giftsCatalog?.map((gift: any) => (
+                <div key={gift.giftId} className="text-center p-2 rounded-lg bg-white/5 border border-white/10">
+                  <span className="text-2xl">{gift.emoji}</span>
+                  <p className="text-[10px] text-white mt-1">{gift.label}</p>
+                  <p className="text-[9px] text-amber-400">{gift.costCredits} credits</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {storeTab === 'venues' && (
+        <div className="space-y-4">
+          <div className="vv-glass-card p-4 rounded-xl">
+            <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+              <Zap className="w-4 h-4 text-amber-400" />
+              Slow-Hour Boost Packs
+            </h3>
+            <p className="text-[10px] text-muted-foreground mb-4">
+              Promote your venue during quiet hours. Boost credits let you create targeted promotions visible to nearby users.
+            </p>
+            {packagesLoading ? (
+              <div className="space-y-3">
+                {[1,2,3].map(i => (
+                  <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-28" />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {(boostPackages || []).map((pkg: any) => (
+                  <div key={pkg.id} className="vv-glass-card p-4 rounded-xl border border-white/10">
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <h4 className="text-sm font-semibold text-white">{pkg.name}</h4>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{pkg.description}</p>
+                      </div>
+                      <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs">
+                        {pkg.boostCredits} credits
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
+                      <span>Up to {pkg.maxDurationMinutes}min</span>
+                      <span>{pkg.maxRadiusKm}km radius</span>
+                      <span>{(pkg.maxImpressions / 1000).toFixed(0)}k impressions</span>
+                    </div>
+                    <div className="flex items-center justify-between mt-3">
+                      <span className="text-lg font-bold text-white">${(pkg.priceCents / 100).toFixed(2)}</span>
+                      <Button size="sm" className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400">
+                        Purchase
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {products && products.filter(p => p.purchaser === 'venue').length > 0 && (
+            <div className="vv-glass-card p-4 rounded-xl">
+              <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-cyan-400" />
+                Venue Incentive Items
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                {products.filter(p => p.purchaser === 'venue').map(product => {
+                  const Icon = categoryIcons[product.category] || ShoppingBag;
+                  const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
+                  const meta = product.metadata ? JSON.parse(product.metadata) : {};
+                  return (
+                    <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                          {meta.emoji ? <span className="text-xl">{meta.emoji}</span> : <Icon className="w-5 h-5 text-white" />}
+                        </div>
+                      </div>
+                      <h4 className="text-sm font-semibold text-white">{product.name}</h4>
+                      <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
+                      <div className="mt-3">
+                        {product.usdPrice != null ? (
+                          <Button
+                            size="sm"
+                            className="w-full text-xs"
+                            disabled={purchaseMutation.isPending}
+                            onClick={() => purchaseMutation.mutate(product.slug)}
+                          >
+                            ${(product.usdPrice / 100).toFixed(2)}
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" className="w-full text-xs opacity-60" disabled>
+                            Contact Sales
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

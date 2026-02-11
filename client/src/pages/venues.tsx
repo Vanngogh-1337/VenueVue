@@ -5,6 +5,7 @@ import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap } from "lucide-react";
 import VenueCard from "@/components/venue-card";
+import PromotedVenueCard from "@/components/promoted-venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { BeaconDebugOverlay } from '@/components/beacon-debug-overlay';
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useFeatureFlag } from "@/lib/featureFlags";
 import { Link } from "wouter";
 
 interface EnrichedVenueEvent extends VenueEvent {
@@ -60,6 +62,7 @@ export default function Venues() {
   const venuesScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
+  const venueBoostEnabled = useFeatureFlag('enableVenueBoostV1');
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && searchQuery.trim()) {
@@ -100,6 +103,11 @@ export default function Venues() {
   const { data: venueEvents, isLoading: eventsLoading } = useQuery<EnrichedVenueEvent[]>({
     queryKey: ['/api/venue-events'],
   });
+
+  const { data: activeBoostsData } = useQuery<{ success: boolean; boosts: any[] }>({
+    queryKey: ['/api/venue-boost/active'],
+  });
+  const activeBoosts = activeBoostsData?.boosts || [];
 
   const scrollEvents = (direction: 'left' | 'right') => {
     if (eventsScrollRef.current) {
@@ -342,6 +350,34 @@ export default function Venues() {
                 <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Promoted Venues Section */}
+      {venueBoostEnabled && activeBoosts && activeBoosts.length > 0 && (
+        <div className="mb-8" data-testid="explore-promoted-section">
+          <div className="flex items-center gap-2 mb-4">
+            <Zap className="h-5 w-5 text-amber-400" />
+            <h3 className="text-lg font-semibold text-foreground">Promoted Tonight</h3>
+          </div>
+          <div className="space-y-3">
+            {activeBoosts.slice(0, 3).map((boost: any) => {
+              const boostVenue = venues?.find((v: any) => v.id === boost.venueId);
+              return (
+                <PromotedVenueCard 
+                  key={boost.id} 
+                  boost={boost}
+                  venue={boostVenue ? {
+                    id: boostVenue.id,
+                    name: boostVenue.name,
+                    location: boostVenue.location,
+                    imageUrl: boostVenue.imageUrl,
+                    activeUsers: boostVenue.activeUsers,
+                  } : undefined}
+                />
+              );
+            })}
           </div>
         </div>
       )}
