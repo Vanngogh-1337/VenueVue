@@ -322,7 +322,7 @@ export default function StorePage() {
             <p className="text-sm text-muted-foreground">Your Balance</p>
             <div className="flex items-center gap-2 mt-1">
               <Coins className="w-8 h-8 text-amber-400" />
-              <span className="text-4xl font-bold text-white">
+              <span className="text-4xl font-bold text-foreground">
                 {walletLoading ? '...' : (wallet?.balance ?? 0)}
               </span>
               <span className="text-lg text-muted-foreground">coins</span>
@@ -357,14 +357,14 @@ export default function StorePage() {
 
       {showHistory && (
         <div className="vv-glass-card p-4 rounded-xl space-y-2">
-          <h3 className="text-sm font-semibold text-white mb-3">Recent Transactions</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">Recent Transactions</h3>
           {!history?.length ? (
             <p className="text-xs text-muted-foreground text-center py-4">No transactions yet</p>
           ) : (
             history.slice(0, 10).map(entry => (
-              <div key={entry.id} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+              <div key={entry.id} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
                 <div>
-                  <p className="text-xs text-white">{entry.reason}{entry.itemType ? ` (${entry.itemType})` : ''}</p>
+                  <p className="text-xs text-foreground">{entry.reason}{entry.itemType ? ` (${entry.itemType})` : ''}</p>
                   <p className="text-[10px] text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</p>
                 </div>
                 <div className="text-right">
@@ -380,13 +380,13 @@ export default function StorePage() {
       )}
 
       {storeVenuesTabEnabled && (
-        <div className="flex gap-1 p-1 bg-white/5 rounded-xl">
+        <div className="flex gap-1 p-1 bg-foreground/5 rounded-xl">
           <button
             onClick={() => setStoreTab('users')}
             className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${
               storeTab === 'users'
-                ? 'bg-gradient-to-r from-teal-500/30 to-cyan-500/30 text-white border border-teal-500/40'
-                : 'text-muted-foreground hover:text-white hover:bg-white/5'
+                ? 'bg-gradient-to-r from-teal-500/30 to-cyan-500/30 text-foreground border border-teal-500/40'
+                : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
             }`}
           >
             For You
@@ -395,8 +395,8 @@ export default function StorePage() {
             onClick={() => setStoreTab('venues')}
             className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${
               storeTab === 'venues'
-                ? 'bg-gradient-to-r from-cyan-500/30 to-blue-500/30 text-white border border-cyan-500/40'
-                : 'text-muted-foreground hover:text-white hover:bg-white/5'
+                ? 'bg-gradient-to-r from-cyan-500/30 to-blue-500/30 text-foreground border border-cyan-500/40'
+                : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
             }`}
           >
             For Venues
@@ -458,7 +458,7 @@ export default function StorePage() {
                         )}
                       </div>
                     </div>
-                    <h4 className="text-sm font-semibold text-white">{product.name}</h4>
+                    <h4 className="text-sm font-semibold text-foreground">{product.name}</h4>
                     <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
                     {meta.quantity && (
                       <Badge variant="outline" className="text-[9px] w-fit mt-1">x{meta.quantity}{meta.unit ? ` ${meta.unit}` : ''}</Badge>
@@ -509,13 +509,13 @@ export default function StorePage() {
           )}
 
           <div className="vv-glass-card p-4 rounded-xl">
-            <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
               <Coins className="w-4 h-4 text-amber-400" />
               VV Credits
             </h3>
             <div className="space-y-2">
               {CREDIT_PACKS.map((pack) => (
-                <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
+                <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-foreground/5 border border-border">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
                     <span className="text-xs text-muted-foreground">credits</span>
@@ -537,12 +537,12 @@ export default function StorePage() {
           </div>
 
           <div className="vv-glass-card p-4 rounded-xl">
-            <h3 className="text-sm font-semibold text-white mb-3">🎁 Digital Gifts</h3>
+            <h3 className="text-sm font-semibold text-foreground mb-3">🎁 Digital Gifts</h3>
             <div className="grid grid-cols-3 gap-2">
               {giftsCatalog?.map((gift: any) => (
-                <div key={gift.giftId} className="text-center p-2 rounded-lg bg-white/5 border border-white/10">
+                <div key={gift.giftId} className="text-center p-2 rounded-lg bg-foreground/5 border border-border">
                   <span className="text-2xl">{gift.emoji}</span>
-                  <p className="text-[10px] text-white mt-1">{gift.label}</p>
+                  <p className="text-[10px] text-foreground mt-1">{gift.label}</p>
                   <p className="text-[9px] text-amber-400">{gift.costCredits} credits</p>
                 </div>
               ))}
@@ -554,7 +554,7 @@ export default function StorePage() {
       {storeTab === 'venues' && (
         <div className="space-y-4">
           <div className="vv-glass-card p-4 rounded-xl">
-            <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground mb-1 flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-400" />
               Slow-Hour Boost Packs
             </h3>
@@ -570,10 +570,10 @@ export default function StorePage() {
             ) : (
               <div className="space-y-3">
                 {(boostPackages || []).map((pkg: any) => (
-                  <div key={pkg.id} className="vv-glass-card p-4 rounded-xl border border-white/10">
+                  <div key={pkg.id} className="vv-glass-card p-4 rounded-xl border border-border">
                     <div className="flex items-start justify-between mb-2">
                       <div>
-                        <h4 className="text-sm font-semibold text-white">{pkg.name}</h4>
+                        <h4 className="text-sm font-semibold text-foreground">{pkg.name}</h4>
                         <p className="text-[10px] text-muted-foreground mt-0.5">{pkg.description}</p>
                       </div>
                       <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs">
@@ -586,7 +586,7 @@ export default function StorePage() {
                       <span>{(pkg.maxImpressions / 1000).toFixed(0)}k impressions</span>
                     </div>
                     <div className="flex items-center justify-between mt-3">
-                      <span className="text-lg font-bold text-white">${(pkg.priceCents / 100).toFixed(2)}</span>
+                      <span className="text-lg font-bold text-foreground">${(pkg.priceCents / 100).toFixed(2)}</span>
                       <Button size="sm" className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400">
                         Purchase
                       </Button>
@@ -599,7 +599,7 @@ export default function StorePage() {
 
           {products && products.filter(p => p.purchaser === 'venue').length > 0 && (
             <div className="vv-glass-card p-4 rounded-xl">
-              <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-cyan-400" />
                 Venue Incentive Items
               </h3>
@@ -615,7 +615,7 @@ export default function StorePage() {
                           {meta.emoji ? <span className="text-xl">{meta.emoji}</span> : <Icon className="w-5 h-5 text-white" />}
                         </div>
                       </div>
-                      <h4 className="text-sm font-semibold text-white">{product.name}</h4>
+                      <h4 className="text-sm font-semibold text-foreground">{product.name}</h4>
                       <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
                       <div className="mt-3">
                         {product.usdPrice != null ? (
@@ -643,7 +643,7 @@ export default function StorePage() {
           {venueBadgesEnabled && (
             <>
               <div className="vv-glass-card p-4 rounded-xl" data-testid="store-venue-badges">
-                <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground mb-1 flex items-center gap-2">
                   <Award className="w-4 h-4 text-purple-400" />
                   Collectible Venue Badges
                 </h3>
@@ -663,14 +663,14 @@ export default function StorePage() {
                       const alreadyOwned = ownedVenueBadges?.some((b: any) => b.venueBadgeId === listing.id);
                       return (
                         <div key={listing.id} className="vv-glass-card p-3 rounded-xl flex flex-col items-center text-center" data-testid={`venue-badge-list-item-${listing.id}`}>
-                          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-purple-500/30 mb-2 bg-white/5 flex items-center justify-center">
+                          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-purple-500/30 mb-2 bg-foreground/5 flex items-center justify-center">
                             {listing.imageUrl ? (
                               <img src={listing.imageUrl} alt={listing.title} className="w-full h-full object-cover" />
                             ) : (
                               <Award className="w-8 h-8 text-purple-400/40" />
                             )}
                           </div>
-                          <h4 className="text-xs font-semibold text-white">{listing.title}</h4>
+                          <h4 className="text-xs font-semibold text-foreground">{listing.title}</h4>
                           <p className="text-[9px] text-muted-foreground mt-0.5">{listing.venueName}</p>
                           {listing.description && <p className="text-[9px] text-muted-foreground mt-1 line-clamp-2">{listing.description}</p>}
                           <div className="mt-2 w-full">
@@ -695,12 +695,12 @@ export default function StorePage() {
               </div>
 
               <div className="vv-glass-card p-4 rounded-xl" data-testid="store-venue-tools">
-                <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground mb-1 flex items-center gap-2">
                   <Shield className="w-4 h-4 text-cyan-400" />
                   Venue Badge Tools
                 </h3>
                 {user?.userType !== 'venue' ? (
-                  <div className="text-center py-6 border border-dashed border-white/10 rounded-lg mt-2">
+                  <div className="text-center py-6 border border-dashed border-border rounded-lg mt-2">
                     <Shield className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
                     <p className="text-xs text-muted-foreground">Venue-only tools. Claim your venue to create badges and promotions.</p>
                   </div>
@@ -714,15 +714,15 @@ export default function StorePage() {
                             <Upload className="w-3 h-3 mr-1" /> Create Badge
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="vv-glass-card border-white/10 max-w-sm">
+                        <DialogContent className="vv-glass-card border-border max-w-sm">
                           <DialogHeader>
-                            <DialogTitle className="text-white">Create Venue Badge</DialogTitle>
+                            <DialogTitle className="text-foreground">Create Venue Badge</DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4 mt-2">
                             <div>
                               <Label className="text-xs text-muted-foreground">Badge Image</Label>
                               <div className="mt-1 flex items-center gap-3">
-                                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-dashed border-white/20 bg-white/5 flex items-center justify-center shrink-0">
+                                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-dashed border-border bg-foreground/5 flex items-center justify-center shrink-0">
                                   {badgeImagePreview ? (
                                     <img src={badgeImagePreview} alt="Preview" className="w-full h-full object-cover" />
                                   ) : (
@@ -746,7 +746,7 @@ export default function StorePage() {
                                 value={badgeTitle}
                                 onChange={(e) => setBadgeTitle(e.target.value.slice(0, 32))}
                                 placeholder="e.g., Cafe Milano Badge"
-                                className="mt-1 bg-white/5 border-white/10 text-white text-sm"
+                                className="mt-1 bg-foreground/5 border-border text-foreground text-sm"
                                 maxLength={32}
                               />
                               <p className="text-[9px] text-muted-foreground mt-1">{badgeTitle.length}/32</p>
@@ -757,7 +757,7 @@ export default function StorePage() {
                                 value={badgeDescription}
                                 onChange={(e) => setBadgeDescription(e.target.value.slice(0, 120))}
                                 placeholder="A short description of your badge"
-                                className="mt-1 bg-white/5 border-white/10 text-white text-sm min-h-[60px]"
+                                className="mt-1 bg-foreground/5 border-border text-foreground text-sm min-h-[60px]"
                                 maxLength={120}
                               />
                               <p className="text-[9px] text-muted-foreground mt-1">{badgeDescription.length}/120</p>
@@ -770,8 +770,8 @@ export default function StorePage() {
                                 </span>
                               </label>
                             </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                              <span className="text-sm font-semibold text-white">Price: $9.99</span>
+                            <div className="flex items-center justify-between pt-2 border-t border-border">
+                              <span className="text-sm font-semibold text-foreground">Price: $9.99</span>
                               <Button
                                 onClick={handleCreateBadgeSubmit}
                                 disabled={!badgeTitle.trim() || !badgeImageFile || !imageConsent || createVenueBadgeMutation.isPending}
@@ -790,8 +790,8 @@ export default function StorePage() {
                       <div className="space-y-2">
                         <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Your Badge Listings</span>
                         {myVenueBadgeListings.map((listing: any) => (
-                          <div key={listing.id} className="flex items-center gap-3 p-2 rounded-lg bg-white/5 border border-white/10">
-                            <div className="w-10 h-10 rounded-full overflow-hidden border border-purple-500/30 bg-white/5 shrink-0">
+                          <div key={listing.id} className="flex items-center gap-3 p-2 rounded-lg bg-foreground/5 border border-border">
+                            <div className="w-10 h-10 rounded-full overflow-hidden border border-purple-500/30 bg-foreground/5 shrink-0">
                               {listing.imageUrl ? (
                                 <img src={listing.imageUrl} alt={listing.title} className="w-full h-full object-cover" />
                               ) : (
@@ -799,7 +799,7 @@ export default function StorePage() {
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-medium text-white truncate">{listing.title}</p>
+                              <p className="text-xs font-medium text-foreground truncate">{listing.title}</p>
                               <p className="text-[9px] text-muted-foreground">
                                 Status: <span className={listing.status === 'active' ? 'text-emerald-400' : listing.status === 'disabled' ? 'text-yellow-400' : 'text-red-400'}>{listing.status}</span>
                               </p>
