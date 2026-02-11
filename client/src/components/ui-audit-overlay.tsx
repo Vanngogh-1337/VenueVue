@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { featureFlags, getDebugParams, applyDebugModes } from '@/lib/featureFlags';
+import { tryAwardCheckInBadges, tryAwardWelcomeBadge, tryAwardWaveBadge, tryAwardDMBadge, tryAwardMatchBadge } from '@/badges/badgeService';
 
 interface VVGlassCheck {
   glassCount: number;
@@ -58,6 +59,15 @@ export function UIAuditOverlay() {
     setDebugState(params);
     setIsVisible(params.uiAudit);
     applyDebugModes();
+
+    if (params.uiAudit) {
+      console.log('[BadgeCase] Path Map:', JSON.stringify({
+        profileCardComponent: 'client/src/pages/profile.tsx',
+        badgeStore: 'client/src/badges/badgeService.ts',
+        badgeRegistry: 'client/src/badges/badgeRegistry.ts',
+        featureFlags: 'client/src/lib/featureFlags.ts',
+      }, null, 2));
+    }
     
     const timer = setTimeout(() => {
       setGlassCheck(runVVGlassChecks());
@@ -138,6 +148,40 @@ export function UIAuditOverlay() {
         </div>
       )}
       
+      <div className="mt-2 pt-2 border-t border-white/10">
+        <div className="text-white/60 font-semibold text-[10px] mb-1.5">Badge Debug</div>
+        <div className="flex flex-col gap-1">
+          {[
+            { label: 'Simulate Check-In', action: () => tryAwardCheckInBadges() },
+            { label: 'Simulate Wave', action: () => tryAwardWaveBadge() },
+            { label: 'Simulate DM', action: () => tryAwardDMBadge() },
+            { label: 'Simulate Match', action: () => tryAwardMatchBadge() },
+            { label: 'Award Welcome', action: () => tryAwardWelcomeBadge() },
+          ].map(({ label, action }) => (
+            <button
+              key={label}
+              onClick={() => {
+                action().then(() => console.log(`[BadgeDebug] ${label} triggered`));
+              }}
+              className="text-left px-2 py-1 rounded text-[10px] transition-colors"
+              style={{
+                background: 'rgba(45, 226, 230, 0.1)',
+                border: '1px solid rgba(45, 226, 230, 0.25)',
+                color: '#2DE2E6',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(45, 226, 230, 0.25)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'rgba(45, 226, 230, 0.1)';
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="mt-2 pt-2 border-t border-white/10 text-white/40 text-[10px]">
         ?freezeAnimations=1 to pause
       </div>

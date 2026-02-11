@@ -4,6 +4,7 @@ import { useBeaconStore } from '@/lib/beaconStore';
 import { sendBeaconLike, type BeaconCandidate } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { featureFlags } from '@/lib/featureFlags';
+import { tryAwardMatchBadge } from '@/badges/badgeService';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -35,6 +36,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
       }
       if (data.matched) {
         setMatched(true);
+        tryAwardMatchBadge();
         const matchLabel = mode === 'dating' ? "It's a Match!" : "Connected!";
         toast({
           title: matchLabel,

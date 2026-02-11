@@ -8,6 +8,7 @@ import { createReaction, likeUser, CheckInWithProfile, followUser, unfollowUser,
 import { useToast } from "@/hooks/use-toast";
 import { Heart, UserPlus, UserCheck, Loader2, User } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
+import { tryAwardWaveBadge } from '@/badges/badgeService';
 
 interface UserCardProps {
   user: CheckInWithProfile;
@@ -112,6 +113,10 @@ export default function UserCard({
         type,
         venueId: user.venueId
       });
+      
+      if (type === 'wave') {
+        tryAwardWaveBadge();
+      }
       
       let reactionText = '';
       switch (type) {

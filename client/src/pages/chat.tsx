@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import type { DirectMessage, User } from "@shared/schema";
+import { tryAwardDMBadge } from '@/badges/badgeService';
 
 export default function Chat() {
   const { toast } = useToast();
@@ -51,6 +52,7 @@ export default function Chat() {
     mutationFn: (content: string) => sendDirectMessage(userId, content),
     onSuccess: (data: { messageRequest?: boolean; message?: string }) => {
       setMessage("");
+      tryAwardDMBadge();
       if (data.messageRequest) {
         toast({
           title: "Message request sent",

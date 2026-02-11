@@ -11,6 +11,7 @@ import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { tryAwardWelcomeBadge } from '@/badges/badgeService';
 
 type RegistrationType = 'selection' | 'user' | 'venue';
 
@@ -314,6 +315,7 @@ export default function Home() {
       
       // Auto login the user
       await login(sanitizedUsername, registerForm.password);
+      tryAwardWelcomeBadge();
       // Reset the register form
       setRegisterForm({ username: '', email: '', password: '', confirmPassword: '', dob: '' });
       

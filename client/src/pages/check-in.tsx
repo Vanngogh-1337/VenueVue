@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Event, Rsvp } from "@shared/schema";
+import { tryAwardCheckInBadges } from '@/badges/badgeService';
 
 export default function CheckIn() {
   const { toast } = useToast();
@@ -217,6 +218,7 @@ export default function CheckIn() {
       description: `You're now checked in to ${venue?.name}`,
       variant: "default",
     });
+    tryAwardCheckInBadges({ venueId });
   };
 
   const handleBoostProfile = async () => {

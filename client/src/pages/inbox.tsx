@@ -55,6 +55,7 @@ import {
 import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import type { Notification, DirectMessage, User as UserType } from "@shared/schema";
 import { useState, useRef, useEffect, useMemo } from "react";
+import { tryAwardDMBadge } from '@/badges/badgeService';
 
 interface Conversation {
   id: number;
@@ -211,6 +212,7 @@ export default function InboxPage() {
     mutationFn: (content: string) => sendDirectMessage(selectedConversation!.otherUserId, content),
     onSuccess: (data: { messageRequest?: boolean; message?: string }) => {
       setMessage("");
+      tryAwardDMBadge();
       if (data.messageRequest) {
         toast({
           title: "Message request sent",
