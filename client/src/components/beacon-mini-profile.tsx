@@ -163,54 +163,16 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
         </>
       );
     }
-    const role = normalizeStringField(candidate.occupation);
-    const company = normalizeStringField(candidate.company ?? null);
-    const skills = normalizeChips(candidate.interests, 8);
-    const seeking = normalizeChips(candidate.lookingFor, 4);
     const bio = normalizeStringField(candidate.bio);
-    const getCatalog = (badgeId: number) => badgeCatalogData?.find((c: any) => c.id === badgeId);
+    const langs = normalizeChips(candidate.languages, 4);
     return (
       <>
-        {(role || company) && (
+        {langs.length > 0 && (
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <Briefcase className="h-3 w-3" /> Currently
+              <Globe className="h-3 w-3" /> Languages
             </p>
-            <p className="text-sm text-foreground">
-              {role}{company ? ` at ${company}` : ''}
-            </p>
-          </div>
-        )}
-        {skills.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Skills</p>
-            {renderChips(skills, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
-          </div>
-        )}
-        {proBadgesEnabled && candidateProBadges && candidateProBadges.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <Briefcase className="h-3 w-3" /> Professional Badges
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {candidateProBadges.map((badge: any) => {
-                const catalog = getCatalog(badge.badgeId);
-                const isVerified = badge.status === 'verified';
-                return (
-                  <Badge key={badge.id} variant="secondary" className={`text-xs ${isVerified ? 'bg-amber-500/10 text-amber-300 border border-amber-400/30' : 'bg-blue-500/10 text-blue-300 border border-blue-400/30'}`}>
-                    <Briefcase className="h-3 w-3 mr-1" />
-                    {catalog?.displayName || catalog?.shortName || '?'}
-                    {isVerified && <span className="ml-1 text-[9px]">✓</span>}
-                  </Badge>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {seeking.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Open To</p>
-            {renderChips(seeking, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+            {renderChips(langs, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
           </div>
         )}
         {bio && !containsPreferNot(bio) && (
@@ -247,25 +209,11 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
         </>
       );
     }
-    const vibes = normalizeChips((candidate as any).energyTags, 6);
-    const hobbies = normalizeChips(candidate.interests, 6);
     const langs = normalizeChips(candidate.languages, 4);
     const music = normalizeStringField((candidate as any).favoriteMusic);
     const bio = normalizeStringField(candidate.bio);
     return (
       <>
-        {vibes.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe</p>
-            {renderChips(vibes, 'bg-green-500/10 text-green-400 border border-green-500/20')}
-          </div>
-        )}
-        {hobbies.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
-            {renderChips(hobbies, 'bg-green-500/10 text-green-400 border border-green-500/20')}
-          </div>
-        )}
         {music && !containsPreferNot(music) && (
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Music Taste</p>
@@ -318,41 +266,16 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
         </>
       );
     }
-    const field = normalizeStringField(candidate.education);
-    const interests = normalizeChips(candidate.interests, 6);
     const langs = normalizeChips(candidate.languages, 4);
-    const seeking = normalizeChips(candidate.lookingFor, 4);
     const bio = normalizeStringField(candidate.bio);
     return (
       <>
-        {field && !containsPreferNot(field) && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <GraduationCap className="h-3 w-3" /> Field
-            </p>
-            <p className="text-sm text-foreground">{field}</p>
-          </div>
-        )}
-        {interests.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Study Interests</p>
-            {renderChips(interests, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
-          </div>
-        )}
         {langs.length > 0 && (
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
               <Globe className="h-3 w-3" /> Languages
             </p>
             {renderChips(langs, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
-          </div>
-        )}
-        {seeking.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <BookOpen className="h-3 w-3" /> Collaboration Goals
-            </p>
-            {renderChips(seeking, 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20')}
           </div>
         )}
         {bio && !containsPreferNot(bio) && (
@@ -590,6 +513,160 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
     academic: renderAcademicActions,
   };
 
+  const getCatalogEntry = (badgeId: number) => badgeCatalogData?.find((c: any) => c.id === badgeId);
+
+  const renderModeChipSection = () => {
+    switch (mode) {
+      case 'dating': {
+        const hereFor = beaconModel.hereForItems;
+        const interests = normalizeChips(candidate.interests, 8);
+        return (
+          <>
+            {hereFor.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
+                {renderChips(hereFor, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+              </div>
+            )}
+            {interests.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
+                {renderChips(interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+              </div>
+            )}
+          </>
+        );
+      }
+      case 'business': {
+        const role = normalizeStringField(candidate.occupation);
+        const company = normalizeStringField(candidate.company ?? null);
+        const skills = normalizeChips(candidate.interests, 8);
+        const seeking = beaconModel.hereForItems;
+        return (
+          <>
+            {(role || company) && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <Briefcase className="h-3 w-3" /> Occupation
+                </p>
+                <p className="text-sm text-foreground font-medium">
+                  {role}{company ? ` at ${company}` : ''}
+                </p>
+              </div>
+            )}
+            {skills.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Skills</p>
+                {renderChips(skills, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
+              </div>
+            )}
+            {seeking.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Open To</p>
+                {renderChips(seeking, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+              </div>
+            )}
+            {proBadgesEnabled && candidateProBadges && candidateProBadges.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <Briefcase className="h-3 w-3" /> Professional Badges
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {candidateProBadges.map((badge: any) => {
+                    const catalog = getCatalogEntry(badge.badgeId);
+                    const isVerified = badge.status === 'verified';
+                    return (
+                      <Badge key={badge.id} variant="secondary" className={`text-xs ${isVerified ? 'bg-amber-500/10 text-amber-300 border border-amber-400/30' : 'bg-blue-500/10 text-blue-300 border border-blue-400/30'}`}>
+                        <Briefcase className="h-3 w-3 mr-1" />
+                        {catalog?.displayName || catalog?.shortName || '?'}
+                        {isVerified && <span className="ml-1 text-[9px]">✓</span>}
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      }
+      case 'academic': {
+        const field = normalizeStringField((candidate as any).education);
+        const packs = (() => { try { return JSON.parse((candidate as any).modeProfilePacks || '{}'); } catch { return {}; } })();
+        const aPack = packs.academic || {};
+        const goal = normalizeStringField(aPack.current_goal);
+        const studyStyle = normalizeChips(aPack.study_style, 4);
+        const academicInterests = normalizeChips(aPack.academic_interests || candidate.interests, 8);
+        const seeking = beaconModel.hereForItems;
+        return (
+          <>
+            {field && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <GraduationCap className="h-3 w-3" /> Field of Study
+                </p>
+                <p className="text-sm text-foreground font-medium">{field}</p>
+              </div>
+            )}
+            {goal && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <BookOpen className="h-3 w-3" /> Current Goal
+                </p>
+                <p className="text-sm text-foreground">{goal}</p>
+              </div>
+            )}
+            {academicInterests.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interested to Learn</p>
+                {renderChips(academicInterests, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+              </div>
+            )}
+            {studyStyle.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Study Style</p>
+                {renderChips(studyStyle, 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20')}
+              </div>
+            )}
+            {seeking.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Looking For</p>
+                {renderChips(seeking, 'bg-violet-500/10 text-violet-400 border border-violet-500/20')}
+              </div>
+            )}
+          </>
+        );
+      }
+      case 'social':
+      default: {
+        const vibes = normalizeChips((candidate as any).energyTags, 6);
+        const activities = normalizeChips(candidate.interests, 8);
+        const hereFor = beaconModel.hereForItems;
+        return (
+          <>
+            {hereFor.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Down For</p>
+                {renderChips(hereFor, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+              </div>
+            )}
+            {activities.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activities</p>
+                {renderChips(activities, 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20')}
+              </div>
+            )}
+            {vibes.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe</p>
+                {renderChips(vibes, 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20')}
+              </div>
+            )}
+          </>
+        );
+      }
+    }
+  };
+
   const matchLabel = mode === 'dating' ? "It's a Match!" : "Connected!";
 
   return (
@@ -649,18 +726,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
 
         {expandedV2 && (
           <div className="px-4 pt-3 pb-1 space-y-2.5">
-            {beaconModel.hereForItems.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
-                {renderChips(beaconModel.hereForItems, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
-              </div>
-            )}
-            {candidate.interests && candidate.interests.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activities</p>
-                {renderChips(normalizeChips(candidate.interests, 8), 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20')}
-              </div>
-            )}
+            {renderModeChipSection()}
           </div>
         )}
 
