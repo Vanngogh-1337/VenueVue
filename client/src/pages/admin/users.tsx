@@ -694,8 +694,8 @@ export default function AdminUsers() {
                   <TabsTrigger value="venues" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-venues-tab">
                     Linked Venues
                   </TabsTrigger>
-                  <TabsTrigger value="moderation" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
-                    Moderation
+                  <TabsTrigger value="actions" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-actions-tab">
+                    Actions
                   </TabsTrigger>
                 </TabsList>
 
@@ -1084,7 +1084,7 @@ export default function AdminUsers() {
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="moderation" className="p-6 space-y-4 mt-0" data-testid="admin-user-moderation-tab">
+                  <TabsContent value="actions" className="p-6 space-y-4 mt-0" data-testid="admin-user-actions-tab-content">
                     <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
