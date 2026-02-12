@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -351,6 +351,7 @@ export default function Profile() {
 
           {/* (6) AboutMeCard - LEFT COLUMN on desktop */}
           <AboutMeCard userProfile={userProfile} profileModes={profileModes} />
+          <ProfessionalBadgesCard userId={userProfile?.id || 0} />
         </div>
 
         {/* RIGHT COLUMN: Modes, Tonight's Look, Gallery */}
@@ -889,6 +890,94 @@ function AboutMeCard({
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ProfessionalBadgesCard({ userId }: { userId: number }) {
+  const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
+  const { toast } = useToast();
+
+  const { data: myProBadges, isLoading } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/mine'],
+    enabled: proBadgesEnabled,
+  });
+
+  const { data: badgeCatalog } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/catalog'],
+    enabled: proBadgesEnabled,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (badgeId: number) => {
+      const res = await apiRequest('DELETE', `/api/pro-badges/${badgeId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pro-badges/mine'] });
+      toast({ title: "Badge Removed" });
+    },
+    onError: () => {
+      toast({ title: "Failed", description: "Could not remove badge", variant: "destructive" });
+    },
+  });
+
+  if (!proBadgesEnabled) return null;
+
+  const getCatalogEntry = (badgeId: number) => badgeCatalog?.find((b: any) => b.id === badgeId);
+
+  return (
+    <div data-testid="profile-professional-badges" className="vv-glass vv-card vv-card-glow p-4">
+      <div className="flex items-center gap-2 mb-4">
+        <Briefcase className="h-5 w-5 text-blue-400" />
+        <h3 className="font-semibold text-foreground">Professional Badges</h3>
+        {myProBadges && myProBadges.length > 0 && (
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
+            {myProBadges.length}
+          </Badge>
+        )}
+      </div>
+
+      {isLoading ? (
+        <div className="flex gap-2">
+          {[1,2,3].map(i => <div key={i} className="h-8 w-20 rounded-full bg-foreground/5 animate-pulse" />)}
+        </div>
+      ) : !myProBadges || myProBadges.length === 0 ? (
+        <p className="text-xs text-muted-foreground text-center py-4">
+          No professional badges yet. Visit the Store to import certifications.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {myProBadges.map((badge: any) => {
+            const catalog = getCatalogEntry(badge.badgeId);
+            const isVerified = badge.status === 'verified';
+            const isSubmitted = badge.status === 'submitted';
+            return (
+              <div
+                key={badge.id}
+                className={`group relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                  isVerified
+                    ? 'bg-amber-500/10 border-amber-400/40 text-amber-300'
+                    : 'bg-foreground/5 border-border text-foreground'
+                }`}
+                title={isVerified ? 'Verified by admin' : 'Imported badge — not verified'}
+              >
+                <Briefcase className="w-3 h-3" />
+                <span className="font-medium">{catalog?.shortName || `Badge #${badge.badgeId}`}</span>
+                {isVerified && <Check className="w-3 h-3 text-amber-400" />}
+                {isSubmitted && <span className="text-[8px] text-cyan-400 ml-1">In review</span>}
+                <button
+                  onClick={() => deleteMutation.mutate(badge.id)}
+                  className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400"
+                  title="Remove badge"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

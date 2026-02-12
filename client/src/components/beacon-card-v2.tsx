@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { type BeaconCandidate } from '@/lib/api';
 import { type BeaconMode, getBeaconCardModel } from '@/lib/beacon/beaconCardModel';
 import { computeBeaconCardPhotos, containsPreferNot, normalizeStringField } from '@/lib/profile/normalizeProfile';
 import { haversineDistance, formatWalkingTime } from '@/lib/walkingTime';
+import { useFeatureFlag } from '@/lib/featureFlags';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,6 +41,20 @@ export function BeaconCardV2({
   const [undoVisible, setUndoVisible] = useState(false);
 
   const model = getBeaconCardModel(candidate, mode);
+  
+  const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
+  const isBusiness = mode === 'business';
+
+  const { data: candidateProBadges } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/user', candidate.id],
+    enabled: proBadgesEnabled && isBusiness && !!candidate.id,
+  });
+
+  const { data: badgeCatalogData } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/catalog'],
+    enabled: proBadgesEnabled && isBusiness,
+  });
+
   const { photos } = computeBeaconCardPhotos(
     candidate.photoGallery,
     candidate.profilePictureUrl,
@@ -204,6 +220,52 @@ export function BeaconCardV2({
               </span>
             );
           })}
+        </div>
+      )}
+
+      {/* (D2) PROFESSIONAL BADGES - Business mode only */}
+      {isBusiness && proBadgesEnabled && candidateProBadges && candidateProBadges.length > 0 && (
+        <div className="px-2.5 py-0.5 flex gap-1 flex-wrap" data-testid="beacon-card-pro-badges">
+          {(() => {
+            const sorted = [...candidateProBadges].sort((a, b) => {
+              if (a.status === 'verified' && b.status !== 'verified') return -1;
+              if (b.status === 'verified' && a.status !== 'verified') return 1;
+              return 0;
+            });
+            const visible = sorted.slice(0, 3);
+            const overflow = sorted.length - 3;
+            const getCatalog = (badgeId: number) => badgeCatalogData?.find((c: any) => c.id === badgeId);
+            return (
+              <>
+                {visible.map((badge: any) => {
+                  const catalog = getCatalog(badge.badgeId);
+                  const isVerified = badge.status === 'verified';
+                  return (
+                    <span
+                      key={badge.id}
+                      className={`text-[9px] px-1.5 rounded-full flex items-center gap-0.5 ${
+                        isVerified
+                          ? 'bg-amber-500/10 text-amber-300 border border-amber-400/30'
+                          : 'bg-blue-500/10 text-blue-300 border border-blue-400/30'
+                      }`}
+                      title={isVerified ? `${catalog?.displayName} — Verified` : `${catalog?.displayName} — Imported (not verified)`}
+                    >
+                      <Briefcase className="h-2 w-2" />
+                      {catalog?.shortName || '?'}
+                    </span>
+                  );
+                })}
+                {overflow > 0 && (
+                  <span
+                    className="text-[9px] px-1.5 rounded-full bg-blue-500/10 text-blue-300 border border-blue-400/30"
+                    title={`${overflow} more badge${overflow > 1 ? 's' : ''}`}
+                  >
+                    +{overflow}
+                  </span>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 

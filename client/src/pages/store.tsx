@@ -3,7 +3,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getDebugParams, useFeatureFlag } from "@/lib/featureFlags";
-import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2, Upload, Shield, Trash2, Eye, EyeOff, ImageIcon, Award } from "lucide-react";
+import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2, Upload, Shield, Trash2, Eye, EyeOff, ImageIcon, Award, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -62,6 +62,7 @@ const categoryIcons: Record<string, any> = {
   gift: Gift,
   cosmetic: Sparkles,
   venue_incentive: Building2,
+  professional: Briefcase,
 };
 
 const categoryLabels: Record<string, string> = {
@@ -73,6 +74,7 @@ const categoryLabels: Record<string, string> = {
   gift: 'Gifts',
   cosmetic: 'Cosmetics',
   venue_incentive: 'Venue Incentives',
+  professional: 'Professional',
 };
 
 const categoryColors: Record<string, string> = {
@@ -84,6 +86,7 @@ const categoryColors: Record<string, string> = {
   gift: 'from-orange-500 to-red-600',
   cosmetic: 'from-violet-500 to-purple-600',
   venue_incentive: 'from-cyan-500 to-blue-600',
+  professional: 'from-blue-500 to-indigo-600',
 };
 
 export default function StorePage() {
@@ -101,6 +104,7 @@ export default function StorePage() {
   const [badgeImagePreview, setBadgeImagePreview] = useState<string | null>(null);
   const [badgeImageFile, setBadgeImageFile] = useState<File | null>(null);
   const [imageConsent, setImageConsent] = useState(false);
+  const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
 
   const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
     queryKey: ['/api/wallet'],
@@ -146,6 +150,16 @@ export default function StorePage() {
   const { data: ownedVenueBadges } = useQuery<any[]>({
     queryKey: ['/api/venue-badges/owned'],
     enabled: isAuthenticated && venueBadgesEnabled,
+  });
+
+  const { data: badgeCatalog, isLoading: badgeCatalogLoading } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/catalog'],
+    enabled: isAuthenticated && proBadgesEnabled,
+  });
+
+  const { data: myProBadges } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/mine'],
+    enabled: isAuthenticated && proBadgesEnabled,
   });
 
   const purchaseMutation = useMutation({
@@ -237,6 +251,23 @@ export default function StorePage() {
       queryClient.invalidateQueries({ queryKey: ['/api/venue-badges'] });
       queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
       toast({ title: "Deleted", description: "Badge listing removed." });
+    },
+  });
+
+  const proBadgePurchaseMutation = useMutation({
+    mutationFn: async ({ badgeSlug, evidenceUrl, credentialId }: { badgeSlug: string; evidenceUrl?: string; credentialId?: string }) => {
+      const res = await apiRequest('POST', '/api/pro-badges/purchase', { badgeSlug, evidenceUrl, credentialId });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/history'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/pro-badges/mine'] });
+      toast({ title: "Badge Imported!", description: `New balance: ${data.newBalance} coins` });
+    },
+    onError: (err: any) => {
+      const msg = err?.message || 'Purchase failed. Check your balance.';
+      toast({ title: "Purchase Failed", description: msg, variant: "destructive" });
     },
   });
 
@@ -548,6 +579,57 @@ export default function StorePage() {
               ))}
             </div>
           </div>
+
+          {proBadgesEnabled && (
+            <div className="vv-glass-card p-4 rounded-xl">
+              <h3 className="text-sm font-semibold text-foreground mb-1 flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-blue-400" />
+                Professional Badges
+              </h3>
+              <p className="text-[10px] text-muted-foreground mb-4">
+                Import career certifications to showcase on your Business profile. $1.99 / 199 coins each.
+              </p>
+              <p className="text-[8px] text-muted-foreground/60 mb-3 italic">
+                Imported badge. Not verified unless marked Verified by admin.
+              </p>
+              
+              {badgeCatalogLoading ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {[1,2,3,4].map(i => <div key={i} className="vv-glass-card p-3 rounded-xl animate-pulse h-20" />)}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {(badgeCatalog || []).map((badge: any) => {
+                    const alreadyOwned = myProBadges?.some((b: any) => b.badgeId === badge.id);
+                    const canAfford = (wallet?.balance ?? 0) >= 199;
+                    return (
+                      <div key={badge.id} className="vv-glass-card p-3 rounded-xl flex flex-col items-center text-center">
+                        <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center mb-1.5">
+                          <Briefcase className="w-5 h-5 text-blue-300" />
+                        </div>
+                        <p className="text-[11px] font-semibold text-foreground leading-tight">{badge.shortName}</p>
+                        <p className="text-[9px] text-muted-foreground mt-0.5">{badge.vendor}</p>
+                        <div className="mt-2 w-full">
+                          {alreadyOwned ? (
+                            <Badge className="w-full justify-center bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Imported</Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              className="w-full text-[10px] h-7"
+                              onClick={() => proBadgePurchaseMutation.mutate({ badgeSlug: badge.slug })}
+                              disabled={proBadgePurchaseMutation.isPending || !canAfford}
+                            >
+                              <Coins className="w-3 h-3 mr-1 text-amber-400" /> 199
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 

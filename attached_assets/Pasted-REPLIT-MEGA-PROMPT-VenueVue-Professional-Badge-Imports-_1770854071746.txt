@@ -1,0 +1,259 @@
+REPLIT MEGA PROMPT (VenueVue) — Professional Badge Imports ($1.99) + Business Beacon Card Display (NO LAYOUT DRIFT)
+
+DO NOT SHORTEN. DO NOT SUMMARIZE. IMPLEMENT AS WRITTEN. ONE PROMPT ONLY.
+This prompt adds a monetized “Professional Badges Import” system ($1.99 each) that surfaces on the Business/Professional Beacon Card and in Profile (Business section), WITHOUT breaking any existing payments, store, or beaconing logic.
+
+================================================================================
+GOAL
+================================================================================
+Create a “Professional Badges” system so users can import/purchase recognizable career cert badges (e.g., Security+, CCNA, Network+, AWS CCP, ITIL, etc.) for $1.99 each.
+
+These badges:
+- Appear on the user’s Profile (Business section)
+- Appear on the Beacon Card ONLY in Business mode (and optionally Academic mode if relevant)
+- Help business users quickly gauge credibility
+
+CRITICAL LEGAL/SAFETY REQUIREMENT:
+- These badges MUST NOT claim “verified” by VenueVue by default.
+- Default state is “Self-reported / Imported”.
+- We can optionally allow “Evidence URL” (Credly link, PDF, etc.) and mark as “Submitted for Review”.
+- Only Admin can mark a badge as “Verified” later (manual review), OR leave verification as a future feature flag.
+- Do NOT use official brand logos if licensing is unclear. Use neutral, original icons (shield, router, cloud, etc.) + text label.
+- Add a short disclaimer tooltip: “Imported badge. Not verified unless marked Verified.”
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+- Do NOT change routing, page layout spacing, or component hierarchy.
+- Do NOT break existing payments gating system (DevStub coins + Stripe fallback).
+- All changes behind feature flags:
+  - featureFlags.professionalBadgesV1 = true (dev ON, prod OFF)
+  - featureFlags.badgeVerificationV0 = false by default (optional later)
+- Beacon Card layout must not drift (bounding boxes unchanged).
+- Must add hard checks to prevent false “pass”.
+
+================================================================================
+USER EXPERIENCE (REQUIRED)
+================================================================================
+1) Store:
+- Add Store category: “Professional”
+- Add product type: “Professional Badge Import” priced at $1.99 each
+- Users can browse a catalog of common certifications (seed list below).
+- Purchase flow uses existing store/payment system (Dev coins or Stripe when explicitly configured).
+- After purchase, user selects which badge to import (or purchases directly from a badge listing).
+
+2) Profile (Business Section):
+- Show “Professional Badges” row/panel:
+  - badge chips with small icon + short name (e.g., “Sec+”, “CCNA”)
+  - each chip shows state: Imported (default) / Verified (admin only)
+  - allow adding evidence URL (optional) and credential ID (optional)
+  - allow removing badge (user can remove their own badges)
+
+3) Beacon Card (Business Mode):
+- Show up to 3 badges as compact chips (icon + short label).
+- If >3, show “+N” overflow chip with tooltip/popover listing all.
+- Never show badges in Dating mode.
+- Optional: show in Academic mode only if badge category = academic/professional (future).
+
+================================================================================
+DATA MODEL (SUPABASE) — MUST IMPLEMENT
+================================================================================
+Create SQL migration(s) in Supabase:
+
+A) badge_catalog
+- id uuid primary key default gen_random_uuid()
+- slug text unique not null  (e.g., "secplus", "ccna")
+- display_name text not null (e.g., "CompTIA Security+")
+- short_name text not null   (e.g., "Sec+")
+- vendor text null           (e.g., "CompTIA")  [TEXT ONLY, NO LOGO]
+- category text not null default 'professional' (enum-like)
+- icon_key text not null     (maps to local icon set, NOT external)
+- is_active boolean not null default true
+- created_at timestamptz not null default now()
+
+B) user_professional_badges
+- id uuid primary key default gen_random_uuid()
+- user_id uuid not null references users(id) on delete cascade
+- badge_id uuid not null references badge_catalog(id) on delete restrict
+- status text not null default 'imported'  (allowed: imported, submitted, verified, rejected)
+- evidence_url text null
+- credential_id text null
+- note text null
+- imported_at timestamptz not null default now()
+- verified_at timestamptz null
+- verified_by uuid null references users(id)
+- unique(user_id, badge_id)
+
+C) store_products (if exists) or store_skus extension
+- Add a SKU type for professional badges:
+  - product_type = 'PRO_BADGE_IMPORT'
+  - price_cents = 199
+  - currency = 'USD'
+  - metadata: { badge_slug } OR badge_id
+
+If your store is built as generic items:
+- Implement “entitlements” as a record in existing purchases table (or new):
+  - user_id, entitlement_type='PRO_BADGE_IMPORT', badge_id, purchased_at
+
+RLS policies (minimum):
+- badge_catalog readable by all authenticated users
+- user_professional_badges:
+  - user can SELECT their own
+  - user can INSERT for themselves only if they have entitlement for that badge (enforced server-side)
+  - user can DELETE their own
+  - user cannot set status='verified' (only admin via service role / admin route)
+- Admin can manage all rows (existing admin logic)
+
+IMPORTANT:
+Enforcement must be server-side (API route / Supabase RPC), not purely client.
+
+================================================================================
+SEED BADGE CATALOG (MINIMUM SET)
+================================================================================
+Insert seed rows into badge_catalog (original icons, text-only vendor):
+- CompTIA Security+ (Sec+)
+- CompTIA Network+ (Net+)
+- CompTIA A+ (A+)
+- Cisco CCNA (CCNA)
+- Cisco CCNP (CCNP)
+- AWS Certified Cloud Practitioner (AWS CCP)
+- AWS Solutions Architect Associate (SAA)
+- Microsoft Azure Fundamentals (AZ-900)
+- Microsoft Azure Administrator (AZ-104)
+- Google Cloud Digital Leader (GCDL)
+- ITIL 4 Foundation (ITIL4)
+- VMware VCP (VCP)
+- CEH (CEH)
+- CISSP (CISSP)
+- Scrum Master (CSM)
+
+NOTE:
+Do NOT use trademarked logo images. Use local generic icons:
+shield, network nodes, cloud, certificate ribbon, lock, etc.
+
+================================================================================
+BACKEND IMPLEMENTATION (REQUIRED)
+================================================================================
+1) Add service functions (server-side):
+- POST /api/store/pro-badge/purchase (or integrated in existing store)
+  - validates sku
+  - charges coins or stripe
+  - writes purchase record / entitlement
+
+- POST /api/profile/pro-badges/import
+  body: { badgeSlug, evidenceUrl?, credentialId? }
+  - auth required
+  - checks entitlement exists for badgeSlug (or a remaining “pro badge credits” count)
+  - inserts into user_professional_badges with status:
+    - 'imported' if no evidence
+    - 'submitted' if evidence_url provided (optional)
+  - returns updated badge list
+
+- DELETE /api/profile/pro-badges/:badgeSlug
+  - removes row (user can remove their own badge)
+
+2) Optional Admin endpoints (only if admin exists already):
+- POST /api/admin/pro-badges/:userId/:badgeSlug/verify
+  - admin only
+  - sets status='verified', verified_by, verified_at
+- POST /api/admin/pro-badges/:userId/:badgeSlug/reject
+  - sets status='rejected'
+
+If admin auth is not fully reliable yet, implement verification endpoints but keep featureFlags.badgeVerificationV0=false and hide UI.
+
+================================================================================
+FRONTEND IMPLEMENTATION (REQUIRED)
+================================================================================
+A) Store UI
+- Add Store tab/category “Professional”
+- Display badge catalog cards:
+  - icon + display_name + short_name
+  - price $1.99
+  - CTA: “Import Badge”
+- On purchase success:
+  - open import modal:
+    - badge name
+    - optional fields: credentialId, evidenceUrl
+    - disclaimer: “Imported badge. Not verified unless marked Verified.”
+
+B) Profile UI (Business section)
+- Add “Professional Badges” panel/chip row:
+  - show chips for imported/verified badges
+  - chip includes:
+    - icon + short_name
+    - status indicator:
+      - imported: subtle outline
+      - verified: small gold check
+      - submitted: “In review” label
+      - rejected: hidden by default (or show with warning)
+  - allow user to manage:
+    - “Add Badge” button -> opens store category / modal
+    - remove badge (confirm)
+
+C) Beacon Card V2 (Business mode)
+- Using your existing BeaconCardV2 system:
+  - Extend beaconCardModel to include badge chips ONLY for business mode:
+    - pull from user_professional_badges (status imported/submitted/verified)
+    - sort verified first, then imported
+    - show max 3
+    - overflow +N chip opens small popover list (no layout shift)
+  - Ensure “Prefer not” never renders (unrelated but do not regress)
+  - Add tooltip on badges: “Imported badge — not verified” unless status verified
+
+D) Caching / performance
+- Avoid repeated queries:
+  - fetch professional badges along with the profile payload
+  - or add a dedicated lightweight query per viewed user cached in memory for the session
+
+================================================================================
+HARD CHECKS (MUST IMPLEMENT — NO FALSE PASS)
+================================================================================
+1) No Layout Drift:
+- Add bounding-box test for Beacon Card container:
+  - card outer x,y,w,h must not change when badges render or not
+  - if badges exceed 3, overflow must not expand card; it must use popover.
+
+2) Purchase Enforcement:
+- Attempt to call /import without entitlement must fail server-side with 403.
+- Client must show toast: “Purchase required.”
+
+3) Trademark Safety:
+- Confirm no external logo URLs are used for these badges.
+- Icons must be local generic icons.
+
+4) Mode Gate:
+- Ensure badges are NOT shown in Dating mode Beacon Card.
+- Ensure badges ARE shown in Business mode Beacon Card when user has them.
+
+5) Status Gate:
+- Only Admin can set status='verified' (server enforced).
+- Users cannot spoof verified in client.
+
+6) UI Audit Mode:
+- If ?uiAudit=1, show:
+  - professionalBadgesV1 flag
+  - badge count loaded for viewed user
+  - whether badges are rendered in current beacon mode
+
+================================================================================
+DELIVERABLES
+================================================================================
+- Supabase SQL migration(s) for badge_catalog + user_professional_badges + seed inserts
+- API routes (purchase + import + delete + optional verify)
+- Store category + UI
+- Profile business panel + management modal
+- BeaconCardV2 business badge display
+- Tests / audit overlay / bounding box guard
+
+================================================================================
+ACCEPTANCE CRITERIA (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+- User can buy a Professional Badge Import for $1.99.
+- User can import a badge and it appears on Profile (Business section).
+- In “In Your VUE: Business” Beacon Card, badges appear as compact chips (max 3 + overflow).
+- “Prefer not” never appears on Beacon Card.
+- Verification is not falsely implied; imported badges show disclaimer unless verified.
+- Server-side entitlement enforcement works (cannot import without purchase).
+- No layout drift.
+
+START IMPLEMENTATION NOW. DO NOT SKIP PHASES. DO NOT CREATE DUPLICATE STORE LOGIC.

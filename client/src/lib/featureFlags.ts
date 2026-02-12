@@ -36,6 +36,8 @@ export const featureFlags = {
   badgeCaseV1: true,
   venueBadgesV1: true,
   datingBeaconCardV2: true,
+  professionalBadgesV1: true,
+  badgeVerificationV0: false,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

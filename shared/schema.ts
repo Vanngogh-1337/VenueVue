@@ -1716,6 +1716,53 @@ export const insertVenueBadgeListingSchema = createInsertSchema(venueBadgeListin
 export type InsertVenueBadgeListing = z.infer<typeof insertVenueBadgeListingSchema>;
 export type VenueBadgeListing = typeof venueBadgeListings.$inferSelect;
 
+// =====================================================================
+// PROFESSIONAL BADGE CATALOG V1
+// =====================================================================
+export const badgeCatalog = pgTable("badge_catalog", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  shortName: text("short_name").notNull(),
+  vendor: text("vendor"),
+  category: text("category").notNull().default("professional"),
+  iconKey: text("icon_key").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBadgeCatalogSchema = createInsertSchema(badgeCatalog).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertBadgeCatalog = z.infer<typeof insertBadgeCatalogSchema>;
+export type BadgeCatalogEntry = typeof badgeCatalog.$inferSelect;
+
+// =====================================================================
+// USER PROFESSIONAL BADGES V1
+// =====================================================================
+export const userProfessionalBadges = pgTable("user_professional_badges", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  badgeId: integer("badge_id").notNull(),
+  status: text("status").notNull().default("imported"),
+  evidenceUrl: text("evidence_url"),
+  credentialId: text("credential_id"),
+  note: text("note"),
+  importedAt: timestamp("imported_at").defaultNow(),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: integer("verified_by"),
+});
+
+export const insertUserProfessionalBadgeSchema = createInsertSchema(userProfessionalBadges).omit({
+  id: true,
+  importedAt: true,
+  verifiedAt: true,
+  verifiedBy: true,
+});
+export type InsertUserProfessionalBadge = z.infer<typeof insertUserProfessionalBadgeSchema>;
+export type UserProfessionalBadge = typeof userProfessionalBadges.$inferSelect;
+
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
   DEFAULT_RADIUS_METERS: 1600,

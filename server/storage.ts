@@ -49,7 +49,9 @@ import {
   venueBoosts, type VenueBoost, type InsertVenueBoost,
   venueBoostEvents, type VenueBoostEvent, type InsertVenueBoostEvent,
   vibeTimeseries, type VibeTimeseries, type InsertVibeTimeseries,
-  userBadges, type UserBadge, type InsertUserBadge
+  userBadges, type UserBadge, type InsertUserBadge,
+  badgeCatalog, type BadgeCatalogEntry, type InsertBadgeCatalog,
+  userProfessionalBadges, type UserProfessionalBadge, type InsertUserProfessionalBadge,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
@@ -415,6 +417,15 @@ export interface IStorage {
   getUserBadge(userId: number, badgeKey: string): Promise<UserBadge | undefined>;
   getUserCheckInCount(userId: number): Promise<number>;
   getUserVenueCheckInCount(userId: number, venueId: number): Promise<number>;
+
+  // Professional Badge operations
+  getBadgeCatalog(): Promise<BadgeCatalogEntry[]>;
+  getBadgeCatalogBySlug(slug: string): Promise<BadgeCatalogEntry | undefined>;
+  getUserProfessionalBadges(userId: number): Promise<UserProfessionalBadge[]>;
+  getUserProfessionalBadge(userId: number, badgeId: number): Promise<UserProfessionalBadge | undefined>;
+  createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge>;
+  deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean>;
+  updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -2171,6 +2182,13 @@ export class MemStorage implements IStorage {
   async getUserBadge(): Promise<UserBadge | undefined> { return undefined; }
   async getUserCheckInCount(): Promise<number> { return 0; }
   async getUserVenueCheckInCount(): Promise<number> { return 0; }
+  async getBadgeCatalog(): Promise<BadgeCatalogEntry[]> { return []; }
+  async getBadgeCatalogBySlug(slug: string): Promise<BadgeCatalogEntry | undefined> { return undefined; }
+  async getUserProfessionalBadges(userId: number): Promise<UserProfessionalBadge[]> { return []; }
+  async getUserProfessionalBadge(userId: number, badgeId: number): Promise<UserProfessionalBadge | undefined> { return undefined; }
+  async createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge> { throw new Error('Not implemented'); }
+  async deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean> { return false; }
+  async updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined> { return undefined; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -4417,6 +4435,48 @@ export class DatabaseStorage implements IStorage {
       .from(checkIns)
       .where(and(eq(checkIns.sessionId, String(userId)), eq(checkIns.venueId, venueId)));
     return result?.count ?? 0;
+  }
+
+  async getBadgeCatalog(): Promise<BadgeCatalogEntry[]> {
+    return db.select().from(badgeCatalog).where(eq(badgeCatalog.isActive, true));
+  }
+
+  async getBadgeCatalogBySlug(slug: string): Promise<BadgeCatalogEntry | undefined> {
+    const [result] = await db.select().from(badgeCatalog).where(eq(badgeCatalog.slug, slug)).limit(1);
+    return result;
+  }
+
+  async getUserProfessionalBadges(userId: number): Promise<UserProfessionalBadge[]> {
+    return db.select().from(userProfessionalBadges).where(eq(userProfessionalBadges.userId, userId));
+  }
+
+  async getUserProfessionalBadge(userId: number, badgeId: number): Promise<UserProfessionalBadge | undefined> {
+    const [result] = await db.select().from(userProfessionalBadges)
+      .where(and(eq(userProfessionalBadges.userId, userId), eq(userProfessionalBadges.badgeId, badgeId)))
+      .limit(1);
+    return result;
+  }
+
+  async createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge> {
+    const [result] = await db.insert(userProfessionalBadges).values(data).returning();
+    return result;
+  }
+
+  async deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean> {
+    const result = await db.delete(userProfessionalBadges)
+      .where(and(eq(userProfessionalBadges.id, id), eq(userProfessionalBadges.userId, userId)));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined> {
+    const updates: any = { status };
+    if (status === 'verified' && verifiedBy) {
+      updates.verifiedAt = new Date();
+      updates.verifiedBy = verifiedBy;
+    }
+    const [result] = await db.update(userProfessionalBadges).set(updates)
+      .where(eq(userProfessionalBadges.id, id)).returning();
+    return result;
   }
 }
 

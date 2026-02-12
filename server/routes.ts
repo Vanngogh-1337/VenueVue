@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte, desc, isNotNull } from "drizzle-orm";
 import crypto from "crypto";
@@ -22,6 +22,7 @@ import { paymentManager } from './paymentProvider';
 import { seedDefaultProducts } from './seedStoreProducts';
 import { seedChipCatalog } from './seedChipCatalog';
 import { seedGiftsCatalog } from './seedGiftsCatalog';
+import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { CAP_LIMITS } from '@shared/schema';
 
 // Auth middleware
@@ -5773,6 +5774,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const ensureStoreSeeded = async () => {
     if (!storeSeeded) {
       await seedDefaultProducts();
+      await seedBadgeCatalog();
       storeSeeded = true;
     }
   };
@@ -5929,6 +5931,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error dev-crediting wallet:', error);
       res.status(500).json({ message: 'Failed to dev-credit wallet' });
+    }
+  });
+
+  // =====================================================================
+  // PROFESSIONAL BADGES API
+  // =====================================================================
+
+  app.get('/api/pro-badges/catalog', async (req, res) => {
+    try {
+      await seedBadgeCatalog();
+      const catalog = await storage.getBadgeCatalog();
+      res.json(catalog);
+    } catch (error) {
+      console.error('Error fetching badge catalog:', error);
+      res.status(500).json({ message: 'Failed to fetch badge catalog' });
+    }
+  });
+
+  app.get('/api/pro-badges/user/:userId', async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid userId' });
+      const badges = await storage.getUserProfessionalBadges(userId);
+      res.json(badges);
+    } catch (error) {
+      console.error('Error fetching user pro badges:', error);
+      res.status(500).json({ message: 'Failed to fetch user badges' });
+    }
+  });
+
+  app.get('/api/pro-badges/mine', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const badges = await storage.getUserProfessionalBadges(req.user!.id);
+      res.json(badges);
+    } catch (error) {
+      console.error('Error fetching my pro badges:', error);
+      res.status(500).json({ message: 'Failed to fetch badges' });
+    }
+  });
+
+  app.post('/api/pro-badges/purchase', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { badgeSlug, evidenceUrl, credentialId } = req.body;
+      
+      if (!badgeSlug) {
+        return res.status(400).json({ message: 'badgeSlug is required' });
+      }
+
+      await seedBadgeCatalog();
+      const badge = await storage.getBadgeCatalogBySlug(badgeSlug);
+      if (!badge) {
+        return res.status(404).json({ message: 'Badge not found in catalog' });
+      }
+
+      const existing = await storage.getUserProfessionalBadge(userId, badge.id);
+      if (existing) {
+        return res.status(409).json({ message: 'You already have this badge' });
+      }
+
+      const BADGE_COST = 199;
+      const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      if (wallet.balance < BADGE_COST) {
+        return res.status(400).json({ message: `Insufficient coins. Need ${BADGE_COST}, have ${wallet.balance}.` });
+      }
+
+      await paymentManager.walletService.debitCoins(
+        userId, BADGE_COST, 'pro_badge_import', 'dev_stub', badgeSlug
+      );
+
+      const status = evidenceUrl ? 'submitted' : 'imported';
+      const userBadge = await storage.createUserProfessionalBadge({
+        userId,
+        badgeId: badge.id,
+        status,
+        evidenceUrl: evidenceUrl || null,
+        credentialId: credentialId || null,
+        note: null,
+      });
+
+      const updatedWallet = await paymentManager.walletService.getOrCreateWallet(userId);
+      res.json({ success: true, badge: userBadge, newBalance: updatedWallet.balance });
+    } catch (error) {
+      console.error('Error purchasing pro badge:', error);
+      res.status(500).json({ message: 'Failed to purchase badge' });
+    }
+  });
+
+  app.delete('/api/pro-badges/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid badge id' });
+      
+      const deleted = await storage.deleteUserProfessionalBadge(id, req.user!.id);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Badge not found or not yours' });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting pro badge:', error);
+      res.status(500).json({ message: 'Failed to delete badge' });
+    }
+  });
+
+  app.post('/api/admin/pro-badges/:id/verify', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid badge id' });
+      
+      const updated = await storage.updateProfessionalBadgeStatus(id, 'verified', req.user!.id);
+      if (!updated) {
+        return res.status(404).json({ message: 'Badge not found' });
+      }
+      res.json({ success: true, badge: updated });
+    } catch (error) {
+      console.error('Error verifying pro badge:', error);
+      res.status(500).json({ message: 'Failed to verify badge' });
+    }
+  });
+
+  app.post('/api/admin/pro-badges/:id/reject', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid badge id' });
+      
+      const updated = await storage.updateProfessionalBadgeStatus(id, 'rejected', req.user!.id);
+      if (!updated) {
+        return res.status(404).json({ message: 'Badge not found' });
+      }
+      res.json({ success: true, badge: updated });
+    } catch (error) {
+      console.error('Error rejecting pro badge:', error);
+      res.status(500).json({ message: 'Failed to reject badge' });
     }
   });
 
