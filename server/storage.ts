@@ -53,9 +53,11 @@ import {
   userBadges, type UserBadge, type InsertUserBadge,
   badgeCatalog, type BadgeCatalogEntry, type InsertBadgeCatalog,
   userProfessionalBadges, type UserProfessionalBadge, type InsertUserProfessionalBadge,
+  moderationItems, type ModerationItem, type InsertModerationItem,
+  moderationAudit, type ModerationAudit, type InsertModerationAudit,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike } from "drizzle-orm";
+import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
 
 // This is a memory storage implementation
 export interface IStorage {
@@ -434,6 +436,34 @@ export interface IStorage {
   createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge>;
   deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean>;
   updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined>;
+
+  // Moderation operations (Admin Control Tower V1)
+  getModerationItems(filters: {
+    status?: string;
+    sourceType?: string;
+    severity?: number;
+    venueId?: number;
+    uploaderUserId?: number;
+    beaconMode?: string;
+    isMinorRelated?: boolean;
+    isVenueOwned?: boolean;
+    reportedOnly?: boolean;
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: ModerationItem[]; total: number }>;
+  getModerationItem(id: number): Promise<ModerationItem | undefined>;
+  createModerationItem(data: InsertModerationItem): Promise<ModerationItem>;
+  updateModerationItem(id: number, data: Partial<ModerationItem>): Promise<ModerationItem | undefined>;
+  bulkUpdateModerationItems(ids: number[], data: Partial<ModerationItem>): Promise<number>;
+  createModerationAudit(data: InsertModerationAudit): Promise<ModerationAudit>;
+  getModerationAuditByItem(itemId: number): Promise<ModerationAudit[]>;
+
+  // Age-restricted user queries
+  getAgeRestrictedUsers(filters?: { status?: string; limit?: number; offset?: number }): Promise<{ users: User[]; total: number }>;
+  updateMinorOuStatus(userId: number, status: string): Promise<User | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -2197,6 +2227,17 @@ export class MemStorage implements IStorage {
   async createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge> { throw new Error('Not implemented'); }
   async deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean> { return false; }
   async updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined> { return undefined; }
+
+  // Moderation stubs
+  async getModerationItems(): Promise<{ items: ModerationItem[]; total: number }> { return { items: [], total: 0 }; }
+  async getModerationItem(): Promise<ModerationItem | undefined> { return undefined; }
+  async createModerationItem(data: InsertModerationItem): Promise<ModerationItem> { throw new Error('Not implemented'); }
+  async updateModerationItem(): Promise<ModerationItem | undefined> { return undefined; }
+  async bulkUpdateModerationItems(): Promise<number> { return 0; }
+  async createModerationAudit(data: InsertModerationAudit): Promise<ModerationAudit> { throw new Error('Not implemented'); }
+  async getModerationAuditByItem(): Promise<ModerationAudit[]> { return []; }
+  async getAgeRestrictedUsers(): Promise<{ users: User[]; total: number }> { return { users: [], total: 0 }; }
+  async updateMinorOuStatus(): Promise<User | undefined> { return undefined; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -4523,6 +4564,96 @@ export class DatabaseStorage implements IStorage {
     const [result] = await db.update(userProfessionalBadges).set(updates)
       .where(eq(userProfessionalBadges.id, id)).returning();
     return result;
+  }
+
+  async getModerationItems(filters: {
+    status?: string;
+    sourceType?: string;
+    severity?: number;
+    venueId?: number;
+    uploaderUserId?: number;
+    beaconMode?: string;
+    isMinorRelated?: boolean;
+    isVenueOwned?: boolean;
+    reportedOnly?: boolean;
+    search?: string;
+    sortBy?: string;
+    sortDir?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: ModerationItem[]; total: number }> {
+    const conditions: any[] = [];
+    if (filters.status) conditions.push(eq(moderationItems.status, filters.status));
+    if (filters.sourceType) conditions.push(eq(moderationItems.sourceType, filters.sourceType));
+    if (filters.severity !== undefined) conditions.push(gte(moderationItems.severity, filters.severity));
+    if (filters.venueId) conditions.push(eq(moderationItems.venueId, filters.venueId));
+    if (filters.uploaderUserId) conditions.push(eq(moderationItems.uploaderUserId, filters.uploaderUserId));
+    if (filters.beaconMode) conditions.push(eq(moderationItems.beaconMode, filters.beaconMode));
+    if (filters.isMinorRelated !== undefined) conditions.push(eq(moderationItems.isMinorRelated, filters.isMinorRelated));
+    if (filters.isVenueOwned !== undefined) conditions.push(eq(moderationItems.isVenueOwned, filters.isVenueOwned));
+    if (filters.reportedOnly) conditions.push(gt(moderationItems.reportCount, 0));
+    if (filters.search) conditions.push(or(ilike(moderationItems.sourceType, `%${filters.search}%`), ilike(moderationItems.city, `%${filters.search}%`), ilike(moderationItems.decisionNote, `%${filters.search}%`)));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const limit = filters.limit || 50;
+    const offset = filters.offset || 0;
+
+    const sortCol = filters.sortBy === 'severity' ? moderationItems.severity
+      : filters.sortBy === 'reportCount' ? moderationItems.reportCount
+      : filters.sortBy === 'updatedAt' ? moderationItems.updatedAt
+      : moderationItems.createdAt;
+    const sortOrder = filters.sortDir === 'asc' ? asc(sortCol) : desc(sortCol);
+
+    const items = await db.select().from(moderationItems).where(whereClause).orderBy(sortOrder).limit(limit).offset(offset);
+    const [countResult] = await db.select({ value: count() }).from(moderationItems).where(whereClause);
+    return { items, total: countResult?.value ?? 0 };
+  }
+
+  async getModerationItem(id: number): Promise<ModerationItem | undefined> {
+    const [item] = await db.select().from(moderationItems).where(eq(moderationItems.id, id));
+    return item;
+  }
+
+  async createModerationItem(data: InsertModerationItem): Promise<ModerationItem> {
+    const [item] = await db.insert(moderationItems).values(data).returning();
+    return item;
+  }
+
+  async updateModerationItem(id: number, data: Partial<ModerationItem>): Promise<ModerationItem | undefined> {
+    const [item] = await db.update(moderationItems).set({ ...data, updatedAt: new Date() }).where(eq(moderationItems.id, id)).returning();
+    return item;
+  }
+
+  async bulkUpdateModerationItems(ids: number[], data: Partial<ModerationItem>): Promise<number> {
+    const result = await db.update(moderationItems).set({ ...data, updatedAt: new Date() }).where(inArray(moderationItems.id, ids));
+    return result.rowCount ?? 0;
+  }
+
+  async createModerationAudit(data: InsertModerationAudit): Promise<ModerationAudit> {
+    const [audit] = await db.insert(moderationAudit).values(data).returning();
+    return audit;
+  }
+
+  async getModerationAuditByItem(itemId: number): Promise<ModerationAudit[]> {
+    return db.select().from(moderationAudit).where(eq(moderationAudit.moderationItemId, itemId)).orderBy(desc(moderationAudit.createdAt));
+  }
+
+  async getAgeRestrictedUsers(filters?: { status?: string; limit?: number; offset?: number }): Promise<{ users: User[]; total: number }> {
+    const baseCondition = or(eq(users.isMinor, true), inArray(users.minorOuStatus, ['age_restricted', 'pending_18_verification']));
+    const conditions: any[] = [baseCondition];
+    if (filters?.status) conditions.push(eq(users.minorOuStatus, filters.status));
+    const whereClause = and(...conditions);
+    const limit = filters?.limit || 50;
+    const offset = filters?.offset || 0;
+
+    const result = await db.select().from(users).where(whereClause).limit(limit).offset(offset);
+    const [countResult] = await db.select({ value: count() }).from(users).where(whereClause);
+    return { users: result, total: countResult?.value ?? 0 };
+  }
+
+  async updateMinorOuStatus(userId: number, status: string): Promise<User | undefined> {
+    const [user] = await db.update(users).set({ minorOuStatus: status }).where(eq(users.id, userId)).returning();
+    return user;
   }
 }
 

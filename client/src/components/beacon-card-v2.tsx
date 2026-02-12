@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { type BeaconCandidate } from '@/lib/api';
 import { type BeaconMode, getBeaconCardModel } from '@/lib/beacon/beaconCardModel';
-import { computeBeaconCardPhotos, containsPreferNot, normalizeStringField } from '@/lib/profile/normalizeProfile';
+import { containsPreferNot, normalizeStringField } from '@/lib/profile/normalizeProfile';
 import { haversineDistance, formatWalkingTime } from '@/lib/walkingTime';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import {
   Heart, X, MessageCircle, Users, Clock, MapPin,
   Sparkles, Briefcase, GraduationCap, UserPlus,
-  Bookmark, Plus, ImageIcon,
 } from 'lucide-react';
 
 type CardState = 'idle' | 'likedPending' | 'matched' | 'blocked';
@@ -55,11 +54,6 @@ export function BeaconCardV2({
     queryKey: ['/api/pro-badges/catalog'],
     enabled: proBadgesEnabled && isBusiness,
   });
-
-  const { photos } = computeBeaconCardPhotos(
-    candidate.photoGallery,
-    candidate.profilePictureUrl,
-  );
 
   let walkingLabel: string | null = null;
   if (userLat && userLng && candidate.latitude && candidate.longitude) {
@@ -110,7 +104,7 @@ export function BeaconCardV2({
   return (
     <div
       className={`flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 ${hoverRingColor}`}
-      data-testid="beacon-card-mini"
+      data-testid="vue-small-card"
       data-glass="true"
       onClick={() => onSelect(candidate)}
     >
@@ -361,51 +355,6 @@ export function BeaconCardV2({
         )}
       </div>
 
-      {/* (G) 4-PHOTO STRIP — hidden in expandedV2 (moved to expanded popup) */}
-      {!expandedV2 && <div className="px-2.5 pb-2" data-testid="beacon-card-photo-strip">
-        <div className="flex gap-1.5">
-          {[0, 1, 2, 3].map((slotIdx) => {
-            const photo = photos[slotIdx];
-            if (photo) {
-              return (
-                <div
-                  key={slotIdx}
-                  className="flex-1 aspect-square rounded-[10px] overflow-hidden bg-muted relative"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <img
-                    src={photo.thumbUrl}
-                    alt=""
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
-                </div>
-              );
-            }
-            if (isOwner) {
-              return (
-                <div
-                  key={slotIdx}
-                  className="flex-1 aspect-square rounded-[10px] bg-muted/50 border border-border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted/80 transition-colors"
-                  onClick={(e) => { e.stopPropagation(); }}
-                  title="Upload on Profile"
-                >
-                  <Plus className="h-3 w-3 text-muted-foreground opacity-50" />
-                </div>
-              );
-            }
-            return (
-              <div
-                key={slotIdx}
-                className="flex-1 aspect-square rounded-[10px] bg-muted/30 border border-border/50 flex items-center justify-center"
-              >
-                <ImageIcon className="h-3 w-3 text-muted-foreground opacity-20" />
-              </div>
-            );
-          })}
-        </div>
-      </div>}
     </div>
   );
 }

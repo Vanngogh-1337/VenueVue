@@ -772,7 +772,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
           </div>
         )}
 
-        {expandedV2 && strip.length > 0 && (
+        {expandedV2 && (
           <div className="px-4 py-2" data-testid="beacon-photo-strip">
             <div className="flex gap-1.5">
               {[0, 1, 2, 3].map((slotIdx) => {

@@ -40,6 +40,8 @@ export const featureFlags = {
   professionalBadgesV1: true,
   badgeVerificationV0: false,
   beaconCardExpandedV2: true,
+  adminControlTowerV1: true,
+  ageRestrictedOUV1: true,
 };
 
 export type FeatureFlagKey = keyof typeof featureFlags;

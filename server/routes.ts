@@ -1,9 +1,9 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, gte, desc, isNotNull } from "drizzle-orm";
+import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -10580,6 +10580,182 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     console.log('[DEV] Test helper endpoints registered: /test/health, /test/reset-db, /test/seed, /test/state');
   }
+
+  // =====================================================================
+  // ADMIN MODERATION ROUTES (Control Tower V1)
+  // =====================================================================
+
+  app.get('/api/admin/moderation-items', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const filters: any = {};
+      if (req.query.status) filters.status = req.query.status as string;
+      if (req.query.sourceType) filters.sourceType = req.query.sourceType as string;
+      if (req.query.severity) filters.severity = parseInt(req.query.severity as string);
+      if (req.query.venueId) filters.venueId = parseInt(req.query.venueId as string);
+      if (req.query.uploaderUserId) filters.uploaderUserId = parseInt(req.query.uploaderUserId as string);
+      if (req.query.beaconMode) filters.beaconMode = req.query.beaconMode as string;
+      if (req.query.isMinorRelated) filters.isMinorRelated = req.query.isMinorRelated === 'true';
+      if (req.query.isVenueOwned) filters.isVenueOwned = req.query.isVenueOwned === 'true';
+      if (req.query.reportedOnly) filters.reportedOnly = req.query.reportedOnly === 'true';
+      if (req.query.search) filters.search = req.query.search as string;
+      if (req.query.sortBy) filters.sortBy = req.query.sortBy as string;
+      if (req.query.sortDir) filters.sortDir = req.query.sortDir as string;
+      if (req.query.limit) filters.limit = parseInt(req.query.limit as string);
+      if (req.query.offset) filters.offset = parseInt(req.query.offset as string);
+
+      const result = await storage.getModerationItems(filters);
+      res.json(result);
+    } catch (error) {
+      console.error('Get moderation items error:', error);
+      res.status(500).json({ message: 'Failed to get moderation items' });
+    }
+  });
+
+  app.get('/api/admin/moderation-items/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid ID' });
+      const item = await storage.getModerationItem(id);
+      if (!item) return res.status(404).json({ message: 'Moderation item not found' });
+      res.json(item);
+    } catch (error) {
+      console.error('Get moderation item error:', error);
+      res.status(500).json({ message: 'Failed to get moderation item' });
+    }
+  });
+
+  app.post('/api/admin/moderation-items', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const parsed = insertModerationItemSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid data', errors: parsed.error.errors });
+      }
+      const item = await storage.createModerationItem(parsed.data);
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Create moderation item error:', error);
+      res.status(500).json({ message: 'Failed to create moderation item' });
+    }
+  });
+
+  app.patch('/api/admin/moderation-items/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid ID' });
+
+      const existing = await storage.getModerationItem(id);
+      if (!existing) return res.status(404).json({ message: 'Moderation item not found' });
+
+      const updateData: any = { ...req.body };
+      if (req.user) {
+        updateData.lastReviewedBy = req.user.id;
+        updateData.lastReviewedAt = new Date();
+      }
+
+      const updated = await storage.updateModerationItem(id, updateData);
+
+      await storage.createModerationAudit({
+        adminUserId: req.user!.id,
+        moderationItemId: id,
+        action: req.body.status || 'update',
+        before: existing as any,
+        after: updated as any,
+        note: req.body.decisionNote || null,
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Update moderation item error:', error);
+      res.status(500).json({ message: 'Failed to update moderation item' });
+    }
+  });
+
+  app.post('/api/admin/moderation-items/bulk', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { ids, action, note } = req.body as { ids: number[]; action: string; note?: string };
+      if (!ids || !Array.isArray(ids) || ids.length === 0 || !action) {
+        return res.status(400).json({ message: 'ids (array) and action are required' });
+      }
+
+      const actionToStatus: Record<string, string> = {
+        approve: 'approved',
+        remove: 'removed',
+        escalate: 'under_review',
+        flag: 'flagged',
+      };
+
+      const status = actionToStatus[action];
+      if (!status) {
+        return res.status(400).json({ message: 'Invalid action. Must be: approve, remove, escalate, or flag' });
+      }
+
+      const updateData: any = {
+        status,
+        lastReviewedBy: req.user!.id,
+        lastReviewedAt: new Date(),
+      };
+      if (note) updateData.decisionNote = note;
+
+      const count = await storage.bulkUpdateModerationItems(ids, updateData);
+
+      for (const itemId of ids) {
+        await storage.createModerationAudit({
+          adminUserId: req.user!.id,
+          moderationItemId: itemId,
+          action: `bulk_${action}`,
+          before: null,
+          after: { status } as any,
+          note: note || null,
+        });
+      }
+
+      res.json({ success: true, updated: count });
+    } catch (error) {
+      console.error('Bulk update moderation items error:', error);
+      res.status(500).json({ message: 'Failed to bulk update moderation items' });
+    }
+  });
+
+  app.get('/api/admin/moderation-items/:id/audit', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid ID' });
+      const audits = await storage.getModerationAuditByItem(id);
+      res.json(audits);
+    } catch (error) {
+      console.error('Get moderation audit error:', error);
+      res.status(500).json({ message: 'Failed to get moderation audit trail' });
+    }
+  });
+
+  app.get('/api/admin/age-restricted-users', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const filters: any = {};
+      if (req.query.status) filters.status = req.query.status as string;
+      if (req.query.limit) filters.limit = parseInt(req.query.limit as string);
+      if (req.query.offset) filters.offset = parseInt(req.query.offset as string);
+      const result = await storage.getAgeRestrictedUsers(filters);
+      res.json(result);
+    } catch (error) {
+      console.error('Get age-restricted users error:', error);
+      res.status(500).json({ message: 'Failed to get age-restricted users' });
+    }
+  });
+
+  app.patch('/api/admin/users/:id/minor-status', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid user ID' });
+      const { status } = req.body;
+      if (!status) return res.status(400).json({ message: 'status is required' });
+      const user = await storage.updateMinorOuStatus(id, status);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      res.json(user);
+    } catch (error) {
+      console.error('Update minor OU status error:', error);
+      res.status(500).json({ message: 'Failed to update minor OU status' });
+    }
+  });
   
   return httpServer;
 }

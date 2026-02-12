@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, doublePrecision } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -178,6 +178,9 @@ export const users = pgTable("users", {
   guardianEmail: text("guardian_email"),
   guardianVerifiedAt: timestamp("guardian_verified_at"),
   datingEnabled: boolean("dating_enabled").default(true),
+  minorOuStatus: text("minor_ou_status").default("none"),
+  adultAgeVerificationStatus: text("adult_age_verification_status").default("not_required"),
+  adultAgeVerifiedAt: timestamp("adult_age_verified_at"),
   uiTheme: text("ui_theme"), // JSON string for customization tokens
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
@@ -1787,6 +1790,59 @@ export const insertUserProfessionalBadgeSchema = createInsertSchema(userProfessi
 });
 export type InsertUserProfessionalBadge = z.infer<typeof insertUserProfessionalBadgeSchema>;
 export type UserProfessionalBadge = typeof userProfessionalBadges.$inferSelect;
+
+// Moderation Items Table (Admin Control Tower V1)
+export const moderationItems = pgTable("moderation_items", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+  sourceType: text("source_type").notNull(),
+  sourceId: text("source_id"),
+  uploaderUserId: integer("uploader_user_id"),
+  venueId: integer("venue_id"),
+  checkinId: integer("checkin_id"),
+  beaconMode: text("beacon_mode"),
+  geoLat: doublePrecision("geo_lat"),
+  geoLng: doublePrecision("geo_lng"),
+  city: text("city"),
+  country: text("country"),
+  status: text("status").notNull().default("queued"),
+  severity: integer("severity").default(0),
+  reasonTags: text("reason_tags").array().default([]),
+  reportCount: integer("report_count").default(0),
+  isVenueOwned: boolean("is_venue_owned").default(false),
+  isMinorRelated: boolean("is_minor_related").default(false),
+  lastReviewedBy: integer("last_reviewed_by"),
+  lastReviewedAt: timestamp("last_reviewed_at"),
+  decisionNote: text("decision_note"),
+});
+
+export const insertModerationItemSchema = createInsertSchema(moderationItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertModerationItem = z.infer<typeof insertModerationItemSchema>;
+export type ModerationItem = typeof moderationItems.$inferSelect;
+
+// Moderation Audit Table
+export const moderationAudit = pgTable("moderation_audit", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at").defaultNow(),
+  adminUserId: integer("admin_user_id").notNull(),
+  moderationItemId: integer("moderation_item_id").notNull(),
+  action: text("action").notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  note: text("note"),
+});
+
+export const insertModerationAuditSchema = createInsertSchema(moderationAudit).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertModerationAudit = z.infer<typeof insertModerationAuditSchema>;
+export type ModerationAudit = typeof moderationAudit.$inferSelect;
 
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
