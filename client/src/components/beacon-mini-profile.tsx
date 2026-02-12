@@ -13,8 +13,9 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Heart, X, MessageCircle, UserPlus, Briefcase, GraduationCap,
   Users, Sparkles, MapPin, Globe, ThumbsUp, HandMetal, Send, BookOpen,
-  ChevronDown, ImageIcon
+  ChevronDown, ImageIcon, Award
 } from 'lucide-react';
+import { getBadgeDefinition } from '@/badges/badgeRegistry';
 
 interface BeaconMiniProfileProps {
   candidate: BeaconCandidate;
@@ -43,6 +44,13 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
     queryKey: ['/api/pro-badges/catalog'],
     enabled: proBadgesEnabled && isBusiness,
   });
+
+  const isDating = mode === 'dating';
+  const { data: candidateBadgesData } = useQuery<{ success: boolean; badges: any[] }>({
+    queryKey: ['/api/badges', candidate.id],
+    enabled: isDating && !!candidate.id,
+  });
+  const candidateBadges = candidateBadgesData?.badges || [];
 
   const likeMutation = useMutation({
     mutationFn: (action: 'like' | 'pass') => sendBeaconLike(candidate.id, mode, action),
@@ -520,6 +528,15 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
       case 'dating': {
         const hereFor = beaconModel.hereForItems;
         const interests = normalizeChips(candidate.interests, 8);
+        const packs = (() => { try { return JSON.parse((candidate as any).modeProfilePacks || '{}'); } catch { return {}; } })();
+        const dPack = packs.dating || {};
+        const hobbies = normalizeChips(dPack.hobbies || dPack.activities, 6);
+        const rarityColors: Record<string, string> = {
+          common: 'bg-zinc-500/10 text-zinc-300 border border-zinc-400/30',
+          rare: 'bg-blue-500/10 text-blue-300 border border-blue-400/30',
+          epic: 'bg-purple-500/10 text-purple-300 border border-purple-400/30',
+          legendary: 'bg-amber-500/10 text-amber-300 border border-amber-400/30',
+        };
         return (
           <>
             {hereFor.length > 0 && (
@@ -532,6 +549,31 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
               <div className="space-y-1">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
                 {renderChips(interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+              </div>
+            )}
+            {hobbies.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Hobbies</p>
+                {renderChips(hobbies, 'bg-rose-500/10 text-rose-400 border border-rose-500/20')}
+              </div>
+            )}
+            {candidateBadges.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <Award className="h-3 w-3" /> Badges
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {candidateBadges.slice(0, 6).map((badge: any) => {
+                    const def = getBadgeDefinition(badge.badgeKey);
+                    const rarity = def?.rarity || 'common';
+                    return (
+                      <Badge key={badge.id || badge.badgeKey} variant="secondary" className={`text-xs ${rarityColors[rarity] || rarityColors.common}`}>
+                        <Award className="h-3 w-3 mr-1" />
+                        {def?.name || badge.badgeKey}
+                      </Badge>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>

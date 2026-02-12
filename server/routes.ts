@@ -1020,6 +1020,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         checkIns.map(async (checkIn) => {
           // Find user by sessionId (which is the userId)
           const userId = parseInt(checkIn.sessionId);
+          if (isNaN(userId)) return null;
           const user = await storage.getUser(userId);
           // Filter out users with ghost mode enabled
           if (user?.ghostMode) {
@@ -1133,6 +1134,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Extract the other user's ID from their sessionId (which is their userId as a string)
         const otherUserId = parseInt(otherCheckIn.sessionId);
+        if (isNaN(otherUserId)) continue;
         
         // Create bidirectional entries: A→B and B→A
         // User A (current user) met User B
@@ -1228,6 +1230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Extract the other user's ID from their sessionId (which is their userId as a string)
         const otherUserId = parseInt(otherCheckIn.sessionId);
+        if (isNaN(otherUserId)) continue;
         
         // Create bidirectional entries: A→B and B→A
         // User A (current user) met User B
