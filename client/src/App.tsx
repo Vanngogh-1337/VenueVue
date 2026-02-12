@@ -10,6 +10,7 @@ import { VVThemeProvider } from "@/theme/VVThemeProvider";
 import { UIAuditOverlay as VVUIAuditOverlay } from "@/theme/UIAuditOverlay";
 import { AppBackground } from "@/components/app-background";
 import { useRemoteFlagsStore } from "@/lib/remoteFlags";
+import { initGraphicsQuality } from "@/lib/graphicsQuality";
 import NotFound from "@/pages/not-found";
 import MainLayout from "@/components/layouts/main-layout";
 import Home from "@/pages/home";
@@ -311,6 +312,10 @@ function App() {
       document.documentElement.classList.add('freeze-animations');
     }
     return () => document.documentElement.classList.remove('freeze-animations');
+  }, []);
+
+  useEffect(() => {
+    initGraphicsQuality();
   }, []);
 
   useEffect(() => {

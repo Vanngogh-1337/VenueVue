@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -11095,5 +11095,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // ===== DM Reaction Routes =====
+  
+  // In-memory rate limiter for reaction toggles: userId -> timestamps
+  const reactionRateLimiter = new Map<number, number[]>();
+  const REACTION_RATE_LIMIT_SERVER = {
+    maxPerThread: 20,
+    threadWindowMs: 60000, // 60 seconds
+  };
+  
+  // Toggle a reaction on a DM
+  app.post('/api/dm/reactions/toggle', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { messageId, emoji } = req.body;
+      
+      if (!messageId || !emoji) {
+        return res.status(400).json({ success: false, message: 'messageId and emoji required' });
+      }
+      
+      if (!SAFE_REACTION_EMOJIS.includes(emoji)) {
+        return res.status(400).json({ success: false, message: 'Invalid reaction emoji. Only safe reactions allowed.' });
+      }
+      
+      // Check server-side rate limiting
+      const now = Date.now();
+      let userTimestamps = reactionRateLimiter.get(userId) || [];
+      
+      // Clean up old entries (older than threadWindowMs)
+      userTimestamps = userTimestamps.filter(ts => now - ts < REACTION_RATE_LIMIT_SERVER.threadWindowMs);
+      
+      // Check if user has exceeded the limit
+      if (userTimestamps.length >= REACTION_RATE_LIMIT_SERVER.maxPerThread) {
+        reactionRateLimiter.set(userId, userTimestamps);
+        return res.status(429).json({ success: false, message: 'Too many reactions. Please wait before reacting again.' });
+      }
+      
+      // Add current timestamp and update the map
+      userTimestamps.push(now);
+      reactionRateLimiter.set(userId, userTimestamps);
+      
+      // Verify the user can access this message (they must be sender or recipient)
+      const msg = await storage.getDirectMessageById?.(messageId);
+      if (!msg) {
+        return res.status(404).json({ success: false, message: 'Message not found' });
+      }
+      if (msg.fromUserId !== userId && msg.toUserId !== userId) {
+        return res.status(403).json({ success: false, message: 'Cannot react to messages outside your conversations' });
+      }
+      
+      const result = await storage.toggleDMReaction(messageId, userId, emoji);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error('[DM Reactions] Toggle error:', error);
+      res.status(500).json({ success: false, message: 'Failed to toggle reaction' });
+    }
+  });
+  
+  // Get reactions for a set of message IDs
+  app.post('/api/dm/reactions/batch', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { messageIds } = req.body;
+      if (!Array.isArray(messageIds) || messageIds.length === 0) {
+        return res.json({ success: true, reactions: [] });
+      }
+      // Limit batch size
+      const ids = messageIds.slice(0, 200);
+      const reactions = await storage.getDMReactionsForMessages(ids);
+      res.json({ success: true, reactions });
+    } catch (error) {
+      console.error('[DM Reactions] Batch error:', error);
+      res.status(500).json({ success: false, message: 'Failed to get reactions' });
+    }
+  });
+
   return httpServer;
 }

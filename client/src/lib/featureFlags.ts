@@ -45,6 +45,7 @@ export const featureFlags = {
   ageRestrictedOUV1: true,
   enablePlaceShadowVenues: true,
   chatReactionsV1: true,
+  graphicsQualityV1: true,
 };
 
 if (import.meta.env.DEV) {

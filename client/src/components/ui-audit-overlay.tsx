@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { featureFlags, getDebugParams, applyDebugModes } from '@/lib/featureFlags';
 import { useRemoteFlagsStore, useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
 import { usePlaceStore } from '@/lib/placeStore';
+import { useGraphicsQualityStore } from '@/lib/graphicsQuality';
 import { tryAwardCheckInBadges, tryAwardWelcomeBadge, tryAwardWaveBadge, tryAwardDMBadge, tryAwardMatchBadge } from '@/badges/badgeService';
 
 interface VVGlassCheck {
@@ -59,6 +60,7 @@ export function UIAuditOverlay() {
   const remoteFlagStore = useRemoteFlagsStore();
   const effectiveShadow = useEffectivePlaceShadowVenues();
   const placeStore = usePlaceStore();
+  const gfxQuality = useGraphicsQualityStore();
 
   useEffect(() => {
     const params = getDebugParams();
@@ -154,6 +156,34 @@ export function UIAuditOverlay() {
         </div>
       )}
       
+      <div className="mt-2 pt-2 border-t border-white/10 space-y-1.5">
+        <div className="text-white/60 font-semibold text-[10px] mb-1">Graphics Quality</div>
+        <div className="flex justify-between">
+          <span className="text-white/60">graphicsQualityV1:</span>
+          <span className={featureFlags.graphicsQualityV1 ? 'text-green-400' : 'text-red-400'}>
+            {featureFlags.graphicsQualityV1 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">current tier:</span>
+          <span className="text-cyan-300 font-semibold">{gfxQuality.quality}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">blur:</span>
+          <span className="text-cyan-300">{gfxQuality.tokens.blurRadius}px / {gfxQuality.tokens.blurRadiusStrong}px</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">halo opacity:</span>
+          <span className="text-cyan-300">{gfxQuality.tokens.haloOpacity}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">chatReactionsV1:</span>
+          <span className={featureFlags.chatReactionsV1 ? 'text-green-400' : 'text-red-400'}>
+            {featureFlags.chatReactionsV1 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+      </div>
+
       <div className="mt-2 pt-2 border-t border-white/10 space-y-1.5">
         <div className="text-white/60 font-semibold text-[10px] mb-1">Shadow Venues</div>
         <div className="flex justify-between">

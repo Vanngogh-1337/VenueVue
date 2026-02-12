@@ -55,6 +55,7 @@ import {
   userProfessionalBadges, type UserProfessionalBadge, type InsertUserProfessionalBadge,
   moderationItems, type ModerationItem, type InsertModerationItem,
   moderationAudit, type ModerationAudit, type InsertModerationAudit,
+  messageReactions, type MessageReaction, type InsertMessageReaction, SAFE_REACTION_EMOJIS,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -135,6 +136,11 @@ export interface IStorage {
   markMessagesAsRead(fromUserId: number, toUserId: number): Promise<void>;
   getUnreadMessageCount(userId: number): Promise<number>;
   getDirectMessagesInTimeWindow(hoursAgo: number): Promise<DirectMessage[]>;
+  getDirectMessageById(id: number): Promise<DirectMessage | undefined>;
+  
+  // Message reaction operations (DM reactions)
+  toggleDMReaction(messageId: number, userId: number, emoji: string): Promise<{ added: boolean; reaction?: MessageReaction }>;
+  getDMReactionsForMessages(messageIds: number[]): Promise<{ messageId: number; emoji: string; count: number; userIds: number[] }[]>;
   
   // Admin operations
   updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined>;
@@ -485,6 +491,7 @@ export class MemStorage implements IStorage {
   private recentlyMetMap: Map<number, RecentlyMet>;
   private followsMap: Map<number, Follow>;
   private messageRequestsMap: Map<number, MessageRequest>;
+  private messageReactionsMap: Map<number, MessageReaction>;
   
   private userId: number;
   private venueId: number;
@@ -504,6 +511,7 @@ export class MemStorage implements IStorage {
   private recentlyMetId: number;
   private followId: number;
   private messageRequestId: number;
+  private messageReactionId: number;
   
   constructor() {
     this.users = new Map();
@@ -524,6 +532,7 @@ export class MemStorage implements IStorage {
     this.recentlyMetMap = new Map();
     this.followsMap = new Map();
     this.messageRequestsMap = new Map();
+    this.messageReactionsMap = new Map();
     
     this.userId = 1;
     this.venueId = 1;
@@ -543,6 +552,7 @@ export class MemStorage implements IStorage {
     this.recentlyMetId = 1;
     this.followId = 1;
     this.messageRequestId = 1;
+    this.messageReactionId = 1;
     
     // Add sample venues
     this.initSampleVenues();
@@ -1349,6 +1359,42 @@ export class MemStorage implements IStorage {
     );
   }
   
+  async getDirectMessageById(id: number): Promise<DirectMessage | undefined> {
+    return this.directMessages.get(id);
+  }
+
+  async toggleDMReaction(messageId: number, userId: number, emoji: string): Promise<{ added: boolean; reaction?: MessageReaction }> {
+    const existing = Array.from(this.messageReactionsMap?.values() || []).find(
+      r => r.messageId === messageId && r.userId === userId && r.emoji === emoji
+    );
+    if (existing) {
+      this.messageReactionsMap?.delete(existing.id);
+      return { added: false };
+    }
+    const id = (this.messageReactionId || 0) + 1;
+    this.messageReactionId = id;
+    const reaction: MessageReaction = { id, messageId, userId, emoji, createdAt: new Date() };
+    if (!this.messageReactionsMap) this.messageReactionsMap = new Map();
+    this.messageReactionsMap.set(id, reaction);
+    return { added: true, reaction };
+  }
+
+  async getDMReactionsForMessages(messageIds: number[]): Promise<{ messageId: number; emoji: string; count: number; userIds: number[] }[]> {
+    const results: { messageId: number; emoji: string; count: number; userIds: number[] }[] = [];
+    const all = Array.from(this.messageReactionsMap?.values() || []);
+    const grouped = new Map<string, { messageId: number; emoji: string; userIds: number[] }>();
+    for (const r of all) {
+      if (!messageIds.includes(r.messageId)) continue;
+      const key = `${r.messageId}-${r.emoji}`;
+      if (!grouped.has(key)) grouped.set(key, { messageId: r.messageId, emoji: r.emoji, userIds: [] });
+      grouped.get(key)!.userIds.push(r.userId);
+    }
+    Array.from(grouped.values()).forEach(v => {
+      results.push({ ...v, count: v.userIds.length });
+    });
+    return results;
+  }
+
   // Admin methods
   async updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined> {
     const user = this.users.get(userId);
@@ -4654,6 +4700,42 @@ export class DatabaseStorage implements IStorage {
   async updateMinorOuStatus(userId: number, status: string): Promise<User | undefined> {
     const [user] = await db.update(users).set({ minorOuStatus: status }).where(eq(users.id, userId)).returning();
     return user;
+  }
+
+  async getDirectMessageById(id: number): Promise<DirectMessage | undefined> {
+    return db.query.directMessages.findFirst({
+      where: eq(directMessages.id, id)
+    });
+  }
+
+  async toggleDMReaction(messageId: number, userId: number, emoji: string): Promise<{ added: boolean; reaction?: MessageReaction }> {
+    const existing = await db.query.messageReactions.findFirst({
+      where: and(
+        eq(messageReactions.messageId, messageId),
+        eq(messageReactions.userId, userId),
+        eq(messageReactions.emoji, emoji)
+      )
+    });
+    if (existing) {
+      await db.delete(messageReactions).where(eq(messageReactions.id, existing.id));
+      return { added: false };
+    }
+    const [reaction] = await db.insert(messageReactions).values({ messageId, userId, emoji }).returning();
+    return { added: true, reaction };
+  }
+
+  async getDMReactionsForMessages(messageIds: number[]): Promise<{ messageId: number; emoji: string; count: number; userIds: number[] }[]> {
+    if (messageIds.length === 0) return [];
+    const rows = await db.select().from(messageReactions).where(
+      inArray(messageReactions.messageId, messageIds)
+    );
+    const grouped = new Map<string, { messageId: number; emoji: string; userIds: number[] }>();
+    for (const r of rows) {
+      const key = `${r.messageId}-${r.emoji}`;
+      if (!grouped.has(key)) grouped.set(key, { messageId: r.messageId, emoji: r.emoji, userIds: [] });
+      grouped.get(key)!.userIds.push(r.userId);
+    }
+    return Array.from(grouped.values()).map(v => ({ ...v, count: v.userIds.length }));
   }
 }
 

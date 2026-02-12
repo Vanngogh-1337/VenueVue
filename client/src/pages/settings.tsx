@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -16,6 +16,7 @@ import { queryClient } from "@/lib/queryClient";
 import { tryAwardSettingsBadge } from '@/badges/badgeService';
 import { featureFlags } from "@/lib/featureFlags";
 import { useBeaconStore } from "@/lib/beaconStore";
+import { useGraphicsQualityStore, type GraphicsQuality } from "@/lib/graphicsQuality";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -371,6 +372,10 @@ export default function Settings() {
           </div>
         </div>
 
+        {featureFlags.graphicsQualityV1 && (
+          <GraphicsQualitySection />
+        )}
+
         <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">
           <h3 className="text-title text-red-500 flex items-center gap-2 mb-4">
             <AlertTriangle className="h-5 w-5" />
@@ -424,6 +429,47 @@ export default function Settings() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function GraphicsQualitySection() {
+  const { quality, setQuality } = useGraphicsQualityStore();
+  const tiers: { value: GraphicsQuality; label: string; desc: string }[] = [
+    { value: 'low', label: 'Low', desc: 'Less blur, simpler effects' },
+    { value: 'balanced', label: 'Balanced', desc: 'Default glass quality' },
+    { value: 'high', label: 'High', desc: 'Maximum glass depth' },
+  ];
+
+  return (
+    <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="graphics-quality-section">
+      <h3 className="text-title flex items-center gap-2 mb-4">
+        <Monitor className="h-5 w-5 text-cyan-400" />
+        Graphics Quality
+      </h3>
+      <div className="space-y-2">
+        {tiers.map((tier) => (
+          <button
+            key={tier.value}
+            onClick={() => setQuality(tier.value)}
+            className={`w-full flex items-center justify-between p-3 rounded-xl transition-all ${
+              quality === tier.value
+                ? 'bg-cyan-500/15 border border-cyan-400/30'
+                : 'bg-white/5 border border-white/10 hover:bg-white/10'
+            }`}
+          >
+            <div className="text-left">
+              <p className="text-sm font-medium text-foreground">{tier.label}</p>
+              <p className="text-xs text-muted-foreground">{tier.desc}</p>
+            </div>
+            {quality === tier.value && (
+              <div className="w-5 h-5 rounded-full bg-cyan-500 flex items-center justify-center">
+                <Check className="h-3 w-3 text-white" />
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
