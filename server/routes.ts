@@ -341,6 +341,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Check if account is banned
+      if (user.isBanned === true) {
+        console.log('Login failed: banned account for', sanitizedUsername);
+        return res.status(403).json({ 
+          ok: false,
+          code: 'AUTH_BANNED',
+          message: 'Account has been banned. Contact support.'
+        });
+      }
+      
+      // Check if account is disabled
+      if (user.isActive === false) {
+        console.log('Login failed: disabled account for', sanitizedUsername);
+        return res.status(403).json({ 
+          ok: false,
+          code: 'AUTH_DISABLED',
+          message: 'Account has been disabled. Contact support.'
+        });
+      }
+      
       // Store user ID in session
       req.session.userId = user.id;
       console.log('Login successful for:', sanitizedUsername);
@@ -3952,27 +3972,186 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/admin/users/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.id);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
       
-      if (isNaN(userId)) {
-        return res.status(400).json({ message: 'Invalid user ID' });
+      const { displayName, email, bio, city, occupation, profileVisibility, ghostMode, datingMode, beaconMode, age, profilePictureUrl } = req.body;
+      
+      const updateData: Record<string, any> = {};
+      if (displayName !== undefined) updateData.displayName = displayName;
+      if (email !== undefined) updateData.email = email;
+      if (bio !== undefined) updateData.bio = bio;
+      if (city !== undefined) updateData.city = city;
+      if (occupation !== undefined) updateData.occupation = occupation;
+      if (profileVisibility !== undefined) updateData.profileVisibility = profileVisibility;
+      if (ghostMode !== undefined) updateData.ghostMode = ghostMode;
+      if (datingMode !== undefined) updateData.datingMode = datingMode;
+      if (beaconMode !== undefined) updateData.beaconMode = beaconMode;
+      if (age !== undefined) updateData.age = age;
+      if (profilePictureUrl !== undefined) updateData.profilePictureUrl = profilePictureUrl;
+      
+      // Validate email if being updated
+      if (updateData.email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(updateData.email)) {
+          return res.status(400).json({ message: 'Invalid email format' });
+        }
+        
+        // Check email uniqueness
+        const existingUser = await storage.getUserByEmail(updateData.email);
+        if (existingUser && existingUser.id !== userId) {
+          return res.status(409).json({ message: 'Email already in use by another user' });
+        }
       }
       
-      const { profilePictureUrl, bio, username } = req.body;
+      const updatedUser = await storage.updateUserById(userId, updateData);
+      if (!updatedUser) return res.status(404).json({ message: 'User not found' });
       
-      const updatedUser = await storage.updateUserById(userId, {
-        profilePictureUrl,
-        bio,
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_PROFILE_UPDATE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ fieldsUpdated: Object.keys(updateData) }),
       });
-      
-      if (!updatedUser) {
-        return res.status(404).json({ message: 'User not found' });
-      }
       
       const { password, ...safeUser } = updatedUser;
       res.json({ success: true, user: safeUser });
     } catch (error) {
       console.error('Error updating user:', error);
       res.status(500).json({ message: 'Failed to update user' });
+    }
+  });
+  
+  app.post('/api/admin/users/:userId/reset-password', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      
+      const tempPassword = 'Temp' + Math.random().toString(36).slice(2, 10) + '!1';
+      const bcrypt = await import('bcrypt');
+      const hashedPassword = await bcrypt.hash(tempPassword, 10);
+      
+      await storage.updateUserById(userId, { password: hashedPassword } as any);
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_PASSWORD_RESET',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: user.username }),
+      });
+      
+      res.json({ success: true, tempPassword, message: 'Password has been reset' });
+    } catch (error) {
+      console.error('Error resetting password:', error);
+      res.status(500).json({ message: 'Failed to reset password' });
+    }
+  });
+  
+  app.post('/api/admin/users/:userId/disable', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      if (user.role === 'super_admin') return res.status(403).json({ message: 'Cannot disable a super admin' });
+      
+      await db.update(users).set({ isActive: false }).where(eq(users.id, userId));
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_DISABLE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: user.username }),
+      });
+      
+      res.json({ success: true, message: 'User account disabled' });
+    } catch (error) {
+      console.error('Error disabling user:', error);
+      res.status(500).json({ message: 'Failed to disable user' });
+    }
+  });
+  
+  app.post('/api/admin/users/:userId/enable', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      
+      await db.update(users).set({ isActive: true }).where(eq(users.id, userId));
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_ENABLE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: user.username }),
+      });
+      
+      res.json({ success: true, message: 'User account enabled' });
+    } catch (error) {
+      console.error('Error enabling user:', error);
+      res.status(500).json({ message: 'Failed to enable user' });
+    }
+  });
+  
+  app.post('/api/admin/users/:userId/impersonate', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+      
+      // Prevent nested impersonation
+      if ((req.session as any).originalAdminId) {
+        return res.status(400).json({ message: 'Already impersonating. Stop current impersonation first.' });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      
+      // Prevent impersonating admin users
+      if (user.isAdmin) {
+        return res.status(403).json({ message: 'Cannot impersonate admin users' });
+      }
+      
+      (req.session as any).originalAdminId = req.user!.id;
+      req.session.userId = userId;
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_IMPERSONATE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ username: user.username }),
+      });
+      
+      res.json({ success: true, message: `Now impersonating ${user.username}` });
+    } catch (error) {
+      console.error('Error impersonating user:', error);
+      res.status(500).json({ message: 'Failed to impersonate user' });
+    }
+  });
+  
+  app.post('/api/admin/stop-impersonate', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const originalAdminId = (req.session as any).originalAdminId;
+      if (!originalAdminId) return res.status(400).json({ message: 'Not currently impersonating' });
+      
+      req.session.userId = originalAdminId;
+      delete (req.session as any).originalAdminId;
+      
+      res.json({ success: true, message: 'Impersonation ended' });
+    } catch (error) {
+      console.error('Error stopping impersonation:', error);
+      res.status(500).json({ message: 'Failed to stop impersonation' });
     }
   });
   
@@ -5563,6 +5742,240 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating venue capabilities:', error);
       res.status(500).json({ message: 'Failed to update venue capabilities' });
+    }
+  });
+
+  // =====================================================================
+  // ADMIN GOD MODE: Venue Management Routes
+  // =====================================================================
+
+  // DELETE /api/admin/venues/:venueId - Admin delete venue
+  app.delete('/api/admin/venues/:venueId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_DELETE',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name }),
+      });
+
+      await storage.deleteVenue(venueId);
+      res.json({ success: true, message: 'Venue deleted' });
+    } catch (error) {
+      console.error('Error deleting venue:', error);
+      res.status(500).json({ message: 'Failed to delete venue' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/disable - Disable venue
+  app.post('/api/admin/venues/:venueId/disable', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      await db.update(venues).set({ isActive: false }).where(eq(venues.id, venueId));
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_DISABLE',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name }),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error disabling venue:', error);
+      res.status(500).json({ message: 'Failed to disable venue' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/enable - Enable venue
+  app.post('/api/admin/venues/:venueId/enable', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      await db.update(venues).set({ isActive: true }).where(eq(venues.id, venueId));
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_ENABLE',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name }),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error enabling venue:', error);
+      res.status(500).json({ message: 'Failed to enable venue' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/verify - Verify venue
+  app.post('/api/admin/venues/:venueId/verify', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+      await db.update(venues).set({ isVerified: true }).where(eq(venues.id, venueId));
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_VERIFY',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name }),
+      });
+      res.json({ success: true, message: 'Venue verified' });
+    } catch (error) {
+      console.error('Error verifying venue:', error);
+      res.status(500).json({ message: 'Failed to verify venue' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/unverify - Unverify venue
+  app.post('/api/admin/venues/:venueId/unverify', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+      await db.update(venues).set({ isVerified: false }).where(eq(venues.id, venueId));
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_UNVERIFY',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name }),
+      });
+      res.json({ success: true, message: 'Venue unverified' });
+    } catch (error) {
+      console.error('Error unverifying venue:', error);
+      res.status(500).json({ message: 'Failed to unverify venue' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/force-checkout-all - Force checkout all users from venue
+  app.post('/api/admin/venues/:venueId/force-checkout-all', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      // Delete all check-ins for this venue and reset active users
+      await db.delete(checkIns).where(eq(checkIns.venueId, venueId));
+      await db.update(venues).set({ activeUsers: 0 }).where(eq(venues.id, venueId));
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_FORCE_CHECKOUT_ALL',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name, previousActiveUsers: venue.activeUsers }),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error force checkout all:', error);
+      res.status(500).json({ message: 'Failed to force checkout all users' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/transfer-ownership - Transfer venue ownership
+  app.post('/api/admin/venues/:venueId/transfer-ownership', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const { newOwnerId } = req.body;
+      if (!newOwnerId || isNaN(Number(newOwnerId))) {
+        return res.status(400).json({ message: 'Valid newOwnerId is required' });
+      }
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      const newOwner = await storage.getUser(Number(newOwnerId));
+      if (!newOwner) return res.status(404).json({ message: 'New owner user not found' });
+
+      const oldOwnerId = venue.ownerId;
+      await db.update(venues).set({ ownerId: Number(newOwnerId) }).where(eq(venues.id, venueId));
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_TRANSFER_OWNERSHIP',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name, oldOwnerId, newOwnerId: Number(newOwnerId), newOwnerUsername: newOwner.username }),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error transferring venue ownership:', error);
+      res.status(500).json({ message: 'Failed to transfer venue ownership' });
+    }
+  });
+
+  // PUT /api/admin/venues/:venueId - Admin update any venue field
+  app.put('/api/admin/venues/:venueId', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+
+      const allowedFields = ['name', 'description', 'location', 'city', 'venueType', 'latitude', 'longitude', 'imageUrl'];
+      const updates: Record<string, any> = {};
+      for (const field of allowedFields) {
+        if (req.body[field] !== undefined) {
+          updates[field] = req.body[field];
+        }
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ message: 'No valid fields provided' });
+      }
+
+      const updatedVenue = await storage.updateVenue(venueId, updates);
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'VENUE_UPDATE',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadata: JSON.stringify({ venueName: venue.name, updatedFields: Object.keys(updates) }),
+      });
+
+      res.json(updatedVenue);
+    } catch (error) {
+      console.error('Error updating venue:', error);
+      res.status(500).json({ message: 'Failed to update venue' });
     }
   });
 

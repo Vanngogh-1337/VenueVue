@@ -186,6 +186,7 @@ export const users = pgTable("users", {
   venueAddress: text("venue_address"),
   venueCity: text("venue_city"),
   venueImageUrl: text("venue_image_url"),
+  isActive: boolean("is_active").default(true),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -281,6 +282,8 @@ export const venues = pgTable("venues", {
   latitude: text("latitude"),
   longitude: text("longitude"),
   ownerId: integer("owner_id"),
+  isActive: boolean("is_active").default(true),
+  isVerified: boolean("is_verified").default(false),
   // Venue capability flags (for Venue Ops modules)
   reservationsEnabled: boolean("reservations_enabled").default(false),
   waitlistEnabled: boolean("waitlist_enabled").default(false),

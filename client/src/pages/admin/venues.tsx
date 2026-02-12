@@ -59,6 +59,11 @@ import {
   RotateCcw,
   Crown,
   Mail,
+  Ban,
+  Power,
+  PowerOff,
+  LogOut,
+  ArrowRightLeft,
 } from "lucide-react";
 import {
   Dialog,
@@ -67,6 +72,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -170,6 +186,12 @@ export default function AdminVenues() {
   const [uploadType, setUploadType] = useState<string>("gallery");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
 
+  // God Mode state
+  const [transferUsername, setTransferUsername] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -218,6 +240,10 @@ export default function AdminVenues() {
     setSelectedVenue(venue);
     setEditDescription(venue.description || "");
     setEditVenueType(venue.venueType || "");
+    setEditName(venue.name || "");
+    setEditCity(venue.city || "");
+    setEditLocation(venue.location || "");
+    setTransferUsername("");
     setDrawerOpen(true);
   };
 
@@ -416,6 +442,126 @@ export default function AdminVenues() {
     uploadMediaMutation.mutate({ file: uploadFile, type: uploadType });
   };
 
+  // God Mode mutations
+  const deleteVenueMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) return;
+      return apiRequest('DELETE', `/api/admin/venues/${selectedVenue.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue deleted", description: "Venue has been permanently deleted" });
+      setDrawerOpen(false);
+      setSelectedVenue(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete venue", variant: "destructive" });
+    },
+  });
+
+  const disableVenueMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/disable`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue disabled", description: "Venue has been disabled" });
+      if (selectedVenue) setSelectedVenue({ ...selectedVenue, isActive: false } as Venue);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to disable venue", variant: "destructive" });
+    },
+  });
+
+  const enableVenueMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/enable`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue enabled", description: "Venue has been re-enabled" });
+      if (selectedVenue) setSelectedVenue({ ...selectedVenue, isActive: true } as Venue);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to enable venue", variant: "destructive" });
+    },
+  });
+
+  const verifyVenueMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) throw new Error("No venue selected");
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/verify`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue verified", description: "Venue has been marked as verified" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to verify venue", variant: "destructive" });
+    },
+  });
+
+  const unverifyVenueMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) throw new Error("No venue selected");
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/unverify`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue unverified", description: "Verification removed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to unverify venue", variant: "destructive" });
+    },
+  });
+
+  const forceCheckoutAllMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/force-checkout-all`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "All users checked out", description: "All users have been removed from this venue" });
+      if (selectedVenue) setSelectedVenue({ ...selectedVenue, activeUsers: 0 } as Venue);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to force checkout all users", variant: "destructive" });
+    },
+  });
+
+  const transferOwnershipMutation = useMutation({
+    mutationFn: async (newOwnerId: number) => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/transfer-ownership`, { newOwnerId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      toast({ title: "Ownership transferred", description: "Venue ownership has been transferred" });
+      setTransferUsername("");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to transfer ownership", variant: "destructive" });
+    },
+  });
+
+  const adminUpdateVenueMutation = useMutation({
+    mutationFn: async (data: Record<string, any>) => {
+      if (!selectedVenue) return;
+      return apiRequest('PUT', `/api/admin/venues/${selectedVenue.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Venue updated", description: "Venue details have been saved" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update venue", variant: "destructive" });
+    },
+  });
+
   // Organize members by role
   const organizedMembers = {
     owners: venueMembers.filter(m => m.role === 'owner'),
@@ -550,7 +696,12 @@ export default function AdminVenues() {
                           )}
                         </div>
                         <div>
-                          <div className="font-medium text-[var(--text-1)]">{venue.name}</div>
+                          <div className="font-medium text-[var(--text-1)]">
+                            {venue.name}
+                            {(venue as any).isVerified && (
+                              <CheckCircle className="h-3.5 w-3.5 text-[var(--neon-cyan)] inline ml-1" />
+                            )}
+                          </div>
                           <div className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
                             {venue.location}
@@ -635,7 +786,12 @@ export default function AdminVenues() {
                     )}
                   </div>
                   <div>
-                    <SheetTitle className="text-[var(--text-1)]">{selectedVenue.name}</SheetTitle>
+                    <SheetTitle className="text-[var(--text-1)] flex items-center gap-2">
+                      {selectedVenue.name}
+                      {(selectedVenue as any).isVerified && (
+                        <CheckCircle className="h-4 w-4 text-[var(--neon-cyan)]" />
+                      )}
+                    </SheetTitle>
                     <p className="text-sm text-[var(--text-muted)]">{selectedVenue.location}</p>
                   </div>
                 </div>
@@ -693,6 +849,33 @@ export default function AdminVenues() {
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-venue-profile-tab">
                     <div className="space-y-4">
                       <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">Venue Name</Label>
+                        <Input
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          placeholder="Venue name..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">Location</Label>
+                        <Input
+                          value={editLocation}
+                          onChange={(e) => setEditLocation(e.target.value)}
+                          placeholder="Location..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">City</Label>
+                        <Input
+                          value={editCity}
+                          onChange={(e) => setEditCity(e.target.value)}
+                          placeholder="City..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="space-y-2">
                         <Label className="text-[var(--text-muted)]">Description</Label>
                         <Textarea
                           value={editDescription}
@@ -719,11 +902,17 @@ export default function AdminVenues() {
                         </Select>
                       </div>
                       <Button
-                        onClick={() => updateVenueMutation.mutate({ description: editDescription, venueType: editVenueType })}
-                        disabled={updateVenueMutation.isPending}
+                        onClick={() => adminUpdateVenueMutation.mutate({ 
+                          name: editName, 
+                          description: editDescription, 
+                          venueType: editVenueType,
+                          city: editCity,
+                          location: editLocation,
+                        })}
+                        disabled={adminUpdateVenueMutation.isPending}
                         className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                       >
-                        {updateVenueMutation.isPending ? (
+                        {adminUpdateVenueMutation.isPending ? (
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                         ) : (
                           <Save className="h-4 w-4 mr-2" />
@@ -954,6 +1143,243 @@ export default function AdminVenues() {
                       <ExternalLink className="h-4 w-4 mr-2" />
                       Open Venue Ops
                     </Button>
+
+                    {/* Force Checkout All */}
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <LogOut className="h-5 w-5 text-yellow-400" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">Force Checkout All</div>
+                          <div className="text-xs text-[var(--text-muted)]">Remove all checked-in users from this venue</div>
+                        </div>
+                      </div>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full border-yellow-500/30 text-yellow-400 hover:bg-yellow-900/20"
+                            disabled={forceCheckoutAllMutation.isPending}
+                          >
+                            {forceCheckoutAllMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <LogOut className="h-4 w-4 mr-2" />
+                            )}
+                            Force Checkout All ({selectedVenue.activeUsers || 0} users)
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-[var(--text-1)]">Force Checkout All Users</AlertDialogTitle>
+                            <AlertDialogDescription className="text-[var(--text-muted)]">
+                              This will remove all currently checked-in users from {selectedVenue.name}. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => forceCheckoutAllMutation.mutate()}
+                              className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                            >
+                              Confirm Checkout All
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+
+                    {/* Transfer Ownership */}
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <ArrowRightLeft className="h-5 w-5 text-[var(--neon-purple)]" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">Transfer Ownership</div>
+                          <div className="text-xs text-[var(--text-muted)]">Transfer this venue to another user</div>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        <Input
+                          placeholder="Enter new owner's user ID..."
+                          value={transferUsername}
+                          onChange={(e) => setTransferUsername(e.target.value)}
+                          className="vv-glass-input bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="w-full border-[var(--neon-purple)]/30 text-[var(--neon-purple)] hover:bg-[var(--neon-purple)]/10"
+                              disabled={transferOwnershipMutation.isPending || !transferUsername.trim()}
+                            >
+                              {transferOwnershipMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <ArrowRightLeft className="h-4 w-4 mr-2" />
+                              )}
+                              Transfer Ownership
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[var(--text-1)]">Transfer Venue Ownership</AlertDialogTitle>
+                              <AlertDialogDescription className="text-[var(--text-muted)]">
+                                This will transfer ownership of {selectedVenue.name} to user ID {transferUsername}. The current owner will lose all owner privileges.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => transferOwnershipMutation.mutate(parseInt(transferUsername))}
+                                className="bg-purple-600 hover:bg-purple-700 text-white"
+                              >
+                                Confirm Transfer
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </div>
+
+                    {/* Verification Status */}
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <CheckCircle className="h-5 w-5 text-[var(--neon-cyan)]" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Verification Status</div>
+                            <div className="text-xs text-[var(--text-muted)]">
+                              {(selectedVenue as any).isVerified ? "This venue is verified" : "This venue is not verified"}
+                            </div>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={(selectedVenue as any).isVerified ?? false}
+                          onCheckedChange={(checked) => {
+                            if (checked) verifyVenueMutation.mutate();
+                            else unverifyVenueMutation.mutate();
+                          }}
+                          disabled={verifyVenueMutation.isPending || unverifyVenueMutation.isPending}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Danger Zone */}
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-red-500/30">
+                      <div className="flex items-center gap-3 mb-4">
+                        <Ban className="h-5 w-5 text-red-400" />
+                        <div>
+                          <div className="text-sm font-medium text-red-400">Danger Zone</div>
+                          <div className="text-xs text-[var(--text-muted)]">Irreversible actions</div>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        {/* Disable/Enable Toggle */}
+                        {selectedVenue.isActive !== false ? (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className="w-full border-red-500/30 text-red-400 hover:bg-red-900/20"
+                                disabled={disableVenueMutation.isPending}
+                              >
+                                {disableVenueMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                  <PowerOff className="h-4 w-4 mr-2" />
+                                )}
+                                Disable Venue
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="text-[var(--text-1)]">Disable Venue</AlertDialogTitle>
+                                <AlertDialogDescription className="text-[var(--text-muted)]">
+                                  This will disable {selectedVenue.name}. The venue will no longer be visible to users and check-ins will be blocked.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => disableVenueMutation.mutate()}
+                                  className="bg-red-600 hover:bg-red-700 text-white"
+                                >
+                                  Confirm Disable
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        ) : (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className="w-full border-green-500/30 text-green-400 hover:bg-green-900/20"
+                                disabled={enableVenueMutation.isPending}
+                              >
+                                {enableVenueMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                  <Power className="h-4 w-4 mr-2" />
+                                )}
+                                Enable Venue
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="text-[var(--text-1)]">Enable Venue</AlertDialogTitle>
+                                <AlertDialogDescription className="text-[var(--text-muted)]">
+                                  This will re-enable {selectedVenue.name}. The venue will become visible to users again.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => enableVenueMutation.mutate()}
+                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                >
+                                  Confirm Enable
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+
+                        {/* Delete Venue */}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="destructive"
+                              className="w-full bg-red-900/50 hover:bg-red-900/70 border border-red-500/30"
+                              disabled={deleteVenueMutation.isPending}
+                            >
+                              {deleteVenueMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4 mr-2" />
+                              )}
+                              Delete Venue
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[var(--text-1)]">Delete Venue</AlertDialogTitle>
+                              <AlertDialogDescription className="text-[var(--text-muted)]">
+                                Are you sure? This will permanently delete {selectedVenue.name} and all associated data. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteVenueMutation.mutate()}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                              >
+                                Permanently Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </div>
                   </TabsContent>
 
                   <TabsContent value="team" className="p-6 space-y-4 mt-0" data-testid="admin-venue-team-tab">

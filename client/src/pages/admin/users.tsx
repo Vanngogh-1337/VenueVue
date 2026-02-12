@@ -70,6 +70,8 @@ import {
   LogOut,
   UserX,
   ShieldAlert,
+  KeyRound,
+  Power,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -152,6 +154,12 @@ export default function AdminUsers() {
   const [editVisibility, setEditVisibility] = useState("public");
   const [banReason, setBanReason] = useState("");
   const [editRole, setEditRole] = useState("");
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editOccupation, setEditOccupation] = useState("");
+  const [editAge, setEditAge] = useState("");
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -203,15 +211,19 @@ export default function AdminUsers() {
     setEditVisibility(user.profileVisibility || "public");
     setEditRole((user as any).role || "user");
     setBanReason("");
+    setEditDisplayName(user.displayName || "");
+    setEditEmail(user.email || "");
+    setEditCity(user.city || "");
+    setEditOccupation(user.occupation || "");
+    setEditAge(user.age?.toString() || "");
+    setTempPassword(null);
     setDrawerOpen(true);
   };
 
   const updateProfileMutation = useMutation({
-    mutationFn: async (data: { bio: string; profileVisibility: string }) => {
+    mutationFn: async (data: Record<string, any>) => {
       if (!selectedUser) return;
-      return apiRequest('PUT', `/api/admin/users/${selectedUser.id}`, {
-        bio: data.bio,
-      });
+      return apiRequest('PUT', `/api/admin/users/${selectedUser.id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
@@ -295,6 +307,63 @@ export default function AdminUsers() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to change user role", variant: "destructive" });
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) throw new Error("No user");
+      const res = await apiRequest('POST', `/api/admin/users/${selectedUser.id}/reset-password`);
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      setTempPassword(data.tempPassword);
+      toast({ title: "Password Reset", description: "Temporary password generated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reset password", variant: "destructive" });
+    },
+  });
+
+  const disableUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) throw new Error("No user");
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/disable`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "Account Disabled", description: "User account has been disabled" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to disable account", variant: "destructive" });
+    },
+  });
+
+  const enableUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) throw new Error("No user");
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/enable`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "Account Enabled", description: "User account has been re-enabled" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to enable account", variant: "destructive" });
+    },
+  });
+
+  const impersonateUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedUser) throw new Error("No user");
+      return apiRequest('POST', `/api/admin/users/${selectedUser.id}/impersonate`);
+    },
+    onSuccess: () => {
+      toast({ title: "Impersonating", description: `Now viewing as ${selectedUser?.username}` });
+      window.location.href = '/';
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to impersonate user", variant: "destructive" });
     },
   });
 
@@ -528,6 +597,11 @@ export default function AdminUsers() {
                           Active
                         </Badge>
                       )}
+                      {(user as any).isActive === false && (
+                        <Badge variant="outline" className="bg-yellow-900/20 text-yellow-400 border-yellow-500/30 text-[10px]">
+                          Disabled
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
@@ -595,6 +669,11 @@ export default function AdminUsers() {
                           Banned
                         </Badge>
                       )}
+                      {(selectedUser as any).isActive === false && (
+                        <Badge variant="outline" className="bg-yellow-900/20 text-yellow-400 border-yellow-500/30">
+                          Disabled
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-sm text-[var(--text-muted)]">@{selectedUser.username}</p>
                   </div>
@@ -649,6 +728,54 @@ export default function AdminUsers() {
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-user-profile-tab">
                     <div className="space-y-4">
                       <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">Display Name</Label>
+                        <Input
+                          value={editDisplayName}
+                          onChange={(e) => setEditDisplayName(e.target.value)}
+                          placeholder="Display name..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">Email</Label>
+                        <Input
+                          value={editEmail}
+                          onChange={(e) => setEditEmail(e.target.value)}
+                          placeholder="Email..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label className="text-[var(--text-muted)]">City</Label>
+                          <Input
+                            value={editCity}
+                            onChange={(e) => setEditCity(e.target.value)}
+                            placeholder="City..."
+                            className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[var(--text-muted)]">Occupation</Label>
+                          <Input
+                            value={editOccupation}
+                            onChange={(e) => setEditOccupation(e.target.value)}
+                            placeholder="Occupation..."
+                            className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[var(--text-muted)]">Age</Label>
+                        <Input
+                          type="number"
+                          value={editAge}
+                          onChange={(e) => setEditAge(e.target.value)}
+                          placeholder="Age..."
+                          className="bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                        />
+                      </div>
+                      <div className="space-y-2">
                         <Label className="text-[var(--text-muted)]">Bio</Label>
                         <Textarea
                           value={editBio}
@@ -671,7 +798,15 @@ export default function AdminUsers() {
                         </Select>
                       </div>
                       <Button
-                        onClick={() => updateProfileMutation.mutate({ bio: editBio, profileVisibility: editVisibility })}
+                        onClick={() => updateProfileMutation.mutate({ 
+                          displayName: editDisplayName,
+                          email: editEmail,
+                          bio: editBio, 
+                          city: editCity,
+                          occupation: editOccupation,
+                          age: editAge ? parseInt(editAge) : undefined,
+                          profileVisibility: editVisibility,
+                        })}
                         disabled={updateProfileMutation.isPending}
                         className="w-full bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/80"
                       >
@@ -1066,6 +1201,124 @@ export default function AdminUsers() {
                         </AlertDialog>
                       </div>
                     )}
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Power className="h-5 w-5 text-[var(--neon-cyan)]" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Account Status</div>
+                            <div className="text-xs text-[var(--text-muted)]">
+                              {(selectedUser as any).isActive === false ? "Account is disabled" : "Account is active"}
+                            </div>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={(selectedUser as any).isActive !== false}
+                          onCheckedChange={(checked) => {
+                            if (checked) enableUserMutation.mutate();
+                            else disableUserMutation.mutate();
+                          }}
+                          disabled={disableUserMutation.isPending || enableUserMutation.isPending}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <KeyRound className="h-5 w-5 text-[var(--neon-purple)]" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">Password Reset</div>
+                          <div className="text-xs text-[var(--text-muted)]">Generate a temporary password for this user</div>
+                        </div>
+                      </div>
+                      {tempPassword && (
+                        <div className="mb-3 p-3 bg-green-900/20 border border-green-500/30 rounded-lg">
+                          <div className="text-xs text-green-400 mb-1">Temporary Password:</div>
+                          <div className="font-mono text-sm text-green-300 select-all">{tempPassword}</div>
+                          <div className="text-xs text-[var(--text-muted)] mt-2">
+                            <div>Share this with the user. They should change it after logging in.</div>
+                            <div className="mt-1 text-yellow-600">⚠️ This password is shown only once and cannot be retrieved again. Save it securely.</div>
+                          </div>
+                        </div>
+                      )}
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full border-[var(--neon-purple)]/30 text-[var(--neon-purple)] hover:bg-[var(--neon-purple)]/10"
+                            disabled={resetPasswordMutation.isPending}
+                          >
+                            {resetPasswordMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <KeyRound className="h-4 w-4 mr-2" />
+                            )}
+                            Reset Password
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-[var(--text-1)]">Reset Password</AlertDialogTitle>
+                            <AlertDialogDescription className="text-[var(--text-muted)]">
+                              This will generate a new temporary password for {selectedUser.displayName || selectedUser.username}. Their current password will no longer work.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => resetPasswordMutation.mutate()}
+                              className="bg-[var(--neon-purple)] hover:bg-[var(--neon-purple)]/80 text-white"
+                            >
+                              Reset Password
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Eye className="h-5 w-5 text-[var(--neon-magenta)]" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">View As User</div>
+                          <div className="text-xs text-[var(--text-muted)]">Log in as this user to see their experience</div>
+                        </div>
+                      </div>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full border-[var(--neon-magenta)]/30 text-[var(--neon-magenta)] hover:bg-[var(--neon-magenta)]/10"
+                            disabled={impersonateUserMutation.isPending}
+                          >
+                            {impersonateUserMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <Eye className="h-4 w-4 mr-2" />
+                            )}
+                            Impersonate User
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-[var(--text-1)]">Impersonate User</AlertDialogTitle>
+                            <AlertDialogDescription className="text-[var(--text-muted)]">
+                              You will be logged in as {selectedUser.displayName || selectedUser.username}. You can return to your admin account from the profile page.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => impersonateUserMutation.mutate()}
+                              className="bg-[var(--neon-magenta)] hover:bg-[var(--neon-magenta)]/80 text-white"
+                            >
+                              Start Impersonation
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
 
                     <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-red-500/30">
                       <div className="flex items-center gap-3 mb-4">
