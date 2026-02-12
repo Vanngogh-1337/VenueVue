@@ -1,0 +1,649 @@
+REPLIT ULTRA-MEGA PROMPT (VenueVue Web) — “Mobile-Web Precision Fix Pack v3”
+STACK: React + Vite (client) + Express (server) + Supabase (DB/Auth/Storage). WEB-ONLY. NO EXPO. NO REACT-NATIVE.
+PRIORITY: ZERO layout redesign. Fix behavior + theme propagation + mobile web polish with MINIMAL diffs and HARD gates.
+
+================================================================================
+0) WHY THIS PROMPT EXISTS (READ FIRST)
+================================================================================
+We keep getting “partial implementations” because tasks are interpreted as “nice-to-have” UI tweaks.
+This prompt is NOT that. This is a surgical, test-driven fix pack with strict gates.
+
+We are addressing production-grade issues visible in the screenshots:
+1) Mobile web “People Here” list renders incorrectly — must stack like Explore venue cards.
+2) Add BOOST HUD pill timer (mirrors check-in pill logic) + show only while boosted.
+3) Add Notification ticker (marquee) in the top bar between logo and right controls.
+4) Appearance settings: add 3 more Glass Tint colors, add Accent Color picker + allow dual-color combos
+   (Glass Tint + Accent Color). Ensure Save/Reset is at bottom on mobile.
+5) Theme propagation: Light mode is good but some elements remain gray/black and illegible.
+6) Chat: outgoing bubble too bright, unreadable. Convert to VV “clear text bubble”.
+7) Stories timer auto-advance not working. Fix IG-style timer + hold-to-pause.
+8) Follow chain broken: follow state not updating, View Profile CTA not routing / not showing actual user.
+9) Boost button must become dropdown selector (caret ^) to pick owned boost package.
+10) Also: Map page needs proper side gutters for scroll + consistent borders (web-only).
+11) Also: Add boost status timer in same top-right control cluster where check-in icon exists.
+12) Also: Add report/block/unfollow controls behind “...” in profile card AFTER contact accepted (no layout drift).
+
+================================================================================
+1) NON-NEGOTIABLES / HARD RULES
+================================================================================
+A) DO NOT:
+- Do not change route structure.
+- Do not change component hierarchy unless required to fix broken flows.
+- Do not change spacing/padding of existing “fire” pages (pixel parity) except in explicitly scoped mobile-only fixes.
+- Do not remove existing features or stubs.
+- Do not “simulate virtually” for proximity — we fix UI logic + state handling, not fake GPS.
+
+B) MUST:
+- All new UI elements MUST have data-testid.
+- All behavioral fixes MUST have at least 1 automated check (Playwright preferred) OR deterministic dev “uiAudit” assertions.
+- Respect Reduce Motion and Freeze Animations:
+  - ?freezeAnimations=1 pauses decorative animations
+  - prefers-reduced-motion disables marquee + RGB hue rotate + heavy motion
+- Light mode must flip the ENTIRE app to “white & gold” token system — no stray hard-coded grays/black.
+- Use the existing theme/tokens approach. If inconsistent, centralize tokens in one file and refactor offenders.
+
+C) PROMPT EXECUTION MODEL:
+- Implement in strict phases. After each phase, run gates.
+- If a gate fails, STOP and fix before proceeding.
+
+================================================================================
+2) DETECT PROJECT REALITY (NO ASSUMPTIONS)
+================================================================================
+Before editing, scan project structure:
+- Find where theme is defined (tokens.css / theme.ts / Tailwind config / CSS variables).
+- Find Explore page component and People Here component.
+- Find Chat thread component.
+- Find Stories viewer component.
+- Find Follow/Following pages and profile modal/card component.
+- Find Boost purchase/activation code (Dev coins gating already exists).
+- Find notifications store (if missing, create minimal).
+
+IMPORTANT: You must echo back EXACT file paths you modified at the end of each phase.
+If a file doesn’t exist, create it and state where it was imported.
+
+================================================================================
+3) FEATURE FLAGS / DEBUG SWITCHES (DON’T SKIP)
+================================================================================
+If featureFlags file exists, add:
+- featureFlags.uiFixPackV3 = true (default ON in dev)
+- featureFlags.notificationTickerV1 = true
+- featureFlags.boostHudV1 = true
+- featureFlags.appearanceV2 = true
+- featureFlags.storyTimerV2 = true
+- featureFlags.followFixV1 = true
+- featureFlags.boostDropdownV1 = true
+
+Also implement query toggles:
+- ?uiAudit=1 shows overlay panel (dev only)
+- ?freezeAnimations=1 pauses CSS animations (global)
+- ?forceLight=1 forces light mode for testing (dev only)
+- ?forceDark=1 forces dark mode for testing (dev only)
+
+================================================================================
+PHASE 1 — “PEOPLE HERE” MOBILE STACKING (ZERO DRIFT ELSEWHERE)
+================================================================================
+GOAL:
+On mobile web, People Here should stack new users exactly like Explore venue cards do.
+
+SCOPE:
+- Only People Here section layout and its card wrapper behavior on small screens.
+- Desktop remains unchanged.
+
+IMPLEMENTATION STEPS:
+1) Locate PeopleHere section component:
+   Likely: src/pages/Explore.tsx OR src/components/PeopleHere.tsx
+   Add a wrapper class to the PeopleHere container: className="vv-peopleHere"
+
+2) Match Explore venue card stack behavior:
+   - Inspect the Explore venue list wrapper (the section that stacks venue cards).
+   - Reuse its layout tokens/classes where possible, not a new style.
+
+3) Add responsive CSS (prefer tokens.css + a specific component CSS module):
+Create or update:
+- src/styles/ui-fixpack-v3.css
+And import it once in your app root (src/main.tsx or src/App.tsx).
+
+CSS rules (example — adjust selectors to your existing classes):
+- .vv-peopleHere { width: 100%; }
+- .vv-peopleHere__list { display:flex; flex-direction:column; gap: var(--vv-gap-3); }
+- .vv-peopleHere__card { width:100%; max-width:100%; }
+
+On mobile only:
+@media (max-width: 520px) {
+  .vv-peopleHere__list { flex-direction: column; overflow: visible; }
+  /* Ensure any previous horizontal scroller is disabled */
+  .vv-peopleHere__list.vv-horizontal { overflow-x: visible; white-space: normal; }
+}
+
+4) Ensure controls do not overlap:
+- Buttons row must wrap gracefully. Use:
+  display:flex; flex-wrap:wrap; gap: var(--vv-gap-2);
+
+5) Add testIDs:
+- data-testid="people-here-section"
+- data-testid="people-here-list"
+- each user card: data-testid="people-here-card"
+- each action button: data-testid="people-here-action-wave|hi|like|follow|view-profile"
+
+PHASE 1 HARD GATES:
+G1) On viewport 390x844:
+- PeopleHere shows multiple cards stacked vertically (no horizontal scroll).
+- No button clipped, no overlay stacking, no unreadable text.
+
+G2) Bounding-box parity:
+- Explore venue card list bounding boxes do NOT change.
+- Only PeopleHere bounding boxes are allowed to change on mobile.
+
+Automated check:
+- Add Playwright test: “people-here stacks vertically on mobile”
+  - queryAll [data-testid="people-here-card"]
+  - assert y positions strictly increasing, and x positions ~ equal.
+
+STOP. Fix failures before Phase 2.
+
+================================================================================
+PHASE 2 — TOP HUD: BOOST PILL TIMER + NOTIFICATION TICKER
+================================================================================
+
+-------------------------------
+PHASE 2A — BOOST HUD PILL TIMER
+-------------------------------
+GOAL:
+Add a boost bubble in the top-right cluster that behaves like check-in indicator:
+- visible ONLY when boosted
+- counts down remaining boost time
+- rehydrates correctly after refresh
+- uses same visual logic as check-in UI pill (glass + accent ring)
+
+DATA MODEL (MINIMAL):
+We need a persisted “active boost session” per user.
+If you already have a table for purchases, do NOT redesign it; add one table only if missing:
+
+Supabase SQL (only if needed):
+Table: boost_sessions
+- id uuid PK default gen_random_uuid()
+- user_id uuid references auth.users(id) ON DELETE CASCADE
+- sku_id text not null
+- started_at timestamptz not null default now()
+- ends_at timestamptz not null
+- status text not null default 'active' check (status in ('active','expired','canceled'))
+Indexes:
+- index on (user_id, status)
+Constraint:
+- at most one active boost per user:
+  UNIQUE (user_id) WHERE (status = 'active')
+
+Server routes (Express):
+- POST /api/boost/activate { skuId }
+  -> validates user owns sku or has dev credits
+  -> creates boost_sessions row with ends_at = now + duration
+  -> expires any previous active boosts for that user
+  -> returns { sessionId, endsAt, skuId }
+- GET /api/boost/active
+  -> returns active boost session for user (if any)
+
+Client hook:
+Create: src/hooks/useBoostStatus.ts
+- Fetch /api/boost/active on mount
+- Keep local “now” tick ONLY while boosted (setInterval 1000ms)
+- remainingMs = endsAt - now
+- isBoosted = remainingMs > 0
+
+Top bar pill:
+Create: src/components/hud/BoostPill.tsx
+- data-testid="boost-pill"
+- shows: ⚡ Boost · 29:48 (format mm:ss)
+- if remainingMs <= 0 -> hidden and trigger refresh
+
+Visual:
+- Use vv-glass + vv-edge + vv-depth
+- Add subtle RGB trim like people count bubble but premium:
+  - Use your existing RGBHalo with LOW opacity and slow cycle.
+- Freeze Animations:
+  - if ?freezeAnimations=1 or prefers-reduced-motion -> disable hue rotate.
+
+PHASE 2A HARD GATES:
+- Activating a boost shows pill within 1s.
+- Refresh page mid-boost: pill returns with accurate remaining time.
+- When time hits 0: pill disappears and status becomes expired in DB.
+
+-------------------------------
+PHASE 2B — NOTIFICATION TICKER
+-------------------------------
+GOAL:
+A single-line ticker between VenueVue logo and right-side toggles.
+- Shows last notification snippet.
+- Scroll/marquee only when overflow.
+- Reduce motion disables marquee; show ellipsis.
+
+Data strategy:
+If notifications table exists, use it.
+If not, implement minimal “lastNotification”:
+- Client store: src/state/notificationsStore.ts
+- Whenever an event occurs (new message, match, follow, boost activated, wave/hi), call:
+  notificationsStore.push({ text, createdAt })
+
+Ticker component:
+Create: src/components/hud/NotificationTicker.tsx
+- data-testid="notification-ticker"
+- Layout: flex: 1 in the header middle
+- Text wrapper:
+  - if overflow: CSS animation marquee
+  - else: static
+
+CSS:
+- Provide a marquee class with animation-duration 12-18s depending on length
+- Pause animation if freezeAnimations or prefers-reduced-motion
+
+PHASE 2B HARD GATES:
+- On receiving notification event, ticker updates within 500ms.
+- Overflow scrolls smoothly; reduce motion disables scroll.
+
+STOP. Fix failures before Phase 3.
+
+================================================================================
+PHASE 3 — APPEARANCE SETTINGS V2 (MORE COLORS + ACCENT COLOR PICKER + SAVE BAR BOTTOM)
+================================================================================
+GOAL:
+Settings must allow:
+- Theme: Dark / Light / System
+- Glass Tint: add 3 more colors
+- Accent Intensity slider stays
+- Add Accent Color picker (color wheel / picker) and presets
+- Dual color system: Glass Tint + Accent Color create combinations
+- Save/Reset controls pinned at BOTTOM on mobile (sticky)
+- Ensure theme applies to ENTIRE app (no leftover gray/black illegible pieces)
+
+-------------------------------
+PHASE 3A — CENTRAL THEME TOKENS (ONE SOURCE OF TRUTH)
+-------------------------------
+Find existing tokens file. If none, create:
+- src/styles/tokens.css
+
+Define CSS variables on :root and on [data-theme="dark|light"].
+REQUIRED VARIABLES (minimum set):
+Surface:
+--vv-bg
+--vv-bg-elev
+--vv-surface
+--vv-surface-2
+--vv-surface-3
+Text:
+--vv-text
+--vv-text-muted
+--vv-text-inverse
+Borders / glass:
+--vv-border
+--vv-border-strong
+--vv-glass-bg
+--vv-glass-bg-strong
+--vv-glass-blur
+--vv-glass-blur-strong
+Accent:
+--vv-accent (from user accent color)
+--vv-accent-soft (accent w/ alpha)
+--vv-gold (light mode gold)
+--vv-halo (derived)
+Chips/buttons:
+--vv-chip-bg
+--vv-chip-text
+--vv-btn-bg
+--vv-btn-text
+
+Set dark defaults using your current palette.
+Set light mode to “white & gold”:
+- background: near-white (not gray)
+- text: dark charcoal (readable)
+- border accents: gold/amber subtle (not neon)
+- surfaces: white glass w/ light blur and faint gold border
+
+IMPORTANT: Eliminate hard-coded #111/#000/#666 inside components.
+All such occurrences must be replaced with these vars.
+
+-------------------------------
+PHASE 3B — GLASS TINT OPTIONS (+3)
+-------------------------------
+Current tints: Teal, Purple, Rose, Amber
+Add 3 more:
+- Ice (cool pale cyan)
+- Midnight (deep blue)
+- Lime (neon green BUT premium, low saturation)
+
+Store values as theme “tint hue” or direct color.
+Implement:
+- userTheme.glassTint = 'teal'|'purple'|'rose'|'amber'|'ice'|'midnight'|'lime'
+
+These should influence:
+- glass border gradient
+- subtle background bloom
+- halo trim
+
+-------------------------------
+PHASE 3C — ACCENT COLOR PICKER
+-------------------------------
+Add:
+- Accent Color presets row (6-8)
+- Color wheel/picker input (HTML input type="color" acceptable)
+- Save selected accent hex in userTheme.accentColorHex
+
+Implementation:
+- userTheme.accentColor = '#22d3ee' (string hex)
+- intensity slider modifies alpha/brightness usage in derived vars
+
+Derivation:
+Set CSS vars:
+--vv-accent = accentColorHex
+--vv-accent-soft = rgba(accentColorHex, 0.18) (compute in JS and set inline style or convert to rgb)
+
+-------------------------------
+PHASE 3D — SAVE/RESET BUTTONS MUST BE BOTTOM ON MOBILE
+-------------------------------
+Problem: Save buttons are mid page.
+Fix: Add a sticky bottom bar.
+
+Create:
+- src/components/settings/SettingsActionBar.tsx
+Props:
+- onSave
+- onReset
+- dirty boolean
+
+Render:
+- a sticky bar pinned above bottom nav:
+  bottom: calc(env(safe-area-inset-bottom) + 72px) if bottom nav present
+  else bottom: env(safe-area-inset-bottom) + 12px
+
+Add testIDs:
+- data-testid="settings-actionbar"
+- data-testid="settings-save"
+- data-testid="settings-reset"
+
+Also add padding-bottom to settings page to prevent overlap:
+- padding-bottom: 140px (mobile)
+
+-------------------------------
+PHASE 3E — THEME PROPAGATION “NO STRAY GRAYS”
+-------------------------------
+We must systematically find and fix offenders:
+- Inputs (search bar)
+- Cards (In Your VUE empty state)
+- Admin inner panel gray screens
+- Message bubbles
+- Icons and placeholders
+
+Method:
+1) Search for:
+   - '#000', '#111', '#222', '#333', '#666', 'rgb(' 'rgba(' hard-coded
+2) Replace with tokens vars.
+3) Ensure light mode:
+   - placeholder text is visible
+   - icons have sufficient contrast
+   - borders are faint gold/gray but visible
+
+PHASE 3 HARD GATES:
+- Changing Theme (Dark/Light/System) updates entire app surfaces and text legibility.
+- Glass Tint affects borders and glass highlight consistently.
+- Accent Color changes accent highlights in both header and cards.
+- Save/Reset visible at bottom on mobile and works.
+- No black/gray illegible text on light mode Explore page, InYourVUE, trending cards, top nav, bottom nav.
+
+STOP. Fix failures before Phase 4.
+
+================================================================================
+PHASE 4 — CHAT BUBBLE READABILITY + FOLLOW CHAIN + VIEW PROFILE ROUTING
+================================================================================
+
+-------------------------------
+PHASE 4A — CHAT BUBBLE READABILITY
+-------------------------------
+Problem: outgoing bubble is too bright (neon fill), text unreadable.
+
+Fix strategy:
+- Outgoing bubble background should be “glass surface” with accent border, not neon fill.
+- Text uses --vv-text always, not white on neon.
+- Keep same size/shape.
+
+Implementation:
+- src/styles/chat.css or component styles:
+Outgoing bubble:
+background: color-mix(in srgb, var(--vv-surface) 86%, var(--vv-accent) 14%);
+border: 1px solid color-mix(in srgb, var(--vv-border) 70%, var(--vv-accent) 30%);
+text: var(--vv-text);
+
+Light mode:
+background: white glass with faint gold border; text dark.
+
+Add testIDs:
+- data-testid="chat-bubble-outgoing"
+- data-testid="chat-bubble-incoming"
+
+-------------------------------
+PHASE 4B — FOLLOW CHAIN + VIEW PROFILE ROUTING
+-------------------------------
+Problems reported:
+- If you already follow someone, UI doesn’t change behavior.
+- Users can’t view other users actual profiles; View Profile button not transitioning.
+
+Requirements:
+1) Single canonical profile route:
+- Determine existing route. If multiple exist, choose one and route all buttons there.
+Example:
+- /u/:userId or /profile/:userId
+
+2) Follow state source of truth:
+- Must be derived from DB row:
+  follows table:
+  - follower_id
+  - followed_id
+  - status: active/pending
+If you have a different structure, use it.
+
+3) UI states:
+- Follow → (click) Following (optimistic)
+- Following → (click) opens confirm/unfollow or “...” menu
+- Pending request → Requested
+
+4) View Profile button must:
+- close any modal
+- route to canonical profile route
+- load target user correctly
+
+Implementation tasks:
+- Create hook: src/hooks/useFollowState.ts
+  - getFollowState(targetUserId)
+  - actions: follow(), unfollow(), acceptRequest(), rejectRequest()
+  - optimistic update + rollback on failure
+
+- Ensure PeopleHere cards use the same follow hook as profile cards and following list.
+
+Add testIDs:
+- data-testid="btn-follow"
+- data-testid="btn-view-profile"
+
+PHASE 4 HARD GATES:
+- If already following, card shows “Following” and does not behave like “Follow”.
+- View Profile navigates successfully from:
+  - People Here
+  - In Your VUE beacon mini card
+  - Followers list
+- Profile page loads correct user.
+
+STOP. Fix failures before Phase 5.
+
+================================================================================
+PHASE 5 — STORIES TIMER + HOLD-TO-PAUSE (IG-STYLE)
+================================================================================
+Problem: story auto scrolling on timer isn’t working.
+
+Requirements:
+- Auto-advance on timer for images and videos.
+- Progress segments visible and accurate.
+- Hold to pause works on mobile web:
+  - pointerdown pauses
+  - pointerup resumes
+- Tap right/left zones to skip back/forward.
+- Reduce motion: no fancy animation but timer still works.
+- Freeze Animations: progress bars stop visually but logic remains stable for tests (or pause both in freeze mode).
+
+Implementation:
+1) Ensure story viewer has state:
+- currentIndex
+- isPaused
+- elapsedMs
+- durationMs (image default 5000ms, video: from metadata or cap 60s for story)
+
+2) Use requestAnimationFrame loop:
+- if !paused: elapsed += delta
+- progress = elapsed / duration
+- if progress >= 1: next story
+
+3) For video:
+- sync elapsed to video currentTime when playing
+- on pause: pause video
+
+4) Pointer events:
+- onPointerDown -> pause
+- onPointerUp/onPointerCancel -> resume
+- prevent scroll-jank
+
+Add testIDs:
+- data-testid="story-viewer"
+- data-testid="story-progressbar"
+- data-testid="story-segment-<index>"
+
+PHASE 5 HARD GATES:
+- Stories auto-advance in all browsers tested.
+- Hold-to-pause works on mobile web.
+- Timer bars visually update.
+
+STOP. Fix failures before Phase 6.
+
+================================================================================
+PHASE 6 — BOOST BUTTON DROPDOWN SELECTOR + PACKAGE PICK
+================================================================================
+Requirement:
+Boost button gets a caret (^) and becomes dropdown selector:
+- Primary area: “Boost Now”
+- Caret area: opens menu of owned boosts
+- Choose which boost package to activate
+- If none owned: menu links to Store Boost section
+
+Implementation:
+1) Create component:
+- src/components/boost/BoostButton.tsx
+TestIDs:
+- data-testid="boost-button"
+- data-testid="boost-button-caret"
+- data-testid="boost-menu"
+- data-testid="boost-option-<skuId>"
+
+2) Owned boosts query:
+- If purchases table exists, query “inventory” counts for boost SKUs.
+- Otherwise minimal: store in user inventory table.
+
+3) Activate:
+- POST /api/boost/activate { skuId }
+- Update UI: BoostPill should show countdown immediately.
+
+4) Menu style:
+- glass dropdown, not heavy neon, compact.
+
+PHASE 6 HARD GATES:
+- Boost menu shows owned packages and counts.
+- Activating selected package starts timer.
+- Boost pill shows remaining time.
+
+================================================================================
+PHASE 7 — MAP PAGE GUTTERS + SCROLL + CONSISTENT BORDERS
+================================================================================
+Requirement:
+Map page needs borders/side gutters so page can scroll properly and map isn’t edge-to-edge broken.
+- Add consistent padding same as other pages.
+- Keep map interactive.
+- Ensure top/bottom nav do not overlap map controls.
+
+Implementation:
+- Wrap map in a container with:
+  max-width: var(--vv-page-max)
+  margin: 0 auto
+  padding: var(--vv-page-pad)
+- Map height:
+  min-height: calc(100vh - headerHeight - bottomNavHeight - safeArea)
+- Add testID="map-page"
+
+================================================================================
+PHASE 8 — PROFILE CARD “...” MENU (REPORT/BLOCK/UNFOLLOW)
+================================================================================
+Requirement:
+After contact is accepted (DM accepted / match confirmed):
+- Provide “...” menu on profile card with:
+  - Report user
+  - Block user
+  - Unfollow
+No layout drift. Use icon button.
+
+Rules:
+- Only show Report/Block once there is an established connection (accepted request or matched).
+- Block must:
+  - hide user content
+  - prevent messaging
+  - remove from In Your VUE
+- Report opens modal with reasons (non-graphic labels):
+  Spam, Harassment, Impersonation, Underage, Nudity, Violence, Other
+
+Add testIDs:
+- data-testid="profile-more"
+- data-testid="menu-report"
+- data-testid="menu-block"
+- data-testid="menu-unfollow"
+
+================================================================================
+4) GLOBAL VALIDATION / UI AUDIT (MANDATORY)
+================================================================================
+Add Dev “UI Audit” overlay when ?uiAudit=1:
+- Top-left small panel showing:
+  - theme: dark/light/system (and forced flags)
+  - glassTint
+  - accentColorHex
+  - accentIntensity
+  - isBoosted + remaining time
+  - lastNotification text (truncated)
+  - reduceMotion on/off
+  - freezeAnimations on/off
+
+Add Playwright tests (minimum set):
+T1) PeopleHere stacks:
+- mobile viewport
+- ensure y increases, no horizontal scroll
+
+T2) Settings action bar:
+- mobile viewport
+- ensure action bar visible near bottom and not mid-page
+
+T3) Theme propagation smoke:
+- toggle light mode
+- check computed style for a known element is not dark text on dark surface
+- check placeholder visible in search bar
+
+T4) View Profile route:
+- click View Profile from PeopleHere
+- assert URL changed and profile header shows target username
+
+T5) Story timer:
+- open story viewer
+- wait duration -> assert index advances
+
+================================================================================
+5) FINAL DELIVERABLES (MUST PRINT AT END)
+================================================================================
+At end of work, output:
+- List of files changed (exact paths)
+- What each phase changed
+- Test results summary (pass/fail)
+- Known limitations (if any) with TODOs
+
+================================================================================
+START NOW
+================================================================================
+Start with PHASE 1 only. Implement PHASE 1 fully + run gate checks.
+Do NOT proceed to PHASE 2 until PHASE 1 gates pass.

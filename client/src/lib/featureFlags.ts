@@ -46,6 +46,13 @@ export const featureFlags = {
   enablePlaceShadowVenues: true,
   chatReactionsV1: true,
   graphicsQualityV1: true,
+  uiFixPackV3: true,
+  notificationTickerV1: true,
+  boostHudV1: true,
+  appearanceV2: true,
+  storyTimerV2: true,
+  followFixV1: true,
+  boostDropdownV1: true,
 };
 
 if (import.meta.env.DEV) {
@@ -78,9 +85,11 @@ export function getDebugParams(): {
   uiAudit: boolean;
   disableGlassV3: boolean;
   seed: number | null;
+  forceLight: boolean;
+  forceDark: boolean;
 } {
   if (typeof window === 'undefined') {
-    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null };
+    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null, forceLight: false, forceDark: false };
   }
   
   const params = new URLSearchParams(window.location.search);
@@ -89,6 +98,8 @@ export function getDebugParams(): {
     uiAudit: params.get('uiAudit') === '1',
     disableGlassV3: params.get('disableGlassV3') === '1',
     seed: params.get('seed') ? parseInt(params.get('seed')!, 10) : null,
+    forceLight: params.get('forceLight') === '1',
+    forceDark: params.get('forceDark') === '1',
   };
 }
 

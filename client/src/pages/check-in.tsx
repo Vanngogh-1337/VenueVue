@@ -605,7 +605,7 @@ export default function CheckIn() {
       </div>
 
       {/* User list - Detailed Cards */}
-      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6 vv-peopleHere" data-glass="true" data-testid="people-here-section">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-xl font-bold text-foreground">People Here</h3>
           <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-1.5 rounded-full">
@@ -637,12 +637,13 @@ export default function CheckIn() {
             <p className="text-sm mt-1 text-muted-foreground">Be the first to check in!</p>
           </div>
         ) : (
-          <div className="space-y-3 animate-stagger">
+          <div className="space-y-3 animate-stagger vv-peopleHere__list" data-testid="people-here-list">
             {sortedUsers.map((user, index) => (
               <div 
                 key={user.id} 
-                className="animate-slide-up"
+                className="animate-slide-up vv-peopleHere__card"
                 style={{ animationDelay: `${index * 50}ms` }}
+                data-testid="people-here-card"
               >
                 <UserCard 
                   user={user} 

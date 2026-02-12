@@ -313,6 +313,7 @@ export default function UserCard({
             💬 Say Hi
           </Button>
           <Button
+            data-testid="people-here-action-like"
             variant="ghost"
             size="sm"
             onClick={() => handleReaction('like')}
