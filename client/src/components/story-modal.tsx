@@ -144,31 +144,35 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
     setIsUploading(true);
     try {
       if (featureFlags.enableMediaStackV1) {
-        const mediaResult = await uploadMedia({
-          file: selectedImage,
-          context: 'story',
-          caption: caption || undefined,
-          venueId,
-        });
-
-        if (mediaResult.success && mediaResult.media) {
-          await createStory(mediaResult.media.publicUrl, caption || undefined, venueId);
-
-          toast({
-            title: "Story Posted! ✨",
-            description: "Your Tonight's Look is now live for 24 hours",
-            variant: "default",
+        try {
+          const mediaResult = await uploadMedia({
+            file: selectedImage,
+            context: 'story',
+            caption: caption || undefined,
+            venueId,
           });
 
-          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-          
-          setSelectedImage(null);
-          setImagePreview(null);
-          setIsVideo(false);
-          setVideoDuration(null);
-          setCaption("");
-          onClose();
-          return;
+          if (mediaResult.success && mediaResult.media) {
+            await createStory(mediaResult.media.publicUrl, caption || undefined, venueId);
+
+            toast({
+              title: "Story Posted! ✨",
+              description: "Your Tonight's Look is now live for 24 hours",
+              variant: "default",
+            });
+
+            queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+            
+            setSelectedImage(null);
+            setImagePreview(null);
+            setIsVideo(false);
+            setVideoDuration(null);
+            setCaption("");
+            onClose();
+            return;
+          }
+        } catch (mediaError) {
+          console.warn("[StoryModal] Media stack upload failed, falling back to legacy upload:", mediaError);
         }
       }
 

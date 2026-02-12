@@ -85,6 +85,10 @@ export default function PrivacySettings() {
       });
     },
     onError: (error: Error) => {
+      if (userProfile) {
+        setProfileVisibility(userProfile.profileVisibility || "public");
+        setFollowerApprovalRequired(userProfile.followerApprovalRequired || false);
+      }
       toast({
         title: "Update Failed",
         description: error.message || "Failed to update privacy settings.",

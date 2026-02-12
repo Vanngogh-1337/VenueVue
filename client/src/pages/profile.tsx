@@ -125,12 +125,27 @@ export default function Profile() {
           : "Dating mode has been turned off",
       });
     },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to toggle dating mode. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const profileModeMutation = useMutation({
     mutationFn: (profileModes: string[]) => updateUserProfile({ profileModes }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: "Error",
+        description: "Failed to update profile mode. Please try again.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -640,9 +655,11 @@ function PhotoGalleryCard({
         queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
         queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
         toast({ title: featureFlags.enableMediaStackV1 ? "Media uploaded!" : "Photos uploaded!", description: "Your gallery has been updated" });
+      } else {
+        toast({ title: "Upload failed", description: "Upload failed. Please try again.", variant: "destructive" });
       }
     } catch (error) {
-      toast({ title: "Upload failed", description: "Please try again", variant: "destructive" });
+      toast({ title: "Upload failed", description: "Upload failed. Please try again.", variant: "destructive" });
     }
     if (galleryUploadRef.current) galleryUploadRef.current.value = '';
     if (cameraRef.current) cameraRef.current.value = '';

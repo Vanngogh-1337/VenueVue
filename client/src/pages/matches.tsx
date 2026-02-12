@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import { Heart, MessageCircle, Search, Users, Sparkles } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 import { DatingCard } from "@/components/dating-card";
@@ -15,6 +16,7 @@ import type { Match } from "@shared/schema";
 
 export default function Matches() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [_, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState("discover");
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
@@ -24,12 +26,12 @@ export default function Matches() {
     currentUser: { id: number; displayName: string; profilePictureUrl: string | null } | null;
   }>({ matchedUser: null, currentUser: null });
 
-  const { data: matches, isLoading: matchesLoading } = useQuery<Match[]>({
+  const { data: matches, isLoading: matchesLoading, isError: matchesError, refetch: refetchMatches } = useQuery<Match[]>({
     queryKey: ['/api/dating/matches'],
     queryFn: getMatches,
   });
 
-  const { data: candidates, isLoading: candidatesLoading, refetch: refetchCandidates } = useQuery<DatingCandidate[]>({
+  const { data: candidates, isLoading: candidatesLoading, isError: candidatesError, refetch: refetchCandidates } = useQuery<DatingCandidate[]>({
     queryKey: ['/api/dating/candidates'],
     queryFn: () => getDatingCandidates(20),
   });
@@ -46,7 +48,10 @@ export default function Matches() {
         setShowMatchModal(true);
       }
       queryClient.invalidateQueries({ queryKey: ['/api/dating/matches'] });
-    }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to process swipe", variant: "destructive" });
+    },
   });
 
   const confirmedMatches = matches?.filter(m => m.status === 'matched') || [];
@@ -125,6 +130,13 @@ export default function Matches() {
                   <Skeleton className="h-16 w-16 rounded-full" />
                 </div>
               </div>
+            ) : candidatesError ? (
+              <div className="flex flex-col items-center justify-center p-8 text-center">
+                <p className="text-muted-foreground mb-4">Something went wrong loading candidates.</p>
+                <Button variant="outline" onClick={() => refetchCandidates()}>
+                  Try Again
+                </Button>
+              </div>
             ) : remainingCandidates.length === 0 ? (
               <div 
                 className="vv-glass vv-glass-v3 vv-glass-card p-8 text-center rounded-2xl"
@@ -180,6 +192,13 @@ export default function Matches() {
                       <Skeleton className="h-9 w-20" />
                     </div>
                   ))}
+                </div>
+              ) : matchesError ? (
+                <div className="flex flex-col items-center justify-center p-8 text-center">
+                  <p className="text-muted-foreground mb-4">Something went wrong loading matches.</p>
+                  <Button variant="outline" onClick={() => refetchMatches()}>
+                    Try Again
+                  </Button>
                 </div>
               ) : confirmedMatches.length === 0 ? (
                 <div className="text-center py-12">

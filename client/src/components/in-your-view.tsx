@@ -11,6 +11,7 @@ import { type BeaconMode } from '@/lib/beacon/beaconCardModel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const MODE_CONFIG: Record<string, { label: string; icon: typeof Heart; color: string; bgColor: string; borderColor: string }> = {
@@ -125,6 +126,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const { seed } = getDebugParams();
   const railRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const useV2Card = featureFlags.enableBeaconCardV2;
 
   const likeMutation = useMutation({
@@ -133,6 +135,9 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/beacon/discover'] });
       queryClient.invalidateQueries({ queryKey: ['/api/beacon/matches'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to process action. Please try again.', variant: 'destructive' });
     },
   });
 
@@ -161,9 +166,11 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
 
   const activeQuery = usePresenceBackend ? presenceQuery : legacyQuery;
   const isLoading = activeQuery.isLoading;
+  const isError = activeQuery.isError;
   const data = activeQuery.data;
 
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
+  if (isError) return null;
 
   const modeConfig = MODE_CONFIG[mode] || MODE_CONFIG.social;
   const ModeIcon = modeConfig.icon;

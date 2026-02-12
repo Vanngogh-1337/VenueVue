@@ -60,7 +60,7 @@ export default function CheckIn() {
 
   const venueId = params?.id ? parseInt(params.id) : 0;
 
-  const { data: venue, isLoading: venueLoading } = useQuery({
+  const { data: venue, isLoading: venueLoading, isError: venueError, refetch: refetchVenue } = useQuery({
     queryKey: ['/api/venues', venueId],
     queryFn: () => getVenue(venueId),
     enabled: !!venueId,
@@ -331,6 +331,17 @@ export default function CheckIn() {
           <Skeleton className="h-8 w-1/3 mb-2" />
           <Skeleton className="h-4 w-1/4" />
         </div>
+      </div>
+    );
+  }
+
+  if (venueError) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center">
+        <p className="text-muted-foreground mb-4">Something went wrong loading this venue.</p>
+        <Button variant="outline" onClick={() => refetchVenue()}>
+          Try Again
+        </Button>
       </div>
     );
   }

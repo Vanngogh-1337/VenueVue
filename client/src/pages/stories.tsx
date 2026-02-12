@@ -451,7 +451,10 @@ export default function Stories() {
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading stories</p>
-          <p className="text-muted-foreground mt-2">Please try again later</p>
+          <p className="text-muted-foreground mt-2 mb-4">Please try again later</p>
+          <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ['/api/stories'] })}>
+            Try Again
+          </Button>
         </div>
       ) : (
         <>

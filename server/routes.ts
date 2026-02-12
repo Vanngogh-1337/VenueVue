@@ -916,6 +916,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const venue = await storage.getVenue(venueId);
       
       if (!venue) {
@@ -960,6 +963,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const parseResult = insertVenueSchema.partial().safeParse(req.body);
       
       if (!parseResult.success) {
@@ -985,6 +991,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/venues/:id', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const deleted = await storage.deleteVenue(venueId);
       
       if (!deleted) {
@@ -1001,6 +1010,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue/:id/users', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const checkIns = await storage.getCheckIns(venueId);
       
       // Filter out users with ghost mode enabled and include profile data
@@ -1033,6 +1045,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue/:id/qr', requireAuth, async (req, res) => {
     try {
       const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const venue = await storage.getVenue(venueId);
       
       if (!venue) {
@@ -2499,6 +2514,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user.id;
       
       // Sanitize message content
@@ -2539,6 +2557,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue/:venueId/messages', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const limit = parseInt(req.query.limit as string) || 50;
       
       const messages = await storage.getMessagesByVenue(venueId, limit);
@@ -2571,6 +2592,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const venueId = parseInt(req.params.venueId);
       const messageId = parseInt(req.params.messageId);
+      if (isNaN(venueId) || isNaN(messageId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const { emoji } = req.body;
       
       if (!emoji || typeof emoji !== 'string') {
@@ -2713,6 +2737,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const currentUserId = req.user.id;
       const otherUserId = parseInt(req.params.userId);
+      if (isNaN(otherUserId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       
       // Check if either user has blocked the other
       const isBlockedByOther = await storage.isBlocked(otherUserId, currentUserId);
@@ -6296,6 +6323,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/config/:venueId', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6315,6 +6345,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/venue-ops/config/:venueId', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6337,6 +6370,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/:venueId/tables', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6353,6 +6389,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-ops/:venueId/tables', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6375,6 +6414,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const tableId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(tableId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6395,6 +6437,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const tableId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(tableId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6415,6 +6460,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/:venueId/reservations', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6431,6 +6479,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-ops/:venueId/reservations', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6453,6 +6504,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const reservationId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(reservationId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6473,6 +6527,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/:venueId/waitlist', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6489,6 +6546,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-ops/:venueId/waitlist', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6511,6 +6571,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const entryId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(entryId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6531,6 +6594,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const entryId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(entryId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6551,6 +6617,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/:venueId/orders', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6567,6 +6636,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-ops/:venueId/orders', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6589,6 +6661,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const orderId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(orderId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6609,6 +6684,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-ops/:venueId/requests', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6625,6 +6703,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-ops/:venueId/requests', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6647,6 +6728,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const requestId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(requestId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
       if (!hasAccess) {
         return res.status(403).json({ message: 'Access denied' });
@@ -6679,6 +6763,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:venueId/members', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
 
@@ -6725,6 +6812,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venues/:venueId/members/invite', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       const { emailOrUsername, role } = req.body;
@@ -6795,6 +6885,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const memberId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(memberId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       const { role, status } = req.body;
@@ -6864,6 +6957,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const memberId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(memberId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
 
@@ -7006,6 +7102,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/events/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7037,6 +7136,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/events/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7133,6 +7235,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venues/:venueId/venue-events', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7164,6 +7269,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/venue-events/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7195,6 +7303,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/venue-events/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const eventId = parseInt(req.params.id);
+      if (isNaN(eventId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7416,6 +7527,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = parseInt(req.params.userId);
       const mediaId = parseInt(req.params.mediaId);
+      if (isNaN(userId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const adminId = req.user!.id;
       const { action } = req.body;
 
@@ -7536,6 +7650,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venues/:venueId/media', requireAuth, upload.single('file'), async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const isAdmin = req.user!.isAdmin;
       
@@ -7585,6 +7702,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const venueId = parseInt(req.params.venueId);
       const mediaId = parseInt(req.params.mediaId);
+      if (isNaN(venueId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const adminId = req.user!.id;
       const { action } = req.body;
 
@@ -9111,7 +9231,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/venue-boost/packages/:id', async (req, res) => {
     try {
-      const pkg = await storage.getVenueBoostPackage(parseInt(req.params.id));
+      const pkgId = parseInt(req.params.id);
+      if (isNaN(pkgId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
+      const pkg = await storage.getVenueBoostPackage(pkgId);
       if (!pkg) return res.status(404).json({ success: false, message: 'Package not found' });
       res.json({ success: true, package: pkg });
     } catch (error) {
@@ -9123,6 +9247,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:venueId/entitlement', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const entitlement = await storage.getVenueEntitlement(venueId);
       res.json({ success: true, entitlement: entitlement || null });
     } catch (error) {
@@ -9134,6 +9261,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:venueId/boosts', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const boosts = await storage.getVenueBoosts(venueId);
       res.json({ success: true, boosts });
     } catch (error) {
@@ -9145,6 +9275,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venues/:venueId/boosts', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const userId = req.user!.id;
       const boost = await storage.createVenueBoost({
         ...req.body,
@@ -9171,6 +9304,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/venue-boost/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const boost = await storage.updateVenueBoost(id, req.body);
       if (!boost) return res.status(404).json({ success: false, message: 'Boost not found' });
       res.json({ success: true, boost });
@@ -9183,6 +9319,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venue-boost/:boostId/events', requireAuth, async (req: AuthRequest, res) => {
     try {
       const boostId = parseInt(req.params.boostId);
+      if (isNaN(boostId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const event = await storage.createVenueBoostEvent({
         ...req.body,
         boostId,
@@ -9197,6 +9336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venue-boost/:boostId/events', requireAuth, async (req: AuthRequest, res) => {
     try {
       const boostId = parseInt(req.params.boostId);
+      if (isNaN(boostId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const events = await storage.getVenueBoostEvents(boostId);
       res.json({ success: true, events });
     } catch (error) {
@@ -9212,6 +9354,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:venueId/vibe', async (req, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const latest = await storage.getLatestVibeBucket(venueId);
       res.json({ success: true, vibe: latest || null });
     } catch (error) {
@@ -9223,6 +9368,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/venues/:venueId/vibe/timeseries', async (req, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
       const data = await storage.getVibeTimeseries(venueId, limit);
       res.json({ success: true, timeseries: data });
@@ -9235,6 +9383,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/venues/:venueId/vibe', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const bucket = await storage.upsertVibeBucket({
         ...req.body,
         venueId,
@@ -9266,6 +9417,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/badges/:userId', async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
       const badges = await storage.getUserBadges(userId);
       res.json({ success: true, badges });
     } catch (error) {

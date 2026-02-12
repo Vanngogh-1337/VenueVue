@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { Camera, Upload, X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import type { Area } from "react-easy-crop";
 
 interface ImageUploadProps {
@@ -61,6 +62,7 @@ export default function ImageUpload({ onImageUploaded, currentImage, className }
   const [showCropper, setShowCropper] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
   const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
     setCroppedAreaPixels(croppedAreaPixels);
@@ -111,6 +113,11 @@ export default function ImageUpload({ onImageUploaded, currentImage, className }
       }
     } catch (error) {
       console.error("Error uploading cropped image:", error);
+      toast({
+        title: "Upload failed",
+        description: "Upload failed. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsUploading(false);
     }

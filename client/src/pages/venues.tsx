@@ -89,7 +89,7 @@ export default function Venues() {
     setShowOnboardingModal(false);
   };
   
-  const { data: venues, isLoading, error } = useQuery<Venue[]>({
+  const { data: venues, isLoading, error, refetch: refetchVenues } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
     refetchInterval: 15000,
@@ -565,7 +565,10 @@ export default function Venues() {
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">
           <span className="text-6xl mb-4 block">😕</span>
           <p className="text-red-500 text-lg font-medium">Error loading venues</p>
-          <p className="text-muted-foreground mt-2">Please try again later</p>
+          <p className="text-muted-foreground mt-2 mb-4">Please try again later</p>
+          <Button variant="outline" onClick={() => refetchVenues()}>
+            Try Again
+          </Button>
         </div>
       ) : filteredVenues?.length === 0 ? (
         <div className="text-center py-16 vv-glass-v3 vv-glass-card" data-glass="true">

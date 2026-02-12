@@ -106,12 +106,12 @@ export default function StorePage() {
   const [imageConsent, setImageConsent] = useState(false);
   const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
 
-  const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
+  const { data: wallet, isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useQuery<Wallet>({
     queryKey: ['/api/wallet'],
     enabled: isAuthenticated,
   });
 
-  const { data: products, isLoading: productsLoading } = useQuery<StoreProduct[]>({
+  const { data: products, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useQuery<StoreProduct[]>({
     queryKey: ['/api/store/items'],
     enabled: isAuthenticated,
   });
@@ -240,6 +240,9 @@ export default function StorePage() {
       queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
       toast({ title: "Updated", description: "Badge listing status updated." });
     },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to update badge", variant: "destructive" });
+    },
   });
 
   const deleteVenueBadgeMutation = useMutation({
@@ -251,6 +254,9 @@ export default function StorePage() {
       queryClient.invalidateQueries({ queryKey: ['/api/venue-badges'] });
       queryClient.invalidateQueries({ queryKey: ['/api/venue-badges/my-listings'] });
       toast({ title: "Deleted", description: "Badge listing removed." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to delete badge", variant: "destructive" });
     },
   });
 
@@ -469,12 +475,20 @@ export default function StorePage() {
                 <div key={i} className="vv-glass-card p-4 rounded-xl animate-pulse h-40" />
               ))}
             </div>
+          ) : productsError ? (
+            <div className="flex flex-col items-center justify-center p-8 text-center">
+              <p className="text-muted-foreground mb-4">Something went wrong loading products.</p>
+              <Button variant="outline" onClick={() => refetchProducts()}>
+                Try Again
+              </Button>
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {filteredProducts.map(product => {
                 const Icon = categoryIcons[product.category] || ShoppingBag;
                 const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
-                const meta = product.metadata ? JSON.parse(product.metadata) : {};
+                let meta: Record<string, any> = {};
+                try { meta = product.metadata ? JSON.parse(product.metadata) : {}; } catch { meta = {}; }
                 const isCoinPack = product.category === 'coin_pack';
                 const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
                 
@@ -489,8 +503,8 @@ export default function StorePage() {
                         )}
                       </div>
                     </div>
-                    <h4 className="text-sm font-semibold text-foreground">{product.name}</h4>
-                    <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description}</p>
+                    <h4 className="text-sm font-semibold text-foreground">{product.name || 'Unnamed Product'}</h4>
+                    <p className="text-[10px] text-muted-foreground mt-1 flex-1">{product.description || ''}</p>
                     {meta.quantity && (
                       <Badge variant="outline" className="text-[9px] w-fit mt-1">x{meta.quantity}{meta.unit ? ` ${meta.unit}` : ''}</Badge>
                     )}
@@ -502,15 +516,20 @@ export default function StorePage() {
                     )}
                     <div className="mt-3">
                       {product.coinPrice !== null ? (
-                        <Button
-                          size="sm"
-                          className="w-full text-xs"
-                          disabled={!canBuy || purchaseMutation.isPending}
-                          onClick={() => purchaseMutation.mutate(product.slug)}
-                        >
-                          <Coins className="w-3 h-3 mr-1 text-amber-400" />
-                          {product.coinPrice} coins
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            className="w-full text-xs"
+                            disabled={!canBuy || purchaseMutation.isPending}
+                            onClick={() => purchaseMutation.mutate(product.slug)}
+                          >
+                            <Coins className="w-3 h-3 mr-1 text-amber-400" />
+                            {purchaseMutation.isPending ? 'Purchasing...' : `${product.coinPrice} coins`}
+                          </Button>
+                          {!canBuy && (
+                            <p className="text-[9px] text-red-400 mt-1 text-center">Insufficient balance</p>
+                          )}
+                        </>
                       ) : isCoinPack ? (
                         <Button
                           size="sm"
@@ -669,7 +688,17 @@ export default function StorePage() {
                     </div>
                     <div className="flex items-center justify-between mt-3">
                       <span className="text-lg font-bold text-foreground">${(pkg.priceCents / 100).toFixed(2)}</span>
-                      <Button size="sm" className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400">
+                      <Button
+                        size="sm"
+                        className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400"
+                        onClick={() => {
+                          if (!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)) {
+                            toast({ title: "Payment Not Available", description: "Stripe is not configured. Boost purchases require payment setup.", variant: "destructive" });
+                          } else {
+                            toast({ title: "Coming Soon", description: "Venue boost purchases will be available shortly." });
+                          }
+                        }}
+                      >
                         Purchase
                       </Button>
                     </div>
@@ -689,7 +718,8 @@ export default function StorePage() {
                 {products.filter(p => p.purchaser === 'venue').map(product => {
                   const Icon = categoryIcons[product.category] || ShoppingBag;
                   const gradient = categoryColors[product.category] || 'from-gray-500 to-gray-600';
-                  const meta = product.metadata ? JSON.parse(product.metadata) : {};
+                  let meta: Record<string, any> = {};
+                  try { meta = product.metadata ? JSON.parse(product.metadata) : {}; } catch { meta = {}; }
                   return (
                     <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
                       <div className="flex items-start justify-between mb-3">

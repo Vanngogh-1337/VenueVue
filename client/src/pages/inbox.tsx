@@ -91,7 +91,7 @@ export default function InboxPage() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { data: conversations, isLoading: loadingConversations } = useQuery<Conversation[]>({
+  const { data: conversations, isLoading: loadingConversations, isError: conversationsError, refetch: refetchConversations } = useQuery<Conversation[]>({
     queryKey: ['/api/conversations'],
     queryFn: getConversations,
   });
@@ -146,6 +146,9 @@ export default function InboxPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
       queryClient.invalidateQueries({ queryKey: ['/api/notifications/count'] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to mark notification as read", variant: "destructive" });
     },
   });
 
@@ -238,6 +241,9 @@ export default function InboxPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/follow/status', selectedConversation?.otherUserId] });
       toast({ title: "Following", description: "You are now following this user." });
     },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to follow user", variant: "destructive" });
+    },
   });
 
   const unfollowMutation = useMutation({
@@ -245,6 +251,9 @@ export default function InboxPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/follow/status', selectedConversation?.otherUserId] });
       toast({ title: "Unfollowed", description: "You have unfollowed this user." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to unfollow user", variant: "destructive" });
     },
   });
 
@@ -702,6 +711,13 @@ export default function InboxPage() {
                           <Skeleton className="h-3 w-12" />
                         </div>
                       ))}
+                    </div>
+                  ) : conversationsError ? (
+                    <div className="flex flex-col items-center justify-center p-8 text-center">
+                      <p className="text-muted-foreground mb-4">Something went wrong loading conversations.</p>
+                      <Button variant="outline" onClick={() => refetchConversations()}>
+                        Try Again
+                      </Button>
                     </div>
                   ) : !filteredConversations || filteredConversations.length === 0 ? (
                     <div className="text-center py-12 px-4">

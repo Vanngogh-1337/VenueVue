@@ -34,7 +34,7 @@ export default function Chat() {
     enabled: !!userId,
   });
 
-  const { data: messages, isLoading } = useQuery<DirectMessage[]>({
+  const { data: messages, isLoading, isError: messagesError, refetch: refetchMessages } = useQuery<DirectMessage[]>({
     queryKey: ['/api/dm', userId],
     queryFn: () => getDirectMessages(userId),
     enabled: !!userId,
@@ -210,6 +210,13 @@ export default function Chat() {
             {isLoading ? (
               <div className="flex items-center justify-center h-full text-muted-foreground">
                 Loading messages...
+              </div>
+            ) : messagesError ? (
+              <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+                <p className="text-muted-foreground mb-4">Something went wrong loading messages.</p>
+                <Button variant="outline" onClick={() => refetchMessages()}>
+                  Try Again
+                </Button>
               </div>
             ) : !messages || messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
