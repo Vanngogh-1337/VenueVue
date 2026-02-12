@@ -663,3 +663,15 @@ export async function getBeaconMatches() {
     };
   }> }>;
 }
+
+// Venue Staff API
+export async function kickUserFromVenue(venueId: number, userId: number) {
+  const res = await apiRequest('POST', `/api/venue/${venueId}/kick/${userId}`);
+  return res.json();
+}
+
+export async function getUserVenueRoles(): Promise<{ roles: Array<{ venueId: number; role: string }> }> {
+  const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
+  if (!res.ok) return { roles: [] };
+  return res.json();
+}

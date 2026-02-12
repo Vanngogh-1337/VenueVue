@@ -1,12 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
-import { getVenueMessages, sendVenueMessage, toggleMessageReaction } from "@/lib/api";
+import { getVenueMessages, sendVenueMessage, toggleMessageReaction, getPublicProfile, kickUserFromVenue } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, MessageCircle } from "lucide-react";
+import { Send, MessageCircle, X, UserMinus, MapPin, Briefcase, Globe, Award } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import type { Message, MessageReactions } from "@shared/schema";
@@ -23,18 +22,52 @@ interface VenueChatProps {
   isCheckedInHere: boolean;
 }
 
+interface UserPopupData {
+  id: number;
+  username: string;
+  displayName: string | null;
+  profilePictureUrl: string | null;
+  bio: string | null;
+  interests: string[];
+  occupation: string | null;
+  company: string | null;
+  city: string | null;
+  age: number | null;
+  photoGallery: string[] | null;
+}
+
 export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [, setLocation] = useLocation();
   const [message, setMessage] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+  const { data: venueRolesData } = useQuery<{ roles: Array<{ venueId: number; role: string }> }>({
+    queryKey: ['/api/user/venue-roles'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
+      if (!res.ok) return { roles: [] };
+      return res.json();
+    },
+    enabled: isCheckedInHere,
+  });
+
+  const isVenueStaff = user?.isAdmin || 
+    venueRolesData?.roles?.some(r => r.venueId === venueId && ['owner', 'manager', 'staff'].includes(r.role));
 
   const { data: messages, isLoading } = useQuery<EnrichedMessage[]>({
     queryKey: ['/api/venue', venueId, 'messages'],
     queryFn: () => getVenueMessages(venueId),
     enabled: isCheckedInHere,
     refetchInterval: 5000,
+  });
+
+  const { data: popupProfile, isLoading: profileLoading, isError: profileError } = useQuery({
+    queryKey: ['/api/users', selectedUserId, 'public-profile'],
+    queryFn: () => getPublicProfile(selectedUserId!),
+    enabled: !!selectedUserId && selectedUserId !== user?.id,
+    retry: false,
   });
 
   const sendMutation = useMutation({
@@ -44,11 +77,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
       queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'messages'] });
     },
     onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to send message",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Failed to send message", variant: "destructive" });
     },
   });
 
@@ -59,21 +88,28 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
       queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'messages'] });
     },
     onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to add reaction",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Failed to add reaction", variant: "destructive" });
+    },
+  });
+
+  const kickMutation = useMutation({
+    mutationFn: (userId: number) => kickUserFromVenue(venueId, userId),
+    onSuccess: () => {
+      toast({ title: "User Removed", description: "User has been kicked from the venue" });
+      setSelectedUserId(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId] });
+    },
+    onError: (err: any) => {
+      const msg = err?.message?.includes('not checked in') 
+        ? 'User is not currently checked in here' 
+        : 'Failed to remove user';
+      toast({ title: "Error", description: msg, variant: "destructive" });
     },
   });
 
   const parseReactions = (reactionsStr: string | null): MessageReactions => {
     if (!reactionsStr) return {};
-    try {
-      return JSON.parse(reactionsStr);
-    } catch {
-      return {};
-    }
+    try { return JSON.parse(reactionsStr); } catch { return {}; }
   };
 
   const handleReaction = (messageId: number, emoji: string) => {
@@ -105,9 +141,174 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
+  const handleAvatarClick = useCallback((senderId: number) => {
+    if (senderId === user?.id) return;
+    setSelectedUserId(senderId);
+  }, [user?.id]);
+
   if (!isCheckedInHere) {
     return null;
   }
+
+  const renderUserPopup = () => {
+    if (!selectedUserId || selectedUserId === user?.id) return null;
+
+    return (
+      <div 
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+        onClick={() => setSelectedUserId(null)}
+        data-testid="venue-user-popup-overlay"
+      >
+        <div 
+          className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl w-[340px] max-h-[80vh] overflow-y-auto mx-4 relative"
+          onClick={(e) => e.stopPropagation()}
+          data-testid="venue-user-popup"
+          data-glass="true"
+        >
+          <button
+            onClick={() => setSelectedUserId(null)}
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/40 hover:bg-black/60 transition-colors"
+            data-testid="venue-user-popup-close"
+          >
+            <X className="h-4 w-4 text-white" />
+          </button>
+
+          {profileLoading ? (
+            <div className="flex items-center justify-center h-48">
+              <div className="animate-spin h-8 w-8 border-2 border-cyan-400 border-t-transparent rounded-full" />
+            </div>
+          ) : profileError ? (
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 rounded-full bg-muted mx-auto mb-3 flex items-center justify-center">
+                <X className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <p className="text-muted-foreground">This user's profile is private</p>
+              {isVenueStaff && selectedUserId && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => kickMutation.mutate(selectedUserId)}
+                    disabled={kickMutation.isPending}
+                    variant="destructive"
+                    size="sm"
+                    data-testid="kick-user-btn-private"
+                  >
+                    <UserMinus className="h-4 w-4 mr-2" />
+                    {kickMutation.isPending ? 'Removing...' : 'Remove from Venue'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : popupProfile ? (
+            <>
+              <div className="relative">
+                {popupProfile.photoGallery && popupProfile.photoGallery.length > 0 ? (
+                  <img 
+                    src={popupProfile.photoGallery[0] || popupProfile.profilePictureUrl || ''} 
+                    alt="" 
+                    className="w-full h-48 object-cover rounded-t-2xl"
+                  />
+                ) : popupProfile.profilePictureUrl ? (
+                  <img 
+                    src={popupProfile.profilePictureUrl} 
+                    alt="" 
+                    className="w-full h-48 object-cover rounded-t-2xl"
+                  />
+                ) : (
+                  <div className="w-full h-48 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 rounded-t-2xl flex items-center justify-center">
+                    <span className="text-4xl font-bold text-cyan-400">
+                      {(popupProfile.username || 'U').charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+                )}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3">
+                  <h3 className="text-lg font-bold text-white">
+                    {popupProfile.displayName || popupProfile.username}
+                    {popupProfile.age && <span className="text-white/70 font-normal ml-1">{popupProfile.age}</span>}
+                  </h3>
+                </div>
+              </div>
+
+              {popupProfile.photoGallery && popupProfile.photoGallery.length > 1 && (
+                <div className="flex gap-1 px-3 pt-3" data-testid="venue-popup-photo-strip">
+                  {popupProfile.photoGallery.slice(1, 5).map((url, i) => (
+                    <img key={i} src={url} alt="" className="w-16 h-16 rounded-lg object-cover flex-1" />
+                  ))}
+                </div>
+              )}
+
+              <div className="p-3 space-y-3">
+                {popupProfile.city && (
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{popupProfile.city}</span>
+                  </div>
+                )}
+
+                {(popupProfile.occupation || popupProfile.company) && (
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Briefcase className="h-3.5 w-3.5" />
+                    <span>
+                      {popupProfile.occupation}{popupProfile.company ? ` at ${popupProfile.company}` : ''}
+                    </span>
+                  </div>
+                )}
+
+                {popupProfile.bio && (
+                  <p className="text-sm text-foreground">{popupProfile.bio}</p>
+                )}
+
+                {popupProfile.interests && popupProfile.interests.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {popupProfile.interests.slice(0, 8).map((interest, i) => (
+                        <span key={i} className="px-2 py-0.5 text-xs rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                          {interest}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {isVenueStaff && (
+                  <div className="pt-2 border-t border-border">
+                    <Button
+                      onClick={() => kickMutation.mutate(selectedUserId)}
+                      disabled={kickMutation.isPending}
+                      variant="destructive"
+                      className="w-full"
+                      data-testid="kick-user-btn"
+                    >
+                      <UserMinus className="h-4 w-4 mr-2" />
+                      {kickMutation.isPending ? 'Removing...' : 'Remove from Venue'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="p-6 text-center">
+              <p className="text-muted-foreground">This user's profile is private</p>
+              {isVenueStaff && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => kickMutation.mutate(selectedUserId)}
+                    disabled={kickMutation.isPending}
+                    variant="destructive"
+                    size="sm"
+                    data-testid="kick-user-btn"
+                  >
+                    <UserMinus className="h-4 w-4 mr-2" />
+                    {kickMutation.isPending ? 'Removing...' : 'Remove from Venue'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="vv-glass vv-glass-v3 vv-glass-card mt-6" data-glass="true">
@@ -139,8 +340,9 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                     <div key={msg.id} className="group flex items-start gap-3">
                       {msg.senderProfilePictureUrl ? (
                         <button 
-                          onClick={() => setLocation(`/u/${msg.senderId}`)}
+                          onClick={() => handleAvatarClick(msg.senderId)}
                           className="focus:outline-none rounded-full"
+                          data-testid={`chat-avatar-${msg.senderId}`}
                         >
                           <img 
                             src={msg.senderProfilePictureUrl} 
@@ -150,8 +352,9 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                         </button>
                       ) : (
                         <button 
-                          onClick={() => setLocation(`/u/${msg.senderId}`)}
+                          onClick={() => handleAvatarClick(msg.senderId)}
                           className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all bg-muted ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
+                          data-testid={`chat-avatar-${msg.senderId}`}
                         >
                           <span className="text-sm font-bold text-cyan-400">
                             {(msg.senderUsername || 'U').charAt(0).toUpperCase()}
@@ -161,7 +364,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                       <div className="flex flex-col flex-1 min-w-0">
                         <div className="flex items-baseline space-x-2">
                           <button 
-                            onClick={() => setLocation(`/u/${msg.senderId}`)}
+                            onClick={() => handleAvatarClick(msg.senderId)}
                             className={`font-semibold text-base truncate cursor-pointer transition-colors focus:outline-none hover:opacity-80 ${isOwnMessage ? 'text-cyan-400' : 'text-foreground'}`}
                           >
                             {msg.senderUsername || `User #${msg.senderId}`}
@@ -242,6 +445,8 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
             </Button>
           </div>
         </div>
+
+        {renderUserPopup()}
     </div>
   );
 }

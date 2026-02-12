@@ -2577,6 +2577,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to check out' });
     }
   });
+
+  // Force kick user from venue
+  app.post('/api/venue/:id/kick/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      const targetUserId = parseInt(req.params.userId);
+      const requestingUserId = req.user!.id;
+
+      if (isNaN(venueId) || isNaN(targetUserId)) {
+        return res.status(400).json({ message: 'Invalid venue or user ID' });
+      }
+
+      // Check if requesting user is admin or can manage venue as staff
+      const isAdmin = req.user!.isAdmin;
+      const canManage = await storage.canManageVenue(requestingUserId, venueId, 'staff');
+
+      if (!isAdmin && !canManage) {
+        return res.status(403).json({ message: 'Only venue staff or admins can kick users' });
+      }
+
+      // Get all check-ins for the venue
+      const checkIns = await storage.getCheckIns(venueId);
+      const targetSessionId = targetUserId.toString();
+      const checkIn = checkIns.find(c => c.sessionId === targetSessionId);
+
+      if (!checkIn) {
+        return res.status(404).json({ message: 'User is not checked in at this venue' });
+      }
+
+      // Delete the check-in
+      await storage.deleteCheckIn(checkIn.id);
+
+      res.json({ success: true, message: 'User has been removed from venue' });
+    } catch (error) {
+      console.error('Error kicking user from venue:', error);
+      res.status(500).json({ message: 'Failed to remove user from venue' });
+    }
+  });
   
   // Dating mode routes
   app.post('/api/dating/toggle', requireAuth, async (req: AuthRequest, res) => {
