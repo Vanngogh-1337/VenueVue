@@ -27,6 +27,7 @@ export interface BeaconSession {
   latitude?: number | null;
   longitude?: number | null;
   venueId?: number | null;
+  placeId?: string | null;
 }
 
 interface BeaconState {
@@ -39,6 +40,7 @@ interface BeaconState {
   radiusMeters: number;
   boostActive: boolean;
   venueId: number | null;
+  placeId: string | null;
   datingCriteria: DatingCriteria;
   lastSeenAt: string | null;
   userId: number | null;
@@ -49,6 +51,7 @@ interface BeaconState {
   setPresence: (presence: PresenceState) => void;
   setLocation: (lat: number, lng: number) => void;
   setVenueId: (venueId: number | null) => void;
+  setPlaceId: (placeId: string | null) => void;
   setDatingCriteria: (criteria: Partial<DatingCriteria>) => void;
   setRadiusMeters: (radius: number) => void;
   syncWithServer: (enabled: boolean, mode: BeaconMode) => Promise<void>;
@@ -64,7 +67,8 @@ function startPresenceHeartbeat(state: BeaconState) {
       normalizeBeaconMode(state.mode),
       normalizePresenceState(state.presence),
       state.venueId,
-      state.boostActive
+      state.boostActive,
+      state.placeId || null
     );
   }
 }
@@ -91,6 +95,7 @@ export const useBeaconStore = create<BeaconState>()(
       radiusMeters: 60000,
       boostActive: false,
       venueId: null,
+      placeId: null,
       datingCriteria: { ageMin: 18, ageMax: 99 },
       lastSeenAt: null,
       userId: null,
@@ -160,7 +165,8 @@ export const useBeaconStore = create<BeaconState>()(
             normalizeBeaconMode(mode),
             normalizePresenceState(current.presence),
             current.venueId,
-            current.boostActive
+            current.boostActive,
+            current.placeId || null
           );
         }
       },
@@ -187,7 +193,8 @@ export const useBeaconStore = create<BeaconState>()(
               normalizeBeaconMode(current.mode),
               normalizePresenceState(presence),
               current.venueId,
-              current.boostActive
+              current.boostActive,
+              current.placeId || null
             );
           }
         }
@@ -198,6 +205,10 @@ export const useBeaconStore = create<BeaconState>()(
         if (get().presence === 'off_grid') {
           set({ presence: 'out_and_about' });
         }
+      },
+
+      setPlaceId: (placeId: string | null) => {
+        set({ placeId });
       },
 
       setVenueId: (venueId) => {
@@ -212,7 +223,8 @@ export const useBeaconStore = create<BeaconState>()(
             normalizeBeaconMode(current.mode),
             normalizePresenceState(current.presence),
             venueId,
-            current.boostActive
+            current.boostActive,
+            current.placeId || null
           );
         }
       },
@@ -264,6 +276,7 @@ export const useBeaconStore = create<BeaconState>()(
           latitude: s.latitude,
           longitude: s.longitude,
           venueId: s.venueId,
+          placeId: s.placeId,
         };
       },
 

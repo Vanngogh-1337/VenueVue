@@ -21,6 +21,7 @@ export interface PresenceDebugState {
   serverUpdatedAt: string | null;
   nearbyRawCount: number;
   nearbyAfterDistanceCount: number;
+  placeId: string | null;
   exclusionReasons: {
     MODE_MISMATCH: number;
     NO_LOCATION: number;
@@ -40,6 +41,7 @@ export interface NearbyCandidate {
   boost_active: boolean;
   distance_m: number;
   updated_at: string;
+  place_id?: string | null;
   profile?: {
     id: number;
     username: string;
@@ -82,6 +84,7 @@ function createDefaultDebugState(): PresenceDebugState {
     serverUpdatedAt: null,
     nearbyRawCount: 0,
     nearbyAfterDistanceCount: 0,
+    placeId: null,
     exclusionReasons: {
       MODE_MISMATCH: 0,
       NO_LOCATION: 0,
@@ -137,7 +140,7 @@ export function getDeviceLocation(): { lat: number | null; lng: number | null; a
   return { lat: _currentLat, lng: _currentLng, accuracy: _currentAccuracy, timestamp: _locationTimestamp };
 }
 
-async function doHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean) {
+async function doHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   if (!featureFlags.enablePresenceBackendV1) return;
 
   _debugState.lastUpsertAttempt = new Date().toISOString();
@@ -151,6 +154,7 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
       lng: _currentLng,
       accuracy_m: _currentAccuracy,
       boost_active: boostActive,
+      place_id: placeId,
     });
 
     const data = await res.json();
@@ -172,7 +176,7 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
   }
 }
 
-export function startHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean) {
+export function startHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   if (!featureFlags.enablePresenceBackendV1) return;
 
   stopHeartbeat();
@@ -183,24 +187,25 @@ export function startHeartbeat(userId: number, mode: string, presence: string, v
   _debugState.beaconMode = mode;
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
+  _debugState.placeId = placeId;
 
-  doHeartbeat(userId, mode, presence, venueId, boostActive);
+  doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
 
   _heartbeatTimer = setInterval(() => {
-    doHeartbeat(userId, mode, presence, venueId, boostActive);
+    doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
   }, 5000);
 
   logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '5s' });
 }
 
-export function updateHeartbeatParams(mode: string, presence: string, venueId: number | null, boostActive: boolean) {
+export function updateHeartbeatParams(mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   _debugState.beaconMode = mode;
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
 
   if (_heartbeatTimer && _debugState.userId) {
     stopHeartbeat();
-    startHeartbeat(parseInt(_debugState.userId), mode, presence, venueId, boostActive);
+    startHeartbeat(parseInt(_debugState.userId), mode, presence, venueId, boostActive, placeId);
   }
 }
 
@@ -213,7 +218,7 @@ export function stopHeartbeat() {
   _debugState.beaconOn = false;
 }
 
-export async function fetchNearbyPresence(mode: string, lat: number, lng: number, radiusMeters: number): Promise<NearbyCandidate[]> {
+export async function fetchNearbyPresence(mode: string, lat: number, lng: number, radiusMeters: number, placeId?: string | null): Promise<NearbyCandidate[]> {
   if (!featureFlags.enablePresenceBackendV1) return [];
 
   try {
@@ -223,6 +228,9 @@ export async function fetchNearbyPresence(mode: string, lat: number, lng: number
       lng: String(lng),
       radius: String(radiusMeters),
     });
+    if (placeId) {
+      params.set('place_id', placeId);
+    }
 
     const res = await fetch(`/api/presence/nearby?${params}`, { credentials: 'include' });
     const data = await res.json();

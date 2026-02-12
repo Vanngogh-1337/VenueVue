@@ -12,7 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
+import { usePlaceStore } from '@/lib/placeStore';
+import { useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
 
 const MODE_CONFIG: Record<string, { label: string; icon: typeof Heart; color: string; bgColor: string; borderColor: string }> = {
   dating: { label: 'Dating', icon: Heart, color: 'text-pink-400', bgColor: 'bg-pink-500/10', borderColor: 'border-pink-500/30' },
@@ -113,6 +115,7 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
       latitude: n.lat ?? null,
       longitude: n.lng ?? null,
       lastSeenAt: n.updated_at ?? null,
+      place_id: (n as any).place_id || null,
     } as any));
 }
 
@@ -128,6 +131,8 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const useV2Card = featureFlags.enableBeaconCardV2;
+  const effectiveShadowVenues = useEffectivePlaceShadowVenues();
+  const currentPlace = usePlaceStore((s) => s.currentPlace);
 
   const likeMutation = useMutation({
     mutationFn: ({ candidateId, action }: { candidateId: number; action: 'like' | 'pass' }) =>
@@ -151,13 +156,14 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   });
 
   const presenceQuery = useQuery({
-    queryKey: ['/api/presence/nearby', mode, radiusMeters],
+    queryKey: ['/api/presence/nearby', mode, radiusMeters, currentPlace?.placeId],
     queryFn: async () => {
       const loc = getDeviceLocation();
       if (!loc.lat || !loc.lng) {
         return { candidates: [] as BeaconCandidate[] };
       }
-      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat, loc.lng, radiusMeters);
+      const placeId = effectiveShadowVenues ? currentPlace?.placeId : undefined;
+      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat, loc.lng, radiusMeters, placeId);
       return { candidates: presenceToCandidates(nearby) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
@@ -201,6 +207,12 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
             <ModeIcon className="h-3 w-3 mr-1" />
             {isLoading ? '...' : candidates.length} nearby
           </Badge>
+          {effectiveShadowVenues && currentPlace && (
+            <Badge variant="outline" className="ml-2 text-xs border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
+              <MapPin className="h-3 w-3 mr-1" />
+              {currentPlace.name}
+            </Badge>
+          )}
         </div>
         {candidates.length > 3 && (
           <div className="hidden md:flex gap-2">

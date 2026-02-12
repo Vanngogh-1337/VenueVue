@@ -1,0 +1,197 @@
+REPLIT PROMPT ADD-ON (VenueVue) — Explore “Map Venue / PlaceID” Button + App-Wide Kill Switch
+SCOPE: Web + Mobile (Expo). NO redesign. Add one highly visible button + global toggle.
+PRIORITY: Clarity (users understand what “Map Location” is) + operational control (you can disable it instantly).
+
+================================================================================
+0) GOAL
+================================================================================
+We already implemented (or are implementing) Google Places “Shadow Venues” (place_id) so users can check in and match even if a venue isn’t registered.
+
+Now we need:
+1) A small but highly visible button on Explore that explains what “Map Location / Map Venue” is.
+2) A global, app-wide ON/OFF switch you (admin) can flip without redeploying:
+   - When OFF: all users revert to normal VenueVue venues only + “Out & About” fallback.
+   - When ON: shadow venue resolution + “Map Location” labels are enabled.
+
+IMPORTANT: This is not a layout redesign. Add a single UI control and wire it to a remote flag.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+- DO NOT move existing Explore layout spacing/positions (pixel-identical grid).
+- DO NOT change routes or component hierarchy.
+- Must work on web + mobile.
+- Feature must be controlled by two layers of flags:
+  A) Local dev feature flag (already): featureFlags.enablePlaceShadowVenues
+  B) Remote server flag (new): remoteFlags.placeShadowVenuesEnabled
+  Effective flag = localFlag && remoteFlag
+
+- If remote flag fetch fails: default to SAFE state (OFF) in production, ON in dev.
+
+================================================================================
+2) UI REQUIREMENTS — “Map Venue” BUTTON ON EXPLORE
+================================================================================
+Add an “info pill” button inside the Explore screen header area OR near the “Currently at” / location row
+(choose the location that does NOT shift existing cards; this must be placed in existing padding space).
+
+Button style:
+- Glass pill (vv-glass--nav style), subtle neon trim on hover/press
+- Icon: map-pin + tiny spark/“i” indicator (thin-line)
+- Text label MUST be explicit (no vague icon-only):
+   “Map Venues”
+or
+   “Map Location”
+
+Behavior:
+- Tap opens a bottom sheet (mobile) / modal (web) explaining:
+   Title: “Map Venues (Google Places)”
+   Body:
+     - “VenueVue can label real places using Google Maps even before venues register.”
+     - “This lets you see who’s nearby in the same spot.”
+     - “Places labeled ‘Map Location’ are not yet claimed by the venue.”
+     - “A venue can claim this place later to unlock official features.”
+   Footer:
+     - “Got it” button
+     - OPTIONAL: “Disable for me” (only if per-user toggle exists; otherwise omit)
+
+Visibility rules:
+- Button is shown ONLY when effectiveFlag = ON.
+- If effectiveFlag = OFF, button is hidden and the app behaves as if shadow venues don’t exist.
+
+================================================================================
+3) APP-WIDE REMOTE TOGGLE (NO REDEPLOY) — REQUIRED
+================================================================================
+Implement a “Remote Flags” system using Supabase (preferred) so you can flip the switch instantly.
+
+3.1 DB TABLE: public.remote_flags
+Create table:
+- key text primary key
+- value jsonb not null
+- is_enabled boolean not null default true
+- updated_at timestamptz not null default now()
+- updated_by uuid null (admin user id)
+
+Seed row:
+key = 'placeShadowVenuesEnabled'
+value = { "enabled": true, "rollout": 1.0 }   // rollout kept for future
+is_enabled = true
+
+RLS:
+- Everyone can read remote_flags where key in allowlist AND is_enabled = true.
+- Only admins can update.
+
+3.2 Client Remote Flag Loader
+Create: src/state/remoteFlags.ts (or existing config store)
+Responsibilities:
+- Fetch remote_flags on app startup
+- Cache in memory + localStorage/AsyncStorage for 15 minutes
+- Provide:
+   getRemoteFlag('placeShadowVenuesEnabled') => boolean
+- Live refresh behavior:
+   - Refresh on app resume
+   - Refresh every 5 minutes in foreground
+   - Optional: Supabase realtime subscription to remote_flags updates (preferred) so toggles are instant
+
+Fail-safe:
+- Production: default remote flag OFF until fetched
+- Dev: default remote flag ON until fetched
+
+3.3 Effective Flag Rule
+All shadow venue logic must be gated by:
+effectivePlaceShadowVenuesEnabled =
+  featureFlags.enablePlaceShadowVenues && remoteFlags.placeShadowVenuesEnabled
+
+Every entry point MUST check effective flag:
+- /api/places/resolve is only called if effective flag ON
+- upsert_place RPC only called if effective flag ON
+- Explore “In Your VUE” uses place_id matching only if effective flag ON
+- UI “Map Location” chips only shown if effective flag ON
+- Otherwise fallback to existing venue_id logic and Out & About
+
+================================================================================
+4) ADMIN CONTROL SURFACE (YOU MUST BE ABLE TO TOGGLE IT)
+================================================================================
+Add to Admin Dashboard:
+Section: “Platform Controls”
+Card: “Map Venues (PlaceID Shadow Venues)”
+- Toggle switch ON/OFF that writes remote_flags('placeShadowVenuesEnabled')
+- Show:
+   - Current status
+   - Last updated time
+   - Updated by user
+- Add a confirmation modal when turning OFF:
+   “This will disable map-based venue labeling for all users instantly.”
+
+Hard requirement:
+- Toggle must immediately affect Explore UI without app restart
+  (realtime subscription OR frequent refresh + invalidate cache).
+
+================================================================================
+5) HARD ACCEPTANCE GATES (NO FALSE PASS)
+================================================================================
+A) UI Gate
+- When effective flag ON:
+  - Explore shows “Map Venues” pill button
+  - Map Location chip appears for shadow places
+- When effective flag OFF:
+  - Map Venues pill button disappears
+  - No Map Location chip anywhere
+  - App does NOT call /api/places/resolve
+  - Beacon matching reverts to existing behavior
+
+B) Network Gate
+- Add a dev audit overlay (?uiAudit=1) showing:
+  - localFlag.enablePlaceShadowVenues
+  - remoteFlag.placeShadowVenuesEnabled
+  - effective flag result
+  - last remote fetch time
+- Add request counter:
+  - resolveCallsThisSession
+  - must stay at 0 when effective flag OFF
+
+C) Automated Tests (Playwright)
+1) Toggle OFF hides button
+- Set remote flag false in test DB
+- Assert button not present
+- Assert resolve endpoint not called (spy)
+
+2) Toggle ON shows button and opens modal
+- Set remote flag true
+- Assert button visible
+- Click opens sheet; text contains “Google Places” and “Map Location”
+
+3) Admin toggle updates remote flag
+- Login as admin
+- Flip toggle OFF
+- Navigate Explore: button disappears without refresh (or within refresh window)
+- Assert resolveCallsThisSession remains 0
+
+================================================================================
+6) IMPLEMENTATION ORDER (DO EXACTLY THIS)
+================================================================================
+PHASE 1 — DB + RLS + Seed (remote_flags)
+PHASE 1 Gate: table exists, public read works, admin update works
+
+PHASE 2 — Remote flag loader + cache + uiAudit overlay
+PHASE 2 Gate: overlay shows correct values, cache works, realtime/refresh works
+
+PHASE 3 — Explore button + modal/sheet + gating all shadow venue logic
+PHASE 3 Gate: button only appears when ON; shadow venue features disabled when OFF
+
+PHASE 4 — Admin dashboard toggle + tests
+PHASE 4 Gate: toggle updates instantly and tests pass
+
+================================================================================
+7) START NOW
+================================================================================
+Implement PHASE 1 + PHASE 2 first, then PHASE 3, then PHASE 4.
+Do NOT claim success until:
+- effective flag gates all calls
+- Explore button is explicit + visible
+- Admin toggle controls it app-wide
+
+Output:
+- migration file paths
+- updated admin components
+- test file paths and how to run them
+- screenshots or logs from uiAudit overlay proving OFF state blocks resolve calls

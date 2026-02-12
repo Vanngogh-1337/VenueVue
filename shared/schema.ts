@@ -1852,6 +1852,63 @@ export const insertModerationAuditSchema = createInsertSchema(moderationAudit).o
 export type InsertModerationAudit = z.infer<typeof insertModerationAuditSchema>;
 export type ModerationAudit = typeof moderationAudit.$inferSelect;
 
+// =====================================================================
+// PLACES (Shadow Venues from Google Places)
+// =====================================================================
+export const places = pgTable("places", {
+  id: serial("id").primaryKey(),
+  placeId: text("place_id").notNull().unique(),
+  name: text("name").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  address: text("address"),
+  city: text("city"),
+  country: text("country"),
+  types: text("types").array(),
+  googleMapsUrl: text("google_maps_url"),
+  phone: text("phone"),
+  website: text("website"),
+  priceLevel: integer("price_level"),
+  rating: doublePrecision("rating"),
+  userRatingsTotal: integer("user_ratings_total"),
+  photoReference: text("photo_reference"),
+  businessStatus: text("business_status"),
+  source: text("source").notNull().default("google_places"),
+  isClaimed: boolean("is_claimed").notNull().default(false),
+  claimedVenueId: integer("claimed_venue_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  lastSeenAt: timestamp("last_seen_at").defaultNow(),
+});
+
+export const insertPlaceSchema = createInsertSchema(places).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastSeenAt: true,
+});
+export type InsertPlace = z.infer<typeof insertPlaceSchema>;
+export type Place = typeof places.$inferSelect;
+
+// =====================================================================
+// REMOTE FLAGS (App-wide feature toggles without redeploy)
+// =====================================================================
+export const remoteFlags = pgTable("remote_flags", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: jsonb("value").notNull().default({}),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const insertRemoteFlagSchema = createInsertSchema(remoteFlags).omit({
+  id: true,
+  updatedAt: true,
+});
+export type InsertRemoteFlag = z.infer<typeof insertRemoteFlagSchema>;
+export type RemoteFlag = typeof remoteFlags.$inferSelect;
+
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
   DEFAULT_RADIUS_METERS: 1600,

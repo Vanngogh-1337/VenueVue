@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { featureFlags, getDebugParams, applyDebugModes } from '@/lib/featureFlags';
+import { useRemoteFlagsStore, useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
+import { usePlaceStore } from '@/lib/placeStore';
 import { tryAwardCheckInBadges, tryAwardWelcomeBadge, tryAwardWaveBadge, tryAwardDMBadge, tryAwardMatchBadge } from '@/badges/badgeService';
 
 interface VVGlassCheck {
@@ -53,6 +55,10 @@ export function UIAuditOverlay() {
     uiAudit: false,
   });
   const [glassCheck, setGlassCheck] = useState<VVGlassCheck | null>(null);
+
+  const remoteFlagStore = useRemoteFlagsStore();
+  const effectiveShadow = useEffectivePlaceShadowVenues();
+  const placeStore = usePlaceStore();
 
   useEffect(() => {
     const params = getDebugParams();
@@ -148,6 +154,44 @@ export function UIAuditOverlay() {
         </div>
       )}
       
+      <div className="mt-2 pt-2 border-t border-white/10 space-y-1.5">
+        <div className="text-white/60 font-semibold text-[10px] mb-1">Shadow Venues</div>
+        <div className="flex justify-between">
+          <span className="text-white/60">localFlag.enablePlaceShadowVenues:</span>
+          <span className={featureFlags.enablePlaceShadowVenues ? 'text-green-400' : 'text-red-400'}>
+            {featureFlags.enablePlaceShadowVenues ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">remoteFlag.placeShadowVenuesEnabled:</span>
+          <span className={remoteFlagStore.getFlag('placeShadowVenuesEnabled') ? 'text-green-400' : 'text-red-400'}>
+            {remoteFlagStore.getFlag('placeShadowVenuesEnabled') ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">effective flag:</span>
+          <span className={effectiveShadow ? 'text-green-400' : 'text-red-400'}>
+            {effectiveShadow ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">current place_id:</span>
+          <span className="text-cyan-300 max-w-[120px] truncate">
+            {placeStore.currentPlace?.placeId || 'none'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">resolveCallsThisSession:</span>
+          <span className="text-cyan-300">{placeStore.resolveCallsThisSession}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">last remote flag fetch:</span>
+          <span className="text-cyan-300 text-[10px]">
+            {remoteFlagStore.lastFetch ? new Date(remoteFlagStore.lastFetch).toLocaleTimeString() : 'never'}
+          </span>
+        </div>
+      </div>
+
       <div className="mt-2 pt-2 border-t border-white/10">
         <div className="text-white/60 font-semibold text-[10px] mb-1.5">Badge Debug</div>
         <div className="flex flex-col gap-1">

@@ -11,6 +11,7 @@ export interface PresenceRow {
   mode: string;
   presence: string;
   venue_id: string | null;
+  place_id: string | null;
   lat: number | null;
   lng: number | null;
   accuracy_m: number | null;
@@ -24,6 +25,7 @@ export interface PresenceUpsertInput {
   mode: string;
   presence: string;
   venue_id: string | null;
+  place_id: string | null;
   lat: number | null;
   lng: number | null;
   accuracy_m: number | null;
@@ -79,6 +81,7 @@ CREATE TABLE IF NOT EXISTS presence_sessions (
   mode TEXT NOT NULL DEFAULT 'social',
   presence TEXT NOT NULL DEFAULT 'off_grid',
   venue_id TEXT,
+  place_id TEXT,
   lat DOUBLE PRECISION,
   lng DOUBLE PRECISION,
   accuracy_m DOUBLE PRECISION,
@@ -86,12 +89,17 @@ CREATE TABLE IF NOT EXISTS presence_sessions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_presence_beacon_mode ON presence_sessions(beacon_on, mode);
-CREATE INDEX IF NOT EXISTS idx_presence_updated ON presence_sessions(updated_at);`;
+CREATE INDEX IF NOT EXISTS idx_presence_updated ON presence_sessions(updated_at);
+CREATE INDEX IF NOT EXISTS idx_presence_place_id_mode ON presence_sessions(place_id, mode, beacon_on);`;
       console.warn('[Presence] presence_sessions table not found. Run this SQL in Supabase:\n' + createSQL);
       return { ok: false, error: `Table missing: ${error.message}. See console for CREATE SQL.` };
     }
 
     _tableOk = true;
+    
+    // Log reminder for place_id column (shadow venues feature)
+    console.log('[Presence] Table OK. If place_id column is missing, run in Supabase SQL Editor: ALTER TABLE presence_sessions ADD COLUMN IF NOT EXISTS place_id TEXT;');
+    
     return { ok: true };
   } catch (e: any) {
     _tableChecked = true;
@@ -178,6 +186,7 @@ export async function clearPresence(userId: string): Promise<{ ok: boolean; erro
       mode: 'social',
       presence: 'off_grid',
       venue_id: null,
+      place_id: null,
       lat: null,
       lng: null,
       accuracy_m: null,
@@ -187,6 +196,31 @@ export async function clearPresence(userId: string): Promise<{ ok: boolean; erro
 
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+export async function getPresenceByPlaceId(params: {
+  placeId: string;
+  mode: string;
+  excludeUserId: string;
+  ttlSeconds?: number;
+}): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: 'No client' };
+  
+  const { placeId, mode, excludeUserId, ttlSeconds = 30 } = params;
+  const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
+  
+  const { data, error } = await client
+    .from('presence_sessions')
+    .select('*')
+    .eq('place_id', placeId)
+    .eq('mode', mode)
+    .eq('beacon_on', true)
+    .neq('user_id', excludeUserId)
+    .gte('updated_at', cutoff);
+  
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data || []) as PresenceRow[] };
 }
 
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {

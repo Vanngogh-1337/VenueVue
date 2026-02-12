@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Settings, Bell, Shield, Database, Users, MapPin, BookOpen, Heart, Trash2, Download, Key, LogOut, Loader2, Check, Monitor, Sun, Moon } from "lucide-react";
+import { Settings, Bell, Shield, Database, Users, MapPin, BookOpen, Heart, Trash2, Download, Key, LogOut, Loader2, Check, Monitor, Sun, Moon, ToggleRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -40,9 +40,16 @@ interface DetailedStats {
   pendingReports: number;
 }
 
+interface RemoteFlagsResponse {
+  success: boolean;
+  flags: Record<string, boolean>;
+}
+
 export default function AdminSettings() {
   const { toast } = useToast();
+  const qc = useQueryClient();
   const [localSettings, setLocalSettings] = useState<Partial<AdminSettings>>({});
+  const [showDisableDialog, setShowDisableDialog] = useState(false);
 
   const { data: settings, isLoading: settingsLoading } = useQuery<AdminSettings>({
     queryKey: ['/api/admin/settings'],
@@ -122,6 +129,26 @@ export default function AdminSettings() {
       toast({ title: "Error", description: "Failed to trigger logout", variant: "destructive" });
     },
   });
+
+  const { data: remoteFlags, isLoading: remoteFlagsLoading } = useQuery<RemoteFlagsResponse>({
+    queryKey: ['/api/remote-flags'],
+  });
+
+  const toggleRemoteFlagMutation = useMutation({
+    mutationFn: async ({ key, isEnabled }: { key: string; isEnabled: boolean }) => {
+      const res = await apiRequest('PATCH', `/api/admin/remote-flags/${key}`, { isEnabled });
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['/api/remote-flags'] });
+      toast({ title: "Remote flag updated", description: "The flag has been toggled successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update remote flag", variant: "destructive" });
+    },
+  });
+
+  const placeShadowEnabled = remoteFlags?.flags?.placeShadowVenuesEnabled ?? false;
 
   const getCurrentValue = (key: keyof AdminSettings): string => {
     return localSettings[key] ?? settings?.[key] ?? '';
@@ -605,6 +632,74 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Platform Controls Card - Remote Flags */}
+      <Card className="vv-glass-v3 vv-glass-card" data-glass="true">
+        <CardHeader>
+          <CardTitle className="text-[var(--text-1)] flex items-center gap-2">
+            <ToggleRight className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Platform Controls
+          </CardTitle>
+          <CardDescription className="text-[var(--text-muted)]">
+            Remote feature flags that apply platform-wide in real time
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {remoteFlagsLoading ? (
+            <Skeleton className="h-16 w-full" />
+          ) : (
+            <div className="flex items-center justify-between p-4 rounded-lg bg-[var(--surface-1)] border border-[var(--border-soft)]">
+              <div className="space-y-0.5">
+                <Label className="text-[var(--text-1)] font-medium">
+                  Map Venues (Shadow Venues)
+                </Label>
+                <p className="text-sm text-[var(--text-muted)]">
+                  Enable map-based PlaceID venue labeling for all users
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <Badge variant={placeShadowEnabled ? 'default' : 'secondary'}>
+                  {placeShadowEnabled ? 'ON' : 'OFF'}
+                </Badge>
+                <Switch
+                  checked={placeShadowEnabled}
+                  disabled={toggleRemoteFlagMutation.isPending}
+                  onCheckedChange={(checked) => {
+                    if (!checked) {
+                      setShowDisableDialog(true);
+                    } else {
+                      toggleRemoteFlagMutation.mutate({ key: 'placeShadowVenuesEnabled', isEnabled: true });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={showDisableDialog} onOpenChange={setShowDisableDialog}>
+        <AlertDialogContent className="bg-[var(--surface-2)] border-[var(--border-soft)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[var(--text-1)]">Disable Shadow Venues?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[var(--text-muted)]">
+              This will disable map-based venue labeling for all users instantly.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-[var(--surface-1)] border-[var(--border-soft)]">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                toggleRemoteFlagMutation.mutate({ key: 'placeShadowVenuesEnabled', isEnabled: false });
+                setShowDisableDialog(false);
+              }}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {toggleRemoteFlagMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disable'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Save indicator */}
       {updateSettingsMutation.isPending && (

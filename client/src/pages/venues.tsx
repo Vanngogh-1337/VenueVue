@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap } from "lucide-react";
+import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap, Info } from "lucide-react";
 import VenueCard from "@/components/venue-card";
 import PromotedVenueCard from "@/components/promoted-venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { Link } from "wouter";
+import { useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
+import { usePlaceStore } from '@/lib/placeStore';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 interface EnrichedVenueEvent extends VenueEvent {
   venue: {
@@ -63,6 +66,10 @@ export default function Venues() {
   const { toast } = useToast();
   const { isAuthenticated, user } = useAuth();
   const venueBoostEnabled = useFeatureFlag('enableVenueBoostV1');
+  const [showMapVenuesInfo, setShowMapVenuesInfo] = useState(false);
+  const effectiveShadowVenues = useEffectivePlaceShadowVenues();
+  const currentPlace = usePlaceStore((s) => s.currentPlace);
+  const isOutAndAbout = usePlaceStore((s) => s.isOutAndAbout);
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && searchQuery.trim()) {
@@ -309,6 +316,52 @@ export default function Venues() {
           )}
         </div>
       </div>
+
+      {effectiveShadowVenues && (
+        <div className="mb-4 flex items-center gap-3">
+          <button
+            onClick={() => setShowMapVenuesInfo(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-all
+              bg-[var(--glass-bg)] border border-[var(--border-soft)] text-cyan-400
+              hover:border-cyan-400/50 hover:shadow-[0_0_8px_rgba(45,226,230,0.2)]"
+            data-testid="map-venues-pill"
+          >
+            <MapPin className="h-4 w-4" />
+            <span>Map Venues</span>
+            <Info className="h-3 w-3 opacity-60" />
+          </button>
+          {currentPlace && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <MapPin className="h-3 w-3 text-cyan-400" />
+              Currently at: <span className="text-cyan-400 font-medium">{currentPlace.name}</span>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-cyan-500/30 text-cyan-400/70">Map Location</Badge>
+            </span>
+          )}
+          {isOutAndAbout && !currentPlace && (
+            <span className="text-xs text-muted-foreground">Out & About</span>
+          )}
+        </div>
+      )}
+
+      <Dialog open={showMapVenuesInfo} onOpenChange={setShowMapVenuesInfo}>
+        <DialogContent className="vv-glass vv-glass-v3 border-[var(--border-soft)] max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <MapPin className="h-5 w-5 text-cyan-400" />
+              Map Venues (Google Places)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>VenueVue can label real places using Google Maps even before venues register.</p>
+            <p>This lets you see who's nearby in the same spot.</p>
+            <p>Places labeled <span className="text-cyan-400 font-medium">"Map Location"</span> are not yet claimed by the venue.</p>
+            <p>A venue can claim this place later to unlock official features.</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowMapVenuesInfo(false)} className="w-full">Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <InYourView onSelectUser={setSelectedBeaconUser} viewerId={user?.id} />
 

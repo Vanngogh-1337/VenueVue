@@ -1,0 +1,395 @@
+REPLIT MEGA PROMPT (VenueVue) — “Google Maps PlaceID Shadow Venues + Non-Duplicating Presence Matching”
+VERSION: V1.0
+SCOPE: Web + Mobile (Expo) in ONE prompt.
+PRIORITY: Correctness, no regressions, strict storage efficiency, and deterministic validation.
+
+=====================================================================
+0) GOAL (READ CAREFULLY)
+=====================================================================
+We need to populate VenueVue with “Shadow Venues” derived from Google Places so users can:
+- Check in to a real-world place (e.g., Starbucks) EVEN if the venue has not registered.
+- See other users in the SAME physical place under “In Your VUE”.
+- Beaconing + matching operates against the same “place_id” and same beacon mode.
+- Storage-efficient: DO NOT create duplicate DB venue rows for the same place.
+- Future-proof: later a venue can “claim” a place_id to convert it into a fully registered VenueVue Venue.
+
+CRITICAL REQUIREMENT: place_id must be UNIQUE in DB so Starbucks doesn’t get duplicated across days/users.
+
+=====================================================================
+1) NON-NEGOTIABLES
+=====================================================================
+A) DO NOT redesign UI layouts, routes, or existing flows.
+- Keep Explore page and Profile page layouts pixel-identical.
+- We are ADDING a section and wiring presence logic, not redoing the app.
+
+B) DO NOT remove existing features or shortcuts.
+C) DO NOT break current beaconing. Beaconing is working; matching is broken. Fix matching.
+D) All changes must be feature-flagged:
+   featureFlags.enablePlaceShadowVenues = true
+   Default: ON in dev, OFF in prod until toggled.
+
+E) Must work for “physical testing”:
+- Two users in same real-world location, checked in to same mapped place, same beacon mode => MUST see each other.
+
+F) Storage + processing efficient:
+- place_id unique row per place (UPSERT)
+- presence uses place_id reference, NOT duplicating venue rows
+- caching + throttling Places calls to avoid spam + cost
+
+G) Hard acceptance gates (tests / audits) required. No partial passes.
+
+=====================================================================
+2) DEFINITIONS
+=====================================================================
+- “Shadow Venue”: a location derived from Google Places.
+- “Registered Venue”: a VenueVue venue record created/claimed by an owner.
+- “Place Venue Key”: Google place_id, uniquely identifies a physical place.
+
+MAPPING RULE:
+If a registered Venue exists for the place_id, prefer the registered venue_id for monetization features, but presence + “same spot matching” still uses place_id as canonical physical anchor.
+
+=====================================================================
+3) DATA MODEL (SUPABASE) — MUST IMPLEMENT EXACTLY
+=====================================================================
+We use Supabase Postgres.
+
+3.1 TABLE: places (Shadow venue registry)
+Create table: public.places
+
+Columns:
+- id uuid primary key default gen_random_uuid()
+- place_id text NOT NULL UNIQUE               -- IMPORTANT: no duplicates, this is the canonical key
+- name text NOT NULL
+- lat double precision NOT NULL
+- lng double precision NOT NULL
+- address text NULL
+- city text NULL
+- country text NULL
+- types text[] NULL
+- google_maps_url text NULL
+- phone text NULL
+- website text NULL
+- price_level int NULL
+- rating numeric NULL
+- user_ratings_total int NULL
+- photo_reference text NULL                  -- optional
+- business_status text NULL
+- source text NOT NULL default 'google_places'
+- is_claimed boolean NOT NULL default false
+- claimed_venue_id uuid NULL                 -- references venues(id) when claimed
+- created_at timestamptz NOT NULL default now()
+- updated_at timestamptz NOT NULL default now()
+- last_seen_at timestamptz NOT NULL default now()
+
+Indexes:
+- UNIQUE(place_id)  (already)
+- index on (lat, lng) optional (basic)
+- index on last_seen_at for cleanup/refresh jobs
+
+Trigger:
+- update updated_at on row update.
+
+3.2 TABLE: presence (User presence at a place/venue)
+Create table: public.presence
+
+Columns:
+- id uuid primary key default gen_random_uuid()
+- user_id uuid NOT NULL references auth.users(id) on delete cascade
+- place_id text NOT NULL                     -- store Google place_id here (string)
+- venue_id uuid NULL                         -- if claimed venue exists
+- beacon_mode text NOT NULL                  -- enum-like: 'dating'|'business'|'academic'|'social'
+- is_beaconing boolean NOT NULL default true
+- is_checked_in boolean NOT NULL default true
+- started_at timestamptz NOT NULL default now()
+- last_ping_at timestamptz NOT NULL default now()
+- expires_at timestamptz NOT NULL
+- radius_m int NOT NULL default 80           -- for audit; actual presence anchored by place_id
+- device_platform text NULL                  -- ios/android/web
+- client_session_id text NULL                -- for debugging
+- created_at timestamptz NOT NULL default now()
+- updated_at timestamptz NOT NULL default now()
+
+Constraints:
+- One active presence per user at a time:
+  UNIQUE(user_id) WHERE (expires_at > now())
+
+Indexes:
+- index on (place_id, beacon_mode, expires_at)
+- index on (venue_id, beacon_mode, expires_at)
+- index on last_ping_at, expires_at
+
+Trigger:
+- update updated_at on row update.
+
+3.3 OPTIONAL TABLE: venue_claims (future)
+If already exists, use it. Otherwise add stub:
+- place_id text unique
+- venue_id uuid
+- status text ('pending','approved','rejected')
+Not required to complete matching.
+
+3.4 RLS (Row Level Security)
+Enable RLS for presence:
+- Users can upsert their own presence row.
+- Users can read presence rows for the same place_id AND same beacon_mode AND not expired.
+- Admin can read all.
+
+Places table RLS:
+- Public read allowed (limited fields), or allow read via RPC.
+- Upsert to places should happen via RPC with service role or secure function.
+Because clients should not freely write place rows without constraints.
+
+=====================================================================
+4) BACKEND: RPC FUNCTIONS (SUPABASE) — REQUIRED
+=====================================================================
+We MUST prevent duplicate place rows and control writes.
+
+4.1 RPC: upsert_place_from_google(payload jsonb)
+Purpose:
+- Insert or update a place row keyed by place_id.
+- Update last_seen_at always.
+- Return the place row.
+
+Rules:
+- If payload.place_id exists, do INSERT ... ON CONFLICT(place_id) DO UPDATE
+- Only update safe fields (name/address/types/lat/lng) if changed.
+- Always update last_seen_at = now()
+
+Return:
+- place_id, name, lat, lng, address, is_claimed, claimed_venue_id
+
+4.2 RPC: set_presence(user_id, place_id, beacon_mode, venue_id, expires_at, meta)
+Purpose:
+- Upsert user presence (single active row per user)
+- Update last_ping_at every call
+- Set expires_at = now() + default_duration (e.g., 90 minutes) unless provided
+
+Business rules:
+- If user is minor (under 18) apply restrictions (if you already have this system).
+- For now, keep this function minimal and stable.
+
+4.3 RPC: get_in_your_vue(place_id, beacon_mode, viewer_user_id)
+Purpose:
+- Return presence list for place_id + beacon_mode not expired, excluding viewer.
+- For dating mode, apply minimal dating preference filters (age range + gender/orientation) IF available; otherwise return all.
+- Return user card fields + “beacon card” info.
+
+IMPORTANT:
+We do NOT fetch by lat/lng radius for this “in-place matching” path. We match same place_id. This is the whole point.
+
+=====================================================================
+5) GOOGLE PLACES INTEGRATION (NO DUPLICATE PLACE ROWS)
+=====================================================================
+We already have Google Maps API configured. Now enable Google Places for lookup.
+
+5.1 ENV VARS (Replit secrets)
+We need:
+- GOOGLE_MAPS_API_KEY (must have Places enabled)
+Do NOT hardcode keys.
+
+5.2 SERVER-SIDE PROXY (to protect key & control costs)
+Implement a backend endpoint (Next.js API route or Express route based on current stack):
+- GET /api/places/resolve?lat=...&lng=...
+Returns:
+- best place result, including place_id, name, address, lat,lng, types, etc.
+
+Algorithm:
+- call Places Nearby Search:
+  radius: 80m (default, adjustable)
+  rankby: prominence (or distance; if rankby distance, radius cannot be used simultaneously)
+  types filtering: use a whitelist relevant to VenueVue (bar, restaurant, cafe, gym, club, etc.)
+- Score candidates:
+  - distance priority (closest)
+  - business_status operational
+  - exclude irrelevant types (e.g., political)
+- Choose “bestCandidate” if within threshold <= 50m
+- If no candidate within threshold:
+  return { status: 'OUT_AND_ABOUT' } (no place_id)
+This avoids mis-tagging.
+
+Caching:
+- server memory cache keyed by rounded lat/lng (e.g., 4 decimals) for 2 minutes
+- return cached response if available to reduce API cost
+
+5.3 CLIENT THROTTLE
+Client should NOT resolve place continuously.
+Only resolve place when:
+- user taps “Check In”
+- or user toggles beacon ON
+- or user opens app AND last resolve > 3 minutes AND moved > 80m
+
+=====================================================================
+6) PRODUCT LOGIC: CHECK-IN + BEACONING + MATCHING (FIX)
+=====================================================================
+We will unify the “physical place check-in” path so it works whether venue registered or not.
+
+6.1 Core flow
+When user checks in:
+1) Get device location
+2) Call /api/places/resolve
+3) If OUT_AND_ABOUT: set user location mode to “Out & About”
+4) Else:
+   - call RPC upsert_place_from_google(bestCandidate)
+   - store place_id in user session/state
+   - show UI label: “(Map Location) Starbucks” or “Starbucks · Map Location”
+   - call RPC set_presence(user_id, place_id, beacon_mode, venue_id?, expires_at)
+
+6.2 Explore page “In Your VUE: <Mode>”
+This section appears ONLY while beaconing is ON (as per requirement).
+Placement:
+- Above Trending Now on Explore page.
+UI behavior:
+- Explore page scrolls vertically; each section horizontally (like smart TV rows) — if already implemented, keep it.
+- The In Your VUE row scrolls horizontally showing user cards.
+
+Data fetch:
+- get_in_your_vue(place_id, active_beacon_mode)
+This is the critical fix.
+
+6.3 Matching rules
+A) Visibility:
+- Users only see other users if:
+  same place_id AND same beacon_mode AND not expired AND is_beaconing true.
+
+B) Dating:
+- Matching requires mutual like.
+- After mutual match, both can message.
+- Show user’s current location ONLY if checked in (place_id or claimed venue)
+- Dating should NOT match across country. This flow is in-place only by place_id.
+
+C) Business/Social/Academic:
+- Allow “connect” (non-romantic match) that unlocks messaging after mutual connect.
+- Filter can be age-based only (if you already implement). Keep permissive.
+
+6.4 Fix “VUE spelling”
+Ensure section label uses “VUE”:
+- “In Your VUE: Dating”
+- “In Your VUE: Business”
+No “View”.
+
+=====================================================================
+7) UI: DISPLAY “MAP LOCATION” WITHOUT REDESIGN
+=====================================================================
+We will NOT change layouts, just add a badge/chip text.
+
+7.1 Check-in card / currently at indicator:
+If place is shadow:
+- Show label: “Map Location”
+- Example: “Currently at: Starbucks (Map Location)”
+- Small chip with map-pin icon, subtle glass style.
+
+If claimed venue:
+- Show the venue’s real branding.
+
+7.2 Venue page fallback
+If user taps a shadow place:
+- Show a “Place Page” using existing Venue page layout but with:
+  - Top chip “Unclaimed · Map Location”
+  - CTA: “Is this your venue? Claim this place”
+No full claim flow required now; stub is fine.
+
+=====================================================================
+8) HARD ACCEPTANCE GATES (MUST IMPLEMENT — NO FALSE PASS)
+=====================================================================
+Add a debug mode: ?uiAudit=1
+Show a small overlay indicating:
+- enablePlaceShadowVenues true/false
+- current place_id (if any)
+- beacon mode
+- presence expires in
+- last ping time
+
+Add a “presence simulator” ONLY for testing:
+- dev-only button to force set_presence to a known place_id to test quickly.
+
+8.1 Automated tests (Playwright recommended)
+Test A: place upsert uniqueness
+- Call upsert_place_from_google twice with same place_id; assert only one row exists.
+- Assert last_seen_at updates.
+
+Test B: presence match
+- Create two test users (seed).
+- Set both presence to same place_id and same beacon_mode.
+- Call get_in_your_vue for user A; assert user B appears.
+- Change user B beacon_mode; assert disappears.
+
+Test C: spelling + UI
+- Assert Explore contains text “In Your VUE:” not “In Your View”.
+
+Test D: no layout drift
+- Capture bounding boxes on Explore before/after enabling feature flag.
+- Assert delta <= 1px for key selectors.
+
+=====================================================================
+9) IMPLEMENTATION TASK LIST (DO THIS IN ORDER)
+=====================================================================
+PHASE 1 — Database + RPC (no UI changes yet)
+1) Create places + presence tables, constraints, indexes, triggers.
+2) Add RLS policies.
+3) Implement RPC upsert_place_from_google, set_presence, get_in_your_vue.
+4) Add migration scripts to /supabase/migrations.
+
+PHASE 1 Gate:
+- SQL migrations apply cleanly
+- Unit test for ON CONFLICT place_id passes
+- RLS allows correct read/write
+
+PHASE 2 — Server proxy for Google Places resolve
+1) Add /api/places/resolve route with caching.
+2) Add types whitelist and scoring logic.
+3) Add minimal logging in dev.
+
+PHASE 2 Gate:
+- Works with mocked key + dev tests
+- Returns OUT_AND_ABOUT when no close match
+
+PHASE 3 — Client integration (minimal UI deltas)
+1) Add feature flag enablePlaceShadowVenues.
+2) On Check In + beacon ON, call resolve endpoint.
+3) Call upsert_place RPC then set_presence RPC.
+4) Update Explore “In Your VUE” row to query get_in_your_vue by place_id + mode.
+5) Fix “In Your VUE” label.
+6) Add “Map Location” chip to “Currently at”.
+
+PHASE 3 Gate:
+- Two users in same place_id appear in the row when same mode
+- Changing mode hides them
+- No duplicate places created
+
+PHASE 4 — Audit overlay + tests
+1) uiAudit overlay with current place_id etc.
+2) freezeAnimations=1 should still work (if present)
+3) Add Playwright tests described above.
+
+PHASE 4 Gate:
+- All tests pass
+- No regressions in existing beaconing toggles
+
+=====================================================================
+10) IMPORTANT EDGE CASES (MUST HANDLE)
+=====================================================================
+- If GPS permission denied: fall back to “Out & About” and allow beaconing without place.
+- If Places API fails: do not block app; show “Out & About” and proceed.
+- If place_id changes rapidly (walking): require explicit user check-in or movement threshold > 80m.
+- If user is checked in but expires: auto-expire presence and hide In Your VUE row.
+
+=====================================================================
+11) DELIVERABLES
+=====================================================================
+- DB migrations: places + presence + triggers + RLS + RPC
+- Server route: /api/places/resolve
+- Client wiring: check-in / beacon start uses place resolve
+- Explore: In Your VUE uses place_id + mode
+- Audit overlay + Playwright tests
+
+=====================================================================
+12) START NOW — IMPLEMENT PHASE 1 ONLY
+=====================================================================
+Implement PHASE 1 now (DB + RPC).
+STOP after Phase 1 and output:
+- list of created migrations + file paths
+- SQL function definitions
+- how to run migrations + tests
+- proof of uniqueness constraint working (test result output)
+
+DO NOT proceed to Phase 2 until Phase 1 gate passes.

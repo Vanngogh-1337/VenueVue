@@ -43,6 +43,7 @@ export const featureFlags = {
   beaconCardExpandedV2: true,
   adminControlTowerV1: true,
   ageRestrictedOUV1: true,
+  enablePlaceShadowVenues: true,
 };
 
 if (import.meta.env.DEV) {

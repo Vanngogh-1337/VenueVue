@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, getPresenceInitError, haversineDistance } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { seedDefaultProducts } from './seedStoreProducts';
@@ -1858,6 +1858,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       mode: z.string(),
       presence: z.string(),
       venue_id: z.string().nullable().optional(),
+      place_id: z.string().nullable().optional(),
       lat: z.number().nullable().optional(),
       lng: z.number().nullable().optional(),
       accuracy_m: z.number().nullable().optional(),
@@ -1869,7 +1870,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(400).json({ ok: false, error: 'Invalid payload', details: parsed.error.flatten().fieldErrors });
     }
 
-    const { mode, presence, venue_id, lat, lng, accuracy_m, boost_active } = parsed.data;
+    const { mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active } = parsed.data;
 
     const result = await upsertPresence({
       user_id: String(userId),
@@ -1877,6 +1878,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       mode: normalizeBeaconMode(mode),
       presence: normalizePresenceState(presence),
       venue_id: venue_id || null,
+      place_id: place_id || null,
       lat: lat || null,
       lng: lng || null,
       accuracy_m: accuracy_m || null,
@@ -1911,12 +1913,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json({ candidates: [], rawCount: 0, error: 'Missing lat/lng' });
     }
 
+    const placeIdQuery = req.query.place_id as string | undefined;
     const ttlSeconds = 30;
-    const { rows, error } = await getNearbyPresence({
-      mode,
-      excludeUserId: String(userId),
-      ttlSeconds,
-    });
+
+    let rows: any[];
+    let error: string | undefined;
+
+    if (placeIdQuery) {
+      const result = await getPresenceByPlaceId({
+        placeId: placeIdQuery,
+        mode,
+        excludeUserId: String(userId),
+        ttlSeconds,
+      });
+      rows = result.rows;
+      error = result.error;
+    } else {
+      const result = await getNearbyPresence({
+        mode,
+        excludeUserId: String(userId),
+        ttlSeconds,
+      });
+      rows = result.rows;
+      error = result.error;
+    }
 
     if (error) {
       return res.json({ candidates: [], rawCount: 0, error });
@@ -2001,6 +2021,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const userId = req.user!.id;
     const result = await getOwnPresence(String(userId));
     res.json(result);
+  });
+
+  // =====================================================================
+  // GOOGLE PLACES SHADOW VENUES
+  // =====================================================================
+
+  const placesCache = new Map<string, { data: any; timestamp: number }>();
+  const PLACES_CACHE_TTL = 2 * 60 * 1000; // 2 minutes
+
+  app.get('/api/places/resolve', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const lat = parseFloat(req.query.lat as string);
+      const lng = parseFloat(req.query.lng as string);
+      
+      if (isNaN(lat) || isNaN(lng)) {
+        return res.status(400).json({ status: 'error', message: 'Missing lat/lng' });
+      }
+      
+      const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+      const cached = placesCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < PLACES_CACHE_TTL) {
+        return res.json(cached.data);
+      }
+      
+      const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ status: 'error', message: 'Google Maps API key not configured' });
+      }
+      
+      const radius = 80;
+      const typeWhitelist = 'bar|restaurant|cafe|night_club|gym|university|library|movie_theater|shopping_mall|store|lodging|stadium|museum|art_gallery|park|bowling_alley|spa|casino';
+      const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=${typeWhitelist}&key=${apiKey}`;
+      
+      const response = await fetch(url);
+      const data = await response.json() as any;
+      
+      if (data.status !== 'OK' || !data.results || data.results.length === 0) {
+        const result = { status: 'OUT_AND_ABOUT', place: null };
+        placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+        return res.json(result);
+      }
+      
+      const candidates = data.results
+        .filter((p: any) => p.business_status !== 'CLOSED_PERMANENTLY')
+        .map((p: any) => {
+          const plat = p.geometry?.location?.lat;
+          const plng = p.geometry?.location?.lng;
+          const dist = plat && plng ? haversineDistance(lat, lng, plat, plng) : 9999;
+          return { ...p, _distance: dist };
+        })
+        .sort((a: any, b: any) => a._distance - b._distance);
+      
+      const best = candidates[0];
+      if (!best || best._distance > 50) {
+        const result = { status: 'OUT_AND_ABOUT', place: null };
+        placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+        return res.json(result);
+      }
+      
+      const placeData = {
+        placeId: best.place_id,
+        name: best.name,
+        lat: best.geometry.location.lat,
+        lng: best.geometry.location.lng,
+        address: best.vicinity || best.formatted_address || null,
+        types: best.types || null,
+        googleMapsUrl: `https://www.google.com/maps/place/?q=place_id:${best.place_id}`,
+        priceLevel: best.price_level ?? null,
+        rating: best.rating ?? null,
+        userRatingsTotal: best.user_ratings_total ?? null,
+        photoReference: best.photos?.[0]?.photo_reference || null,
+        businessStatus: best.business_status || null,
+        source: 'google_places',
+        isClaimed: false,
+      };
+      
+      const [upserted] = await db.insert(places)
+        .values(placeData)
+        .onConflictDoUpdate({
+          target: places.placeId,
+          set: {
+            name: sql`EXCLUDED.name`,
+            lat: sql`EXCLUDED.lat`,
+            lng: sql`EXCLUDED.lng`,
+            address: sql`EXCLUDED.address`,
+            types: sql`EXCLUDED.types`,
+            rating: sql`EXCLUDED.rating`,
+            userRatingsTotal: sql`EXCLUDED.user_ratings_total`,
+            businessStatus: sql`EXCLUDED.business_status`,
+            lastSeenAt: sql`now()`,
+            updatedAt: sql`now()`,
+          },
+        })
+        .returning();
+      
+      const result = {
+        status: 'PLACE_FOUND',
+        place: {
+          id: upserted.id,
+          placeId: upserted.placeId,
+          name: upserted.name,
+          lat: upserted.lat,
+          lng: upserted.lng,
+          address: upserted.address,
+          types: upserted.types,
+          isClaimed: upserted.isClaimed,
+          claimedVenueId: upserted.claimedVenueId,
+          distance: Math.round(best._distance),
+        },
+      };
+      
+      placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+      res.json(result);
+    } catch (error: any) {
+      console.error('[Places] Resolve error:', error.message);
+      res.status(500).json({ status: 'error', message: 'Failed to resolve place' });
+    }
+  });
+
+  app.get('/api/places/:placeId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const [place] = await db.select().from(places).where(eq(places.placeId, req.params.placeId)).limit(1);
+      if (!place) {
+        return res.status(404).json({ success: false, message: 'Place not found' });
+      }
+      res.json({ success: true, place });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
   });
 
   // Check username availability
@@ -10902,6 +11051,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Update minor OU status error:', error);
       res.status(500).json({ message: 'Failed to update minor OU status' });
+    }
+  });
+
+  // =====================================================================
+  // REMOTE FLAGS
+  // =====================================================================
+
+  app.get('/api/remote-flags', async (_req, res) => {
+    try {
+      const flags = await db.select().from(remoteFlags);
+      const flagMap: Record<string, boolean> = {};
+      for (const flag of flags) {
+        flagMap[flag.key] = flag.isEnabled;
+      }
+      res.json({ success: true, flags: flagMap });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.patch('/api/admin/remote-flags/:key', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { key } = req.params;
+      const { isEnabled } = req.body;
+      
+      if (typeof isEnabled !== 'boolean') {
+        return res.status(400).json({ success: false, message: 'isEnabled must be boolean' });
+      }
+      
+      const [updated] = await db.update(remoteFlags)
+        .set({ isEnabled, updatedAt: new Date(), updatedBy: req.user!.id })
+        .where(eq(remoteFlags.key, key))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ success: false, message: 'Flag not found' });
+      }
+      
+      res.json({ success: true, flag: updated });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
     }
   });
   
