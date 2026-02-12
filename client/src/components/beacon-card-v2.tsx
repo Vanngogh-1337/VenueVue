@@ -44,6 +44,7 @@ export function BeaconCardV2({
   
   const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
   const isBusiness = mode === 'business';
+  const expandedV2 = useFeatureFlag('beaconCardExpandedV2');
 
   const { data: candidateProBadges } = useQuery<any[]>({
     queryKey: ['/api/pro-badges/user', candidate.id],
@@ -109,7 +110,7 @@ export function BeaconCardV2({
   return (
     <div
       className={`flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 ${hoverRingColor}`}
-      data-testid="beacon-card"
+      data-testid="beacon-card-mini"
       data-glass="true"
       onClick={() => onSelect(candidate)}
     >
@@ -360,8 +361,8 @@ export function BeaconCardV2({
         )}
       </div>
 
-      {/* (G) 4-PHOTO STRIP */}
-      <div className="px-2.5 pb-2" data-testid="beacon-card-photo-strip">
+      {/* (G) 4-PHOTO STRIP — hidden in expandedV2 (moved to expanded popup) */}
+      {!expandedV2 && <div className="px-2.5 pb-2" data-testid="beacon-card-photo-strip">
         <div className="flex gap-1.5">
           {[0, 1, 2, 3].map((slotIdx) => {
             const photo = photos[slotIdx];
@@ -404,7 +405,7 @@ export function BeaconCardV2({
             );
           })}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { sendBeaconLike, type BeaconCandidate } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
-import { featureFlags } from '@/lib/featureFlags';
+import { featureFlags, useFeatureFlag } from '@/lib/featureFlags';
 import { tryAwardMatchBadge } from '@/badges/badgeService';
+import { getHeroAndStripPhotos, normalizeStringField, normalizeChips, containsPreferNot } from '@/lib/profile/normalizeProfile';
+import { getBeaconCardModel, type BeaconMode } from '@/lib/beacon/beaconCardModel';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Heart, X, MessageCircle, UserPlus, Briefcase, GraduationCap,
   Users, Sparkles, MapPin, Globe, ThumbsUp, HandMetal, Send, BookOpen,
-  ChevronDown
+  ChevronDown, ImageIcon
 } from 'lucide-react';
 
 interface BeaconMiniProfileProps {
@@ -26,6 +28,21 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
   const [actionTaken, setActionTaken] = useState<string | null>(null);
   const [matched, setMatched] = useState(false);
   const [matchId, setMatchId] = useState<number | null>(null);
+
+  const expandedV2 = useFeatureFlag('beaconCardExpandedV2');
+  const { hero, strip } = getHeroAndStripPhotos(candidate.photoGallery, candidate.profilePictureUrl);
+  const beaconModel = getBeaconCardModel(candidate as any, (mode as BeaconMode) || 'social');
+
+  const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
+  const isBusiness = mode === 'business';
+  const { data: candidateProBadges } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/user', candidate.id],
+    enabled: proBadgesEnabled && isBusiness && !!candidate.id,
+  });
+  const { data: badgeCatalogData } = useQuery<any[]>({
+    queryKey: ['/api/pro-badges/catalog'],
+    enabled: proBadgesEnabled && isBusiness,
+  });
 
   const likeMutation = useMutation({
     mutationFn: (action: 'like' | 'pass') => sendBeaconLike(candidate.id, mode, action),
@@ -66,111 +83,298 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
     );
   };
 
-  const renderDatingContent = () => (
-    <>
-      {candidate.interests && candidate.interests.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
-          {renderChips(candidate.interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
-        </div>
-      )}
-      {candidate.citiesTraveled && candidate.citiesTraveled.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <Globe className="h-3 w-3" /> Places Traveled
-          </p>
-          {renderChips(candidate.citiesTraveled, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
-        </div>
-      )}
-      {candidate.dislikes && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Dislikes</p>
-          <p className="text-sm text-foreground">{candidate.dislikes}</p>
-        </div>
-      )}
-    </>
-  );
+  const renderDatingContent = () => {
+    if (!expandedV2) {
+      return (
+        <>
+          {candidate.interests && candidate.interests.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
+              {renderChips(candidate.interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+            </div>
+          )}
+          {candidate.citiesTraveled && candidate.citiesTraveled.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Globe className="h-3 w-3" /> Places Traveled
+              </p>
+              {renderChips(candidate.citiesTraveled, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
+            </div>
+          )}
+          {candidate.dislikes && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Dislikes</p>
+              <p className="text-sm text-foreground">{candidate.dislikes}</p>
+            </div>
+          )}
+        </>
+      );
+    }
+    const relStatus = normalizeStringField((candidate as any).relationshipStatus);
+    const interests = normalizeChips(candidate.interests, 8);
+    const hereFor = beaconModel.hereForItems;
+    const vibes = normalizeChips((candidate as any).energyTags, 4);
+    const bio = normalizeStringField(candidate.bio);
+    return (
+      <>
+        {relStatus && !containsPreferNot(relStatus) && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Relationship Status</p>
+            <Badge variant="outline" className="border-pink-400/30 text-pink-400 text-xs">{relStatus}</Badge>
+          </div>
+        )}
+        {hereFor.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
+            {renderChips(hereFor, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+          </div>
+        )}
+        {interests.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
+            {renderChips(interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+          </div>
+        )}
+        {vibes.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe</p>
+            {renderChips(vibes, 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20')}
+          </div>
+        )}
+        {bio && !containsPreferNot(bio) && (
+          <p className="text-sm text-foreground">{bio}</p>
+        )}
+      </>
+    );
+  };
 
-  const renderBusinessContent = () => (
-    <>
-      {(candidate.occupation || candidate.company) && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <Briefcase className="h-3 w-3" /> Role
-          </p>
-          <p className="text-sm text-foreground">
-            {candidate.occupation}{candidate.company ? ` at ${candidate.company}` : ''}
-          </p>
-        </div>
-      )}
-      {candidate.interests && candidate.interests.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Skills</p>
-          {renderChips(candidate.interests, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
-        </div>
-      )}
-      {candidate.lookingFor && candidate.lookingFor.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Looking For</p>
-          {renderChips(candidate.lookingFor, 'bg-green-500/10 text-green-400 border border-green-500/20')}
-        </div>
-      )}
-    </>
-  );
+  const renderBusinessContent = () => {
+    if (!expandedV2) {
+      return (
+        <>
+          {(candidate.occupation || candidate.company) && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Briefcase className="h-3 w-3" /> Role
+              </p>
+              <p className="text-sm text-foreground">
+                {candidate.occupation}{candidate.company ? ` at ${candidate.company}` : ''}
+              </p>
+            </div>
+          )}
+          {candidate.interests && candidate.interests.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Skills</p>
+              {renderChips(candidate.interests, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
+            </div>
+          )}
+          {candidate.lookingFor && candidate.lookingFor.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Looking For</p>
+              {renderChips(candidate.lookingFor, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+            </div>
+          )}
+        </>
+      );
+    }
+    const role = normalizeStringField(candidate.occupation);
+    const company = normalizeStringField(candidate.company ?? null);
+    const skills = normalizeChips(candidate.interests, 8);
+    const seeking = normalizeChips(candidate.lookingFor, 4);
+    const bio = normalizeStringField(candidate.bio);
+    const getCatalog = (badgeId: number) => badgeCatalogData?.find((c: any) => c.id === badgeId);
+    return (
+      <>
+        {(role || company) && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <Briefcase className="h-3 w-3" /> Currently
+            </p>
+            <p className="text-sm text-foreground">
+              {role}{company ? ` at ${company}` : ''}
+            </p>
+          </div>
+        )}
+        {skills.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Skills</p>
+            {renderChips(skills, 'bg-blue-500/10 text-blue-400 border border-blue-500/20')}
+          </div>
+        )}
+        {proBadgesEnabled && candidateProBadges && candidateProBadges.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <Briefcase className="h-3 w-3" /> Professional Badges
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {candidateProBadges.map((badge: any) => {
+                const catalog = getCatalog(badge.badgeId);
+                const isVerified = badge.status === 'verified';
+                return (
+                  <Badge key={badge.id} variant="secondary" className={`text-xs ${isVerified ? 'bg-amber-500/10 text-amber-300 border border-amber-400/30' : 'bg-blue-500/10 text-blue-300 border border-blue-400/30'}`}>
+                    <Briefcase className="h-3 w-3 mr-1" />
+                    {catalog?.displayName || catalog?.shortName || '?'}
+                    {isVerified && <span className="ml-1 text-[9px]">✓</span>}
+                  </Badge>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {seeking.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Open To</p>
+            {renderChips(seeking, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+          </div>
+        )}
+        {bio && !containsPreferNot(bio) && (
+          <p className="text-sm text-foreground">{bio}</p>
+        )}
+      </>
+    );
+  };
 
-  const renderSocialContent = () => (
-    <>
-      {candidate.interests && candidate.interests.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe Tags</p>
-          {renderChips(candidate.interests, 'bg-green-500/10 text-green-400 border border-green-500/20')}
-        </div>
-      )}
-      {candidate.languages && candidate.languages.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <Globe className="h-3 w-3" /> Languages
-          </p>
-          {renderChips(candidate.languages, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
-        </div>
-      )}
-      {candidate.funFact && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Fun Fact</p>
-          <p className="text-sm text-foreground">{candidate.funFact}</p>
-        </div>
-      )}
-    </>
-  );
+  const renderSocialContent = () => {
+    if (!expandedV2) {
+      return (
+        <>
+          {candidate.interests && candidate.interests.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe Tags</p>
+              {renderChips(candidate.interests, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+            </div>
+          )}
+          {candidate.languages && candidate.languages.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Globe className="h-3 w-3" /> Languages
+              </p>
+              {renderChips(candidate.languages, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+            </div>
+          )}
+          {candidate.funFact && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Fun Fact</p>
+              <p className="text-sm text-foreground">{candidate.funFact}</p>
+            </div>
+          )}
+        </>
+      );
+    }
+    const vibes = normalizeChips((candidate as any).energyTags, 6);
+    const hobbies = normalizeChips(candidate.interests, 6);
+    const langs = normalizeChips(candidate.languages, 4);
+    const music = normalizeStringField((candidate as any).favoriteMusic);
+    const bio = normalizeStringField(candidate.bio);
+    return (
+      <>
+        {vibes.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vibe</p>
+            {renderChips(vibes, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+          </div>
+        )}
+        {hobbies.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
+            {renderChips(hobbies, 'bg-green-500/10 text-green-400 border border-green-500/20')}
+          </div>
+        )}
+        {music && !containsPreferNot(music) && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Music Taste</p>
+            <p className="text-sm text-foreground">{music}</p>
+          </div>
+        )}
+        {langs.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <Globe className="h-3 w-3" /> Languages
+            </p>
+            {renderChips(langs, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+          </div>
+        )}
+        {bio && !containsPreferNot(bio) && (
+          <p className="text-sm text-foreground">{bio}</p>
+        )}
+      </>
+    );
+  };
 
-  const renderAcademicContent = () => (
-    <>
-      {candidate.education && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <GraduationCap className="h-3 w-3" /> Field / Topic
-          </p>
-          <p className="text-sm text-foreground">{candidate.education}</p>
-        </div>
-      )}
-      {candidate.languages && candidate.languages.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <Globe className="h-3 w-3" /> Languages
-          </p>
-          {renderChips(candidate.languages, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
-        </div>
-      )}
-      {candidate.lookingFor && candidate.lookingFor.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-            <BookOpen className="h-3 w-3" /> Looking to Collaborate
-          </p>
-          {renderChips(candidate.lookingFor, 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20')}
-        </div>
-      )}
-    </>
-  );
+  const renderAcademicContent = () => {
+    if (!expandedV2) {
+      return (
+        <>
+          {candidate.education && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <GraduationCap className="h-3 w-3" /> Field / Topic
+              </p>
+              <p className="text-sm text-foreground">{candidate.education}</p>
+            </div>
+          )}
+          {candidate.languages && candidate.languages.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <Globe className="h-3 w-3" /> Languages
+              </p>
+              {renderChips(candidate.languages, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+            </div>
+          )}
+          {candidate.lookingFor && candidate.lookingFor.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                <BookOpen className="h-3 w-3" /> Looking to Collaborate
+              </p>
+              {renderChips(candidate.lookingFor, 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20')}
+            </div>
+          )}
+        </>
+      );
+    }
+    const field = normalizeStringField(candidate.education);
+    const interests = normalizeChips(candidate.interests, 6);
+    const langs = normalizeChips(candidate.languages, 4);
+    const seeking = normalizeChips(candidate.lookingFor, 4);
+    const bio = normalizeStringField(candidate.bio);
+    return (
+      <>
+        {field && !containsPreferNot(field) && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <GraduationCap className="h-3 w-3" /> Field
+            </p>
+            <p className="text-sm text-foreground">{field}</p>
+          </div>
+        )}
+        {interests.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Study Interests</p>
+            {renderChips(interests, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+          </div>
+        )}
+        {langs.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <Globe className="h-3 w-3" /> Languages
+            </p>
+            {renderChips(langs, 'bg-purple-500/10 text-purple-400 border border-purple-500/20')}
+          </div>
+        )}
+        {seeking.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <BookOpen className="h-3 w-3" /> Collaboration Goals
+            </p>
+            {renderChips(seeking, 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20')}
+          </div>
+        )}
+        {bio && !containsPreferNot(bio) && (
+          <p className="text-sm text-foreground">{bio}</p>
+        )}
+      </>
+    );
+  };
 
   const renderDatingActions = () => (
     <div className="flex gap-3 pt-2">
@@ -409,7 +613,7 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-md mx-auto mb-0 sm:mb-0 vv-glass-v3 vv-glass-card rounded-t-2xl sm:rounded-2xl overflow-hidden animate-in slide-in-from-bottom-5" data-glass="true">
+      <div className="relative w-full max-w-md mx-auto mb-0 sm:mb-0 vv-glass-v3 vv-glass-card rounded-t-2xl sm:rounded-2xl overflow-hidden animate-in slide-in-from-bottom-5" data-glass="true" data-testid="beacon-card-expanded">
         <button
           onClick={onClose}
           className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
@@ -417,45 +621,73 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
           <X className="h-4 w-4" />
         </button>
 
-        {candidate.profilePictureUrl ? (
-          <div className="relative h-48 bg-muted">
-            <img
-              src={candidate.profilePictureUrl}
-              alt={candidate.displayName || candidate.username}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-            <div className="absolute bottom-3 left-4">
-              <h3 className="text-xl font-bold text-white">
+        {(() => {
+          const heroUrl = expandedV2 ? (hero?.url || candidate.profilePictureUrl) : candidate.profilePictureUrl;
+          if (heroUrl) {
+            return (
+              <div className="relative h-48 bg-muted">
+                <img
+                  src={heroUrl}
+                  alt={candidate.displayName || candidate.username}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <div className="absolute bottom-3 left-4">
+                  <h3 className="text-xl font-bold text-white">
+                    {candidate.displayName || candidate.username}
+                    {candidate.age ? `, ${candidate.age}` : ''}
+                  </h3>
+                  {candidate.city && (
+                    <p className="text-sm text-white/80 flex items-center gap-1">
+                      <MapPin className="h-3 w-3" /> {candidate.city}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div className="px-4 pt-6 pb-3">
+              <h3 className="text-xl font-bold text-foreground">
                 {candidate.displayName || candidate.username}
                 {candidate.age ? `, ${candidate.age}` : ''}
               </h3>
               {candidate.city && (
-                <p className="text-sm text-white/80 flex items-center gap-1">
+                <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <MapPin className="h-3 w-3" /> {candidate.city}
                 </p>
               )}
             </div>
-          </div>
-        ) : (
-          <div className="px-4 pt-6 pb-3">
-            <h3 className="text-xl font-bold text-foreground">
-              {candidate.displayName || candidate.username}
-              {candidate.age ? `, ${candidate.age}` : ''}
-            </h3>
-            {candidate.city && (
-              <p className="text-sm text-muted-foreground flex items-center gap-1">
-                <MapPin className="h-3 w-3" /> {candidate.city}
-              </p>
-            )}
+          );
+        })()}
+
+        {expandedV2 && strip.length > 0 && (
+          <div className="px-4 py-2" data-testid="beacon-photo-strip">
+            <div className="flex gap-1.5">
+              {[0, 1, 2, 3].map((slotIdx) => {
+                const photo = strip[slotIdx];
+                if (photo) {
+                  return (
+                    <div key={slotIdx} className="flex-1 aspect-square rounded-lg overflow-hidden bg-muted">
+                      <img src={photo.thumbUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
+                    </div>
+                  );
+                }
+                return (
+                  <div key={slotIdx} className="flex-1 aspect-square rounded-lg bg-muted/30 border border-border/50 flex items-center justify-center">
+                    <ImageIcon className="h-4 w-4 text-muted-foreground opacity-20" />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
         <ScrollArea className="max-h-[40vh]">
           <div className="px-4 py-4 space-y-4">
-            {candidate.bio && (
+            {expandedV2 ? null : (candidate.bio && (
               <p className="text-sm text-foreground">{candidate.bio}</p>
-            )}
+            ))}
 
             {(contentByMode[mode] || contentByMode.social)()}
 

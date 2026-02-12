@@ -32,6 +32,7 @@ Core architectural decisions and features include:
 -   **Profile Customization V1**: Glass tint themes (teal/purple/rose/amber), halo intensity, bubble RGB speed, and bloom styles.
 -   **Mode Toggles Rework**: Separates beacon mode from energy/intent tags, with 8 energy tags and a chip catalog of 300+ entries.
 -   **Beacon Card V2**: Mode-aware rendering for all 4 beacon modes (dating/business/academic/social), with shared normalization utilities and mode-appropriate actions.
+-   **Beacon Card Expanded V2**: Separates mini card (rail tile) from expanded popup content. Mini card (`data-testid="beacon-card-mini"`) shows only hero image, identity, compact chips, and actions — NO photo strip. Expanded popup (`BeaconMiniProfile`, `data-testid="beacon-card-expanded"`) shows hero image (via `getHeroAndStripPhotos`), 4-photo strip (`data-testid="beacon-photo-strip"`), mode-specific key info panels with prefer-not filtering, professional badges in business mode, and action rows. Feature flag: `beaconCardExpandedV2`. Key files: `client/src/components/beacon-card-v2.tsx`, `client/src/components/beacon-mini-profile.tsx`, `client/src/lib/profile/normalizeProfile.ts`.
 -   **Monetization V1.2**: Credit packs and a catalog of digital gifts.
 -   **Media V2 Pipeline**: Upload validation (200MB max, video support), 7 filter presets, and adjustment sliders.
 -   **Story Viewer Controls V3**: Instagram-like hold-to-pause, tap navigation, progress bar control, and swipe-down dismiss.
