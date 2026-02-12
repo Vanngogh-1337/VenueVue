@@ -1,0 +1,337 @@
+REPLIT MEGA PROMPT (VenueVue) — Venue Roles & Staffing (Owners/Employees) + Admin Controls + RBAC + Audit Logs
+DO NOT SHORTEN. DO NOT REDESIGN. DO NOT BREAK CURRENT SETTINGS.
+
+================================================================================
+GOAL
+================================================================================
+Right now Admin Settings UI exists, but the platform is not business-reliable because:
+- There is NO robust way to assign users to venues as Owners / Managers / Employees.
+- Venues cannot operate as businesses without staffing controls, role-based permissions, and safety/audit trails.
+
+We will implement: Venue Role Management V1
+- Assign any user to a venue with a role (Owner, Manager, Staff)
+- Support multi-venue employment (a user can be Staff at Venue A, Manager at Venue B)
+- Invite-based onboarding (email/code link) + accept/decline
+- Admin override tools (promote/demote, remove, transfer ownership)
+- Strict RBAC gating across the app (venue-only purchases, venue admin panels, staff ops)
+- Full audit logs for every role change and action
+- All behind feature flag: featureFlags.venueRolesV1 = true (dev ON, prod OFF)
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+- DO NOT change route structure or existing page layouts. You may add sub-panels inside existing Admin pages.
+- DO NOT remove existing features.
+- Use Supabase as the backend source of truth (SQL + RLS). Do not require Google Cloud.
+- Keep it “switchable later”: isolate storage + auth + role checks behind an interface so Google can be swapped later.
+- Must include hard checks that cannot false-pass (data + UI + permissions).
+- Do not ship without RLS policies. “Client-only permissions” is NOT acceptable.
+
+================================================================================
+ASSUMPTIONS ABOUT CURRENT STACK
+================================================================================
+- You already use Supabase Auth (or have it wired) and Supabase client in both Web + Expo.
+- There is an Admin section already visible.
+- There is a Venues table (or venue objects).
+If any of these are missing, create minimal additions WITHOUT disrupting existing flows.
+
+================================================================================
+ARCHITECTURE OVERVIEW (WHAT YOU WILL BUILD)
+================================================================================
+A) Data Model (Supabase SQL)
+- venue_roles: links users to venues with role + status
+- venue_invites: tracks pending invites
+- audit_logs: immutable log entries for admin actions
+- OPTIONAL: venue_staff_permissions: fine-grained permissions later (v2), but for now role-based.
+
+B) RBAC Layer (Shared)
+- A single RoleResolver: resolves “user’s role in venue” for current session
+- A single Guard util/hook: canAccessVenueAction(user, venueId, action)
+- Use this guard everywhere:
+  - Store “Venue Purchases” tab
+  - Venue Ops / Call Staff / Reservations management
+  - Admin “Venue Staff” panel
+  - Any venue-only badge creation
+
+C) UI/UX (Admin)
+Add a “Venue Staffing” module:
+- Search venue
+- View current owners/managers/staff
+- Add staff button (invite user by email OR select existing user)
+- Promote/demote
+- Remove
+- Transfer ownership
+- View role history/audit trail
+All inside the Admin console without changing the overall layout.
+
+================================================================================
+PHASE 1 — SUPABASE SQL: TABLES + INDEXES + FUNCTIONS (MUST BE DONE)
+================================================================================
+Create/extend SQL migration under /supabase/migrations (or your current migration mechanism).
+If you already have tables, do NOT delete: only add missing columns/tables.
+
+1) venue_roles
+- id uuid pk default gen_random_uuid()
+- venue_id uuid not null references venues(id) on delete cascade
+- user_id uuid not null references auth.users(id) on delete cascade
+- role text not null check in ('owner','manager','staff')
+- status text not null default 'active' check in ('active','invited','disabled')
+- created_at timestamptz not null default now()
+- created_by uuid references auth.users(id)
+- updated_at timestamptz not null default now()
+UNIQUE (venue_id, user_id)
+
+2) venue_invites
+- id uuid pk default gen_random_uuid()
+- venue_id uuid not null references venues(id) on delete cascade
+- email text not null
+- role text not null check in ('owner','manager','staff')
+- token text not null unique  (secure random)
+- status text not null default 'pending' check in ('pending','accepted','expired','revoked')
+- expires_at timestamptz not null
+- invited_by uuid references auth.users(id)
+- created_at timestamptz not null default now()
+
+3) audit_logs
+- id uuid pk default gen_random_uuid()
+- actor_user_id uuid references auth.users(id)
+- action text not null (ex: 'VENUE_INVITE_SENT','ROLE_ASSIGNED','ROLE_REMOVED','ROLE_CHANGED','OWNERSHIP_TRANSFERRED','INVITE_REVOKED')
+- target_user_id uuid references auth.users(id)
+- venue_id uuid references venues(id)
+- metadata jsonb not null default '{}'::jsonb
+- created_at timestamptz not null default now()
+Indexes:
+- audit_logs(venue_id, created_at desc)
+- venue_roles(venue_id, role)
+- venue_roles(user_id)
+
+4) Helper SQL functions (SECURITY DEFINER with caution)
+- get_user_global_admin(user_id) if you have admin group concept, else create a profile flag:
+  - profiles.is_admin boolean default false
+- user_has_venue_role(user_id, venue_id, min_role) returns boolean
+  - Role order: owner > manager > staff
+
+5) Trigger: updated_at on venue_roles
+
+PHASE 1 HARD CHECKS
+- Provide SQL that:
+  - Inserts a venue_roles row and ensures UNIQUE works
+  - Blocks invalid roles
+  - Logs an audit entry on role changes (either via trigger or via API call)
+- Add a “/admin/validator” check that queries:
+  - schema exists
+  - RLS enabled
+  - required policies exist (see Phase 2)
+
+================================================================================
+PHASE 2 — SUPABASE RLS POLICIES (MANDATORY)
+================================================================================
+Enable RLS on:
+- venue_roles
+- venue_invites
+- audit_logs
+
+Define policies:
+
+A) venue_roles
+- SELECT:
+  - User can see their own rows
+  - Venue owner/manager can see all rows for that venue
+  - Global admin can see all rows
+- INSERT:
+  - Only global admin OR venue owner can assign roles directly (status='active')
+  - For invites: only owner/manager/admin can create rows in venue_invites (not venue_roles)
+- UPDATE:
+  - Only owner/admin can promote/demote
+  - Manager can add/remove staff (but cannot promote to owner)
+  - Staff cannot update roles
+- DELETE:
+  - Only owner/admin can remove roles
+  - Manager can remove staff only
+
+B) venue_invites
+- SELECT:
+  - Owner/manager/admin can view invites for their venue
+- INSERT:
+  - Owner/manager/admin can create invites
+- UPDATE:
+  - Only owner/manager/admin can revoke; invited user accepts via token endpoint
+- DELETE:
+  - Admin only (optional)
+
+C) audit_logs
+- INSERT:
+  - Only via server-side/admin API route OR edge function (prefer).
+  - If you do client insert, only allow for actor_user_id = auth.uid()
+- SELECT:
+  - Admin sees all
+  - Venue owner/manager sees venue scoped logs
+  - Users can see logs that involve them only (optional; default off)
+
+IMPORTANT:
+If your app is purely client-side, implement audit log writes through a small API route in your web server layer, or Supabase Edge Function. Do not rely on “client inserts” for audit logs if it can be forged.
+
+PHASE 2 HARD CHECKS
+- Add a test script (node) or Admin Validator UI that:
+  1) Logs in as staff → cannot add staff
+  2) Logs in as manager → can invite staff but cannot transfer ownership
+  3) Logs in as owner → can invite manager + remove staff
+  4) Logs in as global admin → can do all actions
+
+No “manual verification” — provide deterministic checks.
+
+================================================================================
+PHASE 3 — BACKEND SERVICE LAYER (WEB + EXPO SHARED)
+================================================================================
+Create shared module:
+- src/services/venueRoles.ts (or existing services folder)
+
+Functions (all must exist):
+1) listVenueRoles(venueId)
+2) inviteUserToVenue({venueId, email, role})
+3) revokeInvite(inviteId)
+4) acceptInviteByToken(token)  // user is logged in, claims invite if email matches (or allow claim with email verification)
+5) changeUserRole({venueId, userId, newRole})
+6) removeUserFromVenue({venueId, userId})
+7) transferOwnership({venueId, fromUserId, toUserId})  // only owner/admin
+8) getMyVenueMemberships() // list of venues where user is staff/manager/owner
+9) getRoleForVenue(venueId) // resolves role quickly + caches in memory
+
+Implementation Notes:
+- If you already have a server, prefer API routes:
+  - /api/venue/invite
+  - /api/venue/accept-invite
+  - /api/venue/role-change
+  - /api/venue/transfer-ownership
+These routes enforce permissions, write audit logs, and call Supabase.
+- If you do not have server routes, use Supabase Edge Functions for the privileged calls.
+
+AUDIT LOGGING REQUIREMENT
+Every action above MUST write an audit_logs entry:
+- actor_user_id = current user
+- action = constant
+- venue_id
+- target_user_id where relevant
+- metadata: role old/new, email, invite id, ip/userAgent if available
+
+PHASE 3 HARD CHECKS
+- Provide data-testid hooks + a “Validator” page that calls each function and displays pass/fail.
+- Ensure no silent failures. Show precise error messages.
+
+================================================================================
+PHASE 4 — ADMIN UI: “VENUE STAFFING” (NO LAYOUT REDESIGN)
+================================================================================
+Within Admin Console:
+Add a new section/tab/panel:
+- “Venues” → select a venue → sub-tab “Staffing”
+
+UI requirements:
+- Left: Venue selector (search by name/city)
+- Main panel:
+  - Owners list (cards)
+  - Managers list
+  - Staff list
+  - Each user row:
+    - avatar
+    - display name + email (if allowed)
+    - role chip
+    - status chip (active/invited/disabled)
+    - actions menu (promote/demote/remove)
+- Invite flow:
+  - Button: “Invite Staff”
+  - Modal/sheet:
+    - email input
+    - role dropdown (default staff)
+    - send invite
+    - shows expires in 7 days
+- Invites table:
+  - pending invites list (email, role, expiry)
+  - revoke invite action
+
+Ensure UI uses your existing Glass/PS5 style tokens:
+- vv-glass surfaces
+- no gray/white tint bleed in dark mode
+- consistent radius, borders, and neon trims only for active elements
+
+PHASE 4 HARD CHECKS
+- Add data-testid:
+  - venue-staffing-panel
+  - invite-user-button
+  - role-row-[userId]
+  - promote-button-[userId]
+  - remove-button-[userId]
+- Add Playwright test:
+  - open admin → staffing → invite → expect invite appears
+  - accept invite (simulate token) → expect role row becomes active
+
+================================================================================
+PHASE 5 — VENUE-FACING CONTROLS (BUSINESS RELIABILITY)
+================================================================================
+Once roles exist, businesses must be able to operate:
+
+A) Venue Store Purchases gating
+- Everyone can SEE venue incentive items
+- Only venue owners/managers can BUY them
+- If user is staff only: show “Request approval” (optional), or show disabled buy button.
+
+B) Venue “Employees” visible in Venue Page
+- For owners/managers only: show a small “Staff Panel” (not public)
+  - who’s on shift (future)
+  - moderate venue stories (remove)
+  - manage reservations (if feature exists)
+
+C) Employee permissions matrix (V1)
+- Owner:
+  - all actions, transfer ownership, assign managers, view financial stats, manage staff, delete venue
+- Manager:
+  - manage staff (add/remove staff only), manage stories, manage reservations, view venue analytics (not global)
+- Staff:
+  - view operational tools, respond to requests, post venue stories (optional), but cannot manage staffing
+
+PHASE 5 HARD CHECKS
+- Attempt venue purchase as non-member → blocked
+- Attempt staff add as staff → blocked
+- Attempt manager add as manager → blocked (only owner/admin)
+
+================================================================================
+PHASE 6 — FIX “ADMIN ACCESS DID NOT WORK” (GLOBAL ADMIN GROUP)
+================================================================================
+Implement a reliable global admin mechanism:
+Option A (preferred): profiles.is_admin boolean
+Option B: admin_users table
+Pick ONE and enforce it everywhere.
+
+1) Add “Admin Users” management panel in Admin:
+- Search user
+- Toggle admin on/off
+- Requires: only existing global admins can modify
+
+2) Ensure Admin nav item is hidden unless is_admin == true OR user has any venue role at manager/owner.
+
+HARD CHECKS
+- Non-admin cannot access /admin routes (redirect)
+- Admin can access
+- Manager-only cannot access global admin panel, only venue staffing for their venues
+
+================================================================================
+DELIVERABLES
+================================================================================
+- Supabase migrations: venue_roles, venue_invites, audit_logs + indexes + triggers
+- RLS policies with proper scoping
+- Shared service module: venueRoles.ts
+- Admin UI: Venue Staffing panel + Admin Users panel
+- Tests:
+  - Validator page (uiAudit=1)
+  - Playwright tests for RBAC + invite flows
+
+================================================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+1) I can set a user as venue Owner / Manager / Staff from Admin UI.
+2) Invite works end-to-end: invite → accept → role active.
+3) RLS prevents unauthorized role changes (verified by tests).
+4) Audit logs show every staffing action.
+5) Venue monetization items are visible to all, purchasable only by Owner/Manager.
+6) Admin access is deterministic and cannot be bypassed.
+
+IMPLEMENT ALL PHASES IN THIS SINGLE RUN. DO NOT STOP EARLY.

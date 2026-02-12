@@ -902,6 +902,28 @@ export type InsertVenueMember = z.infer<typeof insertVenueMemberSchema>;
 export type UpdateVenueMember = z.infer<typeof updateVenueMemberSchema>;
 export type VenueMember = typeof venueMembers.$inferSelect;
 
+// Venue Invites Table
+export const venueInvites = pgTable("venue_invites", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  email: text("email").notNull(),
+  role: text("role").notNull().default("staff"),
+  token: text("token").notNull(),
+  status: text("status").notNull().default("pending"),
+  expiresAt: timestamp("expires_at").notNull(),
+  invitedByUserId: integer("invited_by_user_id"),
+  acceptedByUserId: integer("accepted_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertVenueInviteSchema = createInsertSchema(venueInvites).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVenueInvite = z.infer<typeof insertVenueInviteSchema>;
+export type VenueInvite = typeof venueInvites.$inferSelect;
+
 // Password Reset Tokens Table
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: serial("id").primaryKey(),

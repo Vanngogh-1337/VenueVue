@@ -31,6 +31,7 @@ export const featureFlags = {
   storeVenueIncentivesV1: true,
   storiesV3: true,
   enableVenueBoostV1: true,
+  enableVenueRolesV1: true,
   enableVibeMeterV1: true,
   enableStoreVenuesTabV1: true,
   badgeCaseV1: true,
