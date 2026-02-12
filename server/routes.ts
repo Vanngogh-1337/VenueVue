@@ -4023,6 +4023,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.post('/api/admin/users/:userId/profile-picture', requireAuth, requireAdmin, upload.single('photo'), async (req: AuthRequest, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+      const imageUrl = `/uploads/${req.file.filename}`;
+      await db.update(users).set({ profilePictureUrl: imageUrl }).where(eq(users.id, userId));
+      
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'USER_PROFILE_PICTURE_UPDATE',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({ imageUrl }),
+      });
+      
+      res.json({ success: true, imageUrl });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   app.post('/api/admin/users/:userId/reset-password', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.userId);
@@ -5764,7 +5788,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_DELETE',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name }),
+        metadataJson: JSON.stringify({ venueName: venue.name }),
       });
 
       await storage.deleteVenue(venueId);
@@ -5792,7 +5816,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_DISABLE',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name }),
+        metadataJson: JSON.stringify({ venueName: venue.name }),
       });
 
       res.json({ success: true });
@@ -5819,7 +5843,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_ENABLE',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name }),
+        metadataJson: JSON.stringify({ venueName: venue.name }),
       });
 
       res.json({ success: true });
@@ -5843,7 +5867,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_VERIFY',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name }),
+        metadataJson: JSON.stringify({ venueName: venue.name }),
       });
       res.json({ success: true, message: 'Venue verified' });
     } catch (error) {
@@ -5866,7 +5890,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_UNVERIFY',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name }),
+        metadataJson: JSON.stringify({ venueName: venue.name }),
       });
       res.json({ success: true, message: 'Venue unverified' });
     } catch (error) {
@@ -5894,7 +5918,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_FORCE_CHECKOUT_ALL',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name, previousActiveUsers: venue.activeUsers }),
+        metadataJson: JSON.stringify({ venueName: venue.name, previousActiveUsers: venue.activeUsers }),
       });
 
       res.json({ success: true });
@@ -5930,7 +5954,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_TRANSFER_OWNERSHIP',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name, oldOwnerId, newOwnerId: Number(newOwnerId), newOwnerUsername: newOwner.username }),
+        metadataJson: JSON.stringify({ venueName: venue.name, oldOwnerId, newOwnerId: Number(newOwnerId), newOwnerUsername: newOwner.username }),
       });
 
       res.json({ success: true });
@@ -5969,7 +5993,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         actionType: 'VENUE_UPDATE',
         targetType: 'venue',
         targetId: String(venueId),
-        metadata: JSON.stringify({ venueName: venue.name, updatedFields: Object.keys(updates) }),
+        metadataJson: JSON.stringify({ venueName: venue.name, updatedFields: Object.keys(updates) }),
       });
 
       res.json(updatedVenue);

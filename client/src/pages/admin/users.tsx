@@ -729,6 +729,44 @@ export default function AdminUsers() {
                   </TabsContent>
 
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-user-profile-tab">
+                    <div className="flex flex-col items-center gap-3 mb-6">
+                      <div className="relative group">
+                        <Avatar className="h-24 w-24 border-2 border-[var(--border-soft)]">
+                          <AvatarImage src={selectedUser.profilePictureUrl || undefined} />
+                          <AvatarFallback className="text-2xl bg-[var(--surface-1)] text-[var(--text-muted)]">
+                            {(selectedUser.displayName || selectedUser.username || '?').charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <label className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                          <Upload className="h-6 w-6 text-white" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file || !selectedUser) return;
+                              const formData = new FormData();
+                              formData.append('photo', file);
+                              try {
+                                const res = await fetch(`/api/admin/users/${selectedUser.id}/profile-picture`, {
+                                  method: 'POST',
+                                  body: formData,
+                                  credentials: 'include',
+                                });
+                                if (!res.ok) throw new Error('Upload failed');
+                                const data = await res.json();
+                                queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+                                toast({ title: 'Profile picture updated' });
+                              } catch (err) {
+                                toast({ title: 'Failed to update picture', variant: 'destructive' });
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <span className="text-xs text-[var(--text-muted)]">Hover to change photo</span>
+                    </div>
                     <div className="space-y-4">
                       <div className="space-y-2">
                         <Label className="text-[var(--text-muted)]">Display Name</Label>
