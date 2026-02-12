@@ -163,6 +163,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <Moon className="h-6 w-6" />
                 )}
               </Button>
+
+              {currentUser && currentUser.venueId && (
+                <Link
+                  href={`/venue/${currentUser.venueId}`}
+                  data-testid="checked-in-bubble"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-all hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
+                  <span className="hidden sm:inline">Checked In</span>
+                  <span className="sm:hidden">📍</span>
+                </Link>
+              )}
               
               {/* Desktop user info */}
               <span className="hidden md:inline-block text-white/90 font-medium">

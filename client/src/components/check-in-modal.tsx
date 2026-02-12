@@ -83,7 +83,7 @@ export default function CheckInModal({
 
   return (
     <Dialog open={show} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md rounded-2xl border-0 shadow-2xl animate-scale-in">
+      <DialogContent className="sm:max-w-md rounded-2xl border border-border/50 shadow-2xl animate-scale-in bg-background">
         <DialogHeader className="text-center pb-2">
           <DialogTitle className="text-xl font-bold">
             <span className="mr-2">📍</span>
@@ -144,7 +144,7 @@ export default function CheckInModal({
           
           <Button 
             type="submit" 
-            className="w-full bg-gradient-to-r from-primary to-teal-500 hover:from-primary/90 hover:to-teal-500/90 text-white font-medium py-6 rounded-xl shadow-lg transition-transform hover:scale-[1.02]"
+            className="w-full vv-btn-glass-rgb text-white font-medium py-6 rounded-full shadow-lg press-scale"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Checking in..." : "Check In"}
