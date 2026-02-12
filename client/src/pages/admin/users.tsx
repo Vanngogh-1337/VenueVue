@@ -681,7 +681,7 @@ export default function AdminUsers() {
               </SheetHeader>
 
               <Tabs defaultValue="overview" className="flex-1">
-                <TabsList className="w-full justify-start rounded-none border-b border-[var(--border-soft)] bg-transparent px-6 flex-wrap">
+                <TabsList className="w-full justify-start rounded-none border-b border-[var(--border-soft)] bg-transparent px-6 flex-wrap relative z-10 h-auto">
                   <TabsTrigger value="overview" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
                     Overview
                   </TabsTrigger>
