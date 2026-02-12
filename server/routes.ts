@@ -2729,6 +2729,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.get('/api/dm/unread-count', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const count = await storage.getUnreadMessageCount(req.user.id);
+      res.json({ count });
+    } catch (error) {
+      console.error('Error fetching unread count:', error);
+      res.status(500).json({ message: 'Failed to fetch unread count' });
+    }
+  });
+  
+  app.get('/api/conversations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const rawConversations = await storage.getConversations(userId);
+      
+      // Transform to the expected frontend format
+      const conversations = await Promise.all(
+        rawConversations.map(async (conv) => {
+          const otherUser = await storage.getUser(conv.userId);
+          return {
+            id: conv.userId,
+            otherUserId: conv.userId,
+            otherUsername: otherUser?.username || `User #${conv.userId}`,
+            otherProfilePicture: otherUser?.profilePictureUrl || null,
+            lastMessage: conv.lastMessage.content,
+            lastMessageAt: conv.lastMessage.createdAt,
+            unreadCount: conv.unreadCount,
+          };
+        })
+      );
+      
+      res.json(conversations);
+    } catch (error) {
+      console.error('Error fetching conversations:', error);
+      res.status(500).json({ message: 'Failed to fetch conversations' });
+    }
+  });
+  
   app.get('/api/dm/:userId', requireAuth, async (req: AuthRequest, res) => {
     try {
       if (!req.user || !req.user.id) {
@@ -2782,52 +2828,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching direct messages:', error);
       res.status(500).json({ message: 'Failed to fetch messages' });
-    }
-  });
-  
-  app.get('/api/conversations', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      if (!req.user || !req.user.id) {
-        return res.status(401).json({ message: 'Authentication required' });
-      }
-      
-      const userId = req.user.id;
-      const rawConversations = await storage.getConversations(userId);
-      
-      // Transform to the expected frontend format
-      const conversations = await Promise.all(
-        rawConversations.map(async (conv) => {
-          const otherUser = await storage.getUser(conv.userId);
-          return {
-            id: conv.userId, // Use otherUserId as the id
-            otherUserId: conv.userId,
-            otherUsername: otherUser?.username || `User #${conv.userId}`,
-            otherProfilePicture: otherUser?.profilePictureUrl || null,
-            lastMessage: conv.lastMessage.content,
-            lastMessageAt: conv.lastMessage.createdAt,
-            unreadCount: conv.unreadCount,
-          };
-        })
-      );
-      
-      res.json(conversations);
-    } catch (error) {
-      console.error('Error fetching conversations:', error);
-      res.status(500).json({ message: 'Failed to fetch conversations' });
-    }
-  });
-  
-  app.get('/api/dm/unread-count', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      if (!req.user || !req.user.id) {
-        return res.status(401).json({ message: 'Authentication required' });
-      }
-      
-      const count = await storage.getUnreadMessageCount(req.user.id);
-      res.json({ count });
-    } catch (error) {
-      console.error('Error fetching unread count:', error);
-      res.status(500).json({ message: 'Failed to fetch unread count' });
     }
   });
   
