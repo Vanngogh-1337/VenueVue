@@ -139,6 +139,12 @@ const savedViews: SavedView[] = [
   { id: "support", label: "Support Cases", icon: <MessageSquare className="h-4 w-4" /> },
 ];
 
+const ouViews: SavedView[] = [
+  { id: "admins", label: "Admins", icon: <Shield className="h-4 w-4" /> },
+  { id: "venue_owners", label: "Venue Owners", icon: <Building className="h-4 w-4" /> },
+  ...(featureFlags.ageRestrictedOUV1 ? [{ id: "age_restricted", label: "Age Restricted", icon: <ShieldAlert className="h-4 w-4" /> }] : []),
+];
+
 export default function AdminUsers() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -191,6 +197,7 @@ export default function AdminUsers() {
       if (!res.ok) throw new Error('Failed to fetch');
       return res.json();
     },
+    enabled: selectedView !== 'age_restricted',
   });
 
   const users = data?.data ?? [];
@@ -381,6 +388,32 @@ export default function AdminUsers() {
     },
   });
 
+  const isAgeRestricted = selectedView === 'age_restricted';
+
+  const { data: ageData, isLoading: ageLoading } = useQuery<{ users: User[], total: number }>({
+    queryKey: ['/api/admin/age-restricted-users', page],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/age-restricted-users?limit=${limit}&offset=${(page - 1) * limit}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+    enabled: isAgeRestricted,
+  });
+
+  const updateMinorStatusMutation = useMutation({
+    mutationFn: async ({ userId, status }: { userId: number; status: string }) => {
+      return apiRequest('PATCH', `/api/admin/users/${userId}/minor-status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/age-restricted-users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
+      toast({ title: "Status updated", description: "Minor status has been changed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update minor status", variant: "destructive" });
+    },
+  });
+
   const { data: userMedia, isLoading: mediaLoading } = useQuery<UserMedia[]>({
     queryKey: ['/api/admin/users', selectedUser?.id, 'media'],
     queryFn: async () => {
@@ -499,6 +532,30 @@ export default function AdminUsers() {
             </button>
           ))}
         </nav>
+        {ouViews.length > 0 && (
+          <>
+            <div className="border-t border-[var(--border-soft)] my-3" />
+            <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase mb-3 px-2">
+              User Groups
+            </h3>
+            <nav className="space-y-1">
+              {ouViews.map((view) => (
+                <button
+                  key={view.id}
+                  onClick={() => setSelectedView(view.id)}
+                  className={cn(
+                    "w-full flex items-center gap-2 px-2 py-2 rounded-lg text-sm transition-colors",
+                    "hover:bg-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-1)]",
+                    selectedView === view.id && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
+                  )}
+                >
+                  {view.icon}
+                  <span>{view.label}</span>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
       </div>
 
       {/* Center Table */}
@@ -506,6 +563,7 @@ export default function AdminUsers() {
         {/* Filterbar */}
         <div className="p-4 border-b border-[var(--border-soft)]" data-testid="admin-filterbar">
           <div className="flex items-center gap-3">
+            {!isAgeRestricted && (
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
               <Input
@@ -515,6 +573,7 @@ export default function AdminUsers() {
                 className="vv-glass-pill vv-glass-input pl-10 bg-[var(--app-bg-solid)] border-[var(--border-soft)]"
               />
             </div>
+            )}
             <Button variant="outline" size="sm" className="vv-neon-bubble">
               <Filter className="h-4 w-4 mr-2" />
               Filters
@@ -524,6 +583,148 @@ export default function AdminUsers() {
 
         {/* Table */}
         <ScrollArea className="h-[calc(100%-5rem)]">
+          {isAgeRestricted ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-[var(--border-soft)] hover:bg-transparent">
+                  <TableHead className="text-[var(--text-muted)]">User</TableHead>
+                  <TableHead className="text-[var(--text-muted)]">Age</TableHead>
+                  <TableHead className="text-[var(--text-muted)]">Minor Status</TableHead>
+                  <TableHead className="text-[var(--text-muted)]">Guardian Email</TableHead>
+                  <TableHead className="text-[var(--text-muted)]">Consent</TableHead>
+                  <TableHead className="text-[var(--text-muted)]">Dating</TableHead>
+                  <TableHead className="w-10"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ageLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-[var(--text-muted)]">
+                      Loading age-restricted users...
+                    </TableCell>
+                  </TableRow>
+                ) : (ageData?.users ?? []).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-[var(--text-muted)]">
+                      No age-restricted users found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  (ageData?.users ?? []).map((user) => (
+                    <TableRow
+                      key={user.id}
+                      className="border-[var(--border-soft)] hover:bg-[var(--border-soft)]/30 cursor-pointer"
+                      onClick={() => handleUserClick(user)}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={user.profilePictureUrl || undefined} />
+                            <AvatarFallback className="bg-[var(--border-soft)] text-[var(--text-1)]">
+                              {user.username.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-medium text-[var(--text-1)]">{user.displayName || user.username}</div>
+                            <div className="text-xs text-[var(--text-muted)]">@{user.username}</div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-[var(--text-1)]">{user.age ?? "-"}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            (user as any).minorOuStatus === 'age_restricted' && "bg-yellow-900/20 text-yellow-400 border-yellow-500/30",
+                            (user as any).minorOuStatus === 'pending_18_verification' && "bg-blue-900/20 text-blue-400 border-blue-500/30",
+                            (user as any).minorOuStatus === 'adult_verified' && "bg-green-900/20 text-green-400 border-green-500/30",
+                            (!(user as any).minorOuStatus || (user as any).minorOuStatus === 'none') && "bg-[var(--border-soft)] text-[var(--text-muted)]"
+                          )}
+                        >
+                          {((user as any).minorOuStatus || 'none').replace(/_/g, ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-[var(--text-muted)] text-sm">{(user as any).guardianEmail || "-"}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className="bg-[var(--border-soft)] text-[var(--text-muted)]"
+                        >
+                          {((user as any).minorStatus || 'adult').replace(/_/g, ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            (user as any).datingEnabled
+                              ? "bg-green-900/20 text-green-400 border-green-500/30"
+                              : "bg-red-900/20 text-red-400 border-red-500/30"
+                          )}
+                        >
+                          {(user as any).datingEnabled ? "Yes" : "No"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()}>
+                              <MoreVertical className="h-4 w-4 text-[var(--text-muted)]" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            {(user.age ?? 0) >= 18 && (
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  updateMinorStatusMutation.mutate({ userId: user.id, status: 'pending_18_verification' });
+                                }}
+                                className="text-[var(--text-1)] hover:bg-[var(--border-soft)]"
+                              >
+                                <ShieldCheck className="h-4 w-4 mr-2" />
+                                Force 18 Verification
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateMinorStatusMutation.mutate({ userId: user.id, status: 'adult_verified' });
+                              }}
+                              className="text-[var(--text-1)] hover:bg-[var(--border-soft)]"
+                            >
+                              <Shield className="h-4 w-4 mr-2" />
+                              Verify as Adult
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedUser(user);
+                                banUserMutation.mutate('Age restriction violation');
+                              }}
+                              className="text-red-400 hover:bg-[var(--border-soft)]"
+                            >
+                              <Ban className="h-4 w-4 mr-2" />
+                              Suspend Account
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUserClick(user);
+                              }}
+                              className="text-[var(--text-1)] hover:bg-[var(--border-soft)]"
+                            >
+                              <Eye className="h-4 w-4 mr-2" />
+                              View Profile
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow className="border-[var(--border-soft)] hover:bg-transparent">
@@ -611,35 +812,66 @@ export default function AdminUsers() {
               )}
             </TableBody>
           </Table>
+          )}
         </ScrollArea>
 
         {/* Pagination */}
-        {pagination && pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-[var(--border-soft)] flex items-center justify-between" data-testid="admin-pagination">
-            <span className="text-sm text-[var(--text-muted)]">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="vv-neon-bubble"
-                disabled={page === 1}
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="vv-neon-bubble"
-                disabled={page >= pagination.totalPages}
-                onClick={() => setPage(p => p + 1)}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+        {isAgeRestricted ? (
+          ageData && ageData.total > limit && (
+            <div className="p-4 border-t border-[var(--border-soft)] flex items-center justify-between" data-testid="admin-pagination">
+              <span className="text-sm text-[var(--text-muted)]">
+                Page {page} of {Math.ceil(ageData.total / limit)} ({ageData.total} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="vv-neon-bubble"
+                  disabled={page === 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="vv-neon-bubble"
+                  disabled={page >= Math.ceil(ageData.total / limit)}
+                  onClick={() => setPage(p => p + 1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
-          </div>
+          )
+        ) : (
+          pagination && pagination.totalPages > 1 && (
+            <div className="p-4 border-t border-[var(--border-soft)] flex items-center justify-between" data-testid="admin-pagination">
+              <span className="text-sm text-[var(--text-muted)]">
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="vv-neon-bubble"
+                  disabled={page === 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="vv-neon-bubble"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage(p => p + 1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )
         )}
       </div>
 

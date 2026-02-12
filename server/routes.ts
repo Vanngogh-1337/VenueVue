@@ -375,6 +375,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.session.userId = user.id;
       console.log('Login successful for:', sanitizedUsername);
       
+      if (user.isMinor && user.dob) {
+        const dob = new Date(user.dob);
+        const now = new Date();
+        let age = now.getFullYear() - dob.getFullYear();
+        const monthDiff = now.getMonth() - dob.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dob.getDate())) age--;
+        if (age >= 18 && (user as any).minorOuStatus !== 'adult_verified') {
+          await storage.updateUserProfile(user.id, {
+            minorOuStatus: 'pending_18_verification',
+          } as any);
+        }
+      }
+      
       return res.json({ 
         ok: true,
         success: true,
@@ -1135,6 +1148,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'User not found' });
       }
       
+      const checkinCheck = checkMinorRestrictions(user, 'beacon');
+      if (!checkinCheck.allowed) {
+        return res.status(403).json({ message: checkinCheck.reason });
+      }
+      
       const sessionId = userId.toString();
       
       const existingCheckIn = await storage.getCheckInBySessionId(sessionId);
@@ -1469,6 +1487,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const { enabled, mode } = parseResult.data;
+      
+      const user = await storage.getUser(req.user.id);
+      if (mode === 'dating') {
+        const check = checkMinorRestrictions(user, 'dating');
+        if (!check.allowed) {
+          return res.status(403).json({ message: check.reason });
+        }
+      }
+      const beaconCheck = checkMinorRestrictions(user, 'beacon');
+      if (!beaconCheck.allowed) {
+        return res.status(403).json({ message: beaconCheck.reason });
+      }
       
       const updatedUser = await storage.updateUserProfile(req.user.id, {
         beaconEnabled: enabled,
@@ -2567,6 +2597,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const userId = req.user.id;
       
+      const fullUser = await storage.getUser(userId);
+      const msgCheck = checkMinorRestrictions(fullUser, 'message');
+      if (!msgCheck.allowed) {
+        return res.status(403).json({ message: msgCheck.reason });
+      }
+      
       // Sanitize message content
       const sanitizedContent = sanitizeInput(req.body.content);
       
@@ -2682,6 +2718,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { toUserId, content } = req.body;
       const fromUserId = req.user.id;
       
+      const sender = await storage.getUser(fromUserId);
+      const msgCheck = checkMinorRestrictions(sender, 'message');
+      if (!msgCheck.allowed) {
+        return res.status(403).json({ message: msgCheck.reason });
+      }
+      
       // Sanitize message content
       const sanitizedContent = sanitizeInput(content);
       
@@ -2699,6 +2741,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (isBlockedByRecipient || hasBlockedRecipient) {
         return res.status(403).json({ message: 'Unable to send message to this user' });
+      }
+      
+      const receiver = await storage.getUser(toUserId);
+      if (sender?.isMinor && receiver && !receiver.isMinor) {
+        return res.status(403).json({ message: 'Minor accounts cannot message adult users directly' });
+      }
+      if (!sender?.isMinor && receiver?.isMinor) {
+        return res.status(403).json({ message: 'Cannot send direct messages to minor accounts' });
       }
       
       // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met OR accepted message request
@@ -2974,6 +3024,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (request.toUserId !== req.user.id) {
         return res.status(403).json({ message: 'Not authorized to accept this request' });
+      }
+      
+      const acceptingUser = await storage.getUser(req.user.id);
+      const acceptCheck = checkMinorRestrictions(acceptingUser, 'message');
+      if (!acceptCheck.allowed) {
+        return res.status(403).json({ message: acceptCheck.reason });
+      }
+      
+      const fromUser = await storage.getUser(request.fromUserId);
+      if (acceptingUser?.isMinor && fromUser && !fromUser.isMinor) {
+        return res.status(403).json({ message: 'Minor accounts cannot accept message requests from adult users' });
+      }
+      if (fromUser?.isMinor && acceptingUser && !acceptingUser.isMinor) {
+        return res.status(403).json({ message: 'Adult accounts cannot accept message requests from minor users' });
       }
       
       const updated = await storage.updateMessageRequestStatus(requestId, 'accepted');
@@ -4699,6 +4763,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
+      const storyUser = await storage.getUser(req.user!.id);
+      const storyCheck = checkMinorRestrictions(storyUser, 'story');
+      if (!storyCheck.allowed) {
+        return res.status(403).json({ message: storyCheck.reason });
+      }
+      
       const { mediaType, videoDuration } = req.body;
       if (mediaType === 'video' && videoDuration && parseInt(videoDuration) > 60) {
         return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
@@ -4890,6 +4960,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       if (!req.user) {
         return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const replyUser = await storage.getUser(req.user.id);
+      const storyCheck = checkMinorRestrictions(replyUser, 'story');
+      if (!storyCheck.allowed) {
+        return res.status(403).json({ message: storyCheck.reason });
       }
 
       const storyId = parseInt(req.params.storyId);
