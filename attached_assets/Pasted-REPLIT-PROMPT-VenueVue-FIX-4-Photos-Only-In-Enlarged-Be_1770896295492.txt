@@ -1,0 +1,181 @@
+REPLIT PROMPT (VenueVue) — FIX: 4 Photos Only In Enlarged Beacon Profile Modal (Green), NOT In Small In-Your-VUE Card (Red)
+
+DO NOT SHORTEN. DO NOT REDESIGN. DO NOT BREAK EXISTING SETTINGS OR BEACONING.
+
+================================================================================
+PROBLEM (MUST FIX EXACTLY)
+================================================================================
+We have two UI elements:
+
+(1) SMALL CARD (RED / incorrect target)
+- The compact “In Your VUE” horizontal list card in the Explore page.
+- This MUST remain basic and lightweight.
+- It must NOT show the 4-photo strip.
+- It can show: avatar, name/age, city, mode badge, and 1–2 chips max.
+
+(2) ENLARGED BEACON PROFILE MODAL (GREEN / correct target)
+- This is the larger “mini-profile / beacon card modal” that appears after clicking a user from In Your VUE.
+- THIS is where we must show:
+  - richer information by mode
+  - badges/chips
+  - AND a 4-photo strip/grid from the user’s profile media.
+- Current issue: 4 photos are appearing in the wrong place (small card), and/or missing from the modal.
+
+We must move the 4-photo logic exclusively into the ENLARGED MODAL component.
+
+================================================================================
+REQUIREMENTS (NON-NEGOTIABLE)
+================================================================================
+- Do NOT change routes, page layouts, or spacing.
+- Do NOT alter the existing “In Your VUE” list rendering structure.
+- Add ONLY a photo strip inside the modal (green).
+- The photo strip:
+  - shows up to 4 photos from the target user
+  - uses the user’s profile/gallery photos (NOT story tiles)
+  - if user has >=4 photos, show the first 4 by recency/priority
+  - if user has <4 photos, show what exists
+  - if user has 0 photos, show 4 tasteful placeholders (glass tiles with icon)
+- Must support web + expo (React Native / React Native Web) with the same shared logic.
+- Must respect existing theme tokens (glass, blur, edges). No white/gray tint leaks.
+
+================================================================================
+DATA SOURCE RULES (MUST BE TRUE)
+================================================================================
+We must pull images from the user’s PROFILE MEDIA / GALLERY, not stories.
+
+Define an explicit canonical "profile media" source. Use one of these patterns:
+A) If a table already exists (preferred):
+  - user_media (or profile_media) table with columns:
+    - id
+    - user_id
+    - url (or storage_path)
+    - media_type ('image'|'video')
+    - kind ('profile'|'gallery'|'story')  <-- we want 'profile' or 'gallery'
+    - created_at
+    - is_primary (optional)
+Then query:
+  - where user_id = targetUserId
+  - where media_type='image'
+  - where kind in ('profile','gallery')  (NOT story)
+  - order by is_primary desc, created_at desc
+  - limit 4
+
+B) If no table exists but you use Supabase Storage with conventions:
+  - build URLs from storage paths using bucket + folder pattern:
+    - bucket: 'media' (or existing)
+    - path: `users/{userId}/profile/*`
+Pick the 4 most recent images by list() (but do not list on every render; cache).
+
+If neither A nor B exists, create minimal table user_media without breaking anything else.
+DO NOT REQUIRE GOOGLE CLOUD.
+
+================================================================================
+IMPLEMENTATION PLAN (DO IN ORDER; DO NOT SKIP)
+================================================================================
+PHASE 1 — Identify Components and Stop Wrong Placement
+1) Locate the small “In Your VUE” list card component.
+   - It might be named like:
+     - InYourVueCard
+     - BeaconUserCard
+     - VueUserCard
+     - PeopleRowCard
+2) Remove/disable any “4 photo” rendering logic from that small card.
+   - The small card should show only ONE image (avatar or hero).
+   - Ensure small card stays lightweight for performance.
+
+Hard check:
+- Confirm small card DOM/JSX contains NO PhotoStrip / PhotoGrid component.
+- Add data-testid="vue-small-card" to the small card root.
+- Add a test that asserts PhotoStrip is NOT a descendant of vue-small-card.
+
+PHASE 2 — Add PhotoStrip ONLY Inside the Enlarged Modal
+3) Locate the enlarged beacon modal component:
+   - names like:
+     - BeaconProfileModal
+     - BeaconMiniProfileModal
+     - VueProfileModal
+     - UserPeekModal
+4) Inside this modal, add a new section:
+   - "Photos" row at the bottom of the modal content (above Pass/Like row OR just above the footer)
+   - Style: 4 tiles, rounded, glass border, subtle gradient overlay, no heavy neon
+   - No layout shift (reserve consistent height)
+5) Implement a shared component:
+   - src/ui/BeaconPhotoStrip.tsx
+   - Props:
+     - userId: string
+     - mode?: 'dating'|'business'|'social'|'academic'
+     - size?: 'sm'|'md'
+   - Renders:
+     - 4 image tiles, horizontally (preferred) OR 2x2 grid if width is constrained
+   - Each tile:
+     - uses <Image> (RN) or <img> (web via RN)
+     - aspect ratio 1:1
+     - object-fit cover
+     - subtle bottom fade for readability
+6) Implement the data fetcher:
+   - src/services/profileMedia.ts
+   - Export:
+     - getUserProfileImages(userId, limit=4): Promise<string[]>
+   - MUST:
+     - return stable results
+     - cache per userId in memory to avoid repeated calls on hover/open-close
+     - handle missing gracefully
+
+Hard checks:
+- Add data-testid="beacon-modal" to modal root.
+- Add data-testid="beacon-photo-strip" inside modal.
+- Add tests that:
+  - Opening modal -> photo strip exists
+  - Small card -> photo strip NOT present
+
+PHASE 3 — Correct Source Priority and Selection
+7) Correct selection order:
+   - Prefer images where is_primary=true first
+   - Then most recent created_at
+   - Then stable fallback
+8) If user has videos only (no images):
+   - show placeholders (not video thumbnails) for now, or generate thumbnails if already supported
+
+Hard check:
+- Create a deterministic fixture in dev:
+  - Seed a user with 6 images, ensure the top 4 appear.
+  - Seed a user with 2 images, ensure exactly 2 + placeholders.
+
+PHASE 4 — UI Polish (Matching Your Glass Formula)
+9) Ensure photo strip tiles match the existing style:
+   - apply vv-glass classes (or your equivalent)
+   - border alpha consistent
+   - no bright neon
+   - hover/focus adds subtle edge highlight only
+10) Fix the “white tint” / gray bleeding:
+   - ensure modal uses the same dark glass tokens
+   - ensure PhotoStrip tiles do NOT accidentally inherit light-mode backgrounds
+   - in light mode: tiles should become white/gold glass but still clearly visible
+
+================================================================================
+ACCEPTANCE GATES (CANNOT FALSE-PASS)
+================================================================================
+A) The small In Your VUE list card (RED) NEVER displays the 4-photo strip.
+   - Verified by automated test: querySelector('[data-testid="vue-small-card"] [data-testid="beacon-photo-strip"]') === null
+
+B) The enlarged beacon modal (GREEN) ALWAYS displays:
+   - 1–4 actual user photos if available
+   - placeholders for missing slots
+   - Verified by automated test that modal contains exactly 4 tiles.
+
+C) The enlarged modal uses ONLY profile/gallery photos, not story media.
+
+D) Performance:
+   - fetching is cached by userId
+   - no repeated storage list() calls every open/close
+
+================================================================================
+IMPLEMENT NOW
+================================================================================
+Implement in a single PR-sized change set:
+- Remove photo strip from small card (if present)
+- Add BeaconPhotoStrip to beacon modal
+- Add getUserProfileImages service
+- Add data-testids + tests/validator
+
+Do not proceed until all acceptance gates pass.
