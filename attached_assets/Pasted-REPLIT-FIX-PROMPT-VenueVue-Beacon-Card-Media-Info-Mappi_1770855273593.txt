@@ -1,0 +1,216 @@
+REPLIT FIX PROMPT (VenueVue) — Beacon Card Media/Info Mapping (Mini vs Expanded) + Mode-Based Details (NO LAYOUT DRIFT)
+
+DO NOT SHORTEN. DO NOT REDESIGN. FIX THE WRONG BEHAVIOR:
+- MINI BEACON CARD currently shows the 4 photos strip (WRONG) → REMOVE.
+- EXPANDED BEACON POPUP (after click) currently does NOT show 4 photos and is under-configured (WRONG) → ADD HERE.
+We keep layout spacing and routing identical. We only re-map which component renders which content.
+
+================================================================================
+PRIMARY TARGET
+================================================================================
+When user clicks a person in “In Your VUE” rail:
+- The pop-up / modal card (Expanded Beacon Box) must show:
+  1) Hero photo (top)
+  2) A 4-photo strip at bottom (or 4 best photos)
+  3) More beacon-mode specific fields (Dating vs Business vs Academic vs Social)
+  4) Correct actions (Pass/Like/Match behavior in Dating, Connect/Message/Wave in others)
+- The mini rail card must remain compact and NOT display the 4-photo strip.
+
+REFERENCE BEHAVIOR
+- Mini card = “preview tile”
+- Expanded popup = “profile preview card” (like the screenshot you shared)
+
+================================================================================
+NON-NEGOTIABLES
+================================================================================
+- Do NOT change route structure, existing Explore scroll behavior, or rail layout.
+- Do NOT change the size of mini cards (bounding boxes must be unchanged).
+- Expanded popup can add content internally but must keep its outer container sizing rules (no overflow off-screen).
+- All fixes behind feature flag:
+  featureFlags.beaconCardExpandedV2 = true (dev ON, prod OFF)
+- Must include NO-FALSE-PASS checks.
+
+================================================================================
+DIAGNOSIS (WHAT IS LIKELY WRONG)
+================================================================================
+The codebase likely uses one shared component for both:
+- BeaconCard (mini) and BeaconCardModal/ExpandedCard (popup)
+OR
+- BeaconCard has a “variant” prop but the media strip is currently rendering in the wrong variant.
+
+We must:
+1) Identify the mini rail item component (e.g., InYourVueCard / BeaconCardSmall / BeaconCard)
+2) Identify the expanded popup component (e.g., BeaconProfileModal / BeaconCardExpanded / BeaconCardDialog)
+3) Move the “4-photo strip” render block exclusively into the expanded component (or expanded variant).
+
+================================================================================
+PHASE 1 — LOCATE + LABEL THE TWO COMPONENTS (NO UI CHANGE YET)
+================================================================================
+1) Search for:
+- “In Your VUE”
+- “BeaconCard”
+- “Pass”
+- “Like”
+- “Nearby”
+- “OpenBeaconProfile”
+- “Dialog”, “Modal”, “Sheet”
+- “photos”, “gallery”, “media”, “strip”, “thumbnails”
+
+2) Add explicit variant contract (if not already present):
+- variant: "mini" | "expanded"
+
+3) Add data-testid to BOTH:
+- Mini rail card root: data-testid="beacon-card-mini"
+- Expanded popup root: data-testid="beacon-card-expanded"
+
+PHASE 1 HARD CHECKS
+- Add a dev-only audit overlay when ?uiAudit=1 that prints:
+  - which component rendered mini vs expanded
+  - which variant prop is being used
+  - photo counts available for the user payload
+- DO NOT proceed if these are not visible in uiAudit mode.
+
+================================================================================
+PHASE 2 — FIX THE MEDIA RENDERING RULES (THE CORE BUG)
+================================================================================
+RULES (MUST IMPLEMENT EXACTLY)
+A) MINI BEACON CARD (rail tile)
+- Show ONLY:
+  - 1 cover/hero image (first photo)
+  - name, age (if allowed), city
+  - 2–4 compact chips (mode-specific summary only, NOT full info)
+  - small distance chip
+- MUST NOT render:
+  - 4-photo strip
+  - detailed sections (about text blocks, long lists)
+  - “Prefer not” placeholder fields
+
+B) EXPANDED BEACON POPUP (after click)
+- MUST render:
+  1) Hero image (use best/primary)
+  2) A bottom “4-photo strip” (rounded thumbnails)
+     - If user has >= 4 photos: choose 4 “best” photos
+     - If user has < 4 photos: use all available and fill remaining slots with a subtle “+ Upload” placeholder ONLY for self-view, otherwise hide empty slots.
+  3) Mode-based “Key Info Panel” (details below)
+  4) Actions row (dating vs non-dating)
+
+PHOTO SELECTION ALGORITHM (NO AI REQUIRED)
+- Use profile.media[] sorted by:
+  - isPrimary desc
+  - createdAt desc
+- hero = first item after sort
+- strip = next 4 unique items (excluding hero if you want variety) BUT:
+  - If fewer than 5 total, allow hero to appear again only if needed (prefer not).
+- Do NOT ever show random unrelated images.
+- Ensure consistent ordering across sessions (stable sort).
+
+IMPLEMENTATION REQUIREMENT
+- Move the 4-photo strip render block into:
+  - BeaconCardExpanded component ONLY
+  - OR inside BeaconCard when variant === "expanded"
+- Ensure mini uses variant === "mini" always, with strict type guard.
+
+PHASE 2 HARD CHECKS (NO FALSE PASS)
+1) Bounding-box test (Playwright preferred):
+- Capture bounding rect of the FIRST mini card in the rail:
+  - before enabling beaconCardExpandedV2
+  - after enabling beaconCardExpandedV2
+- Assert x,y,w,h delta <= 1px.
+2) Render test:
+- In mini card DOM, query for data-testid="beacon-photo-strip"
+  - MUST NOT EXIST.
+- In expanded popup DOM, query for data-testid="beacon-photo-strip"
+  - MUST EXIST (when user has >=2 photos).
+3) Screenshot test:
+- freezeAnimations=1 + open expanded popup
+- Compare to baseline (visual).
+
+================================================================================
+PHASE 3 — EXPAND THE “EXPANDED” CARD INFO (MODE-SPECIFIC)
+================================================================================
+We do NOT dump the entire profile. We show a curated “Key Info Panel” per mode.
+
+DATA CONTRACT
+Ensure user payload includes mode-specific fields (already exist or stub minimally):
+- Dating: interests[], lookingFor[], relationshipStatus, languages, vibeTags[], shortBio, dislikes(optional)
+- Business/Professional: skills[], certifications/proBadges[], roleTitle, industry, lookingForBiz[], portfolioLinks(optional)
+- Academic: school/field, studyInterests[], languages, projects[], lookingForAcademic[]
+- Social: hobbies[], musicTaste[], nightlifeStyle[], languages, vibeTags[]
+
+EXPANDED CARD CONTENT (REQUIRED)
+1) Header:
+- Name + age (if allowed) + city
+- Relationship status MUST be visible in Dating expanded card (front-and-center)
+2) Chips:
+- Show mode chips relevant to current beacon
+3) Key Info Panel:
+- Dating: Interests chips + “Here for” + short about line + relationship status
+- Business: Skills chips + Professional Badges row (if purchased/imported) + “Currently” + “Open to” labels
+- Academic: Field + Interests + collaboration goals
+- Social: Vibe tags + hobbies + music taste
+
+IMPORTANT: Remove the “Prefer not” tag
+- This appears because the renderer is printing raw enum values or fallback labels.
+- Fix by:
+  - Filtering out unset fields entirely
+  - Only rendering relationshipStatus if value is not null AND not "prefer_not"
+  - Use label mapping table:
+    - prefer_not → DO NOT RENDER
+    - unknown → DO NOT RENDER
+
+ACTIONS ROW (Expanded)
+- Dating beacon:
+  - Pass + Like
+  - After mutual match: show “Message” CTA
+- Business/Social/Academic:
+  - “Connect” or “Say Hi” + “Message” (requests logic enforced)
+  - Must respect existing inbox requests behavior (no bypass)
+
+PHASE 3 HARD CHECKS
+- Unit test: relationshipStatus === "prefer_not" must not render.
+- Unit test: each mode renders the correct field group.
+
+================================================================================
+PHASE 4 — WIRE INTO “IN YOUR VUE” CLICK FLOW (NO ROUTE CHANGES)
+================================================================================
+When clicking mini card:
+- It should open the SAME existing modal route/state as before.
+- Only the modal’s internal content changes behind beaconCardExpandedV2.
+
+If current flow navigates to /profile/:id:
+- DO NOT change.
+- Simply render the expanded component for “preview modal” where it already exists.
+
+If current flow uses a dialog overlay:
+- Keep it.
+
+PHASE 4 HARD CHECKS
+- Confirm click still opens within 200ms and does not navigate unexpectedly.
+- Confirm close X still closes properly.
+
+================================================================================
+DELIVERABLES
+================================================================================
+1) Code changes:
+- BeaconCardMini (or variant="mini") => minimal content
+- BeaconCardExpanded (or variant="expanded") => hero + 4-photo strip + mode-specific info
+- data-testid="beacon-photo-strip" only in expanded
+- relationshipStatus filter to prevent prefer_not rendering
+- stable photo selection util: getHeroAndStripPhotos(media)
+
+2) Tests:
+- bounding box no drift test for mini rail card
+- DOM presence tests for photo strip
+- prefer_not not rendered
+- freezeAnimations mode respected
+
+================================================================================
+ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL ALL PASS)
+================================================================================
+- Mini rail cards do NOT show 4-photo strip (DOM + screenshot validated)
+- Expanded popup DOES show hero + 4 photos (when available)
+- Expanded popup shows mode-relevant info and removes “prefer not”
+- No layout drift on Explore rails
+- Existing matching/messaging logic unchanged
+
+START PHASE 1 NOW AND COMPLETE THROUGH PHASE 4 IN THIS SAME PROMPT.

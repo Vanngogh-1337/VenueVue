@@ -76,3 +76,44 @@ export function containsPreferNot(text: string): boolean {
   const lower = text.toLowerCase().trim();
   return PREFER_NOT_PATTERNS.some(p => lower === p || lower.startsWith(p));
 }
+
+export interface HeroAndStripResult {
+  hero: NormalizedPhoto | null;
+  strip: NormalizedPhoto[];
+}
+
+export function getHeroAndStripPhotos(
+  photoGallery: string[] | null | undefined,
+  profilePictureUrl: string | null | undefined,
+): HeroAndStripResult {
+  const allPhotos = normalizePhotos(photoGallery);
+
+  if (profilePictureUrl && profilePictureUrl.trim()) {
+    const profilePhoto: NormalizedPhoto = {
+      id: 'profile-pic',
+      url: profilePictureUrl.trim(),
+      thumbUrl: profilePictureUrl.trim(),
+      order: -1,
+    };
+    const hero = profilePhoto;
+    const strip = allPhotos.slice(0, 4);
+    return { hero, strip };
+  }
+
+  if (allPhotos.length === 0) {
+    return { hero: null, strip: [] };
+  }
+
+  const hero = allPhotos[0];
+  const remaining = allPhotos.slice(1);
+  const strip = remaining.slice(0, 4);
+  if (strip.length < 4 && allPhotos.length > 0) {
+    for (const p of allPhotos) {
+      if (strip.length >= 4) break;
+      if (!strip.find(s => s.id === p.id)) {
+        strip.push(p);
+      }
+    }
+  }
+  return { hero, strip: strip.slice(0, 4) };
+}
