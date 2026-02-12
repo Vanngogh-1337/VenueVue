@@ -28,6 +28,7 @@ import {
   passwordResetTokens, type PasswordResetToken, type InsertPasswordResetToken,
   venueMembers, type VenueMember, type InsertVenueMember, type UpdateVenueMember,
   type VenueMemberRoleType, hasVenueRole,
+  venueInvites, type VenueInvite, type InsertVenueInvite,
   userMedia, type UserMedia, type InsertUserMedia,
   venueMedia, type VenueMedia, type InsertVenueMedia,
   adminAuditLog, type AdminAuditLog, type InsertAdminAuditLog,
@@ -300,6 +301,13 @@ export interface IStorage {
   deleteVenueMember(id: number): Promise<boolean>;
   canManageVenue(userId: number, venueId: number, minRole: VenueMemberRoleType): Promise<boolean>;
   getVenueMembersByUserId(userId: number): Promise<VenueMember[]>;
+  
+  // Venue Invite operations
+  getVenueInvites(venueId: number): Promise<VenueInvite[]>;
+  getVenueInviteByToken(token: string): Promise<VenueInvite | undefined>;
+  createVenueInvite(data: InsertVenueInvite): Promise<VenueInvite>;
+  updateVenueInviteStatus(id: number, status: string, acceptedByUserId?: number): Promise<VenueInvite | undefined>;
+  deleteVenueInvite(id: number): Promise<boolean>;
   
   // User Media operations
   getUserMedia(userId: number): Promise<UserMedia[]>;
@@ -3630,6 +3638,44 @@ export class DatabaseStorage implements IStorage {
       where: eq(venueMembers.userId, userId),
       orderBy: [desc(venueMembers.createdAt)]
     });
+  }
+
+  // Venue Invite operations
+  async getVenueInvites(venueId: number): Promise<VenueInvite[]> {
+    return db.query.venueInvites.findMany({
+      where: eq(venueInvites.venueId, venueId),
+      orderBy: [desc(venueInvites.createdAt)]
+    });
+  }
+
+  async getVenueInviteByToken(token: string): Promise<VenueInvite | undefined> {
+    return db.query.venueInvites.findFirst({
+      where: eq(venueInvites.token, token)
+    });
+  }
+
+  async createVenueInvite(data: InsertVenueInvite): Promise<VenueInvite> {
+    const [created] = await db.insert(venueInvites).values(data).returning();
+    return created;
+  }
+
+  async updateVenueInviteStatus(id: number, status: string, acceptedByUserId?: number): Promise<VenueInvite | undefined> {
+    const updateData: any = { status };
+    if (acceptedByUserId !== undefined) {
+      updateData.acceptedByUserId = acceptedByUserId;
+    }
+    const [updated] = await db.update(venueInvites)
+      .set(updateData)
+      .where(eq(venueInvites.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVenueInvite(id: number): Promise<boolean> {
+    const result = await db.delete(venueInvites)
+      .where(eq(venueInvites.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // User Media operations

@@ -46,6 +46,7 @@ Core architectural decisions and features include:
 -   **Professional Badges V1**: Monetized professional certification badge import system with a seed catalog and display on user profiles.
 -   **Database Schema Additions**: Includes tables for guardian consents, chip catalog, gifts, admin audit logs, analytics, revenue rollups, venue boosts, vibe timeseries, and various badge-related tables.
 -   **Theme Architecture V2**: Formal theme module with design tokens, Zustand store, CSS variable injection, and canonical glass surface wrappers.
+-   **Venue Roles & Staffing V1**: RBAC system for venue management with owner/manager/staff roles via `venueMembers` table, token-based email invites via `venueInvites` table, admin staffing UI in venue drawer Team tab, ownership transfer, audit-logged staffing actions, RBAC-gated venue purchases (owner/manager only), and admin nav visibility for venue managers/owners. Feature flag: `enableVenueRolesV1`. Key endpoints: `/api/admin/venues/:id/staff`, `/api/admin/venues/:id/invites`, `/api/venue-invites/:token/accept`, `/api/user/venue-roles`.
 
 ## External Dependencies
 -   **Frontend Framework**: React

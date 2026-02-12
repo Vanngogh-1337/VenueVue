@@ -25,6 +25,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
 
+  const { data: venueRolesData } = useQuery<{ hasVenueAccess: boolean }>({
+    queryKey: ['/api/user/venue-roles'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
+      if (!res.ok) return { hasVenueAccess: false };
+      return res.json();
+    },
+    enabled: isAuthenticated && !user?.isAdmin,
+  });
+
   const { data: currentUser, refetch } = useQuery({
     queryKey: ['/api/user/current'],
     queryFn: () => getCurrentUser(),
@@ -104,7 +114,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'store', href: '/store', icon: ShoppingBag, label: 'Store' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
     ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Venue Ops' }] : []),
-    ...(user?.isAdmin === true ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
 
   const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];

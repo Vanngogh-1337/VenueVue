@@ -103,6 +103,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     next();
   };
+
+  const requireAdminOrVenueManager = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    if (req.user.isAdmin) return next();
+    const venueId = parseInt(req.params.venueId);
+    if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+    const canManage = await storage.canManageVenue(req.user.id, venueId, 'manager' as any);
+    if (!canManage) return res.status(403).json({ message: 'Venue manager or admin access required' });
+    next();
+  };
   
   async function logAdminAction(actorUserId: number, actorRole: string, action: string, targetType: string, targetId: string, reason: string, metadata?: any) {
     try {
@@ -6003,6 +6013,278 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =========================================================================
+  // VENUE STAFFING V1 — Roles, Invites, RBAC
+  // =========================================================================
+
+  // GET /api/admin/venues/:venueId/staff — list all venue members
+  app.get('/api/admin/venues/:venueId/staff', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const members = await storage.getVenueMembers(venueId);
+      const enriched = await Promise.all(members.map(async (m) => {
+        const user = await storage.getUser(m.userId);
+        return { ...m, user: user ? { id: user.id, username: user.username, displayName: user.displayName, email: user.email, profilePictureUrl: user.profilePictureUrl } : null };
+      }));
+      res.json(enriched);
+    } catch (error) {
+      console.error('Error fetching venue staff:', error);
+      res.status(500).json({ message: 'Failed to fetch venue staff' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/staff — add a user directly as staff/manager/owner
+  app.post('/api/admin/venues/:venueId/staff', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const { userId, role } = req.body;
+      if (!userId || !role) return res.status(400).json({ message: 'userId and role are required' });
+      if (!['owner', 'manager', 'staff'].includes(role)) return res.status(400).json({ message: 'Invalid role' });
+
+      const existing = await storage.getVenueMember(venueId, userId);
+      if (existing) return res.status(409).json({ message: 'User is already a member of this venue' });
+
+      const targetUser = await storage.getUser(userId);
+      if (!targetUser) return res.status(404).json({ message: 'User not found' });
+
+      if (role === 'owner') {
+        const currentMembers = await storage.getVenueMembers(venueId);
+        const currentOwner = currentMembers.find(m => m.role === 'owner' && m.status === 'active');
+        if (currentOwner) {
+          await storage.updateVenueMember(currentOwner.id, { role: 'manager' });
+        }
+      }
+
+      const member = await storage.createVenueMember({
+        venueId,
+        userId,
+        role,
+        status: 'active',
+        invitedByUserId: req.user!.id,
+      });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_STAFF_ADD', 'venue', String(venueId), 'Added staff member', { userId, role, username: targetUser.username });
+
+      res.json(member);
+    } catch (error) {
+      console.error('Error adding venue staff:', error);
+      res.status(500).json({ message: 'Failed to add venue staff' });
+    }
+  });
+
+  // PUT /api/admin/venues/:venueId/staff/:memberId — update role or status
+  app.put('/api/admin/venues/:venueId/staff/:memberId', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.memberId);
+      if (isNaN(venueId) || isNaN(memberId)) return res.status(400).json({ message: 'Invalid IDs' });
+
+      const member = await storage.getVenueMemberById(memberId);
+      if (!member || member.venueId !== venueId) return res.status(404).json({ message: 'Member not found' });
+
+      const { role, status } = req.body;
+      const updates: any = {};
+      if (role && ['owner', 'manager', 'staff'].includes(role)) {
+        if (role === 'owner' && member.role !== 'owner') {
+          const currentMembers = await storage.getVenueMembers(venueId);
+          const currentOwner = currentMembers.find(m => m.role === 'owner' && m.status === 'active' && m.id !== memberId);
+          if (currentOwner) {
+            await storage.updateVenueMember(currentOwner.id, { role: 'manager' });
+          }
+        }
+        updates.role = role;
+      }
+      if (status && ['active', 'disabled'].includes(status)) updates.status = status;
+
+      if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'No valid updates provided' });
+
+      const updated = await storage.updateVenueMember(memberId, updates);
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_STAFF_UPDATE', 'venue', String(venueId), 'Updated staff member', { memberId, updates, previousRole: member.role, previousStatus: member.status });
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating venue staff:', error);
+      res.status(500).json({ message: 'Failed to update venue staff' });
+    }
+  });
+
+  // DELETE /api/admin/venues/:venueId/staff/:memberId — remove a staff member
+  app.delete('/api/admin/venues/:venueId/staff/:memberId', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const memberId = parseInt(req.params.memberId);
+      if (isNaN(venueId) || isNaN(memberId)) return res.status(400).json({ message: 'Invalid IDs' });
+
+      const member = await storage.getVenueMemberById(memberId);
+      if (!member || member.venueId !== venueId) return res.status(404).json({ message: 'Member not found' });
+
+      if (member.role === 'owner') {
+        const currentMembers = await storage.getVenueMembers(venueId);
+        const activeMembers = currentMembers.filter(m => m.status === 'active' && m.id !== memberId);
+        if (activeMembers.length === 0) return res.status(400).json({ message: 'Cannot remove the only owner. Transfer ownership first.' });
+      }
+
+      await storage.deleteVenueMember(memberId);
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_STAFF_REMOVE', 'venue', String(venueId), 'Removed staff member', { memberId, userId: member.userId, role: member.role });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error removing venue staff:', error);
+      res.status(500).json({ message: 'Failed to remove venue staff' });
+    }
+  });
+
+  // GET /api/admin/venues/:venueId/invites — list pending invites
+  app.get('/api/admin/venues/:venueId/invites', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const invites = await storage.getVenueInvites(venueId);
+      res.json(invites);
+    } catch (error) {
+      console.error('Error fetching venue invites:', error);
+      res.status(500).json({ message: 'Failed to fetch venue invites' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/invites — create an invite
+  app.post('/api/admin/venues/:venueId/invites', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const { email, role } = req.body;
+      if (!email || !role) return res.status(400).json({ message: 'email and role are required' });
+      if (!['owner', 'manager', 'staff'].includes(role)) return res.status(400).json({ message: 'Invalid role' });
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) return res.status(400).json({ message: 'Invalid email address' });
+
+      const token = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+      const invite = await storage.createVenueInvite({
+        venueId,
+        email,
+        role,
+        token,
+        status: 'pending',
+        expiresAt,
+        invitedByUserId: req.user!.id,
+      });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_INVITE_CREATE', 'venue', String(venueId), 'Created venue invite', { email, role, inviteId: invite.id });
+
+      res.json(invite);
+    } catch (error) {
+      console.error('Error creating venue invite:', error);
+      res.status(500).json({ message: 'Failed to create venue invite' });
+    }
+  });
+
+  // POST /api/venue-invites/:token/accept — accept an invite (public)
+  app.post('/api/venue-invites/:token/accept', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { token } = req.params;
+      const invite = await storage.getVenueInviteByToken(token);
+      if (!invite) return res.status(404).json({ message: 'Invite not found' });
+      if (invite.status !== 'pending') return res.status(400).json({ message: `Invite already ${invite.status}` });
+      if (new Date() > invite.expiresAt) {
+        await storage.updateVenueInviteStatus(invite.id, 'expired');
+        return res.status(400).json({ message: 'Invite has expired' });
+      }
+
+      const existing = await storage.getVenueMember(invite.venueId, req.user!.id);
+      if (existing) return res.status(409).json({ message: 'You are already a member of this venue' });
+
+      if (invite.role === 'owner') {
+        const currentMembers = await storage.getVenueMembers(invite.venueId);
+        const currentOwner = currentMembers.find(m => m.role === 'owner' && m.status === 'active');
+        if (currentOwner) {
+          await storage.updateVenueMember(currentOwner.id, { role: 'manager' });
+        }
+      }
+
+      await storage.createVenueMember({
+        venueId: invite.venueId,
+        userId: req.user!.id,
+        role: invite.role,
+        status: 'active',
+        invitedByUserId: invite.invitedByUserId,
+      });
+
+      await storage.updateVenueInviteStatus(invite.id, 'accepted', req.user!.id);
+
+      await logAdminAction(req.user!.id, req.user!.role || 'user', 'VENUE_INVITE_ACCEPT', 'venue', String(invite.venueId), 'Accepted venue invite', { inviteId: invite.id, role: invite.role });
+
+      res.json({ success: true, venueId: invite.venueId, role: invite.role });
+    } catch (error) {
+      console.error('Error accepting venue invite:', error);
+      res.status(500).json({ message: 'Failed to accept invite' });
+    }
+  });
+
+  // DELETE /api/admin/venues/:venueId/invites/:inviteId — revoke an invite
+  app.delete('/api/admin/venues/:venueId/invites/:inviteId', requireAuth, requireAdminOrVenueManager, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const inviteId = parseInt(req.params.inviteId);
+      if (isNaN(venueId) || isNaN(inviteId)) return res.status(400).json({ message: 'Invalid IDs' });
+
+      await storage.updateVenueInviteStatus(inviteId, 'revoked');
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_INVITE_REVOKE', 'venue', String(venueId), 'Revoked venue invite', { inviteId });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error revoking venue invite:', error);
+      res.status(500).json({ message: 'Failed to revoke invite' });
+    }
+  });
+
+  // POST /api/admin/venues/:venueId/transfer-owner — transfer ownership to another member
+  app.post('/api/admin/venues/:venueId/transfer-owner', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid venue ID' });
+      const { newOwnerUserId } = req.body;
+      if (!newOwnerUserId) return res.status(400).json({ message: 'newOwnerUserId is required' });
+
+      const newOwnerMember = await storage.getVenueMember(venueId, newOwnerUserId);
+      if (!newOwnerMember || newOwnerMember.status !== 'active') return res.status(404).json({ message: 'Target user is not an active member of this venue' });
+
+      const currentMembers = await storage.getVenueMembers(venueId);
+      const currentOwner = currentMembers.find(m => m.role === 'owner' && m.status === 'active');
+      if (currentOwner) {
+        await storage.updateVenueMember(currentOwner.id, { role: 'manager' });
+      }
+
+      await storage.updateVenueMember(newOwnerMember.id, { role: 'owner' });
+
+      await storage.updateVenue(venueId, { ownerId: newOwnerUserId } as any);
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'VENUE_OWNERSHIP_TRANSFER', 'venue', String(venueId), 'Transferred venue ownership', { previousOwnerId: currentOwner?.userId, newOwnerId: newOwnerUserId });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error transferring venue ownership:', error);
+      res.status(500).json({ message: 'Failed to transfer ownership' });
+    }
+  });
+
+  // GET /api/user/venue-roles — get current user's venue memberships (for nav visibility)
+  app.get('/api/user/venue-roles', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const memberships = await storage.getVenueMembersByUserId(req.user!.id);
+      const activeMemberships = memberships.filter(m => m.status === 'active');
+      const hasVenueAccess = activeMemberships.some(m => m.role === 'owner' || m.role === 'manager');
+      res.json({ memberships: activeMemberships, hasVenueAccess });
+    } catch (error) {
+      console.error('Error fetching user venue roles:', error);
+      res.status(500).json({ message: 'Failed to fetch venue roles' });
+    }
+  });
+
   // Admin Validator endpoint
   app.get('/api/admin/validator', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -6347,8 +6629,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Product not found' });
       }
 
-      if (product.purchaser === 'venue' && req.user!.userType !== 'venue') {
-        return res.status(403).json({ message: 'Only venue accounts can purchase this item' });
+      if (product.purchaser === 'venue') {
+        const isVenueAccount = req.user!.userType === 'venue';
+        const userMemberships = await storage.getVenueMembersByUserId(req.user!.id);
+        const hasVenueManagerRole = userMemberships.some(m => m.status === 'active' && (m.role === 'owner' || m.role === 'manager'));
+        if (!isVenueAccount && !hasVenueManagerRole && !req.user!.isAdmin) {
+          return res.status(403).json({ message: 'Only venue owners or managers can purchase this item' });
+        }
       }
       if (product.purchaser === 'user' && req.user!.userType === 'venue') {
         return res.status(403).json({ message: 'This item is for user accounts only' });

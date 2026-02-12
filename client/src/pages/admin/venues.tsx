@@ -281,75 +281,124 @@ export default function AdminVenues() {
     updateCapabilitiesMutation.mutate({ [field]: checked });
   };
 
-  // Team members query
+  // Team members query (admin endpoint)
   const { data: venueMembers = [], isLoading: isMembersLoading } = useQuery<VenueMemberWithUser[]>({
-    queryKey: ['/api/venues', selectedVenue?.id, 'members'],
+    queryKey: ['/api/admin/venues', selectedVenue?.id, 'staff'],
     queryFn: async () => {
       if (!selectedVenue) return [];
-      const res = await fetch(`/api/venues/${selectedVenue.id}/members`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to fetch members');
+      const res = await fetch(`/api/admin/venues/${selectedVenue.id}/staff`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch staff');
       return res.json();
     },
     enabled: !!selectedVenue && drawerOpen,
   });
 
-  // Invite member mutation
-  const inviteMemberMutation = useMutation({
-    mutationFn: async (data: { emailOrUsername: string; role: string }) => {
+  // Venue invites query
+  const { data: venueInvites = [], isLoading: isInvitesLoading } = useQuery<any[]>({
+    queryKey: ['/api/admin/venues', selectedVenue?.id, 'invites'],
+    queryFn: async () => {
+      if (!selectedVenue) return [];
+      const res = await fetch(`/api/admin/venues/${selectedVenue.id}/invites`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch invites');
+      return res.json();
+    },
+    enabled: !!selectedVenue && drawerOpen,
+  });
+
+  // Add member mutation (admin endpoint - direct add by userId)
+  const addMemberMutation = useMutation({
+    mutationFn: async (data: { userId: number; role: string }) => {
       if (!selectedVenue) return;
-      return apiRequest('POST', `/api/venues/${selectedVenue.id}/members/invite`, data);
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/staff`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
-      toast({ title: "Member invited", description: "Team member has been added" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'staff'] });
+      toast({ title: "Member added", description: "Team member has been added" });
       setInviteModalOpen(false);
       setInviteUsername("");
       setInviteRole("staff");
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error", 
-        description: error.message || "Failed to invite member", 
-        variant: "destructive" 
-      });
+      toast({ title: "Error", description: error.message || "Failed to add member", variant: "destructive" });
     },
   });
 
-  // Update member mutation
+  // Invite member by email mutation
+  const inviteMemberMutation = useMutation({
+    mutationFn: async (data: { email: string; role: string }) => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/invites`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'invites'] });
+      toast({ title: "Invite sent", description: "Venue invite has been created" });
+      setInviteModalOpen(false);
+      setInviteUsername("");
+      setInviteRole("staff");
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to create invite", variant: "destructive" });
+    },
+  });
+
+  // Update member mutation (admin endpoint)
   const updateMemberMutation = useMutation({
     mutationFn: async ({ memberId, data }: { memberId: number; data: { role?: string; status?: string } }) => {
       if (!selectedVenue) return;
-      return apiRequest('PATCH', `/api/venues/${selectedVenue.id}/members/${memberId}`, data);
+      return apiRequest('PUT', `/api/admin/venues/${selectedVenue.id}/staff/${memberId}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'staff'] });
       toast({ title: "Member updated", description: "Team member has been updated" });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error", 
-        description: error.message || "Failed to update member", 
-        variant: "destructive" 
-      });
+      toast({ title: "Error", description: error.message || "Failed to update member", variant: "destructive" });
     },
   });
 
-  // Delete member mutation
+  // Delete member mutation (admin endpoint)
   const deleteMemberMutation = useMutation({
     mutationFn: async (memberId: number) => {
       if (!selectedVenue) return;
-      return apiRequest('DELETE', `/api/venues/${selectedVenue.id}/members/${memberId}`);
+      return apiRequest('DELETE', `/api/admin/venues/${selectedVenue.id}/staff/${memberId}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'members'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'staff'] });
       toast({ title: "Member removed", description: "Team member has been removed" });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error", 
-        description: error.message || "Failed to remove member", 
-        variant: "destructive" 
-      });
+      toast({ title: "Error", description: error.message || "Failed to remove member", variant: "destructive" });
+    },
+  });
+
+  // Revoke invite mutation
+  const revokeInviteMutation = useMutation({
+    mutationFn: async (inviteId: number) => {
+      if (!selectedVenue) return;
+      return apiRequest('DELETE', `/api/admin/venues/${selectedVenue.id}/invites/${inviteId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'invites'] });
+      toast({ title: "Invite revoked", description: "Venue invite has been revoked" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to revoke invite", variant: "destructive" });
+    },
+  });
+
+  // Transfer ownership mutation
+  const transferOwnershipMutation = useMutation({
+    mutationFn: async (newOwnerUserId: number) => {
+      if (!selectedVenue) return;
+      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/transfer-owner`, { newOwnerUserId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues', selectedVenue?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Ownership transferred", description: "Venue ownership has been transferred" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to transfer ownership", variant: "destructive" });
     },
   });
 
@@ -532,22 +581,6 @@ export default function AdminVenues() {
     },
   });
 
-  const transferOwnershipMutation = useMutation({
-    mutationFn: async (newOwnerId: number) => {
-      if (!selectedVenue) return;
-      return apiRequest('POST', `/api/admin/venues/${selectedVenue.id}/transfer-ownership`, { newOwnerId });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
-      toast({ title: "Ownership transferred", description: "Venue ownership has been transferred" });
-      setTransferUsername("");
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to transfer ownership", variant: "destructive" });
-    },
-  });
-
   const adminUpdateVenueMutation = useMutation({
     mutationFn: async (data: Record<string, any>) => {
       if (!selectedVenue) return;
@@ -579,10 +612,34 @@ export default function AdminVenues() {
 
   const handleInviteMember = () => {
     if (!inviteUsername.trim()) {
-      toast({ title: "Error", description: "Please enter a username", variant: "destructive" });
+      toast({ title: "Error", description: "Please enter an email or username", variant: "destructive" });
       return;
     }
-    inviteMemberMutation.mutate({ emailOrUsername: inviteUsername, role: inviteRole });
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteUsername.trim());
+    if (isEmail) {
+      inviteMemberMutation.mutate({ email: inviteUsername.trim(), role: inviteRole });
+    } else {
+      const allUsers = queryClient.getQueryData<any>(['/api/admin/users']);
+      const users = allUsers?.data || allUsers || [];
+      const foundUser = Array.isArray(users) ? users.find((u: any) => u.username === inviteUsername.trim()) : null;
+      if (foundUser) {
+        addMemberMutation.mutate({ userId: foundUser.id, role: inviteRole });
+      } else {
+        fetch(`/api/users/search?q=${encodeURIComponent(inviteUsername.trim())}`, { credentials: 'include' })
+          .then(r => r.json())
+          .then(results => {
+            const match = Array.isArray(results) ? results.find((u: any) => u.username === inviteUsername.trim()) : null;
+            if (match) {
+              addMemberMutation.mutate({ userId: match.id, role: inviteRole });
+            } else {
+              toast({ title: "Error", description: "User not found. Use an email address to send an invite instead.", variant: "destructive" });
+            }
+          })
+          .catch(() => {
+            toast({ title: "Error", description: "Failed to look up user", variant: "destructive" });
+          });
+      }
+    }
   };
 
   const getRoleBadgeColor = (role: string) => {
@@ -1720,6 +1777,90 @@ export default function AdminVenues() {
                             </div>
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {/* Pending Invites Section */}
+                    {venueInvites.filter((inv: any) => inv.status === 'pending').length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-medium text-[var(--text-muted)] uppercase mb-3 flex items-center gap-2">
+                          <Mail className="h-4 w-4 text-yellow-400" />
+                          Pending Invites ({venueInvites.filter((inv: any) => inv.status === 'pending').length})
+                        </h4>
+                        <div className="space-y-2">
+                          {venueInvites.filter((inv: any) => inv.status === 'pending').map((invite: any) => (
+                            <div
+                              key={invite.id}
+                              data-testid={`venue-invite-row-${invite.id}`}
+                              className="flex items-center justify-between p-3 rounded-lg bg-[var(--app-bg-solid)] border border-yellow-500/20"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-full bg-yellow-500/10 flex items-center justify-center">
+                                  <Mail className="h-5 w-5 text-yellow-400" />
+                                </div>
+                                <div>
+                                  <div className="font-medium text-[var(--text-1)]">{invite.email}</div>
+                                  <div className="text-xs text-[var(--text-muted)]">
+                                    Expires {new Date(invite.expiresAt).toLocaleDateString()}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge className={cn("text-xs capitalize", getRoleBadgeColor(invite.role))}>
+                                  {invite.role}
+                                </Badge>
+                                <Badge className="bg-yellow-500/20 text-yellow-400 text-xs">
+                                  Pending
+                                </Badge>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-red-400 hover:text-red-300"
+                                  onClick={() => revokeInviteMutation.mutate(invite.id)}
+                                  data-testid={`revoke-invite-${invite.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Ownership Transfer */}
+                    {venueMembers.filter(m => m.role !== 'owner' && m.status === 'active').length > 0 && (
+                      <div className="mt-6 p-4 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg-solid)]">
+                        <h4 className="text-sm font-medium text-[var(--text-1)] mb-3 flex items-center gap-2">
+                          <Crown className="h-4 w-4 text-[var(--neon-magenta)]" />
+                          Transfer Ownership
+                        </h4>
+                        <p className="text-xs text-[var(--text-muted)] mb-3">
+                          Transfer venue ownership to another active team member. The current owner will be demoted to Manager.
+                        </p>
+                        <div className="flex gap-2">
+                          <Select
+                            onValueChange={(val) => {
+                              if (confirm('Are you sure you want to transfer ownership? This action cannot be undone.')) {
+                                transferOwnershipMutation.mutate(parseInt(val));
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="flex-1 bg-[var(--app-bg-solid)] border-[var(--border-soft)]">
+                              <SelectValue placeholder="Select new owner..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {venueMembers
+                                .filter(m => m.role !== 'owner' && m.status === 'active')
+                                .map(m => (
+                                  <SelectItem key={m.userId} value={String(m.userId)}>
+                                    {m.user?.displayName || m.user?.username || `User #${m.userId}`} ({m.role})
+                                  </SelectItem>
+                                ))
+                              }
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     )}
                   </TabsContent>
