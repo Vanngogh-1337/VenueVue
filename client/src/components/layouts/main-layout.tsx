@@ -120,11 +120,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];
 
   const mobileNavItems = [
-    { id: 'explore', href: '/venues', icon: Compass, label: 'Explore' },
-    { id: 'map', href: '/map', icon: Map, label: 'Map' },
-    { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
-    { id: 'messages', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
-    { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
+    ...primaryNavItems,
+    ...conditionalNavItems,
   ];
 
   const isActiveRoute = (item: { href: string; matchPrefix?: string }) => {
@@ -276,6 +273,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   data-nav-item={item.id}
                 >
                   <Icon className="ps5-nav-icon" />
+                  <span className="ps5-nav-label">{item.label}</span>
                   {badge > 0 && (
                     <span className="ps5-nav-badge vv-badge-neon">
                       <span>{badge > 99 ? '99+' : badge}</span>

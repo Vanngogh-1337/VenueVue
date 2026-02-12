@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown } from "lucide-react";
 import UserCard from "@/components/user-card";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
@@ -19,6 +19,7 @@ import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import type { Event, Rsvp } from "@shared/schema";
 import { tryAwardCheckInBadges } from '@/badges/badgeService';
 
@@ -419,18 +420,41 @@ export default function CheckIn() {
                   )}
                 </div>
                 <div className="flex items-center space-x-2">
-                  <Button 
-                    onClick={handleBoostProfile}
-                    className={`vv-btn-outline press-scale rounded-full text-sm font-medium px-4 ${
-                      currentUser?.boosted 
-                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' 
-                        : ''
-                    }`}
-                    disabled={currentUserLoading}
-                  >
-                    <span className="mr-1">{currentUser?.boosted ? '🔥' : '⚡'}</span>
-                    {currentUser?.boosted ? 'Boosted!' : `Boost (10 🪙)`}
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button 
+                        className={`vv-btn-outline press-scale rounded-full text-sm font-medium px-4 ${
+                          currentUser?.boosted 
+                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' 
+                            : ''
+                        }`}
+                        disabled={currentUserLoading}
+                      >
+                        <span className="mr-1">{currentUser?.boosted ? '🔥' : '⚡'}</span>
+                        {currentUser?.boosted ? 'Boosted!' : 'Boost'}
+                        <ChevronDown className="h-3 w-3 ml-1 opacity-60" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="vv-glass vv-glass-v3 border-white/10 min-w-[200px]">
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">Boost Options</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={handleBoostProfile} className="cursor-pointer">
+                        <span className="mr-2">⚡</span>
+                        Profile Boost
+                        <span className="ml-auto text-xs text-muted-foreground">10 🪙</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => toast({ title: "Coming Soon!", description: "Super Boost will be available soon", variant: "default" })} className="cursor-pointer">
+                        <span className="mr-2">🚀</span>
+                        Super Boost
+                        <span className="ml-auto text-xs text-muted-foreground">25 🪙</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => toast({ title: "Coming Soon!", description: "Venue Highlight will be available soon", variant: "default" })} className="cursor-pointer">
+                        <span className="mr-2">✨</span>
+                        Venue Highlight
+                        <span className="ml-auto text-xs text-muted-foreground">15 🪙</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   {wallet && (
                     <span className="text-[10px] text-muted-foreground">
                       {wallet.balance} 🪙
