@@ -111,8 +111,6 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
       );
     }
     const relStatus = normalizeStringField((candidate as any).relationshipStatus);
-    const interests = normalizeChips(candidate.interests, 8);
-    const hereFor = beaconModel.hereForItems;
     const vibes = normalizeChips((candidate as any).energyTags, 4);
     const bio = normalizeStringField(candidate.bio);
     return (
@@ -121,18 +119,6 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Relationship Status</p>
             <Badge variant="outline" className="border-pink-400/30 text-pink-400 text-xs">{relStatus}</Badge>
-          </div>
-        )}
-        {hereFor.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
-            {renderChips(hereFor, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
-          </div>
-        )}
-        {interests.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
-            {renderChips(interests, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
           </div>
         )}
         {vibes.length > 0 && (
@@ -660,6 +646,23 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
             </div>
           );
         })()}
+
+        {expandedV2 && (
+          <div className="px-4 pt-3 pb-1 space-y-2.5">
+            {beaconModel.hereForItems.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
+                {renderChips(beaconModel.hereForItems, 'bg-pink-500/10 text-pink-400 border border-pink-500/20')}
+              </div>
+            )}
+            {candidate.interests && candidate.interests.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activities</p>
+                {renderChips(normalizeChips(candidate.interests, 8), 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20')}
+              </div>
+            )}
+          </div>
+        )}
 
         {expandedV2 && strip.length > 0 && (
           <div className="px-4 py-2" data-testid="beacon-photo-strip">
