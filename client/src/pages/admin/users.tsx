@@ -694,6 +694,9 @@ export default function AdminUsers() {
                   <TabsTrigger value="venues" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-venues-tab">
                     Linked Venues
                   </TabsTrigger>
+                  <TabsTrigger value="moderation" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]">
+                    Moderation
+                  </TabsTrigger>
                   <TabsTrigger value="actions" className="data-[state=active]:bg-[var(--neon-cyan)]/10 data-[state=active]:text-[var(--neon-cyan)]" data-testid="admin-user-actions-tab">
                     Actions
                   </TabsTrigger>
@@ -1084,7 +1087,7 @@ export default function AdminUsers() {
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="actions" className="p-6 space-y-4 mt-0" data-testid="admin-user-actions-tab-content">
+                  <TabsContent value="moderation" className="p-6 space-y-4 mt-0" data-testid="admin-user-moderation-tab">
                     <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -1459,6 +1462,295 @@ export default function AdminUsers() {
                             Ban User & Remove from Venues
                           </Button>
                         )}
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="actions" className="p-6 space-y-4 mt-0" data-testid="admin-user-actions-tab-content">
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Power className="h-5 w-5 text-[var(--neon-cyan)]" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Account Status</div>
+                            <div className="text-xs text-[var(--text-muted)]">
+                              {(selectedUser as any).isActive === false ? "Account is disabled" : "Account is active"}
+                            </div>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={(selectedUser as any).isActive !== false}
+                          onCheckedChange={(checked) => {
+                            if (checked) enableUserMutation.mutate();
+                            else disableUserMutation.mutate();
+                          }}
+                          disabled={disableUserMutation.isPending || enableUserMutation.isPending}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <KeyRound className="h-5 w-5 text-[var(--neon-purple)]" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">Password Reset</div>
+                          <div className="text-xs text-[var(--text-muted)]">Generate a temporary password for this user</div>
+                        </div>
+                      </div>
+                      {tempPassword && (
+                        <div className="mb-3 p-3 bg-green-900/20 border border-green-500/30 rounded-lg">
+                          <div className="text-xs text-green-400 mb-1">Temporary Password:</div>
+                          <div className="font-mono text-sm text-green-300 select-all">{tempPassword}</div>
+                          <div className="text-xs text-[var(--text-muted)] mt-2">
+                            <div>Share this with the user. They should change it after logging in.</div>
+                            <div className="mt-1 text-yellow-600">This password is shown only once and cannot be retrieved again. Save it securely.</div>
+                          </div>
+                        </div>
+                      )}
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full border-[var(--neon-purple)]/30 text-[var(--neon-purple)] hover:bg-[var(--neon-purple)]/10"
+                            disabled={resetPasswordMutation.isPending}
+                          >
+                            {resetPasswordMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <KeyRound className="h-4 w-4 mr-2" />
+                            )}
+                            Reset Password
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-[var(--text-1)]">Reset Password</AlertDialogTitle>
+                            <AlertDialogDescription className="text-[var(--text-muted)]">
+                              This will generate a new temporary password for {selectedUser.displayName || selectedUser.username}. Their current password will no longer work.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => resetPasswordMutation.mutate()}
+                              className="bg-[var(--neon-purple)] hover:bg-[var(--neon-purple)]/80 text-white"
+                            >
+                              Reset Password
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Eye className="h-5 w-5 text-[var(--neon-magenta)]" />
+                        <div>
+                          <div className="text-sm font-medium text-[var(--text-1)]">View As User</div>
+                          <div className="text-xs text-[var(--text-muted)]">Log in as this user to see their experience</div>
+                        </div>
+                      </div>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full border-[var(--neon-magenta)]/30 text-[var(--neon-magenta)] hover:bg-[var(--neon-magenta)]/10"
+                            disabled={impersonateUserMutation.isPending}
+                          >
+                            {impersonateUserMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <Eye className="h-4 w-4 mr-2" />
+                            )}
+                            Impersonate User
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-[var(--text-1)]">Impersonate User</AlertDialogTitle>
+                            <AlertDialogDescription className="text-[var(--text-muted)]">
+                              You will be logged in as {selectedUser.displayName || selectedUser.username}. You can return to your admin account from the profile page.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => impersonateUserMutation.mutate()}
+                              className="bg-[var(--neon-magenta)] hover:bg-[var(--neon-magenta)]/80 text-white"
+                            >
+                              Start Impersonation
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+
+                    {featureFlags.enableAdminHardeningV1 && (
+                      <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg">
+                        <div className="flex items-center gap-3 mb-3">
+                          <LogOut className="h-5 w-5 text-yellow-400" />
+                          <div>
+                            <div className="text-sm font-medium text-[var(--text-1)]">Force Checkout</div>
+                            <div className="text-xs text-[var(--text-muted)]">Remove user from all active venue check-ins</div>
+                          </div>
+                        </div>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className="w-full border-yellow-500/30 text-yellow-400 hover:bg-yellow-900/20"
+                              disabled={forceCheckoutMutation.isPending}
+                            >
+                              {forceCheckoutMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <LogOut className="h-4 w-4 mr-2" />
+                              )}
+                              Force Checkout
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[var(--text-1)]">Force Checkout</AlertDialogTitle>
+                              <AlertDialogDescription className="text-[var(--text-muted)]">
+                                This will remove {selectedUser.displayName || selectedUser.username} from all active venue check-ins. Are you sure?
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => forceCheckoutMutation.mutate()}
+                                className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                              >
+                                Confirm Checkout
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
+
+                    <div className="vv-glass-v3 vv-glass-card p-4 rounded-lg border-red-500/30">
+                      <div className="flex items-center gap-3 mb-4">
+                        <Ban className="h-5 w-5 text-red-400" />
+                        <div>
+                          <div className="text-sm font-medium text-red-400">Danger Zone</div>
+                          <div className="text-xs text-[var(--text-muted)]">Irreversible actions</div>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        {(selectedUser as any).isBanned ? (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="outline"
+                                className="w-full border-green-500/30 text-green-400 hover:bg-green-900/20"
+                                disabled={unbanUserMutation.isPending}
+                              >
+                                {unbanUserMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                  <ShieldCheck className="h-4 w-4 mr-2" />
+                                )}
+                                Unban User
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="text-[var(--text-1)]">Unban User</AlertDialogTitle>
+                                <AlertDialogDescription className="text-[var(--text-muted)]">
+                                  This will restore {selectedUser.displayName || selectedUser.username}'s account and allow them to use the platform again.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => unbanUserMutation.mutate()}
+                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                >
+                                  Confirm Unban
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        ) : (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="destructive"
+                                className="w-full"
+                                disabled={banUserMutation.isPending}
+                              >
+                                {banUserMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                  <Ban className="h-4 w-4 mr-2" />
+                                )}
+                                Ban User
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="text-[var(--text-1)]">Ban User</AlertDialogTitle>
+                                <AlertDialogDescription className="text-[var(--text-muted)]">
+                                  This will ban {selectedUser.displayName || selectedUser.username} and remove them from all venues.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <div className="py-2">
+                                <Label className="text-[var(--text-muted)] text-sm">Reason (optional)</Label>
+                                <Textarea
+                                  value={banReason}
+                                  onChange={(e) => setBanReason(e.target.value)}
+                                  placeholder="Reason for banning..."
+                                  className="mt-2 bg-[var(--app-bg-solid)] border-[var(--border-soft)] text-[var(--text-1)]"
+                                />
+                              </div>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => banUserMutation.mutate(banReason || undefined)}
+                                  className="bg-red-600 hover:bg-red-700 text-white"
+                                >
+                                  Confirm Ban
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="destructive"
+                              className="w-full bg-red-900/50 hover:bg-red-900/70 border border-red-500/30"
+                              disabled={deleteUserMutation.isPending}
+                            >
+                              {deleteUserMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <UserX className="h-4 w-4 mr-2" />
+                              )}
+                              Delete User
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[var(--text-1)]">Delete User</AlertDialogTitle>
+                              <AlertDialogDescription className="text-[var(--text-muted)]">
+                                Are you sure? This action cannot be undone. This will permanently delete {selectedUser.displayName || selectedUser.username}'s account and all associated data.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="border-[var(--border-soft)] text-[var(--text-muted)]">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteUserMutation.mutate()}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                              >
+                                Permanently Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </div>
                   </TabsContent>
