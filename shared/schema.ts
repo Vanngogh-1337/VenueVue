@@ -586,7 +586,10 @@ export const reports = pgTable("reports", {
   reporterId: integer("reporter_id").notNull(),
   reportedUserId: integer("reported_user_id").notNull(),
   reason: text("reason").notNull(),
-  status: text("status").notNull().default("pending"), // 'pending', 'reviewed', 'resolved', 'dismissed'
+  contextType: text("context_type").notNull().default("profile"),
+  contextRef: text("context_ref"),
+  details: text("details"),
+  status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

@@ -3815,6 +3815,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const blockedUser = await storage.blockUser(req.user.id, blockedUserId);
+      try {
+        await db.insert(adminAuditLogV2).values({
+          actorUserId: req.user.id,
+          actorRole: 'user',
+          action: 'block_user',
+          targetType: 'user',
+          targetId: blockedUserId.toString(),
+          reason: 'user_action',
+          metadata: null,
+        });
+      } catch (auditErr) {
+        console.error('Audit log error:', auditErr);
+      }
       res.status(201).json({ success: true, blockedUser });
     } catch (error) {
       console.error('Error blocking user:', error);
@@ -3840,6 +3853,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Block relationship not found' });
       }
       
+      try {
+        await db.insert(adminAuditLogV2).values({
+          actorUserId: req.user.id,
+          actorRole: 'user',
+          action: 'unblock_user',
+          targetType: 'user',
+          targetId: blockedUserId.toString(),
+          reason: 'user_action',
+          metadata: null,
+        });
+      } catch (auditErr) {
+        console.error('Audit log error:', auditErr);
+      }
       res.json({ success: true, message: 'User unblocked successfully' });
     } catch (error) {
       console.error('Error unblocking user:', error);
@@ -3864,9 +3890,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Report user routes
   app.post('/api/user/:id/report', requireAuth, async (req: AuthRequest, res) => {
     try {
-      if (!req.user || !req.user.id) {
-        return res.status(401).json({ message: 'Authentication required' });
-      }
+      if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
       
       const reportedUserId = parseInt(req.params.id);
       
@@ -3883,10 +3907,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'User not found' });
       }
       
+      const recentCount = await storage.getRecentReportCount(req.user.id);
+      if (recentCount >= 3) {
+        return res.status(429).json({ message: 'Report limit reached. Please try again later.' });
+      }
+      
+      const { reason, contextType, contextRef, details } = req.body;
+      
       const parseResult = insertReportSchema.safeParse({
         reporterId: req.user.id,
         reportedUserId,
-        reason: req.body.reason
+        reason: reason || 'other',
+        contextType: contextType || 'profile',
+        contextRef: contextRef || null,
+        details: details || null,
       });
       
       if (!parseResult.success) {
@@ -3897,10 +3931,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const report = await storage.createReport(parseResult.data);
+      
+      try {
+        await db.insert(adminAuditLogV2).values({
+          actorUserId: req.user.id,
+          actorRole: 'user',
+          action: 'report_user',
+          targetType: 'user',
+          targetId: reportedUserId.toString(),
+          reason: reason || 'other',
+          metadata: JSON.stringify({ contextType, contextRef, details }),
+        });
+      } catch (auditErr) {
+        console.error('Audit log error:', auditErr);
+      }
+      
       res.status(201).json({ success: true, report });
     } catch (error) {
-      console.error('Error creating report:', error);
-      res.status(500).json({ message: 'Failed to create report' });
+      console.error('Error reporting user:', error);
+      res.status(500).json({ message: 'Failed to report user' });
     }
   });
   

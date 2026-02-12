@@ -177,6 +177,8 @@ export interface IStorage {
   createReport(report: InsertReport): Promise<Report>;
   getReports(): Promise<Report[]>;
   updateReportStatus(id: number, status: string): Promise<Report | undefined>;
+  isBlockedEither(userA: number, userB: number): Promise<boolean>;
+  getRecentReportCount(reporterId: number, hoursBack?: number): Promise<number>;
   
   // Privacy operations
   updateUserPrivacy(userId: number, privacy: UpdateUserPrivacy): Promise<User | undefined>;
@@ -1641,6 +1643,20 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async isBlockedEither(userA: number, userB: number): Promise<boolean> {
+    return Array.from(this.blockedUsers.values()).some(
+      b => (b.blockerId === userA && b.blockedUserId === userB) ||
+           (b.blockerId === userB && b.blockedUserId === userA)
+    );
+  }
+
+  async getRecentReportCount(reporterId: number, hoursBack: number = 24): Promise<number> {
+    const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
+    return Array.from(this.reports.values()).filter(
+      r => r.reporterId === reporterId && r.createdAt && r.createdAt > cutoff
+    ).length;
+  }
+
   // Follow methods
   async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {
     const id = this.followId++;
@@ -1751,6 +1767,9 @@ export class MemStorage implements IStorage {
       reporterId: insertReport.reporterId,
       reportedUserId: insertReport.reportedUserId,
       reason: insertReport.reason,
+      contextType: insertReport.contextType || 'profile',
+      contextRef: insertReport.contextRef || null,
+      details: insertReport.details || null,
       status: 'pending',
       createdAt: now
     };
@@ -2985,6 +3004,33 @@ export class DatabaseStorage implements IStorage {
       )
     });
     return !!result;
+  }
+
+  async isBlockedEither(userA: number, userB: number): Promise<boolean> {
+    const result = await db.query.blockedUsers.findFirst({
+      where: or(
+        and(
+          eq(blockedUsers.blockerId, userA),
+          eq(blockedUsers.blockedUserId, userB)
+        ),
+        and(
+          eq(blockedUsers.blockerId, userB),
+          eq(blockedUsers.blockedUserId, userA)
+        )
+      )
+    });
+    return !!result;
+  }
+
+  async getRecentReportCount(reporterId: number, hoursBack: number = 24): Promise<number> {
+    const cutoff = new Date(Date.now() - hoursBack * 60 * 60 * 1000);
+    const results = await db.query.reports.findMany({
+      where: and(
+        eq(reports.reporterId, reporterId),
+        gt(reports.createdAt, cutoff)
+      )
+    });
+    return results.length;
   }
 
   async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {

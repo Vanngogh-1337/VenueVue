@@ -1,0 +1,254 @@
+REPLIT PROMPT (VenueVue Web) — “User Safety Controls: Report / Block / Unfollow (Post-Accept) via ‘…’ Overflow”
+PLATFORM: Web-only (React + Vite + Express). Do NOT add Expo/React Native code.
+
+================================================================================
+0) GOAL
+================================================================================
+Add essential user controls where necessary, with minimal UI footprint:
+- Report User (only after contact is accepted / or after a mutual match in dating)
+- Block User (always available once a conversation exists OR from profile)
+- Unfollow User (only if currently following)
+- Optional: Remove Follower (if follow model supports it) — only if already implemented elsewhere
+
+All controls must be accessible via a small “…” (overflow) button to avoid layout impact.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+- DO NOT redesign any page or change layout spacing.
+- Use a single “…” icon button on profile cards and chat header to expose controls.
+- Report button must NOT appear for users who have NOT accepted contact:
+  - For Requests: you may allow “Block” but NOT “Report” unless a conversation is accepted.
+- Must be implemented with real backend enforcement (not UI-only).
+- Must include audit logging for report/block actions.
+- Must avoid abuse (rate-limit reports).
+- Must keep UI theme consistent (glass, subtle).
+
+================================================================================
+2) WHERE CONTROLS APPEAR (NO LAYOUT BREAK)
+================================================================================
+A) Profile View (when viewing another user)
+- Add a small “…” button in the top-right corner of the profile hero card.
+- Clicking opens a compact glass dropdown menu:
+  - If following: “Unfollow”
+  - Always: “Block”
+  - If contact accepted OR mutual match exists: “Report user”
+  - If not accepted: hide “Report user” (do not show disabled)
+
+B) Chat Thread Header (Messages → Conversation view)
+- Add “…” button on the right side of the header (same line as name).
+- Menu options:
+  - “Block”
+  - “Report user” (only if accepted)
+  - “Unfollow” (if following)
+
+C) Mini Profile / Beacon Expanded Card (the larger card after clicking someone)
+- Add “…” in the corner (top-right).
+- Same gating rules as above.
+
+================================================================================
+3) DEFINITIONS + GATING LOGIC (IMPORTANT)
+================================================================================
+Define “contact accepted” as:
+- Direct Messages thread exists and is not in Requests state
+OR
+- A request has been accepted (thread status = 'active')
+OR
+- Dating mutual match exists (match_status = 'matched')
+Only then can “Report” appear.
+
+Block can appear when:
+- A conversation exists (even in requests), OR you can block from profile always.
+
+Unfollow can appear when:
+- viewer follows target (existing follow row).
+
+You must use the existing data model if available. If not present, add minimal columns/tables.
+
+================================================================================
+4) DATA MODEL (SUPABASE) — MINIMAL SAFE ADDITIONS
+================================================================================
+If these tables already exist, adapt; do NOT duplicate.
+
+4.1 Blocks
+Table: public.user_blocks
+- id uuid pk default gen_random_uuid()
+- blocker_id uuid NOT NULL references auth.users(id) on delete cascade
+- blocked_id uuid NOT NULL references auth.users(id) on delete cascade
+- created_at timestamptz default now()
+Unique:
+- UNIQUE(blocker_id, blocked_id)
+
+Effects:
+- blocked users cannot message each other
+- blocked users cannot see each other in “In Your VUE”
+- blocked users cannot follow each other
+
+4.2 Reports
+Table: public.user_reports
+- id uuid pk default gen_random_uuid()
+- reporter_id uuid NOT NULL references auth.users(id) on delete cascade
+- reported_id uuid NOT NULL references auth.users(id) on delete cascade
+- context_type text NOT NULL CHECK (context_type IN ('chat','profile','beacon'))
+- context_ref uuid NULL (message_id or thread_id or beacon_session_id if exists)
+- reason text NOT NULL CHECK (reason IN ('harassment','spam','impersonation','inappropriate_content','scam','other'))
+- details text NULL
+- created_at timestamptz default now()
+Indexes:
+- (reported_id, created_at)
+- (reporter_id, created_at)
+
+Rate limiting (server-side / DB constraint approach):
+- prevent more than 3 reports per 24h per reporter (enforce via RPC or backend logic)
+
+4.3 Audit logs
+If you have admin audit logs already, append events.
+If not:
+Table: public.audit_events
+- id uuid pk
+- actor_id uuid
+- action text (block_user, unblock_user, report_user, unfollow_user)
+- target_id uuid
+- metadata jsonb
+- created_at timestamptz
+
+================================================================================
+5) SECURITY (RLS) — MUST ENFORCE SERVER-SIDE
+================================================================================
+user_blocks:
+- Users can insert/delete blocks where blocker_id = auth.uid()
+- Users can read blocks where blocker_id = auth.uid()
+- Admin can read all
+
+user_reports:
+- Users can insert reports where reporter_id = auth.uid()
+- Users can read their own reports (optional)
+- Admin/moderator can read all
+
+Additionally:
+- Messaging queries must exclude blocked pairs.
+- Beaconing queries must exclude blocked pairs.
+- Follow queries must exclude blocked pairs.
+
+================================================================================
+6) BACKEND (EXPRESS) — REQUIRED ENDPOINTS OR RPC USAGE
+================================================================================
+Implement safe endpoints (or Supabase RPC) called by the UI:
+
+POST /api/social/block { blockedId }
+DELETE /api/social/block { blockedId }
+
+POST /api/social/report { reportedId, contextType, contextRef?, reason, details? }
+
+POST /api/social/unfollow { targetId }
+
+All endpoints:
+- require auth
+- validate payload
+- enforce gating (report only if accepted contact)
+- write audit event
+- return updated relationship state (blocked/following/canReport)
+
+================================================================================
+7) UI IMPLEMENTATION (MINIMAL)
+================================================================================
+7.1 OverflowMenu component
+Create: src/ui/OverflowMenu.tsx
+- Props: actions[], anchorRef
+- Glass dropdown styling (vv-glass--strong)
+- Keyboard accessible: ESC closes, arrow nav
+- Click outside closes
+
+7.2 ProfileCard changes
+- Add “…” icon button top-right with aria-label “More options”
+- Compute state:
+  - isFollowing
+  - isBlocked
+  - contactAccepted (from thread/match state)
+- Build actions list accordingly
+
+7.3 ChatHeader changes
+- Add “…” button right side
+- Same actions list
+- After blocking: immediately redirect to inbox and hide thread
+- After unfollow: just update relationship state
+
+7.4 Report modal
+Create: src/ui/ReportUserModal.tsx
+- Reason picker (radio buttons)
+- Optional details text (limit 500 chars)
+- Submit calls API
+- Confirmation toast: “Thanks. We’ll review this.”
+
+IMPORTANT: Keep modal visually consistent, not heavy.
+
+================================================================================
+8) BEHAVIOR REQUIREMENTS (VERY IMPORTANT)
+================================================================================
+Block should:
+- Immediately remove the user from:
+  - In Your VUE lists
+  - Following / followers lists where applicable
+  - DMs (thread becomes inaccessible)
+- Prevent future messages
+- Prevent future matching/visibility in beaconing
+
+Report should:
+- Only be available after contact accepted
+- Record context:
+  - thread_id if reporting from chat
+  - user_id if from profile
+- Not notify the reported user
+- Not break UI
+
+Unfollow should:
+- Remove relationship row
+- Not block messaging if already accepted contact (unless your policy says so)
+  - If you want: allow chat to remain if thread accepted
+  - But future unsolicited messages should not reopen if blocked.
+
+================================================================================
+9) HARD ACCEPTANCE GATES (NO FALSE PASS)
+================================================================================
+A) UI Gate
+- “…” appears on profile hero card and chat header without layout shift.
+- Actions shown are correct based on state (following, accepted, match).
+
+B) Gating Gate
+- Report does not appear unless contactAccepted or mutual match true.
+- Block always works from profile/chat.
+
+C) Enforcement Gate
+- If A blocks B:
+  - B no longer appears in A’s In Your VUE
+  - A can’t see B’s beacon cards
+  - A/B cannot send messages
+  - Follow is prevented
+
+D) Audit Gate
+- block/report/unfollow generates audit event.
+
+E) TestIDs
+- Add data-testid to:
+  - overflow trigger: data-testid="user-actions-menu"
+  - report modal: data-testid="report-modal"
+  - block action: data-testid="action-block"
+  - report action: data-testid="action-report"
+  - unfollow action: data-testid="action-unfollow"
+
+================================================================================
+10) IMPLEMENTATION ORDER
+================================================================================
+PHASE 1 — DB + RLS for blocks/reports + audit events
+PHASE 1 Gate: can block/unblock and report (server validated)
+
+PHASE 2 — Backend endpoints + gating logic
+PHASE 2 Gate: report blocked unless accepted contact
+
+PHASE 3 — UI “…” menu integration on profile + chat header
+PHASE 3 Gate: no layout shift + correct options
+
+PHASE 4 — Integrations: filter blocked users out of beaconing/messaging/follow lists
+PHASE 4 Gate: blocked users disappear everywhere they must
+
+START PHASE 1 NOW ONLY. STOP AFTER PHASE 1 GATE PASSES.
