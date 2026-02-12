@@ -21,10 +21,23 @@ export async function tryAwardBadge(badgeKey: string, metadata?: Record<string, 
 
 export async function tryAwardCheckInBadges(metadata?: { venueId?: number; city?: string }): Promise<void> {
   await tryAwardBadge('first_checkin', metadata);
-  await tryAwardBadge('regular', metadata);
-  await tryAwardBadge('local_legend', metadata);
-  if (metadata?.city === 'Stuttgart') {
-    await tryAwardBadge('stuttgart_starter', metadata);
+  await tryAwardBadge('checkin_5', metadata);
+  await tryAwardBadge('checkin_25', metadata);
+  await tryAwardBadge('checkin_100', metadata);
+  if (metadata?.city) {
+    await tryAwardBadge('new_city_checkin', metadata);
+  }
+  const now = new Date();
+  const day = now.getDay();
+  if (day === 5 || day === 6) {
+    await tryAwardBadge('weekend_warrior', metadata);
+  }
+  const hour = now.getHours();
+  if (hour < 9) {
+    await tryAwardBadge('early_bird', metadata);
+  }
+  if (hour >= 23) {
+    await tryAwardBadge('night_owl', metadata);
   }
 }
 
@@ -37,9 +50,45 @@ export async function tryAwardWaveBadge(): Promise<void> {
 }
 
 export async function tryAwardDMBadge(): Promise<void> {
-  await tryAwardBadge('first_dm');
+  await tryAwardBadge('first_dm_sent');
 }
 
 export async function tryAwardMatchBadge(): Promise<void> {
-  await tryAwardBadge('first_match');
+  await tryAwardBadge('first_mutual_match');
+}
+
+export async function tryAwardStoryBadge(isVideo?: boolean): Promise<void> {
+  await tryAwardBadge('first_story_upload');
+  if (isVideo) {
+    await tryAwardBadge('first_video_story');
+  }
+}
+
+export async function tryAwardProfileBadge(): Promise<void> {
+  await tryAwardBadge('profile_published');
+}
+
+export async function tryAwardFollowBadge(): Promise<void> {
+  await tryAwardBadge('first_follow');
+}
+
+export async function tryAwardSettingsBadge(): Promise<void> {
+  await tryAwardBadge('first_settings_customization');
+}
+
+export async function tryAwardReactionBadge(): Promise<void> {
+  await tryAwardBadge('first_reaction');
+  await tryAwardBadge('first_hello');
+}
+
+export async function tryAwardReportBadge(): Promise<void> {
+  await tryAwardBadge('report_submitted');
+}
+
+export async function tryAwardLikeBadge(): Promise<void> {
+  await tryAwardBadge('first_like');
+}
+
+export async function tryAwardBadgePinned(): Promise<void> {
+  await tryAwardBadge('first_badge_pinned');
 }

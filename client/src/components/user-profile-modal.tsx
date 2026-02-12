@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MapPin, Briefcase, Calendar, Ban, Flag, AlertTriangle, Clock, ExternalLink, MessageCircle, User as UserIcon, UserPlus, UserCheck, Loader2 } from "lucide-react";
 import type { User, CheckIn, Venue } from "@shared/schema";
+import { tryAwardFollowBadge } from '@/badges/badgeService';
 
 function formatCountdown(expiryTime: Date): string {
   const now = new Date();
@@ -165,6 +166,9 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
       queryClient.invalidateQueries({ queryKey: ['/api/follow/status', userId] });
       queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      if (!followStatus?.isFollowing) {
+        tryAwardFollowBadge();
+      }
       toast({
         title: followStatus?.isFollowing ? "Unfollowed" : "Following",
         description: followStatus?.isFollowing 

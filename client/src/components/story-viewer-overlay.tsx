@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Story, User } from "@shared/schema";
 import { featureFlags } from '@/lib/featureFlags';
+import { tryAwardFollowBadge } from '@/badges/badgeService';
 import StoryPlayer from '@/components/story-player';
 import type { StoryItem } from '@/components/story-player';
 
@@ -93,6 +94,9 @@ export default function StoryViewerOverlay({
       queryClient.invalidateQueries({ queryKey: ['/api/follow/status', storyUserId] });
       queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      if (!followStatus?.isFollowing) {
+        tryAwardFollowBadge();
+      }
       toast({
         title: followStatus?.isFollowing ? "Unfollowed" : "Following",
         description: followStatus?.isFollowing 

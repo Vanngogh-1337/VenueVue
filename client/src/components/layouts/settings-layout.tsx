@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, User, Shield, Bell, Lock, Palette, Database } from "lucide-react";
+import { ArrowLeft, User, Shield, Bell, Lock, Palette, Database, Trophy } from "lucide-react";
 
 interface SettingsLayoutProps {
   children: React.ReactNode;
@@ -12,6 +12,7 @@ const settingsNav = [
   { path: "/settings/security", label: "Security", icon: Lock },
   { path: "/settings/appearance", label: "Appearance", icon: Palette },
   { path: "/settings/data", label: "Data & Storage", icon: Database },
+  { path: "/settings/achievements", label: "Achievements", icon: Trophy },
 ];
 
 export default function SettingsLayout({ children }: SettingsLayoutProps) {

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Users, MapPin, Calendar, UserPlus, UserCheck, Eye, Heart, Loader2 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { tryAwardFollowBadge } from '@/badges/badgeService';
 
 interface SearchUser {
   id: number;
@@ -117,6 +118,9 @@ export default function SearchPage() {
         return next;
       });
       queryClient.invalidateQueries({ queryKey: ["/api/following"] });
+      if (!isFollowing) {
+        tryAwardFollowBadge();
+      }
       toast({
         title: isFollowing ? "Unfollowed" : "Following",
         description: isFollowing ? "User unfollowed" : "You are now following this user",

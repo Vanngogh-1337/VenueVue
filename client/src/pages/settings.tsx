@@ -13,6 +13,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { tryAwardSettingsBadge } from '@/badges/badgeService';
 import { featureFlags } from "@/lib/featureFlags";
 import { useBeaconStore } from "@/lib/beaconStore";
 import {
@@ -64,6 +65,7 @@ export default function Settings() {
     mutationFn: (followerApprovalRequired: boolean) => updateUserProfile({ followerApprovalRequired }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      tryAwardSettingsBadge();
       toast({
         title: "Settings Updated",
         description: "Your follower approval settings have been updated.",
@@ -83,6 +85,7 @@ export default function Settings() {
       updateUserProfile(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      tryAwardSettingsBadge();
       toast({
         title: "Settings Updated",
         description: "Your dating preferences have been saved.",

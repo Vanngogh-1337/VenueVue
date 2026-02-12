@@ -36,6 +36,7 @@ export const featureFlags = {
   enableStoreVenuesTabV1: true,
   badgeCaseV1: true,
   venueBadgesV1: true,
+  enableVenueBadgesV1: true,
   datingBeaconCardV2: true,
   professionalBadgesV1: true,
   badgeVerificationV0: false,
@@ -43,6 +44,10 @@ export const featureFlags = {
   adminControlTowerV1: true,
   ageRestrictedOUV1: true,
 };
+
+if (import.meta.env.DEV) {
+  console.log('badgeCaseV1 flag =', featureFlags.badgeCaseV1);
+}
 
 export type FeatureFlagKey = keyof typeof featureFlags;
 

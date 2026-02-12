@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -10277,6 +10277,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/badges/case', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const [caseData] = await db.select().from(userBadgeCase).where(eq(userBadgeCase.userId, userId));
+      res.json({ success: true, displayedBadges: caseData?.displayedBadges || ['welcome'] });
+    } catch (error) {
+      console.error('Error fetching badge case:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch badge case' });
+    }
+  });
+
+  app.put('/api/badges/case', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      let { displayedBadges } = req.body;
+      if (!Array.isArray(displayedBadges)) {
+        return res.status(400).json({ success: false, message: 'displayedBadges must be an array' });
+      }
+      if (!displayedBadges.includes('welcome')) {
+        displayedBadges = ['welcome', ...displayedBadges];
+      }
+      displayedBadges = displayedBadges.slice(0, 6);
+      const [existing] = await db.select().from(userBadgeCase).where(eq(userBadgeCase.userId, userId));
+      if (existing) {
+        await db.update(userBadgeCase).set({ displayedBadges, updatedAt: new Date() }).where(eq(userBadgeCase.userId, userId));
+      } else {
+        await db.insert(userBadgeCase).values({ userId, displayedBadges });
+      }
+      res.json({ success: true, displayedBadges });
+    } catch (error) {
+      console.error('Error updating badge case:', error);
+      res.status(500).json({ success: false, message: 'Failed to update badge case' });
+    }
+  });
+
   // =====================================================================
   // VENUE-SPONSORED BADGES V1
   // =====================================================================
@@ -10543,6 +10578,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error admin updating venue badge listing:', error);
       res.status(500).json({ message: 'Failed to update venue badge listing' });
+    }
+  });
+
+  app.get('/api/admin/badge-audit', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const badgeKey = req.query.badgeKey as string | undefined;
+      const createdAfter = req.query.createdAfter as string | undefined;
+
+      const conditions = [];
+      if (badgeKey) {
+        conditions.push(eq(userBadges.badgeKey, badgeKey));
+      }
+      if (createdAfter) {
+        conditions.push(gte(userBadges.earnedAt, new Date(createdAfter)));
+      }
+
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+      const [totalResult] = await db
+        .select({ count: drizzleCount() })
+        .from(userBadges)
+        .where(whereClause);
+
+      const awards = await db
+        .select()
+        .from(userBadges)
+        .where(whereClause)
+        .orderBy(desc(userBadges.earnedAt))
+        .limit(limit)
+        .offset(offset);
+
+      res.json({ awards, total: totalResult?.count ?? 0 });
+    } catch (error) {
+      console.error('Error fetching badge audit:', error);
+      res.status(500).json({ message: 'Failed to fetch badge audit' });
     }
   });
 

@@ -1718,6 +1718,14 @@ export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: t
 export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
 export type UserBadge = typeof userBadges.$inferSelect;
 
+export const userBadgeCase = pgTable("user_badge_case", {
+  userId: integer("user_id").primaryKey(),
+  displayedBadges: text("displayed_badges").array().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UserBadgeCase = typeof userBadgeCase.$inferSelect;
+
 // =====================================================================
 // VENUE-SPONSORED BADGES V1
 // =====================================================================

@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { ArrowLeft, MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2, Heart, Briefcase, Users } from "lucide-react";
 import { useState, useEffect } from "react";
+import { tryAwardFollowBadge } from '@/badges/badgeService';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,6 +68,9 @@ export default function UserProfile() {
       queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
       queryClient.invalidateQueries({ queryKey: ['/api/users', userId, 'public-profile'] });
+      if (!followStatus?.isFollowing) {
+        tryAwardFollowBadge();
+      }
       toast({
         title: followStatus?.isFollowing ? "Unfollowed" : "Following",
         description: followStatus?.isFollowing 

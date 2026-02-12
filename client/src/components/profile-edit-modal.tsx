@@ -13,6 +13,7 @@ import type { CheckIn, User } from "@shared/schema";
 import { X, Plus, MapPin, Globe, Music, ThumbsDown, Sparkles, User as UserIcon, Camera, Briefcase, Heart, Zap } from "lucide-react";
 import ImageUpload from "./image-upload";
 import { featureFlags } from '@/lib/featureFlags';
+import { tryAwardProfileBadge } from '@/badges/badgeService';
 
 interface ProfileEditModalProps {
   show: boolean;
@@ -288,6 +289,7 @@ export default function ProfileEditModal({
         });
       }
       
+      tryAwardProfileBadge();
       toast({
         title: "Success",
         description: "Your profile has been updated successfully",

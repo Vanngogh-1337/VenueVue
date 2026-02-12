@@ -1,0 +1,429 @@
+REPLIT MEGA PROMPT (VenueVue) — PS5 Trophy System: Badge Case + 50 Scout Badges + Achievements + Admin Controls (NO LAYOUT DRIFT)
+
+GOAL (NON-NEGOTIABLE)
+We are implementing a premium “PS5 trophy / scout badge” gamification system:
+1) Replace the existing Profile “Mode Toggle” card with a “Badge Case” collectible display (same footprint, same spacing; DO NOT redesign the profile grid).
+2) Add a full Achievements list (earned badges) in Profile Settings page.
+3) Add ~50 badges across VenueVue interactions (check-ins, stories, DMs, matches, venue events, exploration, safety).
+4) Add “…” edit controls on Badge Case to choose which badges are displayed (pin/select up to N). BUT: the “VV Welcome” badge is mandatory and cannot be removed/hidden.
+5) Add Admin controls: audit logs, ability to disable badges globally, delete abusive venue-created badge listings, and review “Age Restricted Accounts” OU support.
+6) Must persist badges per user (Supabase-friendly). Must have local fallback for dev mode.
+7) Must not break existing flows or routes. Must not remove features. Must not create layout drift.
+
+ABSOLUTE HARD RULES
+- DO NOT change route structure, component hierarchy, or page layout spacing.
+- DO NOT move Profile grid/cards around. Replace only the content inside the existing “Mode Toggle” card area.
+- Everything behind feature flag: featureFlags.badgeCaseV1 (default ON in dev, OFF in prod until toggled).
+- Any animations must respect prefers-reduced-motion AND be freezeable via ?freezeAnimations=1.
+- Must include hard acceptance gates and test IDs. No “it should work” claims without checks.
+
+DESIGN LANGUAGE (KEEP YOUR EXISTING UI FORMULA)
+- Primary: PS5 Activity Cards (floating premium cards, subtle glow, depth, focus states).
+- Secondary: Pixel/Material You softness (clean rounded surfaces, minimal clutter).
+- Dark and Light mode must both work (light mode = white/gold coherent surface tokens, no gray/black illegible leftovers).
+- Badge halos: premium, slow hue-rotate (12–14s), subtle, not “neon cheap”.
+
+========================================================
+PHASE 0 — DISCOVERY (DO NOT EDIT YET)
+========================================================
+1) Locate existing Profile “Mode Toggle” card component (by heading text “Mode Toggle” or similar).
+2) Identify:
+   - Feature flag source file (featureFlags).
+   - Theme token system (CSS variables / tailwind / token file).
+   - Current storage layer (Supabase client? local store?).
+3) Add NOTES (comment) describing where Badge Case is inserted so future prompts won’t lose it.
+
+PHASE 0 HARD CHECKS
+- Print a small console log in dev build: “badgeCaseV1 flag = …”
+- Add data-testid markers to the Mode Toggle container BEFORE replacing it:
+  - data-testid="profile-mode-toggle-card"
+  - data-testid="profile-mode-toggle-inner"
+So we can assert it’s replaced but container remains.
+
+========================================================
+PHASE 1 — DATA MODEL (BADGES) + PERSISTENCE (SUPABASE-FRIENDLY)
+========================================================
+We need a robust Badge model with:
+- deterministic badge IDs
+- metadata (title, description, rarity, category)
+- icon info (built-in icon name OR image URL)
+- earnedAt timestamp
+- source event (for audit)
+- optional venueId / city for venue/city-based badges
+
+Create file: src/badges/badgesCatalog.ts
+Export:
+- BadgeId type (string literal union if feasible)
+- BadgeRarity: common, uncommon, rare, epic, legendary
+- BadgeCategory: onboarding, social, dating, business, academic, exploration, venue, creator, safety, streaks
+- badgesCatalog: Record<BadgeId, BadgeDefinition>
+
+BadgeDefinition includes:
+{
+  id, title, description,
+  rarity, category,
+  icon: { kind: "lucide"|"asset"|"imageUrl", value: string },
+  isSystemLocked?: boolean,  // true for VV Welcome badge (cannot hide/remove)
+  isVenueSponsored?: boolean,
+  constraints?: { venueId?: string, city?: string }
+}
+
+Create file: src/badges/badgeEvents.ts
+Define normalized badge award events (names only, no business logic):
+- USER_SIGNUP_COMPLETED
+- FIRST_CHECKIN
+- CHECKIN_5
+- CHECKIN_25
+- FIRST_STORY_UPLOAD
+- FIRST_VIDEO_UPLOAD
+- FIRST_DM_SENT
+- FIRST_DM_RECEIVED
+- FIRST_MUTUAL_MATCH
+- FIRST_WAVE
+- FIRST_VENUE_STORY_VIEW
+- FIRST_REPORT_SUBMITTED
+- SAFETY_PROFILE_COMPLETE
+- etc…
+
+Create file: src/badges/badgeStore.ts
+Persistence layer (must support Supabase, but work in local dev even if Supabase tables not created yet):
+- getUserBadges(userId): Promise<UserBadge[]>
+- awardBadge(userId, badgeId, meta): Promise<void> (idempotent)
+- setDisplayedBadges(userId, badgeIds[]): Promise<void> (must enforce VV Welcome always included)
+- getDisplayedBadges(userId): Promise<BadgeId[]>
+
+Supabase-first design:
+Tables:
+1) user_badges
+- id (uuid)
+- user_id (uuid)
+- badge_id (text)
+- earned_at (timestamptz)
+- source_event (text)
+- venue_id (text, nullable)
+- city (text, nullable)
+- meta (jsonb)
+Unique constraint: (user_id, badge_id) to ensure idempotency.
+
+2) user_badge_case
+- user_id (uuid primary key)
+- displayed_badges (text[])
+- updated_at (timestamptz)
+
+RLS:
+- user can select/insert/update their own rows.
+- admin role can select all.
+
+LOCAL FALLBACK:
+If Supabase client not configured or tables missing:
+- Use localStorage key: vv_badges_<userId>
+- Use localStorage key: vv_badgecase_<userId>
+- Keep identical shapes.
+
+PHASE 1 HARD CHECKS
+- Add a dev-only debug panel when ?uiAudit=1:
+  - show current userId
+  - show earned badge count
+  - show displayed badge IDs
+  - include “Simulate” buttons:
+    - simulateSignupBadge
+    - simulateFirstCheckin
+    - simulateFirstStory
+    - simulateFirstMatch
+  Each button calls awardBadge() with appropriate badgeId and then re-renders.
+- Add test IDs:
+  - data-testid="badge-debug-panel"
+  - data-testid="badge-simulate-first-checkin"
+
+========================================================
+PHASE 2 — BADGE CATALOG (50 BADGES) — PS5 TROPHY-STYLE SCOUT BADGES
+========================================================
+Implement ~50 badges distributed across categories. Do NOT make them dares.
+They must encourage healthy participation: explore venues, attend events, socialize respectfully, create content, support safety.
+
+MANDATORY SYSTEM BADGE (cannot be removed):
+- vv_welcome (title “Welcome to VenueVue”, isSystemLocked true, icon uses the existing embedded VenueVue badge/icon asset already in the app)
+
+Define rarities and categories for premium feel. Suggested distribution:
+- Onboarding (6)
+- Exploration/Check-in (10)
+- Social interactions (8)
+- Dating (6)
+- Business (6)
+- Academic (4)
+- Creator (6)
+- Safety/Trust (4)
+
+EXAMPLES (you must implement and reach ~50 total):
+Onboarding:
+- vv_welcome (locked)
+- profile_published
+- first_follow
+- first_saved_venue
+- first_settings_customization
+- first_badge_pinned
+
+Exploration/Check-in:
+- first_checkin
+- checkin_5
+- checkin_25
+- checkin_100 (legendary)
+- same_venue_twice
+- new_city_checkin
+- weekend_warrior (checkin Fri/Sat)
+- early_bird (checkin before 9am)
+- night_owl (checkin after 11pm)
+- explorer_streak_7 (7-day streak)
+
+Social:
+- first_wave
+- first_hello
+- first_reaction
+- first_dm_sent
+- first_dm_received
+- community_builder (5 different DMs with mutual follow)
+- good_vibes (receive 10 reactions)
+- wingman (introduce 2 people via venue story reply)
+
+Dating:
+- first_like
+- first_mutual_match
+- first_date_planned (could be “shared venue plan”)
+- rose_sender (first rose gift)
+- rose_received
+- match_streak_3
+
+Business:
+- profile_pro_complete (skills + role + cert section filled)
+- first_business_beacon_match
+- first_portfolio_share
+- certified (any imported professional badge)
+- deal_maker (3 business chats accepted)
+- mentor (received “helpful” endorsement)
+
+Academic:
+- study_buddy (academic match)
+- first_academic_group_join (if exists) OR academic_chat_accepted
+- campus_explorer (checkin near university venue category)
+- scholar_streak (academic mode used 5 times)
+
+Creator (Stories/Media):
+- first_story_upload
+- first_video_story (60s)
+- profile_video_uploaded (120s)
+- photographer (10 photos uploaded)
+- editor (used filters 3 times)
+- spotlight (venue reposted your story)
+
+Safety/Trust:
+- safety_profile_complete (age + consent + preferences)
+- report_submitted (first report)
+- moderator_thanks (appeal resolved cleanly)
+- trusted_regular (no reports + activity streak)
+
+IMPORTANT:
+- Do not invent backend features that don’t exist. If a badge depends on a not-yet-built feature, either:
+  A) tie it to an existing measurable event, or
+  B) stub the event in a safe “TODO” manner and never award it automatically until that feature exists.
+
+PHASE 2 HARD CHECKS
+- Add function: getBadgeById(badgeId) must never return undefined.
+- Add a unit-like runtime assertion in dev: ensure Object.keys(badgesCatalog).length >= 50.
+- Add data-testid="badge-count" in uiAudit panel showing the catalog count.
+
+========================================================
+PHASE 3 — BADGE AWARDING INTEGRATION (NON-DESTRUCTIVE)
+========================================================
+Integrate awarding into existing flows WITHOUT changing flow logic.
+We only add small calls to awardBadge() at safe points.
+
+Places to hook:
+- On signup completion / first login → award vv_welcome
+- On “Edit Profile” save when profile becomes “complete” → award profile_published
+- On check-in success → award first_checkin / milestones
+- On story upload success → award first_story_upload / first_video_story
+- On first DM sent success → award first_dm_sent
+- On first mutual match → award first_mutual_match
+- On first wave/hi interaction success → award first_wave
+- On first settings customization save → award first_settings_customization
+
+IDEMPOTENCY:
+awardBadge must be safe if called repeatedly.
+
+PHASE 3 HARD CHECKS
+- In uiAudit panel, show last 5 badge events fired (local in-memory list) for debugging.
+- Add data-testid markers for key hooks:
+  - data-testid="hook-checkin-awarded"
+  - data-testid="hook-story-awarded"
+These markers can exist only in uiAudit mode.
+
+========================================================
+PHASE 4 — UI: BADGE CASE (REPLACES MODE TOGGLE CARD, SAME FOOTPRINT)
+========================================================
+Replace Mode Toggle content with Badge Case ONLY when featureFlags.badgeCaseV1 true.
+If false, show the old Mode Toggle exactly as before.
+
+Badge Case requirements:
+- Same card container, same dimensions, same spacing.
+- Title: “Badge Case” (small label similar to “Mode Toggle” header)
+- Show a row/grid of badge chips (icons) representing DISPLAYED badges (e.g., 6 badges displayed).
+- Each badge icon shows rarity styling:
+  - common: subtle border
+  - rare+: subtle halo glow and slightly richer edge
+- Include “…” in the top-right of the card (like you requested) to open a Badge Case editor.
+- VV Welcome badge must always be displayed and cannot be removed from displayed list.
+- Clicking a badge shows a small popover: title, description, earned date, rarity.
+
+Animation:
+- Rarity halo uses slow PS5 hue-rotate (12–14s).
+- Respect prefers-reduced-motion.
+- Support ?freezeAnimations=1 (pause animations).
+
+Implementation:
+Create: src/badges/BadgeCaseCard.tsx
+- Props: userId
+- Uses getDisplayedBadges + getUserBadges
+- Renders displayed set, includes editor modal/sheet
+
+Create: src/badges/BadgeIcon.tsx
+- Uses existing glass + halo utilities.
+- Must render crisply on dark + light modes.
+
+Editor UX:
+- Opening editor shows:
+  - “Displayed Badges (max 6)” with drag/reorder OR up/down buttons (simple and reliable).
+  - “All Earned Badges” list with filters (category, rarity, search).
+  - Toggle to pin/unpin a badge.
+  - VV badge pinned and disabled (cannot remove).
+
+PHASE 4 HARD CHECKS
+- Preserve container bounding box:
+  - data-testid="profile-mode-toggle-card" must keep same width/height after replacement.
+- Add Playwright/Cypress (or minimal harness) bounding box assertion for that card:
+  - capture x,y,w,h before/after badgeCaseV1 enabled; delta <= 1px.
+- Add data-testid="badgecase-ellipsis"
+- Add data-testid="badgecase-editor"
+- Add data-testid="badgecase-locked-vv" on the VV badge.
+
+========================================================
+PHASE 5 — UI: ACHIEVEMENTS LIST IN PROFILE SETTINGS
+========================================================
+Add an “Achievements” section in Profile Settings page (or Profile Settings nav area):
+- Visible as a page/section: “Achievements”
+- Shows:
+  - total badges earned
+  - progress by category (counts)
+  - grid list with sorting (newest, rarity, category)
+  - each badge shows: icon, title, rarity, earned date
+- Filter controls: search input + category dropdown + rarity chips
+- Must not break existing settings layout; add as a new entry in existing left settings menu.
+
+Create: src/badges/AchievementsPage.tsx
+Wire it into existing Settings route system (without changing route structure):
+- If settings already uses internal tabs, add a new tab.
+- If settings uses /settings/:section style, add section “achievements”.
+
+PHASE 5 HARD CHECKS
+- data-testid="settings-achievements"
+- Must render in both dark and light theme without illegible text (no gray-on-gray).
+- Must show VV Welcome badge even if nothing else earned.
+
+========================================================
+PHASE 6 — ADMIN: BADGE OVERSIGHT + AGE RESTRICTED OU (REQUESTED)
+========================================================
+Admin upgrades required:
+A) Add badge management panel under Admin (e.g., Admin → Content or Admin → System):
+- Toggle kill-switches:
+  - featureFlags.badgeCaseV1
+  - featureFlags.venueBadgesV1 (if present)
+  - disableVenueSponsoredBadges (admin runtime toggle)
+- Audit log viewer for badge awards:
+  - filter by user, badgeId, date range, venueId, city, category
+
+B) Venue-created badge listings (if you already implemented venue badges store):
+- Admin can disable or delete a venue badge listing
+- Reason required, audit logged
+
+C) Age restricted accounts OU:
+- In Admin → Users: add a filter / virtual OU grouping:
+  - “Age Restricted Accounts” = users with dob < 18 at creation (or account flagged minor)
+- Provide action:
+  - “Request Age Verification” when user turns 18 (manual trigger)
+  - “Review Guardian Consent” status (if you have guardian email workflow)
+- This is an organizational view; DO NOT overcomplicate. If DOB exists, compute.
+- If DOB doesn’t exist, add minimal `isMinor` computed field from stored DOB.
+
+PHASE 6 HARD CHECKS
+- data-testid="admin-badges-panel"
+- data-testid="admin-users-age-restricted-ou"
+- Admin pages must respect theme tokens: remove “white tint” / gray inner panels inconsistently applied.
+  - Ensure admin surfaces use the same glass token classes as main app.
+  - Fix any rogue background colors (hard-coded #fff/#eee/#777) by replacing with theme tokens.
+  - Guarantee light mode flips everything coherently (white & gold) without leaving dark text on dark panels or vice versa.
+
+========================================================
+PHASE 7 — THEME RELIABILITY (DARK/LIGHT MUST FULLY SWITCH)
+========================================================
+We’ve seen theme changes missing bits and leaving gray/black leftovers.
+Fix it systematically:
+
+1) Centralize theme tokens:
+- Ensure every surface uses CSS variables (NOT hard-coded colors).
+- Create/extend:
+  - --bg
+  - --surface
+  - --surface2
+  - --text
+  - --mutedText
+  - --border
+  - --shadow
+  - --accent
+  - --goldAccent (light mode)
+- Remove any “admin-only” hard-coded colors.
+
+2) Enforce a “Theme Audit” utility in dev:
+- When ?uiAudit=1, scan DOM for inline styles/hard-coded colors:
+  - flag elements using rgb(0,0,0), #000, #fff, #777, etc.
+  - print warnings in console.
+
+3) Apply to known problem areas:
+- Admin inner console content background turning gray
+- Check-in feature mismatched tint
+- Buttons losing contrast
+- Map page border areas / scroll containers
+
+HARD CHECKS
+- Add `?themeAudit=1` mode that logs violations and shows count in a small overlay.
+- Add screenshot freeze mode: ?freezeAnimations=1 must pause badge halos and other glow animations.
+
+========================================================
+FINAL ACCEPTANCE GATES (DO NOT CLAIM DONE UNTIL PASS)
+========================================================
+A) Badge Case
+- Mode Toggle card replaced by Badge Case ONLY when badgeCaseV1 enabled.
+- Container position/size unchanged (<=1px delta).
+- “…” editor exists and works.
+- VV Welcome badge always displayed, cannot be removed.
+
+B) Achievements
+- Settings page has Achievements section and shows earned badges with filters.
+- Badge catalog count >= 50 and no undefined badge rendering.
+- All renders correctly in dark + light mode.
+
+C) Persistence
+- user_badges idempotent awarding works.
+- user_badge_case displayed badges saved and restored.
+- Local fallback works without Supabase.
+
+D) Admin
+- Badge oversight panel present + kill switches + audit viewer.
+- Users OU “Age Restricted Accounts” view is present with proper filtering.
+- Admin theme is coherent (no white tint overlays / no gray inner panel mismatch).
+
+E) Animation Controls
+- prefers-reduced-motion disables hue-rotate
+- ?freezeAnimations=1 freezes all halo animations deterministically
+
+BEGIN IMPLEMENTATION NOW:
+Start with Phase 0 → Phase 1 → Phase 2… and STOP at the end of each phase if its hard checks fail.
+Do not skip tests. Do not compress work. Do not redesign. Do not claim success prematurely.

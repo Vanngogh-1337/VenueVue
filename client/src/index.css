@@ -745,6 +745,24 @@
   50% { opacity: 0.7; }
 }
 
+/* ============================================
+   ANIMATION CONTROLS
+   Respect prefers-reduced-motion and support freeze-animations class
+   ============================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  [class*="animate-[spin"] {
+    animation: none !important;
+  }
+}
+
+.freeze-animations .animate-ping,
+.freeze-animations [class*="animate-[spin"],
+.freeze-animations .animate-pulse {
+  animation-play-state: paused !important;
+}
+
 .ps5-nav-icon {
   @apply w-6 h-6 relative z-10 transition-all duration-200;
 }

@@ -39,6 +39,7 @@ import type { Venue } from '@shared/schema';
 import { featureFlags } from '@/lib/featureFlags';
 import { isVideoFile, validateMedia, formatDuration, formatFileSize } from '@/lib/mediaUtils';
 import { uploadMedia } from '@/lib/mediaService';
+import { tryAwardStoryBadge } from '@/badges/badgeService';
 
 export interface CameraOverlayProps {
   isOpen: boolean;
@@ -100,6 +101,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+      tryAwardStoryBadge(isVideo);
       onStoryCreated?.();
       handleClose();
     }

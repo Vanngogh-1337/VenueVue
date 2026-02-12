@@ -8,7 +8,7 @@ import { createReaction, likeUser, CheckInWithProfile, followUser, unfollowUser,
 import { useToast } from "@/hooks/use-toast";
 import { Heart, UserPlus, UserCheck, Loader2, User } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
-import { tryAwardWaveBadge } from '@/badges/badgeService';
+import { tryAwardWaveBadge, tryAwardReactionBadge, tryAwardLikeBadge, tryAwardFollowBadge } from '@/badges/badgeService';
 
 interface UserCardProps {
   user: CheckInWithProfile;
@@ -65,6 +65,9 @@ export default function UserCard({
       queryClient.invalidateQueries({ queryKey: ['/api/follow/status', targetUserId] });
       queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      if (!followStatus?.isFollowing) {
+        tryAwardFollowBadge();
+      }
       toast({
         title: followStatus?.isFollowing ? "Unfollowed" : "Following",
         description: followStatus?.isFollowing 
@@ -116,6 +119,12 @@ export default function UserCard({
       
       if (type === 'wave') {
         tryAwardWaveBadge();
+      }
+      if (type === 'like') {
+        tryAwardLikeBadge();
+      }
+      if (type === 'message') {
+        tryAwardReactionBadge();
       }
       
       let reactionText = '';

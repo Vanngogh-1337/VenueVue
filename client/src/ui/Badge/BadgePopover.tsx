@@ -1,14 +1,21 @@
-import { Sparkles, MapPin, Users, Crown, Hand, MessageCircle, Heart, Flag, Award, Clock, Target } from 'lucide-react';
+import { Sparkles, MapPin, Users, Crown, Hand, MessageCircle, Heart, Flag, Award, UserPlus, Bookmark, Settings, Pin, RotateCw, Globe, PartyPopper, Sunrise, Moon, Flame, Smile, ThumbsUp, Inbox, Network, Gift, Calendar, Briefcase, Handshake, FolderOpen, TrendingUp, GraduationCap, BookOpen, MessageSquare, School, Book, Camera, Video, Film, ImageIcon, Sliders, Star, Shield, Scale, CheckCircle, Clock, Target } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { BadgeDefinition } from '@/badges/types';
 
 const ICON_MAP: Record<string, any> = {
   Sparkles, MapPin, Users, Crown, Hand, MessageCircle, Heart, Flag, Award,
+  UserPlus, Bookmark, Settings, Pin, RotateCw, Globe, PartyPopper, Sunrise,
+  Moon, Flame, Smile, ThumbsUp, Inbox, Network, Gift, Calendar, Briefcase,
+  Handshake, FolderOpen, TrendingUp, GraduationCap, BookOpen, MessageSquare,
+  School, Book, Camera, Video, Film, ImageIcon, Sliders, Star, Shield, Scale,
+  CheckCircle,
 };
 
 const RARITY_LABELS: Record<string, { label: string; color: string }> = {
   common: { label: 'Common', color: 'text-slate-400' },
+  uncommon: { label: 'Uncommon', color: 'text-green-400' },
   rare: { label: 'Rare', color: 'text-cyan-400' },
+  epic: { label: 'Epic', color: 'text-purple-400' },
   legendary: { label: 'Legendary', color: 'text-amber-400' },
 };
 

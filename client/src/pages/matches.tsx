@@ -13,6 +13,7 @@ import { AnimatePresence } from "framer-motion";
 import { DatingCard } from "@/components/dating-card";
 import { MatchModal } from "@/components/match-modal";
 import type { Match } from "@shared/schema";
+import { tryAwardMatchBadge, tryAwardLikeBadge } from '@/badges/badgeService';
 
 export default function Matches() {
   const { user } = useAuth();
@@ -46,7 +47,9 @@ export default function Matches() {
           currentUser: data.currentUser
         });
         setShowMatchModal(true);
+        tryAwardMatchBadge();
       }
+      tryAwardLikeBadge();
       queryClient.invalidateQueries({ queryKey: ['/api/dating/matches'] });
     },
     onError: (error: Error) => {

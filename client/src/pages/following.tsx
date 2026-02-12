@@ -7,9 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
-import { getFollowing, getFollowers, unfollowUser } from "@/lib/api";
+import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
-import type { User } from "@shared/schema";
+import type { User, Venue } from "@shared/schema";
 
 type TabType = 'people' | 'venues';
 
@@ -54,9 +54,16 @@ export default function Following() {
     },
   });
 
-  const { data: venues = [], isLoading: venuesLoading } = useQuery<any[]>({
+  const { data: venues = [], isLoading: venuesLoading } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
+    queryFn: getVenues,
     enabled: activeTab === 'venues',
+  });
+
+  const { data: allVenues = [], isLoading: allVenuesLoading } = useQuery<Venue[]>({
+    queryKey: ['/api/venues', 'suggestions'],
+    queryFn: getVenues,
+    enabled: activeTab === 'people',
   });
 
   const filteredFollowing = useMemo(() => {
@@ -92,6 +99,17 @@ export default function Following() {
     }
     return filtered;
   }, [venues, venueCategory, searchQuery]);
+
+  const suggestedVenues = useMemo(() => {
+    // Filter and sort venues for suggestions
+    let suggestions = [...allVenues];
+    
+    // Sort by active users descending (most popular first)
+    suggestions.sort((a, b) => (b.activeUsers ?? 0) - (a.activeUsers ?? 0));
+    
+    // Return top 5 venues
+    return suggestions.slice(0, 5);
+  }, [allVenues]);
 
   return (
     <div className="animate-fade-in" data-testid="following-page">
@@ -368,9 +386,64 @@ export default function Following() {
                 </h3>
               </div>
               <p className="text-caption text-sm text-muted-foreground">Based on your city and venues you visit</p>
-              <div className="mt-4 py-8 text-center rounded-xl border border-dashed border-border bg-muted">
-                <p className="text-muted-foreground">Suggestions will appear here</p>
-              </div>
+              
+              {allVenuesLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                  {[...Array(4)].map((_, i) => (
+                    <Skeleton key={i} className="h-32 rounded-2xl" />
+                  ))}
+                </div>
+              ) : suggestedVenues.length === 0 ? (
+                <div className="text-center py-8">
+                  <MapPin className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                  <p className="text-caption">No venues found yet</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                  {suggestedVenues.map((venue) => (
+                    <button
+                      key={venue.id}
+                      onClick={() => setLocation(`/venue/${venue.id}`)}
+                      className="vv-glass vv-glass-v3 vv-glass-card p-4 text-left transition-all duration-200 hover:scale-[1.01] flex gap-4 min-h-[44px] rounded-2xl"
+                      data-glass="true"
+                    >
+                      <div 
+                        className="w-16 h-16 rounded-xl flex-shrink-0 overflow-hidden bg-muted border border-border"
+                      >
+                        {venue.imageUrl ? (
+                          <img src={venue.imageUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-cyan-500/10 to-blue-500/10">
+                            <MapPin className="h-6 w-6 text-cyan-400/50" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate text-foreground">{venue.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{venue.venueType} · {venue.city}</p>
+                        {(venue.activeUsers ?? 0) > 0 && (
+                          <Badge 
+                            variant="secondary" 
+                            className="mt-2 text-xs bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
+                          >
+                            <Users className="h-3 w-3 mr-1" />
+                            {venue.activeUsers} here
+                          </Badge>
+                        )}
+                        {venue.isTrending && (
+                          <Badge 
+                            variant="secondary" 
+                            className="mt-2 text-xs bg-orange-500/10 text-orange-400 border-orange-500/20 ml-2"
+                          >
+                            <Flame className="h-3 w-3 mr-1" />
+                            Trending
+                          </Badge>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         </div>
