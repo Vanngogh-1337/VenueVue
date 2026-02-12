@@ -1909,6 +1909,25 @@ export const insertRemoteFlagSchema = createInsertSchema(remoteFlags).omit({
 export type InsertRemoteFlag = z.infer<typeof insertRemoteFlagSchema>;
 export type RemoteFlag = typeof remoteFlags.$inferSelect;
 
+// Message Reactions Table (for DM reactions - safe positive-only)
+export const SAFE_REACTION_EMOJIS = ['❤️', '🔥', '😂', '🙌', '😊', '💯'] as const;
+export type SafeReactionEmoji = typeof SAFE_REACTION_EMOJIS[number];
+
+export const messageReactions = pgTable("message_reactions", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").notNull(),
+  userId: integer("user_id").notNull(),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => []);
+
+export const insertMessageReactionSchema = createInsertSchema(messageReactions).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertMessageReaction = z.infer<typeof insertMessageReactionSchema>;
+export type MessageReaction = typeof messageReactions.$inferSelect;
+
 export const BEACON_CONSTANTS = {
   MAX_RADIUS_METERS: 2400,
   DEFAULT_RADIUS_METERS: 1600,

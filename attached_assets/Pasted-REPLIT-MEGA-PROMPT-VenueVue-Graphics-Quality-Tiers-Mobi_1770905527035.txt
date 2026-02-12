@@ -1,0 +1,284 @@
+REPLIT MEGA PROMPT (VenueVue) — “Graphics Quality Tiers + Mobile Bottom Tabs Fix (Expo) + Mobile Admin Access”
+SCOPE: Expo (mobile) + Web. One prompt. No redesign. Fix nav + add quality system + admin entry.
+PRIORITY: 1) Bottom tabs must render correctly on mobile, 2) glass tile style, 3) admin access on mobile, 4) graphics tiers boost clarity without lag.
+
+================================================================================
+0) GOAL SUMMARY
+================================================================================
+A) Add a “Graphics Quality” system that increases perceived UI depth (glass/specular/halo) WITHOUT performance regressions.
+B) Fix Expo bottom tab bar: tabs are missing or not pinned. Must show 5–6 tabs at bottom.
+C) Style tabs as PS5-ish “glass tiles” with slight overlap (no empty gaps between tabs), premium layered glass.
+D) Add a safe, role-gated path to open Admin Dashboard from mobile.
+
+IMPORTANT: Keep page layouts and routes intact. We are improving the surface/quality layer + fixing nav rendering.
+
+================================================================================
+1) NON-NEGOTIABLES (HARD RULES)
+================================================================================
+- DO NOT change any page layout spacing/structure.
+- DO NOT rename routes unless required to fix broken navigation wiring.
+- DO NOT remove any existing features.
+- All new visual changes behind feature flag:
+    featureFlags.graphicsQualityV1 = true
+  Default: ON in dev, OFF in prod until toggled.
+- All nav changes must be minimal and limited to the tab navigator + its styling/positioning.
+- Must support prefers-reduced-motion.
+- Must implement freezeAnimations debug mode:
+    ?freezeAnimations=1 (web) and a dev toggle (mobile) -> pauses animations
+
+================================================================================
+2) ROOT CAUSE ASSUMPTION (WHY TABS MISSING)
+================================================================================
+Common Expo issues that cause tabs to disappear:
+- Tab navigator not mounted in the correct root stack.
+- Incorrect SafeArea handling (tab bar pushed off screen).
+- Style: display none / height 0 / absolute overlay conflicts.
+- Web layout CSS leaking into native (if shared components).
+- Using platform-specific router incorrectly (expo-router vs react-navigation).
+
+TASK: Identify whether VenueVue uses:
+- expo-router (app/ directory) OR
+- react-navigation with NavigationContainer
+Then implement fixes accordingly WITHOUT refactor.
+
+================================================================================
+3) GRAPHICS QUALITY TIERS (APP-WIDE)
+================================================================================
+We add a runtime “Graphics Quality” tier with:
+- low / balanced / high
+- auto-detect device capability + allow manual override
+- affects blur strength, halo, noise, shadows, but NEVER affects layout or text sizes.
+
+3.1 Create shared type + state
+Create: src/state/graphicsQuality.ts
+Exports:
+- type GraphicsQuality = 'low'|'balanced'|'high'
+- getDefaultQuality(): GraphicsQuality (auto detect)
+- setQuality(quality)
+- useGraphicsQuality() hook
+Persist:
+- Web: localStorage key "vv.graphicsQuality"
+- Mobile: AsyncStorage key "vv.graphicsQuality"
+
+Auto-detect heuristic:
+- If prefers-reduced-motion => default 'low' (animations off)
+- If Platform.OS === 'android' and device is low-end (no reliable GPU info):
+    default 'balanced' but reduce blur on huge surfaces
+- If iOS => default 'high' (blur good)
+- If Web => default 'balanced'
+
+3.2 Map tier -> token overrides (NO LAYOUT)
+In tokens (existing tokens.css / tokens.ts), add computed values:
+- blurRadius:
+    low: 0–6
+    balanced: 10–14
+    high: 18–22 (panels), strong sheets max 26
+- noiseOpacity:
+    low: 0
+    balanced: 0.03
+    high: 0.05 (cap)
+- haloOpacity:
+    low: 0.18
+    balanced: 0.35
+    high: 0.50 (cap)
+- shadowStrength:
+    low: reduce
+    balanced: normal
+    high: richer 3-layer
+
+3.3 Enforce performance guardrails
+Create: src/utils/perfGuards.ts
+Rules:
+- No full-screen backdrop blur.
+- No blur > 26px anywhere.
+- No animated hue rotation if reduced motion OR quality low.
+- Avoid rendering multiple BlurViews stacked; prefer one layer per card.
+
+3.4 Apply only to surfaces / halos (NOT typography)
+- Glass cards, sheets, nav surfaces use quality tokens.
+- RGB halos use quality tokens for blur and opacity.
+- Text remains crisp: NO blur on text containers.
+
+3.5 Add UI control (for you only, optional for all later)
+Add a dev-only menu entry:
+- Settings (or debug panel) -> Graphics Quality: low/balanced/high
+But do not redesign settings page; add a simple dropdown or segmented control.
+
+================================================================================
+4) FIX EXPO MOBILE BOTTOM TAB BAR (MUST SHOW)
+================================================================================
+4.1 Locate navigation implementation
+- If expo-router:
+  - tabs are defined in app/(tabs)/_layout.tsx
+- If react-navigation:
+  - tabs defined in src/navigation/TabNavigator.tsx (or similar)
+
+Implement fix based on what exists. DO NOT mix systems.
+
+4.2 Hard Requirements
+Tabs:
+- Explore
+- Map
+- Stories
+- Following
+- Messages
+- Profile (if already present)
+Keep exactly what app uses now; do not change tab count unless currently broken.
+
+Must be:
+- Pinned to bottom with SafeArea support
+- Visible on all phone sizes
+- No spacing gaps between tabs (no “islands”)
+- Looks like “glass tiles” slightly overlapping each other (like PS5 cards)
+
+4.3 Tab Bar Layout (Tile + slight overlap)
+Implement custom tabBar for Expo:
+- Replace default bottom tabs with custom component:
+  src/ui/nav/GlassTabBar.tsx
+
+Design rules:
+- Container: vv-glass--nav look (blur/gradient/border)
+- Tabs: individual “tiles” that slightly overlap neighbors by 6–10px
+- Use z-index stacking so active tab sits on top (like PS5 focus)
+- Each tile has:
+   - icon
+   - label (small)
+   - active state: subtle halo + scale 1.02
+- No empty gaps:
+   - Use negative margin between tiles: marginRight: -8 (except last)
+- Safe area:
+   - paddingBottom includes insets.bottom
+   - height 64–74 depending on platform
+
+4.4 Ensure it renders (bug fix)
+Add diagnostics:
+- In dev, log if tabBarHeight is 0
+- Confirm TabNavigator is mounted by adding a temporary testID on tab bar root:
+   data-testid="vv-tabbar"
+
+4.5 Acceptance checks for nav
+- Tabs appear at bottom on mobile (iOS + Android).
+- Tapping tabs navigates correctly.
+- Tab bar does not overlap keyboard input areas:
+   - When keyboard open on chat screen, tab bar hides or reduces height per platform norms.
+   - Use keyboardHidesTabBar=true if available in current nav system.
+
+================================================================================
+5) MOBILE ADMIN ACCESS (ROLE-GATED, SAFE)
+================================================================================
+We need an admin entry point on mobile with no risk to public users.
+
+5.1 Determine current admin auth model
+- If admin role stored in Supabase:
+   user_profiles.role in ('admin','moderator','venue_owner', etc.)
+- If not, implement minimal role read:
+   - Fetch profile on login and store role in auth state.
+
+5.2 Add admin access entry point (choose one)
+Option A (Preferred): Hidden gesture on Profile header (admin only)
+- Long-press VenueVue logo or avatar for 1.2s
+- If user is admin => show “Open Admin Dashboard”
+- If not admin => do nothing
+
+Option B: Profile menu item (admin only)
+- Add “Admin Dashboard” row in profile overflow menu
+- Only rendered if role=admin
+
+5.3 Admin dashboard route on mobile
+We must be able to open the existing Admin dashboard screen:
+- If admin dashboard is web-only route:
+   Create a mobile-friendly wrapper screen that hosts same modules in scroll view
+   WITHOUT redesigning content: just make it responsive.
+- If dashboard exists as a screen, link to it.
+
+Add a guard:
+- If non-admin tries direct route, show “Access denied” and return.
+
+5.4 Acceptance checks for admin access
+- Admin can open dashboard from mobile within 2 taps (or 1 long-press + 1 tap).
+- Non-admin cannot discover it through UI.
+- Deep link to admin route denied for non-admin.
+
+================================================================================
+6) DEBUG / AUDIT MODES (MUST ADD)
+================================================================================
+6.1 uiAudit=1 overlay (web) + dev toggle (mobile)
+Overlay shows:
+- graphicsQuality current tier
+- featureFlags.graphicsQualityV1
+- blur radius and halo opacity currently applied
+- freezeAnimations state
+- tabbar rendered true/false + measured height
+- adminRole true/false
+
+6.2 freezeAnimations
+- Web: ?freezeAnimations=1 pauses CSS animations
+- Mobile: debug toggle sets a global “animationsPaused” and disables:
+   - RGB rotation
+   - card hover scale
+   - other subtle animated effects
+Respect prefers-reduced-motion.
+
+================================================================================
+7) HARD ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL PASS)
+================================================================================
+A) Tab Bar Gate
+- On Expo mobile: tab bar visible at bottom on Explore, Map, Stories, Following, Messages, Profile.
+- Tiles overlap slightly; no gaps.
+- Active tab sits above neighbors with subtle glow.
+- Keyboard open on chat: tab bar behavior consistent (hide or safe spacing).
+- TestIDs exist for automated checks.
+
+B) Graphics Quality Gate
+- Switching tiers changes blur/halo/noise visually but not layout.
+- low tier reduces blur and disables heavy effects.
+- high tier shows clearer glass with specular edges and readable text.
+- No performance regression: no full-screen blur, no blur > 26px.
+
+C) Admin Access Gate
+- Admin can open dashboard from mobile.
+- Non-admin cannot access route (guard works).
+- uiAudit confirms role + access path.
+
+D) No Layout Drift Gate
+- Key pages bounding boxes unchanged (<= 1px drift) relative to baseline.
+- Only styles changed.
+
+================================================================================
+8) IMPLEMENTATION ORDER (DO NOT SKIP)
+================================================================================
+PHASE 1 — Diagnose + Fix Tab Nav Render (Expo)
+- Identify router system
+- Implement GlassTabBar
+- Confirm visible and working
+
+PHASE 1 Gate: tab bar visible + navigates correctly.
+
+PHASE 2 — Implement GraphicsQuality state + token overrides + guards
+PHASE 2 Gate: tier toggle works, no layout drift.
+
+PHASE 3 — Apply quality tokens to nav + key glass surfaces + halos
+PHASE 3 Gate: UI looks clearer, not neon cheap.
+
+PHASE 4 — Add admin access on mobile + route guard + uiAudit overlay
+PHASE 4 Gate: admin access works, non-admin blocked.
+
+================================================================================
+9) OUTPUT REQUIRED FROM YOU (REPLIT)
+================================================================================
+After implementing, print:
+- Files created/modified (with paths)
+- How to test on Expo device (steps)
+- How to verify tab bar + admin access
+- How to switch quality tiers
+- Screenshots not required but logs from uiAudit required
+
+================================================================================
+10) START NOW — PHASE 1 ONLY
+================================================================================
+Implement PHASE 1 (Expo bottom tabs visible + glass tiles overlap) first.
+STOP and show:
+- exact file edits
+- where the nav was broken and how it was fixed
+- confirmation that tabbar renders on mobile
+Do not proceed to Phase 2 until Phase 1 gate passes.

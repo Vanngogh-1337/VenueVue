@@ -44,6 +44,7 @@ export const featureFlags = {
   adminControlTowerV1: true,
   ageRestrictedOUV1: true,
   enablePlaceShadowVenues: true,
+  chatReactionsV1: true,
 };
 
 if (import.meta.env.DEV) {

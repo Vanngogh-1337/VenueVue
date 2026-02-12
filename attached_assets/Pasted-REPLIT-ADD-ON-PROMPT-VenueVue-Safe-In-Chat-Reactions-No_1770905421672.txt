@@ -1,0 +1,221 @@
+REPLIT ADD-ON PROMPT (VenueVue) — “Safe In-Chat Reactions (Non-Conflict) + Conversation Growth”
+SCOPE: Mobile (Expo) + Web. Add reactions to chat bubbles. No layout redesign. Minimal UI, max safety.
+PRIORITY: Increase engagement + warmth, reduce conflict. Only “positive/neutral” reactions.
+
+================================================================================
+0) GOAL
+================================================================================
+Add lightweight message reactions inside DMs that:
+- Encourage more chatting (low-friction emotional feedback)
+- Avoid conflict/escalation (NO negative/ambiguous reactions)
+- Work for both Direct Messages and Requests (if Requests already exist)
+- Sync in realtime (Supabase realtime) without breaking existing inbox/chat
+- Minimal UI changes: keep current chat layout, just add “reaction row” or overlay to bubbles.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+- DO NOT redesign chat layout. Do not change message bubble spacing.
+- DO NOT add reactions that can cause conflict:
+  NO 👎, 😡, 🤮, 🖕, 💀, clown, “L”, etc.
+- Reactions must be:
+  - Positive or neutral ONLY
+  - Friendly and pro-social
+  - Small set to avoid spam
+- Must be gated behind feature flag:
+    featureFlags.chatReactionsV1 = true
+  Default: ON in dev, OFF in prod.
+- Must support freezeAnimations and prefers-reduced-motion.
+- Must rate-limit reactions to prevent spam.
+
+================================================================================
+2) REACTION SET (SAFE ONLY)
+================================================================================
+Use this exact set (6 max):
+1) ❤️  (Love)
+2) 🔥  (Fire)
+3) 😂  (Laugh)
+4) 🙌  (Celebrate)
+5) 😊  (Warm smile)
+6) 💯  (Respect)
+
+Optional “super safe” alt for business mode chats:
+- 👍  (Thumbs up)
+But keep as fallback; do not exceed 6 visible defaults.
+
+NOTE: Do NOT include romantic-only signals like 🌹 in general chat; those are for Matchbox/Romance features later.
+
+================================================================================
+3) USER EXPERIENCE REQUIREMENTS (NO CONFLICT, MORE CHAT)
+================================================================================
+3.1 How to react (simple, familiar)
+- Long-press a message bubble => opens a small floating “reaction picker” overlay (IG-style)
+- Tap a reaction => toggles your reaction
+- Tap same reaction again => removes it
+- Reactions appear as tiny chips under the bubble (or top-right corner) with count.
+
+3.2 Encourage chat (gentle prompts)
+- When a user reacts for the first time in a thread, show a one-time micro-toast:
+   “Nice — reactions help keep the convo flowing 👀”
+- When both users react within 2 minutes (mutual warmth), show:
+   “Vibe detected. Say something back 😄”
+These prompts must be:
+- Local-only UI prompts (no push)
+- Not spammy (cooldown 1 per 10 minutes per thread)
+- Disable in reduced motion or accessibility mode if needed.
+
+3.3 Prevent “reaction wars”
+- Limit: max 2 reaction actions per user per message per 5 seconds.
+- Limit: max 20 reactions per thread per minute per user (server-enforced if possible).
+- If limit hit: show toast “Slow down — keep it friendly.”
+
+================================================================================
+4) DATA MODEL (SUPABASE) — ADD WITHOUT BREAKING CURRENT CHAT
+================================================================================
+Assume you have existing tables: messages, conversations/threads.
+
+Create: public.message_reactions
+Columns:
+- id uuid primary key default gen_random_uuid()
+- message_id uuid NOT NULL references public.messages(id) on delete cascade
+- user_id uuid NOT NULL references auth.users(id) on delete cascade
+- emoji text NOT NULL
+- created_at timestamptz NOT NULL default now()
+
+Constraints:
+- UNIQUE(message_id, user_id, emoji)  -- toggle behavior
+- CHECK (emoji IN ('❤️','🔥','😂','🙌','😊','💯'))  -- enforce safe list at DB level
+
+Indexes:
+- (message_id)
+- (message_id, created_at)
+- (user_id, created_at)
+
+RLS:
+- Users can insert/delete reactions only for messages they can read (same conversation).
+- Users can read reactions for messages they can read.
+- Admin can read all.
+
+Realtime:
+- Enable realtime on message_reactions so UI updates instantly.
+
+================================================================================
+5) API / QUERY LAYER — EFFICIENT (NO N+1)
+================================================================================
+We must not fetch reactions per message individually.
+
+Approach:
+A) When loading a conversation:
+- Fetch last N messages (existing)
+- ALSO fetch reactions for those messages in one query:
+  SELECT message_id, emoji, count(*), bool_or(user_id = currentUser) as i_reacted
+  group by message_id, emoji
+
+Option 1 (Preferred): RPC get_messages_with_reactions(thread_id, limit, cursor)
+Return:
+- message rows
+- aggregated reactions per message (counts + iReacted)
+This avoids multiple roundtrips.
+
+Option 2: Two queries with IN(message_ids) and local merge.
+
+Must implement:
+- Data-testid hooks for automated UI tests:
+   data-testid="msg-bubble-<id>"
+   data-testid="msg-react-row-<id>"
+   data-testid="react-btn-<emoji>-<id>"
+
+================================================================================
+6) UI IMPLEMENTATION (MINIMAL CHANGE, GLASS THEME)
+================================================================================
+6.1 Reaction picker overlay
+Create: src/ui/chat/ReactionPicker.tsx
+- appears on long-press
+- floats above message bubble
+- glass style consistent with your theme
+- 6 emojis in a row, slightly enlarged
+- tap selects and closes
+- tap outside closes
+
+6.2 Reaction row under bubble
+Create: src/ui/chat/ReactionRow.tsx
+- small chips: emoji + count
+- if i_reacted, chip has subtle halo ring (not neon cheap)
+- chips must be tiny and not shift layout:
+  - Use absolute overlay if needed OR reserve fixed 18–22px area beneath each bubble
+  - DO NOT change message bubble sizes significantly.
+
+6.3 Interaction handling
+- On emoji tap:
+  - optimistic update UI
+  - call supabase insert/delete
+  - on failure, rollback + toast.
+
+6.4 Reduced motion
+- No bounce animations if prefers-reduced-motion
+- Use simple fade-in/out.
+
+================================================================================
+7) SAFETY + MODERATION CONSIDERATIONS
+================================================================================
+- No negative reactions in DB (check constraint)
+- No custom emoji in V1
+- Admin dashboard metrics:
+  - reactions per day
+  - most reacted emoji
+  - reaction rate per conversation
+These are safe analytics.
+
+- Blocked users:
+  - If user is blocked, prevent reacting to their messages and hide reaction UI (or disable with tooltip).
+
+================================================================================
+8) HARD ACCEPTANCE GATES (NO FALSE PASS)
+================================================================================
+A) DB Gate
+- CHECK constraint prevents unsafe emojis.
+- Unique constraint toggles correctly.
+- RLS blocks reactions outside authorized conversations.
+
+B) UI Gate
+- Long-press opens picker.
+- Reacting adds chip with count.
+- Tapping same emoji removes.
+- No layout shift > 1px (bounding box test for message bubble container).
+
+C) Realtime Gate
+- If other user reacts, it appears within 1 second (realtime subscription).
+- No duplicate counts.
+
+D) Rate-limit Gate
+- Reaction spam is throttled.
+- Toast appears when limit hit.
+
+================================================================================
+9) IMPLEMENTATION ORDER
+================================================================================
+PHASE 1 — Supabase migration + RLS + realtime enable
+PHASE 1 Gate: constraints + basic inserts/deletes work.
+
+PHASE 2 — Conversation fetch includes reactions aggregation
+PHASE 2 Gate: reaction counts display on existing messages.
+
+PHASE 3 — UI long-press picker + toggle logic
+PHASE 3 Gate: add/remove works with optimistic UI.
+
+PHASE 4 — Realtime + anti-spam + gentle prompts
+PHASE 4 Gate: two-device test works; no spam; prompts not noisy.
+
+================================================================================
+10) START NOW — PHASE 1 ONLY
+================================================================================
+Implement PHASE 1 now:
+- Create table message_reactions
+- Add constraints + indexes
+- Enable realtime
+- Add RLS policies
+Output:
+- migration path
+- SQL content
+- quick manual test commands to insert/delete reaction safely
+STOP after Phase 1.
