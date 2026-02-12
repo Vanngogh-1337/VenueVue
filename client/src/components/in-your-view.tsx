@@ -146,7 +146,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const legacyQuery = useQuery({
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
     queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined }),
-    enabled: featureFlags.enableBeaconingV1 && enabled && !usePresenceBackend,
+    enabled: featureFlags.enableBeaconingV1 && enabled,
     refetchInterval: 5000,
   });
 
@@ -164,10 +164,13 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
     refetchInterval: 5000,
   });
 
-  const activeQuery = usePresenceBackend ? presenceQuery : legacyQuery;
-  const isLoading = activeQuery.isLoading;
-  const isError = activeQuery.isError;
-  const data = activeQuery.data;
+  const presenceCandidates = presenceQuery.data?.candidates || [];
+  const legacyCandidates = legacyQuery.data?.candidates || [];
+  const usePresenceResults = usePresenceBackend && !presenceQuery.isError && presenceCandidates.length > 0;
+  const mergedCandidates = usePresenceResults ? presenceCandidates : legacyCandidates;
+  const isLoading = legacyQuery.isLoading;
+  const isError = legacyQuery.isError && (!usePresenceBackend || presenceQuery.isError);
+  const data = { candidates: mergedCandidates };
 
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
   if (isError) return null;

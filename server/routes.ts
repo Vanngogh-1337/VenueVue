@@ -1472,6 +1472,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const mode = user.beaconMode || 'social';
+
+      // Shadow tester mirrors the requesting user's beacon mode and location (dev only)
+      if (process.env.NODE_ENV !== 'production') {
+        const shadowUser = await storage.getUserByUsername('shadow_tester');
+        if (shadowUser && shadowUser.id !== userId) {
+          try {
+            await storage.updateUserProfile(shadowUser.id, {
+              beaconMode: mode,
+              latitude: user.latitude,
+              longitude: user.longitude,
+              lastSeenAt: new Date(),
+            } as any);
+          } catch {}
+        }
+      }
       const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.DEFAULT_RADIUS_METERS;
       const seed = req.query.seed ? parseInt(req.query.seed as string) : null;
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
