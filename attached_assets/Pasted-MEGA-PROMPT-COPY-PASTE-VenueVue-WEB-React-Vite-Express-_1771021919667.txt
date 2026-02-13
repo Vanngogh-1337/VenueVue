@@ -1,0 +1,443 @@
+MEGA PROMPT (COPY/PASTE) — VenueVue (WEB: React + Vite + Express + Supabase)
+CRITICAL FIX PACK: People Here Spec + Full Other-User Profile Rendering + Follow State Machine + Boost HUD Restore
+(MUST BE EXTREMELY DETAILED. NO SHORTCUTS. NO “PARTIAL PASS”.)
+
+========================================================
+0) READ THIS FIRST — WHAT IS BROKEN + WHAT SUCCESS LOOKS LIKE
+========================================================
+We have 4 intertwined regressions that keep reappearing:
+
+(1) PEOPLE HERE NOW (venue page / explore venue context)
+- The People Here list is displaying incorrectly and not using the same tile-stacking pattern as Explore’s venue tiles.
+- It should be a horizontal carousel of USER tiles, identical “stacking behavior” as venue tiles (like a smart TV / PS5 library strip).
+- Each tile must show real profile info (mode, chips, badges preview, freshness) so the feature actually drives engagement.
+
+(2) OTHER-USER PROFILE VIEW IS “THIN” / MISSING SECTIONS
+- When User B opens User A’s profile, the profile is not rendering the same rich content User A sees on their own profile.
+- Badges, About Me, chips, and gamification elements must appear for the viewer (except private/stalker-sensitive things like the live check-in bar).
+- If profile is thin, users cannot interact and the app loses its hook.
+
+(3) FOLLOW / REQUEST BUTTON TRANSITIONS STILL BROKEN (CORE SOCIAL GRAPH)
+- Pressing Follow does not reliably:
+  - switch button state to Requested
+  - generate notifications
+  - show outgoing requests anywhere
+  - update permission logic (view profile, message, etc.)
+- The app confuses multiple contexts:
+  - Following tab mini-card ≠ Beacon/Dating card
+  - In-Venue overlay ≠ Following overlay
+- The state machine is wrong and/or UI is bound to wrong user IDs.
+
+(4) BOOST HUD HAS REGRESSED / TIMER PLACED WRONG
+- Boost timer bubble in HUD is missing or appears in the wrong place.
+- It must appear next to the check-in bubble, only while boosting, and count down.
+- Boost dropdown must appear BEFORE boosting (package selector), not after.
+
+This prompt must fix all four, with:
+- a strict spec (what each screen must show)
+- a canonical data model & state machine
+- hard acceptance tests
+- failure modes that prevent “it passes but doesn’t work”
+
+========================================================
+1) NON-NEGOTIABLES (DO NOT BREAK WHAT WORKS)
+========================================================
+A) WEB ONLY (React + Vite + Express + Supabase). No Expo assumptions.
+B) DO NOT redesign layout spacing; preserve existing UI formula, glass tokens, PS5 cards.
+C) DO NOT remove features; add/fix only.
+D) Do NOT show other user’s live check-in bar (anti-stalker). Keep self-view check-in bar unchanged.
+E) People Here tiles must stack horizontally like Explore venue tiles.
+F) Follow transitions must be correct across all entry points (In Your Vue, Following tab, People Here, Profile page itself).
+
+========================================================
+2) CANONICAL TERMS — STOP CONFUSION
+========================================================
+We must explicitly separate:
+- viewerUser: currently logged-in user
+- profileUser: user being viewed
+- tileUser: user represented by a tile in People Here / In Your Vue
+- overlayUser: user being displayed in a modal overlay
+
+If any component uses “currentUser” when it should use profileUser/tileUser, we get the wrong data + wrong buttons.
+This is almost certainly the root logic error.
+
+========================================================
+3) PEOPLE HERE NOW — FINAL SPEC (MUST IMPLEMENT EXACTLY)
+========================================================
+People Here is NOT a dating deck. It is a venue-scoped presence carousel.
+
+3.1 Placement / Behavior
+- Appears on Venue Page (and/or venue detail overlay) as “People Here (now)”.
+- The whole page scrolls vertically, but People Here row scrolls horizontally.
+- Tiles must stack horizontally EXACTLY like Explore venue tiles:
+  - same tile width rules
+  - same spacing
+  - same snapping/scroll feel
+  - same “card floats inside gutters” behavior
+
+3.2 PeopleHereTile MUST display (minimum)
+Each tile (USER tile) shows:
+1) Full-bleed primary photo (pinned #1 if exists else first photo)
+2) Name + Age (if allowed; minors hide age)
+3) Mode/Beacon label (Dating/Business/Academic/Social/etc.)
+4) Freshness label: “active now” / “seen Xm”
+5) 2–4 curated chips relevant to mode
+6) Badges preview (1–3 small badges, plus professional badges in Business mode if present)
+7) Boosted indicator (if boosted; subtle halo trim)
+8) NO live check-in venue bar for other users ever
+
+3.3 Eligibility / Sorting
+- Venue-scoped: only users whose active presence venueId/placeId == this venue
+- Filtered by user safety rules (age restrictions etc.)
+- Sorting:
+  - boosted first
+  - then “active now”
+  - then “seen recently”
+- Do NOT include users who are not present.
+
+3.4 Tap Behavior (CRITICAL)
+Tapping a PeopleHereTile must open a FIXED MODAL overlay mini-card (does not scroll away).
+This overlay is where richer content appears + actions exist.
+
+Overlay MUST include:
+- 4-photo strip (THIS IS WHERE THE 4 PHOTOS GO — NOT ON THE tiny tile)
+- Mode-relevant info preview + badges
+- Buttons:
+  - Wave / Say Hi
+  - Follow / Requested / Following (stateful)
+  - View Profile (always if allowed)
+  - Message only if permitted
+  - Dating Like/Pass ONLY if viewer is in Dating mode AND tileUser is in Dating mode AND viewer is allowed
+
+3.5 Implementation Contract (ViewModel)
+Implement PeopleHereCardVM server-side:
+PeopleHereCardVM = {
+  userId
+  displayName
+  ageAllowed: boolean
+  age?: number
+  city?: string
+  primaryPhotoUrl
+  pinnedPhotos4: string[] (0..4, for overlay)
+  modeLabel
+  freshnessLabel
+  curatedChips: string[] (2..4)
+  badgesPreview: BadgeMini[] (0..3)
+  proBadgesPreview?: BadgeMini[] (0..3)
+  isBoosted: boolean
+  relationshipToViewer: RelationshipState
+  permissions: {
+    canViewProfile
+    canMessage
+    canWave
+    canFollow
+    canLikePass
+  }
+}
+
+People Here row must be rendered from this VM, not from raw user DB objects.
+
+========================================================
+4) OTHER-USER PROFILE VIEW MUST RENDER FULLY (EXCEPT PRIVATE ELEMENTS)
+========================================================
+4.1 Goal
+When viewer opens someone else’s profile, the viewer must see the same profile richness:
+- badges
+- about me
+- interests/chips
+- gallery
+- achievement list
+- profile hero info
+- (and any category fields you already show on profile)
+SO that gamification works: viewers can see what the user earned.
+
+4.2 The ONLY differences allowed between self-view and other-view:
+A) Live check-in venue bar:
+- Self: visible
+- Other users: hidden unless confirmed contact (contacts-only policy)
+B) Any private fields user marked as “private”
+C) Minor safety gating (no adult messaging etc.)
+
+Everything else must render identically using profileUser data, not viewerUser data.
+
+4.3 Root cause likely (must find and fix)
+The current app likely does:
+- Uses viewerUser state to populate profile sections even when viewing profileUser.
+Or
+- Calls “getMyProfile()” for both self and other views.
+Or
+- Has a single global store “profile” that gets overwritten.
+
+Fix:
+Create ProfileViewModel endpoint:
+GET /api/profile/:profileUserId/view
+Return:
+- profileUser: FULL profile data needed to render all sections (badges, about, chips, media, achievements)
+- viewerContext: relationshipState + permissions
+- liveCheckin: only when permitted
+
+Then Profile page must render from profileUser ONLY.
+No component may read viewerUser fields (except permissions check, or self-only actions like “Edit profile”).
+
+4.4 Acceptance gates for profile rendering
+- When viewer opens other user profile:
+  - Badges section visible and populated (if user has badges)
+  - About Me visible (unless empty)
+  - Gallery visible
+  - Achievements list visible
+- If any of these is missing, this is a fail.
+
+========================================================
+5) FOLLOW / REQUEST / PERMISSIONS — CANONICAL STATE MACHINE (NO LOGIC GAPS)
+========================================================
+This is where Replit keeps failing. We must hard enforce with scenarios and data that cannot fake-pass.
+
+5.1 Required tables (Supabase)
+Confirm / implement these tables (or map to your existing):
+- follows:
+  - follower_id
+  - followee_id
+  - status: "pending" | "accepted"
+  - created_at
+  - updated_at
+- blocks:
+  - blocker_id
+  - blocked_id
+  - created_at
+- notifications:
+  - id
+  - recipient_id
+  - actor_id
+  - type: "follow_request" | "follow_accepted" | "message_request" | "wave" | "match" | "boost" | ...
+  - payload json
+  - read_at nullable
+  - created_at
+- OPTIONAL: matches (dating):
+  - user_a_id
+  - user_b_id
+  - status: "pending" | "matched"
+  - created_at
+
+5.2 Derived RelationshipState (viewer -> profileUser)
+Define ONE function on server:
+deriveRelationshipState(viewerId, otherId) returns:
+- "self"
+- "blocked" (if either direction block exists)
+- "mutual_confirmed" (accepted in both directions OR matched)
+- "following" (accepted viewer->other but not mutual)
+- "requested_outgoing" (pending viewer->other)
+- "requested_incoming" (pending other->viewer)
+- "public"
+
+5.3 Button states (MUST map 1:1 to relationship state)
+On other user’s profile or overlay:
+- if self: show Edit Profile
+- if public: show Follow button
+- if requested_outgoing: show Requested (tap opens menu: Cancel Request)
+- if requested_incoming: show Accept + Decline (or “Accept Follow Request”)
+- if following (one-way accepted): show Following (tap -> Unfollow)
+- if mutual_confirmed: show Friends/Connected (tap -> Unfollow OR options), and messaging permitted
+
+5.4 Notifications (must be triggered)
+- When viewer taps Follow (public -> requested_outgoing):
+  - create follow row status=pending
+  - create notification for followee: type=follow_request
+  - viewer UI immediately updates to Requested
+- When followee accepts:
+  - update status=accepted
+  - create notification for follower: type=follow_accepted
+  - both users’ derived relationship updates
+
+5.5 The logic error we must eliminate (common failure)
+Replit often fails because:
+- it stores follow status only client-side without persistence
+- or uses the wrong key: (followeeId, followerId swapped)
+- or checks status against profileUser instead of viewerUser
+- or caches relationship state in a stale store and never invalidates
+
+MANDATORY FIX:
+All relationship state displayed in UI must come from a server-provided “RelationshipVM” and must be revalidated after actions.
+After follow/unfollow/accept/decline:
+- invalidate query cache (React Query / SWR)
+- refetch relationship state
+- update UI instantly
+
+5.6 “You can’t fake it” Acceptance Data Requirement
+Add an on-screen debug panel behind `?uiAudit=1`:
+- viewerId
+- otherId
+- derived relationshipState
+- follow row (if exists): follower_id, followee_id, status
+- permissions.canMessage, permissions.canViewProfile
+
+Replit must implement it so we can see the state machine is correct.
+
+========================================================
+6) WALKTHROUGH TEST CASES — REPLIT MUST IMPLEMENT EXACTLY
+========================================================
+These scenarios must be built into automated tests and must be reproducible manually.
+
+IMPORTANT: Use example user “Ava” and “Wayne”.
+
+SETUP:
+- Ava userId = U_AVA
+- Wayne userId = U_WAYNE
+- They are in same venue and appear in People Here.
+
+CASE 1 — Public -> Requested
+1) Wayne opens venue page and taps People Here tile “Ava”
+2) Overlay shows Ava summary + Follow button
+3) Wayne taps Follow
+Expected immediately:
+- Button becomes Requested
+- A follow row exists:
+  follows: follower_id=U_WAYNE, followee_id=U_AVA, status="pending"
+- Ava receives notification: follow_request from Wayne
+- Wayne can still View Profile only if policy allows; messaging still disabled
+
+FAIL IF:
+- Button remains Follow
+- No row created
+- IDs reversed
+
+CASE 2 — Ava sees incoming request
+1) Ava opens Notifications HUD dropdown
+Expected:
+- “Wayne requested to follow you” with Accept/Decline buttons
+2) Ava taps Accept
+Expected:
+- follow row becomes accepted
+- Wayne sees notification “Ava accepted your request”
+- Wayne’s button becomes Following (or Connected if mutual rule requires both)
+
+CASE 3 — Following -> Unfollow
+1) Wayne opens Ava profile from Following tab
+Expected:
+- Following mini-card overlay shows “Following”
+- No Like/Pass anywhere
+2) Wayne taps “Following” -> selects Unfollow
+Expected:
+- follow row removed or status updated (depending on model)
+- Button becomes Follow
+- Permissions update instantly
+
+CASE 4 — Mutual confirmed contact => messaging
+If your policy is “mutual follow equals confirmed contact”:
+1) Wayne and Ava both accept follows each way
+Expected:
+- relationshipState mutual_confirmed
+- message button appears
+- check-in bar visibility: still hidden unless confirmed contact (allowed now), but DO NOT show exact coords
+
+CASE 5 — Regression guard: overlay must be fixed
+Open overlay card from People Here then scroll the page.
+Expected:
+- overlay remains fixed (position: fixed)
+- background scroll locks or dims behind modal
+FAIL IF overlay scrolls away.
+
+========================================================
+7) BOOST HUD RESTORE — EXACT LOCATION + LOGIC
+========================================================
+7.1 Required HUD behavior
+- There is already a check-in bubble indicator near top HUD.
+- We need a BOOST bubble indicator next to it:
+  - visible only if user is boosted
+  - shows remaining boost time countdown
+  - same visual style as check-in bubble
+  - not placed elsewhere
+
+7.2 Notification ticker (do not change existing HUD that works)
+HUD is “performing greatly” per user.
+We must ADD only:
+- boost timer bubble in correct location next to check-in indicator
+- ensure it disappears when boost ends
+- ensure boost dropdown package selector appears BEFORE boosting
+
+7.3 Fix the boost dropdown bug
+Currently dropdown appears only after boosting. Wrong.
+Fix:
+- Boost button (wherever it exists) must show a selector BEFORE boost:
+  - click boost button reveals dropdown/picker (“^” caret) with available boost packages
+  - user selects package
+  - then click “Start Boost”
+  - then HUD bubble starts countdown
+
+7.4 Acceptance gates
+- Start boost => HUD bubble appears next to check-in bubble, countdown works.
+- No boost => bubble absent.
+- Package selector visible prior to boost.
+
+========================================================
+8) IMPLEMENTATION INSTRUCTIONS (REPLIT MUST DO REAL WORK, NOT HANDWAVE)
+========================================================
+Step 1 — Repo scan
+Locate:
+- Venue Page People Here component
+- Explore page tile component used for venue cards (we will reuse the horizontal stacking logic)
+- Profile page component
+- Follow button component(s)
+- Notification system and HUD
+- Boost state/store and timer component
+
+Step 2 — Build / Fix PeopleHere row
+- Implement PeopleHereCardVM endpoint:
+  GET /api/venues/:venueId/peopleHere?viewerId=fromAuth
+Return list of PeopleHereCardVM.
+- UI: render horizontal carousel using the same “tile stacking” component used by Explore venue row.
+
+Step 3 — Fix Profile view model
+- Implement:
+  GET /api/profile/:id/view
+Return ProfileViewModel with full profileUser info.
+- Profile page renders from profileUser ONLY.
+- Ensure badges/about/chips render for other-user views.
+
+Step 4 — Fix follow state machine
+- Server endpoints:
+  POST /api/follow/:targetId (creates pending or accepted depending on privacy)
+  POST /api/follow/:targetId/accept
+  POST /api/follow/:targetId/decline
+  DELETE /api/follow/:targetId (unfollow)
+- Update notifications accordingly.
+- After each action: invalidate queries and refetch relationship state.
+
+Step 5 — Fix overlay behavior
+- All “clicked user” overlays must use position: fixed.
+- Must not scroll away with page.
+
+Step 6 — Restore boost HUD bubble correctly
+- Ensure boost timer bubble sits next to check-in indicator bubble.
+- Ensure countdown uses server time or consistent timer logic (avoid drift).
+- Ensure dropdown appears before boosting and is available on all boost buttons.
+
+========================================================
+9) HARD TESTS (NO FALSE PASS)
+========================================================
+Add:
+- API tests for follow state transitions (pending -> accepted -> unfollow)
+- UI tests for:
+  - People Here tiles show chips + badges preview
+  - Clicking tile opens fixed modal
+  - Follow button transitions to Requested immediately
+  - Accept follow request updates both sides
+  - Following mini-card has no Like/Pass
+  - Boost HUD bubble appears only when boosted and is in correct place
+
+Add uiAudit overlay behind ?uiAudit=1:
+- show relationshipState for overlay user
+- show boost state (active? remaining?)
+- show check-in state (self only)
+
+========================================================
+10) FINAL ACCEPTANCE GATES — MUST ALL PASS
+========================================================
+A) People Here row stacks horizontally like Explore venue tiles.
+B) Other-user profile renders badges/about/chips identically to self-view (except check-in bar privacy).
+C) Follow transitions:
+   public -> requested -> accepted -> following -> unfollow works everywhere (People Here, In Your Vue, Following, Profile).
+D) HUD boost timer restored next to check-in bubble; package dropdown appears BEFORE boost.
+E) Overlay cards do not scroll away; they are fixed modals.
+F) Tests exist and pass; uiAudit verifies correct state.
+
+START NOW. IMPLEMENT FOR REAL. DO NOT CLAIM DONE UNTIL ALL ACCEPTANCE GATES PASS.

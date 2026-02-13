@@ -1069,12 +1069,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (user?.ghostMode) {
             return null;
           }
-          // Include profile picture URL and beacon status from user data
           return {
             ...checkIn,
             profilePictureUrl: user?.profilePictureUrl || null,
             beaconEnabled: user?.beaconEnabled || false,
-            beaconMode: user?.beaconMode || null
+            beaconMode: user?.beaconMode || null,
+            bio: user?.bio || null,
+            interests: user?.interests || [],
+            lookingFor: user?.lookingFor || [],
+            photoGallery: user?.photoGallery || [],
+            city: user?.city || null,
+            age: user?.age || null,
+            occupation: user?.occupation || null,
+            company: user?.company || null,
+            username: user?.username || checkIn.displayName,
           };
         })
       );
@@ -1924,67 +1932,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       boost_active: boost_active || false,
     });
 
-    let resolvedPlace = null;
-    if (lat && lng) {
-      const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-      const cached = placesCache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < PLACES_CACHE_TTL) {
-        resolvedPlace = cached.data;
-      } else if (!placesCache.has(cacheKey + '_pending')) {
-        placesCache.set(cacheKey + '_pending', { data: null, timestamp: Date.now() });
-        const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
-        if (apiKey) {
-          const bgLat = lat;
-          const bgLng = lng;
-          (async () => {
-            try {
-              const radius = 100;
-              const placeUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${bgLat},${bgLng}&radius=${radius}&key=${apiKey}`;
-              const placeRes = await fetch(placeUrl);
-              const placeData = await placeRes.json() as any;
-              console.log(`[Places HB] query=${bgLat},${bgLng} r=${radius} status=${placeData.status} results=${placeData.results?.length || 0}`);
-              let resolved: any = { status: 'OUT_AND_ABOUT', place: null };
-
-              if (placeData.status === 'OK' && placeData.results && placeData.results.length > 0) {
-                const candidates = placeData.results
-                  .filter((p: any) => p.business_status !== 'CLOSED_PERMANENTLY')
-                  .map((p: any) => {
-                    const plat = p.geometry?.location?.lat;
-                    const plng = p.geometry?.location?.lng;
-                    const dist = plat && plng ? haversineDistance(bgLat, bgLng, plat, plng) : 9999;
-                    return { ...p, _distance: dist };
-                  })
-                  .sort((a: any, b: any) => a._distance - b._distance);
-
-                const best = candidates[0];
-                if (best && best._distance <= 100) {
-                  const friendlyType = getFriendlyPlaceType(best.types || null);
-                  resolved = {
-                    status: 'PLACE_FOUND',
-                    place: {
-                      placeId: best.place_id,
-                      name: best.name,
-                      displayLabel: `${best.name}${friendlyType ? ' · ' + friendlyType : ''}`,
-                      lat: best.geometry.location.lat,
-                      lng: best.geometry.location.lng,
-                      address: best.vicinity || best.formatted_address || null,
-                      types: best.types || null,
-                      distance: Math.round(best._distance),
-                    },
-                  };
-                }
-              }
-              placesCache.set(cacheKey, { data: resolved, timestamp: Date.now() });
-              placesCache.delete(cacheKey + '_pending');
-            } catch (e) {
-              placesCache.delete(cacheKey + '_pending');
-            }
-          })();
-        }
-      }
-    }
-
-    res.json({ ...result, resolvedPlace });
+    res.json({ ...result });
   });
 
   app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {

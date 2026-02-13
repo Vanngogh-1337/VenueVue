@@ -1,6 +1,5 @@
 import { featureFlags } from './featureFlags';
 import { apiRequest } from './queryClient';
-import { usePlaceStore } from '@/lib/placeStore';
 
 export interface PresenceDebugState {
   supabaseConnected: boolean;
@@ -171,32 +170,6 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
       _debugState.lastUpsertError = data.error || 'Unknown error';
     }
 
-    if (data.resolvedPlace?.status === 'PLACE_FOUND' && data.resolvedPlace.place) {
-      const store = usePlaceStore.getState();
-      if (!store.currentPlace || store.currentPlace.placeId !== data.resolvedPlace.place.placeId) {
-        usePlaceStore.setState({
-          currentPlace: {
-            id: 0,
-            placeId: data.resolvedPlace.place.placeId,
-            name: data.resolvedPlace.place.name,
-            displayLabel: data.resolvedPlace.place.displayLabel,
-            lat: data.resolvedPlace.place.lat,
-            lng: data.resolvedPlace.place.lng,
-            address: data.resolvedPlace.place.address,
-            types: data.resolvedPlace.place.types,
-            isClaimed: false,
-            claimedVenueId: null,
-            distance: data.resolvedPlace.place.distance || 0,
-          },
-          isOutAndAbout: false,
-        });
-      }
-    } else if (data.resolvedPlace?.status === 'OUT_AND_ABOUT') {
-      usePlaceStore.setState({
-        currentPlace: null,
-        isOutAndAbout: true,
-      });
-    }
   } catch (e: any) {
     _debugState.lastUpsertSuccess = false;
     _debugState.lastUpsertError = e.message;

@@ -78,6 +78,26 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
     queryFn: () => userCheckIn?.venueId ? getVenue(userCheckIn.venueId) : null,
     enabled: !!userCheckIn?.venueId && isOpen,
   });
+
+  const { data: userBadgesData } = useQuery<{ success: boolean; badges: Array<{ badgeId: string; earnedAt: string }> }>({
+    queryKey: ['/api/badges', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/badges/${userId}`, { credentials: 'include' });
+      if (!res.ok) return { success: false, badges: [] };
+      return res.json();
+    },
+    enabled: !!userId && isOpen && !isOwnProfile,
+  });
+
+  const { data: proBadgesData } = useQuery<Array<{ id: number; badgeName: string; issuer: string; category: string }>>({
+    queryKey: ['/api/pro-badges/user', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/pro-badges/user/${userId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId && isOpen && !isOwnProfile,
+  });
   
   useEffect(() => {
     if (!userCheckIn?.createdAt) return;
@@ -226,6 +246,37 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                   {user.lookingFor.map((item, index) => (
                     <Badge key={index} variant="outline" className="text-xs border-primary/30 text-primary">
                       {item}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {userBadgesData?.badges && userBadgesData.badges.length > 0 && (
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Badges</h4>
+                <div className="flex flex-wrap gap-2">
+                  {userBadgesData.badges.slice(0, 6).map((badge, index) => (
+                    <Badge key={index} variant="secondary" className="text-xs bg-amber-500/15 text-amber-300 border-amber-400/20">
+                      🏅 {badge.badgeId.replace(/_/g, ' ')}
+                    </Badge>
+                  ))}
+                  {userBadgesData.badges.length > 6 && (
+                    <Badge variant="secondary" className="text-xs">
+                      +{userBadgesData.badges.length - 6} more
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {proBadgesData && proBadgesData.length > 0 && (
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Professional Badges</h4>
+                <div className="flex flex-wrap gap-2">
+                  {proBadgesData.map((badge, index) => (
+                    <Badge key={index} variant="outline" className="text-xs border-cyan-400/30 text-cyan-300">
+                      🏢 {badge.badgeName} {badge.issuer ? `· ${badge.issuer}` : ''}
                     </Badge>
                   ))}
                 </div>

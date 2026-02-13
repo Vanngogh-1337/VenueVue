@@ -6,6 +6,15 @@ export type CheckInWithProfile = CheckIn & {
   profilePictureUrl: string | null;
   beaconEnabled?: boolean;
   beaconMode?: string | null;
+  bio?: string | null;
+  interests?: string[];
+  lookingFor?: string[];
+  photoGallery?: string[];
+  city?: string | null;
+  age?: number | null;
+  occupation?: string | null;
+  company?: string | null;
+  username?: string;
 };
 
 // Venue API
