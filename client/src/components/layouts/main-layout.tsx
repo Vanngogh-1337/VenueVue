@@ -128,6 +128,30 @@ export default function MainLayout({ children }: MainLayoutProps) {
     return () => clearInterval(interval);
   }, [boostStatus]);
 
+  const [checkinTimeLeft, setCheckinTimeLeft] = useState('');
+
+  useEffect(() => {
+    if (!currentUser?.venueId || !currentUser?.createdAt) {
+      setCheckinTimeLeft('');
+      return;
+    }
+    const update = () => {
+      const createdAt = new Date(currentUser.createdAt!).getTime();
+      const expiresAt = createdAt + 2 * 60 * 60 * 1000;
+      const diff = expiresAt - Date.now();
+      if (diff <= 0) {
+        setCheckinTimeLeft('');
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      setCheckinTimeLeft(h > 0 ? `${h}h ${m}m` : `${m}m`);
+    };
+    update();
+    const interval = setInterval(update, 60000);
+    return () => clearInterval(interval);
+  }, [currentUser?.venueId, currentUser?.createdAt]);
+
   const tickerEnabled = useFeatureFlag('notificationTickerV1');
 
   const { data: tickerNotifications } = useQuery<{ id: number; message: string; type: string }[]>({
@@ -257,6 +281,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
                   <span className="hidden sm:inline">Checked In</span>
                   <span className="sm:hidden">📍</span>
+                  {checkinTimeLeft && (
+                    <span className="text-xs text-cyan-400/80 font-mono tabular-nums">{checkinTimeLeft}</span>
+                  )}
                 </Link>
               )}
               
