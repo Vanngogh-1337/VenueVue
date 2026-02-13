@@ -1344,6 +1344,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // GET /api/user/venue-roles — get current user's venue memberships (for nav visibility)
+  // Must be before /api/user/:id to avoid matching "venue-roles" as an ID
+  app.get('/api/user/venue-roles', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const memberships = await storage.getVenueMembersByUserId(userId);
+      const activeMemberships = memberships.filter(m => m.status === 'active');
+      
+      const allVenues = await storage.getVenues();
+      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
+      const memberVenueIds = new Set(activeMemberships.map(m => m.venueId));
+      
+      const syntheticMemberships = ownedVenues
+        .filter(v => !memberVenueIds.has(v.id))
+        .map(v => ({ venueId: v.id, userId, role: 'owner', status: 'active' }));
+      
+      const allMemberships = [...activeMemberships, ...syntheticMemberships];
+      const hasVenueAccess = allMemberships.some(m => m.role === 'owner' || m.role === 'manager');
+      res.json({ memberships: allMemberships, hasVenueAccess });
+    } catch (error) {
+      console.error('Error fetching user venue roles:', error);
+      res.status(500).json({ message: 'Failed to fetch venue roles' });
+    }
+  });
+
   app.get('/api/user/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.id);
@@ -6891,32 +6916,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error transferring venue ownership:', error);
       res.status(500).json({ message: 'Failed to transfer ownership' });
-    }
-  });
-
-  // GET /api/user/venue-roles — get current user's venue memberships (for nav visibility)
-  app.get('/api/user/venue-roles', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const userId = req.user!.id;
-      const memberships = await storage.getVenueMembersByUserId(userId);
-      const activeMemberships = memberships.filter(m => m.status === 'active');
-      
-      // Also check venue ownership via venues.owner_id for legacy venues without venue_members entry
-      const allVenues = await storage.getVenues();
-      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
-      const memberVenueIds = new Set(activeMemberships.map(m => m.venueId));
-      
-      // Synthesize owner memberships for owned venues not in venue_members
-      const syntheticMemberships = ownedVenues
-        .filter(v => !memberVenueIds.has(v.id))
-        .map(v => ({ venueId: v.id, userId, role: 'owner', status: 'active' }));
-      
-      const allMemberships = [...activeMemberships, ...syntheticMemberships];
-      const hasVenueAccess = allMemberships.some(m => m.role === 'owner' || m.role === 'manager');
-      res.json({ memberships: allMemberships, hasVenueAccess });
-    } catch (error) {
-      console.error('Error fetching user venue roles:', error);
-      res.status(500).json({ message: 'Failed to fetch venue roles' });
     }
   });
 

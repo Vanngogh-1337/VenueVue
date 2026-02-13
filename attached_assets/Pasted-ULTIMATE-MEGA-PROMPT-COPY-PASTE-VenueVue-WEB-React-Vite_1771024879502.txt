@@ -1,0 +1,432 @@
+ULTIMATE MEGA PROMPT (COPY/PASTE) — VenueVue (WEB: React + Vite + Express + Supabase)
+STORIES V3 “Instagram-Grade Story Builder” (PHOTO + VIDEO) — MUST FINALLY WORK
++ HOLD-TO-RECORD + HOLD-TO-PAUSE + TIMERS + AUTO-ADVANCE + FILTERS + UPLOAD PIPELINE
+(Use the user-uploaded video in the repo as the proof artifact. Do not fake-pass.)
+
+========================================================
+0) EXEC SUMMARY — WHAT WE ARE FIXING
+========================================================
+Stories are still not successful because the system is missing one (or more) of the following:
+- The file picker does not allow selecting video OR the accepted MIME list blocks it.
+- The Story creation modal doesn’t implement “Press & Hold to Record” correctly.
+- The Story viewer lacks correct IG behaviors: hold to pause, release to resume, tap next/prev, progress timer.
+- Upload pipeline stores media incorrectly OR fails with video sizes/headers.
+- Playback fails because server returns wrong Content-Type, no range support, or CORS.
+- Supabase bucket/policies not configured for video or the client isn’t using signed URLs.
+- No reliable state machine ties recording → preview → publish → story feed → viewer.
+
+PRIMARY GOAL:
+Implement a REAL, production-grade “Story Builder” + “Story Viewer” system for:
+- Photo stories: 6s default duration (configurable)
+- Video stories: max 60 seconds per story item (hard cap)
+- Story record mode: press-and-hold to record (video) with 60s cap
+- Upload mode: select photo/video from device
+- Viewer: IG-like controls and timers that actually work
+
+HARD REQUIREMENT:
+We must prove success using your uploaded test video file already present in the repo (the “proof media”).
+If it can’t be posted and played as a story end-to-end, the prompt fails.
+
+========================================================
+1) NON-NEGOTIABLES (DO NOT BREAK APP)
+========================================================
+- WEB ONLY (React + Vite + Express + Supabase). No Expo assumptions.
+- Do NOT redesign the app layout. Add story builder capabilities only.
+- Must preserve VenueVue glass theme (use existing components/tokens).
+- Must not break other parts of app (beaconing, profile, admin, inbox).
+- Must support both:
+  A) “Add Story” from Stories tab
+  B) “Add Story” from Profile “Tonight’s Look” tray (if it exists)
+- Must support feature flags:
+  featureFlags.storyBuilderV3 = true (default ON in dev, OFF in prod)
+  featureFlags.filtersV1 = true (default ON in dev)
+
+========================================================
+2) DEFINITIONS / REQUIRED UX BEHAVIOR (INSTAGRAM MODEL)
+========================================================
+2.1 Story Content Types
+- PHOTO story:
+  - renders for durationMs default = 6000
+- VIDEO story:
+  - uses the video duration up to max = 60000ms
+  - if uploaded video > 60s:
+    - either hard reject OR auto-trim to first 60s (choose ONE and enforce)
+    - do NOT “pretend” it worked
+
+2.2 Builder Entry Points
+- “+ Story” button opens Story Builder (modal/sheet overlay).
+- Builder has 3 modes (tabs or segmented):
+  (1) “Camera” (press-and-hold record)
+  (2) “Upload” (pick photo/video)
+  (3) “Drafts” (optional but recommended)
+
+2.3 “Press & Hold to Record” (required)
+- User holds a big capture button:
+  - recording starts on pointerdown/touchstart
+  - stops on pointerup/touchend or when duration hits 60s
+- Visual:
+  - ring progress indicator around button
+  - timer “00:12” etc.
+- Cancel:
+  - swipe left or drag away from button cancels (optional but recommended)
+  - at minimum: a clear “X Cancel” button while recording
+
+2.4 Viewer Controls (IG-like)
+Viewer must support:
+- Tap RIGHT side: next story
+- Tap LEFT side: previous story
+- Press & hold anywhere: pause story + pause progress
+- Release: resume
+- If video:
+  - pause/resume video element accordingly
+- Auto-advance:
+  - when timer completes or video ends, advance
+- Progress bars at top:
+  - segments for each story in a set
+  - animate smoothly
+- Close button: closes viewer
+- Optional: reply/reaction row (if already present)
+
+2.5 Anti-bug rules
+- No “dead” stories: if media fails to load, show fallback + skip option.
+- No “white screen”: viewer must handle loading state.
+- Must support repeated viewing without memory leaks.
+
+========================================================
+3) TECHNICAL ROOT CAUSES TO AUDIT (MOST COMMON FAIL POINTS)
+========================================================
+Before implementing, REPLIT MUST identify which failure is happening now by logging:
+A) File picker acceptance:
+- input accept list includes video? (video/*)
+- MIME types observed
+- file.size and file.type
+
+B) Upload:
+- Are we uploading to Supabase Storage? Or server? Or both?
+- Is the upload request returning 200 and a usable URL?
+- Are we storing the URL in DB?
+
+C) Playback:
+- Does the URL resolve?
+- Correct Content-Type (video/mp4 or image/jpeg etc.)
+- Does the server/bucket support Range requests? (important for video streaming)
+- CORS headers allow video tag playback
+
+D) Viewer timers:
+- is requestAnimationFrame or setInterval used?
+- is pause/resume implemented correctly?
+
+We will add debug overlay behind ?uiAudit=1 to show:
+- storyBuilderV3 enabled
+- selectedFile.type, size
+- upload progress
+- final media URL
+- viewer state: isPaused, progress, activeIndex
+
+========================================================
+4) DATA MODEL (SUPABASE) — MUST BE REAL & QUERYABLE
+========================================================
+4.1 Storage buckets (Supabase Storage)
+Create/ensure buckets:
+- media_public (or your existing)
+- stories (recommended separate bucket for easier rules)
+
+Folder structure (do NOT create duplicates):
+/stories/{userId}/{storyId}/{mediaId}.{ext}
+
+4.2 Database tables
+Create/ensure:
+
+stories
+- id (uuid)
+- user_id (uuid)
+- created_at
+- expires_at (created_at + 24h)
+- is_deleted (bool)
+- visibility (enum: public | followers | contactsOnly)  // keep simple
+- venue_id (nullable) // venue tag optional
+- place_id (nullable) // shadow venue optional
+
+story_items
+- id (uuid)
+- story_id (uuid)
+- user_id (uuid)
+- created_at
+- media_type (enum: image | video)
+- storage_path (text)
+- public_url (text) OR signed_url_required (bool)
+- duration_ms (int) // for images; for videos store derived duration capped 60000
+- width (int nullable)
+- height (int nullable)
+- mime_type (text)
+- file_size (bigint)
+- order_index (int)
+- filter_preset (text nullable)
+- caption (text nullable)
+
+story_views
+- id (uuid)
+- story_item_id (uuid)
+- viewer_id (uuid)
+- viewed_at
+
+4.3 Expiration logic
+Stories expire at 24h:
+- Query must filter: now() < expires_at
+- Optional: background cleanup job can be later; for now just filter.
+
+========================================================
+5) UPLOAD PIPELINE — MUST SUPPORT VIDEO RELIABLY
+========================================================
+We implement a single upload path that is consistent:
+Option 1 (recommended): direct upload to Supabase Storage using client SDK
+Option 2: upload to Express server then server uploads to Supabase (more control)
+
+Choose ONE and enforce end-to-end.
+
+CRITICAL VIDEO REQUIREMENTS:
+- Accept mp4, mov (convert?), webm
+- For simplest: accept mp4 and webm; if mov, convert server-side OR reject with clear message
+- Must cap 60s:
+  - If video duration > 60s:
+    - reject with message “Stories are max 60 seconds”
+    - OR server trims to 60s (requires ffmpeg)
+Pick ONE. If you pick trimming, implement ffmpeg on server with a feature flag.
+
+ALSO:
+- Must validate file size cap (start with 50–150MB depending on free tier)
+- Show progress bar while uploading
+- Confirm upload success by:
+  - writing story row + story_item row
+  - returning the story item
+  - immediately playable in viewer
+
+5.1 “Proof Video” requirement
+Locate the uploaded video file in repo (the user already uploaded for proof).
+Add a dev-only helper button (behind ?uiAudit=1) in Story Builder:
+- “Use Proof Video (Dev)” — selects that file in code (via fetch blob) and runs upload path.
+This eliminates “file picker weirdness” and proves the pipeline works.
+
+========================================================
+6) STORY BUILDER UI — IMPLEMENTATION SPEC (NO HANDWAVING)
+========================================================
+6.1 Component structure (create or map to existing)
+- <StoryBuilderModal />
+  - Tab: Camera | Upload | Drafts
+  - Preview stage after capture/select
+  - Filter stage
+  - Post stage (“Share to Story”)
+
+6.2 Upload tab
+- File input:
+  accept="image/*,video/*"
+- Show file preview:
+  - image: <img>
+  - video: <video muted playsInline controls> (preview only)
+- If video: read duration via HTMLVideoElement metadata; enforce <=60s
+- “Next” -> Filter stage -> “Share”
+
+6.3 Camera tab (press-and-hold record)
+WEB IMPLEMENTATION NOTE:
+We must use MediaDevices getUserMedia + MediaRecorder (supported in Chrome).
+- On open:
+  - request camera + mic permission
+  - show camera preview
+- Press & hold:
+  - start MediaRecorder
+  - stop on release or 60s reached
+- Save recorded blob as file (video/webm usually)
+- If you need mp4: you’ll need server transcode (ffmpeg). Otherwise, store webm and ensure playback works.
+
+Minimum viable:
+- record as webm, store as webm, play as webm
+- Provide fallback: if Safari issues, show “Upload mode recommended on iOS”
+(But still keep logic correct.)
+
+6.4 Filter stage (Snapchat-level “to an extent”)
+We implement modern filters WITHOUT ML face tracking at first.
+(Real Snapchat AR requires heavy ML; we can add later. For now: aesthetic filters.)
+Implement:
+- Basic color filters via CSS filter pipeline:
+  - vivid, cool, warm, noir, cinema, pastel, neon-soft
+- Adjustable sliders:
+  - brightness, contrast, saturation, warmth (via CSS variables)
+- Apply filters in preview and store filter preset metadata in DB.
+
+Important:
+- Filters must apply to both image and video previews:
+  - Wrap media in a container applying CSS filter
+
+6.5 Publish
+- “Share to Story” button:
+  - creates story (if none active session) or appends to story
+  - uploads media
+  - writes DB rows
+- Show “Posting…” state with progress
+- On success: closes builder and opens viewer to newly posted story (dev friendly)
+
+========================================================
+7) STORY VIEWER — IMPLEMENT IG-LIKE STATE MACHINE
+========================================================
+7.1 Viewer data model
+Fetch story feed:
+GET /api/stories/feed
+Return list of story sets (grouped by user):
+StorySetVM = {
+  userId, displayName, avatarUrl,
+  items: [{
+    storyItemId,
+    mediaType,
+    mediaUrl,           // signed or public
+    durationMs,         // for image; for video use derived
+    filterPreset,
+    caption,
+    createdAt,
+    expiresAt
+  }]
+}
+
+7.2 Viewer state
+- activeSetIndex
+- activeItemIndex
+- isPaused
+- progress (0..1)
+- startTs / elapsed accounting
+
+7.3 Timing rules
+- For IMAGE:
+  - duration = item.durationMs default 6000
+  - progress ticks via requestAnimationFrame
+- For VIDEO:
+  - duration derived from video length (capped 60000)
+  - progress = currentTime / duration
+  - if user holds: pause video + freeze progress
+
+7.4 Input controls
+- pointerdown/touchstart:
+  - if press and hold > 120ms (debounce):
+    pause
+- pointerup/touchend:
+  resume
+- click/tap right area:
+  next
+- click/tap left area:
+  previous
+- swipe down:
+  close (optional)
+- Close X always
+
+7.5 Hard bugs to prevent
+- If video metadata not loaded, show skeleton and do not advance until loaded or timeout 3s then skip.
+- When switching items:
+  - reset video currentTime = 0
+  - reset progress
+  - clear timers
+- When closing viewer:
+  - stop all raf loops
+  - pause video
+  - cleanup listeners
+
+========================================================
+8) ADMIN + MODERATION HOOKS (MINIMUM REQUIRED)
+========================================================
+- When a story is posted:
+  - run basic text moderation for caption (hate speech list)
+  - run lightweight media moderation stub:
+    - if you already have any content moderation integration, call it here
+    - else: mark story_item.moderation_status = "pending"
+- Do NOT block posting yet unless you already have rules; but log flags for admin queue.
+
+(We’ll do full ML moderation separately; right now we need stories to post & play.)
+
+========================================================
+9) THE “LOGIC ERROR” WE MUST FIND (LIKELY CULPRITS)
+========================================================
+Replit must identify which of these is causing failure right now:
+
+A) accept list missing video/*
+B) file.type blocked in validation (only images allowed)
+C) upload path stores URL but viewer expects different field
+D) DB insert succeeds but feed query filters it out (expires_at wrong, is_deleted true, wrong visibility)
+E) mediaUrl points to private bucket without signed URL
+F) video playback blocked due to missing CORS or wrong Content-Type
+G) viewer timers use setInterval but never clears or pause logic broken
+H) range requests not supported => video fails on some browsers
+
+MANDATORY:
+Add console logs + uiAudit overlay so we can see which condition is failing.
+
+========================================================
+10) HARD TESTS + ACCEPTANCE GATES (CANNOT FALSE-PASS)
+========================================================
+10.1 API tests (Vitest/Supertest)
+- create story item from proof video (dev path)
+- assert story_item row exists
+- assert feed returns it
+- assert mediaUrl resolves (HEAD request) and Content-Type starts with video/
+
+10.2 UI tests (Playwright)
+Test S1 — Upload proof video and play
+- open builder, click “Use Proof Video (Dev)”
+- click Share
+- open viewer
+- assert video element exists
+- assert progress bar advances over time
+- tap right advances
+- hold pauses (progress stops)
+- release resumes
+
+Test S2 — Upload photo and auto-advance
+- pick image
+- share
+- viewer shows for ~6s then advances/ends
+
+Test S3 — Max duration enforcement
+- attempt >60s video (if available) -> must reject with message OR trims (per chosen policy)
+
+10.3 Visual regression guard
+- freezeAnimations=1 should pause progress animations and allow screenshot testing.
+
+FINAL ACCEPTANCE GATES (DO NOT CLAIM DONE UNTIL ALL TRUE):
+1) Upload tab allows selecting video and photo (accept includes video/*).
+2) Proof video can be posted as a story and plays in viewer.
+3) Viewer has IG-like controls: tap next/prev, hold pause/resume, progress segments work.
+4) Auto-advance works for images and video end.
+5) Press-and-hold record works in supported browsers (Chrome) and produces a playable story.
+6) Duration cap of 60s is enforced.
+7) No broken CORS/Content-Type: video streams reliably.
+
+========================================================
+11) REPLIT MUST DO THIS IN THE REPO (REAL FILES)
+========================================================
+REPLIT MUST:
+1) Scan repo and identify existing story components/routes/storage utils.
+2) Implement StoryBuilderModal + StoryViewer improvements in-place (do not create parallel dead code).
+3) Implement /api/stories endpoints and Supabase table/bucket setup instructions if missing.
+4) Add uiAudit overlay and proof-video dev helper.
+
+IMPORTANT:
+If any existing “stories” code exists, FIX IT. Do not replace with an entirely new system leaving old code wired.
+
+========================================================
+12) START NOW — PHASED EXECUTION (NO SKIPPING)
+========================================================
+PHASE 1: Enable Video Selection + Upload Pipeline + Proof Video Upload
+- accept video/*
+- upload to storage
+- write DB rows
+- feed returns it
+HARD GATE: proof video posts and is visible in feed
+
+PHASE 2: Viewer Controls + Timers + Auto-Advance + Hold-to-Pause
+HARD GATE: Playwright S1 passes
+
+PHASE 3: Press-and-hold record
+HARD GATE: recorded story uploads and plays in viewer (Chrome)
+
+PHASE 4: Filters V1
+HARD GATE: filters apply to preview and stored as metadata
+
+DO NOT PROCEED TO NEXT PHASE UNTIL CURRENT HARD GATE PASSES.
+
+END.
