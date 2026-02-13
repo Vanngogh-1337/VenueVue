@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
+import { useFeatureFlag } from "@/lib/featureFlags";
 import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import type { User, Venue } from "@shared/schema";
@@ -28,6 +29,7 @@ export default function Following() {
   const [activeTab, setActiveTab] = useState<TabType>('people');
   const [venueCategory, setVenueCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const followFixEnabled = useFeatureFlag('followFixV1');
 
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
     queryKey: ['/api/recently-met'],
@@ -211,7 +213,7 @@ export default function Following() {
                         </div>
                       </div>
                       <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
-                      {followingList.some(f => f.id === person.id) && (
+                      {followFixEnabled && followingList.some(f => f.id === person.id) && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
                       )}
                     </button>
@@ -272,7 +274,7 @@ export default function Following() {
                           </div>
                         </div>
                         <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
-                        {followersList.some(f => f.id === person.id) && (
+                        {followFixEnabled && followersList.some(f => f.id === person.id) && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
                         )}
                       </button>

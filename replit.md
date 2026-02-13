@@ -54,6 +54,15 @@ Core architectural decisions and features include:
 -   **Remote Flags System**: App-wide feature toggles without redeploy. `remote_flags` table in PostgreSQL with key/value/isEnabled. Public read API, admin write API. Client-side Zustand store with localStorage caching and periodic refresh.
 -   **Safe In-Chat Reactions V1**: Positive-only message reactions (❤️🔥😂🙌😊💯) for DMs. Long-press or right-click to open picker. Optimistic UI updates, rate limiting (20/min per thread), gentle engagement prompts. Schema: `message_reactions` table with unique(messageId, userId, emoji). Feature flag: `chatReactionsV1`. Key files: `client/src/ui/chat/ReactionPicker.tsx`, `client/src/ui/chat/ReactionRow.tsx`, `client/src/pages/chat.tsx`. Key endpoints: `POST /api/dm/reactions/toggle`, `POST /api/dm/reactions/batch`.
 -   **Graphics Quality Tiers V1**: Runtime graphics quality system (low/balanced/high) controlling blur, halo, noise, and shadow intensity without layout changes. Auto-detects reduced motion preference. Persisted to localStorage. CSS custom properties (`--vv-blur`, `--vv-halo-opacity`, etc.) drive quality-aware glass surfaces. Settings page selector. Feature flag: `graphicsQualityV1`. Key file: `client/src/lib/graphicsQuality.tsx`.
+-   **MegaPatch 2026-02-13**: Multi-phase UI enhancement patch including:
+    - **People Here Horizontal Rail**: Converted vertical user list to horizontal scroll-snap carousel with `PersonHereRailCard` component (140px cards, mode emoji, boost indicator). Key file: `client/src/components/people/PersonHereRailCard.tsx`. CSS: `client/src/styles/ui-fixpack-v3.css`.
+    - **Boost HUD Countdown Pill**: Amber pill in header showing real-time mm:ss countdown when user has active boost. Feature flag: `boostHudV1`. Queries `/api/user/boost-status`.
+    - **Notification Ticker**: Desktop-only marquee scrolling recent notifications between logo and header cluster. Feature flag: `notificationTickerV1`. Queries `/api/notifications/ticker`.
+    - **Accent Color HSL Picker**: Custom accent hue slider (0-360) with 3 presets (Cyan/Purple/Rose), preview swatch, rainbow gradient. Stored in `uiTheme.accentHue`. CSS vars: `--vv-accent-h`, `--vv-accent`. Feature flag: `appearanceV2`.
+    - **Chat Bubble Readability**: User's own message bubbles use translucent glass (`bg-[hsla(187,40%,15%,0.6)]`) instead of bright gradient. Light mode override via `[data-bubble="own"]` CSS selector. Feature flag: `uiFixPackV3`.
+    - **Follow Mutual Badges**: Followers/Following lists show "Mutual" badge when relationship is bidirectional. Feature flag: `followFixV1`.
+    - **Stories V3**: Hold-to-pause, swipe-down dismiss, progress bar, remaining time display (already implemented). Feature flag: `storyTimerV2`.
+    - **Boost Dropdown**: Three-option dropdown (Profile Boost 10c, Super Boost 25c, Venue Highlight 15c). Feature flag: `boostDropdownV1`.
 
 ## External Dependencies
 -   **Frontend Framework**: React
