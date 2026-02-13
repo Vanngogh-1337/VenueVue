@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { X, CheckCheck } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notifications";
@@ -60,14 +61,14 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  return (
+  const dropdown = (
     <div
       data-testid="hud-dropdown"
       ref={dropdownRef}
       role="dialog"
       aria-label="Notifications"
       aria-modal="true"
-      className={`fixed top-0 left-0 right-0 z-[200] ${
+      className={`fixed top-0 left-0 right-0 z-[9999] ${
         prefersReducedMotion ? '' : 'animate-in slide-in-from-top duration-300'
       }`}
       style={{ maxHeight: 'min(70vh, 640px)' }}
@@ -153,4 +154,6 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
       </div>
     </div>
   );
+
+  return createPortal(dropdown, document.body);
 }

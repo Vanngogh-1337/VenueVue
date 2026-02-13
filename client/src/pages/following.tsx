@@ -176,9 +176,8 @@ export default function Following() {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-title flex items-center gap-2">
                   <UserPlus className="h-5 w-5 text-cyan-400" />
-                  Followers
+                  Followers <span className="text-cyan-400">{filteredFollowers.length}</span>
                 </h3>
-                <Badge variant="secondary" className="bg-cyan-500/10 text-cyan-400 border-cyan-500/20">{filteredFollowers.length}</Badge>
               </div>
               
               {followersLoading ? (
@@ -239,9 +238,8 @@ export default function Following() {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-title flex items-center gap-2">
                   <Users className="h-5 w-5 text-blue-400" />
-                  Following
+                  Following <span className="text-blue-400">{filteredFollowing.length}</span>
                 </h3>
-                <Badge variant="secondary" className="bg-blue-500/10 text-blue-400 border-blue-500/20">{filteredFollowing.length}</Badge>
               </div>
               
               {followingLoading ? (
