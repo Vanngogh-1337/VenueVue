@@ -1,0 +1,206 @@
+ADD-ON MEGA PROMPT — HUD NOTIFICATION CENTER (TOP-DROP GLASS) + AUTO-HEIGHT GLASS CONTAINERS
+Copy/paste EVERYTHING. Do not shorten. This is WEB ONLY (React + Vite + Express + Supabase). “Mobile” = responsive web.
+
+============================================================
+A) HUD / NOTIFICATION CENTER — FULL SPEC (CRITICAL)
+============================================================
+
+A1) GOAL
+Create a global Heads-Up Display (HUD) that surfaces “noteworthy events” across VenueVue:
+- Likes (dating likes, post/story likes if present)
+- Messages (new message, message request if you use that)
+- Waves (someone waved at you)
+- “Say Hi” interactions
+- Follows (follow request, accepted)
+- Matches (if dating mode has matches)
+- Admin events (only for admin/venue owners): moderation flags, new venue media flagged, boost purchases (optional)
+The HUD must:
+1) show compact indicator(s) in the top bar (no clutter),
+2) show a scrolling “ticker preview” (last notification),
+3) on click/tap, open a TOP-DROPDOWN GLASS WINDOW that lists notifications (like a PS5/console overlay, glass, slides down from top).
+
+A2) WHERE HUD LIVES (Replit must implement exactly)
+- The HUD must be mounted in the global layout header that is visible on all pages (the same area as VenueVue logo + check-in indicator + mode toggles).
+- Place the “ticker preview” BETWEEN:
+  VenueVue logo (left)
+  and the check-in + mode toggles cluster (right)
+- Add a notification “bell” or “spark” icon + unread dot near the toggles cluster (right side). The icon is the click target to open the dropdown.
+
+A3) HUD UI COMPONENTS (create these if missing)
+Create components:
+1) /src/components/hud/HudBar.tsx
+2) /src/components/hud/NotificationTicker.tsx
+3) /src/components/hud/NotificationDropdown.tsx
+4) /src/components/hud/NotificationItemRow.tsx
+5) /src/hooks/useNotifications.ts (or store slice)
+6) /src/lib/notifications.ts (type mapping + copy)
+
+Add data-testid everywhere:
+- hud-root
+- hud-open
+- hud-unread-dot
+- hud-ticker
+- hud-dropdown
+- notif-row-{notificationId}
+- notif-mark-read-{notificationId}
+- notif-mark-all-read
+
+A4) NOTIFICATION CATEGORIES (must be explicit)
+Create a type-to-category map used both in UI grouping and filtering.
+
+Core categories:
+- messages:       'message_received', 'message_request'
+- social:         'wave_received', 'sayhi_received', 'profile_view' (optional)
+- likes:          'like_received', 'story_like', 'post_like' (only if those exist)
+- follows:        'follow_request', 'follow_accepted'
+- matches:        'match_created'
+- system:         'system', 'safety', 'warning'
+- admin:          'moderation_flagged', 'report_received' (admin only)
+
+Each notification record must render:
+- left icon (category)
+- primary line (human-readable)
+- secondary line (time + optional venue/place label)
+- unread styling (stronger glow)
+- optional CTA buttons depending on type:
+  - follow_request => Accept / Decline
+  - message_request => Accept / Ignore (if applicable)
+  - match_created => View
+  - moderation_flagged => Open Admin → Moderation
+
+A5) DROPDOWN BEHAVIOR (top glass window)
+- Opens from top with slide-down animation (respect prefers-reduced-motion)
+- Does NOT push layout down; it overlays content
+- Click outside closes
+- ESC closes
+- Must be keyboard accessible:
+  - focus trap inside dropdown when open
+- Height:
+  - max-height: min(70vh, 640px)
+  - internal list scrolls (NOT the whole page)
+- Includes a header row:
+  - “Notifications”
+  - segmented filters (All | Messages | Social | Likes | Follows | Matches | System)
+  - “Mark all read”
+- Below header:
+  - list of notifications sorted newest first
+  - infinite scroll or “Load more”
+- Clicking a notification:
+  - marks read
+  - navigates to the relevant page (route) if entity exists
+
+A6) DATA FLOW (Supabase + Express)
+Use the existing notifications table, but ensure:
+- unread = read_at is null
+- Create indexes: (user_id, read_at), (user_id, created_at)
+
+Backend endpoints (Express):
+GET  /api/notifications?filter=all|messages|social|likes|follows|matches|system&limit=30&cursor=...
+POST /api/notifications/mark-read   { notificationId }
+POST /api/notifications/mark-all-read
+
+Realtime:
+- Subscribe to notifications inserts for the current user
+- On insert:
+  - increment unread count
+  - update ticker to newest item
+  - optionally show a subtle toast (glass mini pop) if not intrusive
+
+A7) TICKER REQUIREMENT (brief preview)
+Ticker should show:
+- last notification summary (e.g., “Ava waved at you • 2m”)
+- pause-on-hover
+- click opens dropdown
+If no notifications: show nothing (do not show placeholder text).
+
+A8) SPECIFIC “ITEMS” FOR REPLIT TO IMPLEMENT (non-negotiable list)
+1) Add notification icon + unread dot to top header.
+2) Add ticker preview between logo and toggles.
+3) Add dropdown glass overlay from top with:
+   - category tabs
+   - list
+   - mark-all-read
+4) Wire realtime subscription
+5) Wire follow_request accept/decline actions inside dropdown row.
+6) Ensure notification click routes correctly (use payload.entity_type/entity_id).
+
+============================================================
+B) GLASS CONTAINERS OUTGROWING CONTENT — AUTO HEIGHT / LAYOUT FIX
+============================================================
+
+B1) GOAL
+Fix any “glass bubble” container where inner content grows vertically and overflows outside the rounded border.
+RULE:
+- Any vertically dependent section must expand to fit its content.
+- EXCEPT: horizontal scrollers (Explore tiles, People Here row, trending carousels) — those should remain horizontally scrollable and NOT force height expansion beyond their container’s intended design.
+
+B2) ROOT CAUSES (what to fix)
+Common causes:
+- fixed heights (h-[...] / height: ...px) on card containers
+- absolute-positioned children without reserved space
+- overflow hidden on containers that should be overflow visible or auto
+- missing flex-col + min-h-0 rules in nested layouts
+- list containers without proper scrolling region
+
+B3) UNIVERSAL LAYOUT RULES (apply across app)
+For every “GlassCard / GlassPanel / GlassContainer” component:
+- default: height: auto
+- avoid fixed heights unless the component is explicitly a scroll region
+- use:
+  display:flex; flex-direction:column;
+  align-items:stretch;
+  gap tokens consistent
+- For content regions that can grow:
+  overflow: visible OR overflow: auto ONLY when you intend internal scrolling
+- For internal scroll areas (like notification list):
+  parent: max-height: ...
+  child: overflow-y:auto; min-height:0;
+
+Tailwind patterns:
+- replace h-[xxx] with min-h-[xxx] where needed
+- ensure children use min-h-0 inside flex containers
+- avoid absolute layout for content blocks that must size parent
+
+B4) SPECIFIC TARGETS (Replit must search and fix these patterns)
+1) Settings/Appearance cards:
+   - remove fixed height
+   - ensure sliders and color bubbles stay inside border
+2) Beacon modal sections:
+   - ensure dynamic chips wrap and expand modal content; modal body scrolls if needed
+3) Admin panels:
+   - side columns should stretch; list areas scroll inside their box
+4) Any list that “spills” out:
+   - convert to “card grows” unless it is an intended scroll region
+
+B5) DEBUG MODE (required)
+Add uiAudit=1 overlay toggle:
+- highlight any element whose scrollHeight > clientHeight AND overflow is hidden
+- log to console with selector + file/component name (best effort)
+This quickly finds the offenders.
+
+Add data-testid:
+- glass-card
+- glass-card-body
+- glass-card-header
+
+B6) ACCEPTANCE GATES
+1) No content can visually cross outside a rounded glass border when vertical content grows.
+2) Only these are allowed to scroll horizontally:
+   - Explore venue tiles row
+   - People Here row
+   - Trending row (if present)
+3) Dropdown notification list scrolls internally; does not stretch beyond max-height.
+4) On mobile viewport widths, all glass containers remain intact (no clipping).
+
+============================================================
+C) DELIVERABLES REQUIRED
+============================================================
+After implementing, output:
+1) Exact file list changed/created (paths)
+2) Notifications type map
+3) Screenshot or description of dropdown overlay structure
+4) Which containers had fixed height removed
+5) How uiAudit=1 works and how to use it
+6) PASS/FAIL checklist for A + B sections
+
+NOW IMPLEMENT — DO NOT RESPOND WITH “DONE” WITHOUT PASSING THE ACCEPTANCE GATES.

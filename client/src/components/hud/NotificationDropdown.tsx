@@ -1,0 +1,145 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import { X, CheckCheck } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useNotifications } from "@/hooks/useNotifications";
+import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notifications";
+import { NotificationItemRow } from "./NotificationItemRow";
+import { useAuth } from "@/hooks/useAuth";
+
+interface NotificationDropdownProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownProps) {
+  const [activeFilter, setActiveFilter] = useState<NotificationCategory>('all');
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+
+  const { notifications, markRead, markAllRead, unreadCount, unreadByCategory } = useNotifications({
+    filter: activeFilter,
+    limit: 100,
+  });
+
+  const visibleCategories = NOTIFICATION_CATEGORIES.filter(
+    c => c.key !== 'admin' || user?.isAdmin
+  );
+
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') onClose();
+  }, [onClose]);
+
+  const handleClickOutside = useCallback((e: MouseEvent) => {
+    if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      onClose();
+    }
+  }, [onClose]);
+
+  useEffect(() => {
+    if (isOpen) {
+      document.addEventListener('keydown', handleKeyDown);
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [isOpen, handleKeyDown, handleClickOutside]);
+
+  useEffect(() => {
+    if (isOpen && dropdownRef.current) {
+      const firstFocusable = dropdownRef.current.querySelector('button, [tabindex]') as HTMLElement;
+      firstFocusable?.focus();
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  return (
+    <div
+      data-testid="hud-dropdown"
+      ref={dropdownRef}
+      role="dialog"
+      aria-label="Notifications"
+      aria-modal="true"
+      className={`fixed top-0 left-0 right-0 z-[100] ${
+        prefersReducedMotion ? '' : 'animate-in slide-in-from-top duration-300'
+      }`}
+      style={{ maxHeight: 'min(70vh, 640px)' }}
+    >
+      <div className="vv-glass-v3 bg-[hsla(225,20%,8%,0.92)] backdrop-blur-xl border-b border-cyan-400/20 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_60px_rgba(45,226,230,0.08)] flex flex-col"
+           style={{ maxHeight: 'min(70vh, 640px)' }}>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <h2 className="text-base font-semibold text-foreground">Notifications</h2>
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <button
+                data-testid="notif-mark-all-read"
+                onClick={() => markAllRead.mutate()}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs text-cyan-400 hover:bg-cyan-400/10 transition-colors"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Mark all read
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+              aria-label="Close notifications"
+            >
+              <X className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 px-3 py-2 border-b border-white/5 overflow-x-auto scrollbar-hide">
+          {visibleCategories.map((cat) => {
+            const catUnread = cat.key === 'all' ? unreadCount : (unreadByCategory[cat.key] || 0);
+            return (
+              <button
+                key={cat.key}
+                onClick={() => setActiveFilter(cat.key)}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                  activeFilter === cat.key
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+                }`}
+              >
+                {cat.label}
+                {catUnread > 0 && (
+                  <span className="ml-1 min-w-[16px] h-4 flex items-center justify-center rounded-full bg-cyan-500/30 text-[10px] text-cyan-300 px-1">
+                    {catUnread > 99 ? '99+' : catUnread}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <ScrollArea className="flex-1 min-h-0" style={{ maxHeight: 'calc(min(70vh, 640px) - 100px)' }}>
+          {notifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center px-4">
+              <span className="text-3xl mb-2 opacity-40">🔔</span>
+              <p className="text-sm text-muted-foreground">
+                {activeFilter === 'all' ? 'No notifications yet' : `No ${activeFilter} notifications`}
+              </p>
+            </div>
+          ) : (
+            <div>
+              {notifications.map((notif) => (
+                <NotificationItemRow
+                  key={notif.id}
+                  notification={notif}
+                  onMarkRead={(id) => markRead.mutate(id)}
+                  onClose={onClose}
+                />
+              ))}
+            </div>
+          )}
+        </ScrollArea>
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket, Bell } from "lucide-react";
+import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket } from "lucide-react";
+import { HudBar } from "@/components/hud/HudBar";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -90,12 +91,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 10000,
   });
 
-  const { data: recentNotifications } = useQuery<{ id: number; type: string; title: string; message: string; read: boolean; createdAt: string }[]>({
-    queryKey: ['/api/notifications'],
-    enabled: isAuthenticated,
-    refetchInterval: 15000,
-  });
-
   const { data: messageRequestsData } = useQuery<{ length: number }>({
     queryKey: ['/api/message-requests'],
     enabled: isAuthenticated,
@@ -157,14 +152,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
     const interval = setInterval(update, 60000);
     return () => clearInterval(interval);
   }, [currentUser?.venueId, currentUser?.createdAt]);
-
-  const tickerEnabled = useFeatureFlag('notificationTickerV1');
-
-  const { data: tickerNotifications } = useQuery<{ id: number; message: string; type: string }[]>({
-    queryKey: ['/api/notifications/ticker'],
-    enabled: isAuthenticated && tickerEnabled,
-    refetchInterval: 30000,
-  });
 
   const unreadCount = unreadData?.count || 0;
   const unreadNotificationCount = notificationCountData?.count || 0;
@@ -237,48 +224,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
             />
           </Link>
 
-          {tickerEnabled && isAuthenticated && tickerNotifications && tickerNotifications.length > 0 && (
-            <div className="hidden md:flex flex-1 mx-4 overflow-hidden" data-testid="notification-ticker">
-              <div className="flex items-center gap-2 animate-marquee whitespace-nowrap">
-                <Bell className="h-3.5 w-3.5 text-cyan-400 flex-shrink-0" />
-                {tickerNotifications.slice(0, 5).map((n, i) => (
-                  <span key={n.id} className="text-xs text-white/70">
-                    {n.message}
-                    {i < Math.min(tickerNotifications.length, 5) - 1 && <span className="mx-3 text-cyan-400/30">|</span>}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          {isAuthenticated && <HudBar />}
           
           {isAuthenticated && (
             <div className="flex items-center space-x-3">
-              {/* Notification HUD bubble - most recent unread notification */}
-              {(() => {
-                const latestUnread = recentNotifications?.find(n => !n.read);
-                if (!latestUnread) return null;
-                const typeEmoji: Record<string, string> = {
-                  match: '💕',
-                  new_follower: '👤',
-                  follow_request: '🔔',
-                  message: '💬',
-                  reaction: '❤️',
-                  rsvp: '🎟️',
-                  boost_expiry: '🚀',
-                  profile_view: '👁️',
-                };
-                const emoji = typeEmoji[latestUnread.type] || '🔔';
-                return (
-                  <Link
-                    href="/inbox"
-                    data-testid="notification-hud-bubble"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-pink-500/20 backdrop-blur-sm border border-pink-400/40 text-pink-200 text-xs font-medium transition-all hover:bg-pink-500/30 hover:scale-105 press-scale whitespace-nowrap max-w-[200px] animate-in slide-in-from-top-2"
-                  >
-                    <span className="flex-shrink-0">{emoji}</span>
-                    <span className="truncate">{latestUnread.message}</span>
-                  </Link>
-                );
-              })()}
 
               {boostHudEnabled && boostStatus?.active && boostTimeLeft && (
                 <div

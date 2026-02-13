@@ -51,6 +51,7 @@ export function UIAuditOverlay() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<TierATarget[]>([]);
   const [accentHue, setAccentHue] = useState(187);
+  const [overflowItems, setOverflowItems] = useState<{selector: string; scrollH: number; clientH: number; overflow: string}[]>([]);
 
   const runAudit = useCallback(() => {
     const root = document.documentElement;
@@ -81,6 +82,30 @@ export function UIAuditOverlay() {
       return { ...r, label: t.label };
     });
     setTargets(results);
+
+    const overflows: typeof overflowItems = [];
+    document.querySelectorAll('[class*="glass"], [class*="vv-glass"], [data-testid*="glass"]').forEach(el => {
+      const style = getComputedStyle(el);
+      if (el.scrollHeight > el.clientHeight + 2 && (style.overflow === 'hidden' || style.overflowY === 'hidden')) {
+        const classes = (el as HTMLElement).className?.split(' ').filter(c => c.includes('glass') || c.includes('card')).join('.') || '';
+        overflows.push({
+          selector: el.tagName.toLowerCase() + (classes ? '.' + classes : '') + (el.getAttribute('data-testid') ? `[data-testid="${el.getAttribute('data-testid')}"]` : ''),
+          scrollH: el.scrollHeight,
+          clientH: el.clientHeight,
+          overflow: style.overflow + '/' + style.overflowY,
+        });
+      }
+    });
+    setOverflowItems(overflows);
+    if (overflows.length > 0) {
+      console.warn('[UIAudit] Overflow issues found:', overflows);
+    }
+
+    document.querySelectorAll('[data-overflow-audit]').forEach(el => (el as HTMLElement).removeAttribute('data-overflow-audit'));
+    overflows.forEach(item => {
+      const el = document.querySelector(item.selector);
+      if (el) (el as HTMLElement).setAttribute('data-overflow-audit', 'true');
+    });
   }, []);
 
   useEffect(() => {
@@ -88,6 +113,12 @@ export function UIAuditOverlay() {
     if (params.get('uiAudit') === '1') {
       setShow(true);
       setTimeout(runAudit, 500);
+    }
+    if (!document.getElementById('ui-audit-overflow-css')) {
+      const style = document.createElement('style');
+      style.id = 'ui-audit-overflow-css';
+      style.textContent = '[data-overflow-audit="true"] { outline: 2px dashed #ef4444 !important; outline-offset: 2px; }';
+      document.head.appendChild(style);
     }
   }, [runAudit]);
 
@@ -126,6 +157,19 @@ export function UIAuditOverlay() {
             <span style={{ color: statusColor(t.status), fontWeight: 'bold', minWidth: 55 }}>[{t.status}]</span>
             <span style={{ minWidth: 130 }}>{t.label}</span>
             <span style={{ color: '#666', fontSize: 10 }}>{t.actual || '—'}</span>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 8, marginBottom: 8 }}>
+        <div style={{ fontWeight: 'bold', fontSize: 11, marginBottom: 6, color: '#aaa' }}>OVERFLOW AUDIT</div>
+        {overflowItems.length === 0 ? (
+          <div style={{ color: '#22c55e', fontSize: 10 }}>✅ No overflow issues detected</div>
+        ) : overflowItems.map((item, i) => (
+          <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 4, alignItems: 'center', fontSize: 10 }}>
+            <span style={{ color: '#ef4444', fontWeight: 'bold' }}>⚠️</span>
+            <span style={{ color: '#e0e0e0', wordBreak: 'break-all' }}>{item.selector}</span>
+            <span style={{ color: '#888' }}>{item.scrollH}px/{item.clientH}px</span>
           </div>
         ))}
       </div>

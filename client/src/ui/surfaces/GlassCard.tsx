@@ -17,6 +17,7 @@ const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(
         className
       )}
       data-glass="true"
+      data-testid="glass-card"
       {...props}
     >
       {children}
