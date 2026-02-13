@@ -18,6 +18,9 @@ import { tryAwardDMBadge } from '@/badges/badgeService';
 import { featureFlags } from '@/lib/featureFlags';
 import { ReactionPicker } from '@/ui/chat/ReactionPicker';
 import { ReactionRow } from '@/ui/chat/ReactionRow';
+import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
+
+const VENUEVUE_SYSTEM_USER_ID = 20;
 
 interface AggregatedReaction {
   messageId: number;
@@ -352,7 +355,9 @@ export default function Chat() {
                       className={`flex items-end gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}
                     >
                       <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden ring-2 ring-cyan-400/30">
-                        {senderAvatar ? (
+                        {!isMe && userId === VENUEVUE_SYSTEM_USER_ID ? (
+                          <img src={logoImage} alt="VenueVue" className="w-full h-full object-contain bg-black/40 p-0.5" />
+                        ) : senderAvatar ? (
                           <img src={senderAvatar} alt={senderName || "User"} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs font-medium bg-muted text-muted-foreground">
