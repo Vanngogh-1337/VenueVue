@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag } from "lucide-react";
+import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket, Bell } from "lucide-react";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -71,6 +71,46 @@ export default function MainLayout({ children }: MainLayoutProps) {
     queryKey: ['/api/message-requests'],
     enabled: isAuthenticated,
     refetchInterval: 10000,
+  });
+
+  const boostHudEnabled = useFeatureFlag('boostHudV1');
+
+  const { data: boostStatus } = useQuery<{ active: boolean; expiresAt?: string; type?: string }>({
+    queryKey: ['/api/user/boost-status'],
+    enabled: isAuthenticated && boostHudEnabled,
+    refetchInterval: 30000,
+  });
+
+  const [boostTimeLeft, setBoostTimeLeft] = useState('');
+
+  useEffect(() => {
+    if (!boostStatus?.active || !boostStatus?.expiresAt) {
+      setBoostTimeLeft('');
+      return;
+    }
+    const update = () => {
+      const now = Date.now();
+      const expires = new Date(boostStatus.expiresAt!).getTime();
+      const diff = expires - now;
+      if (diff <= 0) {
+        setBoostTimeLeft('');
+        return;
+      }
+      const mins = Math.floor(diff / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      setBoostTimeLeft(`${mins}:${secs.toString().padStart(2, '0')}`);
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [boostStatus]);
+
+  const tickerEnabled = useFeatureFlag('notificationTickerV1');
+
+  const { data: tickerNotifications } = useQuery<{ id: number; message: string; type: string }[]>({
+    queryKey: ['/api/notifications/ticker'],
+    enabled: isAuthenticated && tickerEnabled,
+    refetchInterval: 30000,
   });
 
   const unreadCount = unreadData?.count || 0;
@@ -143,6 +183,20 @@ export default function MainLayout({ children }: MainLayoutProps) {
               className="h-14 md:h-16 w-auto object-contain"
             />
           </Link>
+
+          {tickerEnabled && isAuthenticated && tickerNotifications && tickerNotifications.length > 0 && (
+            <div className="hidden md:flex flex-1 mx-4 overflow-hidden" data-testid="notification-ticker">
+              <div className="flex items-center gap-2 animate-marquee whitespace-nowrap">
+                <Bell className="h-3.5 w-3.5 text-cyan-400 flex-shrink-0" />
+                {tickerNotifications.slice(0, 5).map((n, i) => (
+                  <span key={n.id} className="text-xs text-white/70">
+                    {n.message}
+                    {i < Math.min(tickerNotifications.length, 5) - 1 && <span className="mx-3 text-cyan-400/30">|</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           
           {isAuthenticated && (
             <div className="flex items-center space-x-3">
@@ -160,6 +214,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <Moon className="h-6 w-6" />
                 )}
               </Button>
+
+              {boostHudEnabled && boostStatus?.active && boostTimeLeft && (
+                <div
+                  data-testid="boost-hud-pill"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-sm font-medium animate-pulse whitespace-nowrap"
+                >
+                  <Rocket className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="font-mono tabular-nums text-xs">{boostTimeLeft}</span>
+                </div>
+              )}
 
               {currentUser && currentUser.venueId && (
                 <Link

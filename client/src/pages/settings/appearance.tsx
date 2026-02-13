@@ -49,6 +49,7 @@ const DEFAULT_UI_THEME = {
   bubbleSpeed: 'standard',
   bloomStyle: 'subtle',
   accentGradient: 'default',
+  accentHue: 187,
 };
 
 const DEFAULT_ACCENT_INTENSITY = 70;
@@ -80,12 +81,14 @@ export default function AppearanceSettings() {
     bubbleSpeed: string;
     bloomStyle: string;
     accentGradient: string;
+    accentHue: number;
   }>({
     glassTint: 'teal',
     haloIntensity: 'med',
     bubbleSpeed: 'standard',
     bloomStyle: 'subtle',
     accentGradient: 'default',
+    accentHue: 187,
   });
 
   const [isSaving, setIsSaving] = useState(false);
@@ -123,6 +126,11 @@ export default function AppearanceSettings() {
       document.documentElement.classList.remove("reduce-motion");
     }
   }, [reduceMotion]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--vv-accent-h', String(uiTheme.accentHue));
+    document.documentElement.style.setProperty('--vv-accent', `hsl(${uiTheme.accentHue}, 92%, 55%)`);
+  }, [uiTheme.accentHue]);
 
   const handleThemeChange = (newTheme: ThemeOption) => {
     setTheme(newTheme);
@@ -182,6 +190,8 @@ export default function AppearanceSettings() {
     document.documentElement.style.setProperty("--vv-trim-opacity", `${DEFAULT_ACCENT_INTENSITY / 100}`);
     document.documentElement.style.setProperty("--vv-glass-blur", `${DEFAULT_GLASS_INTENSITY / 5}px`);
     document.documentElement.style.setProperty("--glass-blur", `${DEFAULT_GLASS_INTENSITY / 5}px`);
+    document.documentElement.style.setProperty('--vv-accent-h', String(DEFAULT_UI_THEME.accentHue));
+    document.documentElement.style.setProperty('--vv-accent', `hsl(${DEFAULT_UI_THEME.accentHue}, 92%, 55%)`);
     document.documentElement.classList.remove("reduce-motion");
     try {
       await apiRequest('PUT', '/api/user/profile', { uiTheme: JSON.stringify(defaults) });
@@ -416,6 +426,72 @@ export default function AppearanceSettings() {
             <Save className="h-4 w-4 mr-2" />
             {isSaving ? 'Saving...' : 'Save Theme'}
           </Button>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Palette className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Accent Color
+          </h2>
+
+          <div className="space-y-4">
+            <div className="flex gap-3">
+              {[
+                { label: 'Cyan', hue: 187, color: 'hsl(187, 92%, 55%)' },
+                { label: 'Purple', hue: 270, color: 'hsl(270, 92%, 55%)' },
+                { label: 'Rose', hue: 340, color: 'hsl(340, 92%, 55%)' },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  onClick={() => setUiTheme(prev => ({ ...prev, accentHue: preset.hue }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all ${
+                    uiTheme.accentHue === preset.hue
+                      ? 'border-current shadow-lg'
+                      : 'border-[var(--border-soft)] hover:border-current/50'
+                  }`}
+                  style={{ color: preset.color }}
+                >
+                  <div className="w-4 h-4 rounded-full" style={{ background: preset.color }} />
+                  <span className="text-xs font-medium">{preset.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <div className="flex justify-between text-sm text-[var(--text-2)] mb-2">
+                <span>Custom Hue</span>
+                <span className="font-mono" style={{ color: `hsl(${uiTheme.accentHue}, 92%, 55%)` }}>{uiTheme.accentHue}°</span>
+              </div>
+              <Slider
+                value={[uiTheme.accentHue]}
+                onValueChange={(v) => setUiTheme(prev => ({ ...prev, accentHue: v[0] }))}
+                min={0}
+                max={360}
+                step={1}
+                className="w-full"
+              />
+              <div
+                className="mt-3 h-8 rounded-lg"
+                style={{
+                  background: `linear-gradient(90deg, hsl(0,92%,55%), hsl(60,92%,55%), hsl(120,92%,55%), hsl(180,92%,55%), hsl(240,92%,55%), hsl(300,92%,55%), hsl(360,92%,55%))`,
+                }}
+              />
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--surface-2)]">
+              <div
+                className="w-12 h-12 rounded-xl shadow-lg"
+                style={{
+                  background: `hsl(${uiTheme.accentHue}, 92%, 55%)`,
+                  boxShadow: `0 0 20px hsl(${uiTheme.accentHue}, 92%, 55%, 0.4)`,
+                }}
+              />
+              <div>
+                <p className="text-sm font-medium text-white">Preview</p>
+                <p className="text-xs text-[var(--text-3)]">This color will be used for accents and highlights</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">

@@ -211,6 +211,9 @@ export default function Following() {
                         </div>
                       </div>
                       <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                      {followingList.some(f => f.id === person.id) && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -269,6 +272,9 @@ export default function Following() {
                           </div>
                         </div>
                         <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                        {followersList.some(f => f.id === person.id) && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                        )}
                       </button>
                       <Button
                         variant="ghost"

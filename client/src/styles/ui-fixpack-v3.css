@@ -50,6 +50,22 @@
   width: 100%;
 }
 
+/* Phase 2B: Notification ticker marquee */
+@keyframes vv-marquee {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.animate-marquee {
+  animation: vv-marquee 20s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
+
 /* Phase 5: Chat bubble readability */
 .light [data-bubble="own"],
 :root:not(.dark) [data-bubble="own"] {
