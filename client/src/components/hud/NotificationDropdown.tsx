@@ -56,7 +56,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
   const dropdown = (
     <div className="fixed inset-0 z-[9998]" data-testid="hud-backdrop">
       <div
-        className="absolute inset-0"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
