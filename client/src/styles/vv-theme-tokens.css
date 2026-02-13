@@ -1,0 +1,108 @@
+:root {
+  --vv-accent-h: 187;
+  --vv-accent-s: 92%;
+  --vv-accent-l: 55%;
+  --vv-accent-a: 1;
+  --vv-tint-h: 168;
+  --vv-tint-a: 0.25;
+  --vv-accent: hsl(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l));
+  --vv-accent-soft: hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.25);
+  --vv-accent-medium: hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.5);
+  --vv-accent-glow: hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.3);
+  --vv-accent-glow-strong: hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.5);
+  --vv-focus: hsla(var(--vv-accent-h), 100%, 70%, 0.9);
+  --vv-accent-shadow-sm: 0 0 16px var(--vv-accent-glow);
+  --vv-accent-shadow: 0 0 20px var(--vv-accent-glow);
+  --vv-accent-shadow-lg: 0 0 30px var(--vv-accent-glow-strong);
+}
+
+/* ============================================================
+   TIER A — ACCENT SURFACES (must change instantly with accent)
+   ============================================================ */
+
+/* A1: Shadcn Slider — thumb + filled track + focus ring */
+.vv-glass [role="slider"],
+[data-radix-slider-thumb] {
+  background: var(--vv-accent) !important;
+  border-color: var(--vv-accent) !important;
+  box-shadow: 0 0 8px var(--vv-accent-glow) !important;
+}
+[data-radix-slider-thumb]:focus-visible {
+  outline-color: var(--vv-focus) !important;
+  box-shadow: 0 0 0 3px var(--vv-accent-soft), 0 0 12px var(--vv-accent-glow) !important;
+}
+.vv-glass [data-orientation="horizontal"] > span:first-child {
+  background: var(--vv-accent) !important;
+}
+
+/* A2: Shadcn Switch (Toggle) ON state */
+button[role="switch"][data-state="checked"] {
+  background-color: var(--vv-accent) !important;
+  border-color: var(--vv-accent) !important;
+}
+
+/* A3: Primary CTA / accent buttons */
+.vv-btn-accent,
+button.bg-\[var\(--neon-cyan\)\] {
+  background: var(--vv-accent) !important;
+  box-shadow: var(--vv-accent-shadow) !important;
+}
+.vv-btn-accent:hover,
+button.bg-\[var\(--neon-cyan\)\]:hover {
+  filter: brightness(0.85);
+}
+
+/* A4: Active navigation — settings sidebar + top tabs */
+.vv-neon-active {
+  color: var(--vv-accent) !important;
+  border-color: var(--vv-accent) !important;
+}
+
+/* A5: Focus rings for keyboard navigation */
+*:focus-visible {
+  outline-color: var(--vv-focus);
+}
+.focus\:ring-cyan-500:focus,
+.focus-visible\:ring-cyan-500:focus-visible {
+  --tw-ring-color: var(--vv-accent) !important;
+}
+
+/* A6: Badge notification dots */
+.vv-badge-count {
+  background: var(--vv-accent);
+  color: #000;
+}
+
+/* A7: Active tab indicators */
+[data-active="true"],
+[aria-selected="true"] {
+  border-color: var(--vv-accent);
+  color: var(--vv-accent);
+}
+
+/* ============================================================
+   TIER B — ACCENT-INFLUENCED (should change, lower priority)
+   ============================================================ */
+
+/* B1: Story rings / boost rings */
+.story-ring-active {
+  border-color: var(--vv-accent);
+  box-shadow: 0 0 12px var(--vv-accent-glow);
+}
+
+/* B2: Card edge glow */
+.vv-card-glow {
+  box-shadow: 0 0 20px var(--vv-accent-glow);
+}
+
+/* ============================================================
+   UTILITY — accent-aware shadow helpers
+   ============================================================ */
+
+.shadow-accent-sm { box-shadow: var(--vv-accent-shadow-sm); }
+.shadow-accent { box-shadow: var(--vv-accent-shadow); }
+.shadow-accent-lg { box-shadow: var(--vv-accent-shadow-lg); }
+.border-accent { border-color: var(--vv-accent); }
+.text-accent { color: var(--vv-accent); }
+.bg-accent { background-color: var(--vv-accent); }
+.bg-accent-soft { background-color: var(--vv-accent-soft); }

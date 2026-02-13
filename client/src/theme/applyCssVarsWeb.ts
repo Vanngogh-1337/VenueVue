@@ -28,6 +28,8 @@ export function applyCssVarsWeb(config: ThemeConfig): void {
   root.style.setProperty('--vv-accent', accentColor);
   root.style.setProperty('--neon-cyan', accentColor);
   root.style.setProperty('--neon-glow-cyan', `0 0 12px rgba(${r}, ${g}, ${b}, 0.5), 0 0 24px rgba(${r}, ${g}, ${b}, 0.3)`);
+  root.style.setProperty('--vv-accent-s', '92%');
+  root.style.setProperty('--vv-accent-l', '55%');
 
   root.style.setProperty('--vv-accent-a', String(config.accentIntensity / 100));
   root.style.setProperty('--vv-tint-h', String(config.glassTintHue));

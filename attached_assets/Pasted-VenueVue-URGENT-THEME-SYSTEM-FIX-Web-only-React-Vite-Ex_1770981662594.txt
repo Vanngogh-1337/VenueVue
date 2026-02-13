@@ -1,0 +1,120 @@
+VenueVue — URGENT THEME SYSTEM FIX (Web-only React + Vite + Express)
+Problem: Theme changes save, but do NOT immediately and consistently overwrite the UI. Some components update, others do not. This indicates mixed styling sources + incomplete token consumption + wrong DOM root + specificity conflicts.
+
+NON-NEGOTIABLE GOAL:
+When user changes Accent Color or Glass Tint:
+1) The change MUST be visible instantly (live preview) without Save.
+2) The change MUST overwrite the entire app consistently (no “some parts update”).
+3) Save only persists; it must not be required to “activate” theme.
+
+================================================================================
+A) DEFINE ACCENT SURFACES (HUMAN PERCEPTION CONTRACT)
+================================================================================
+Create a documented list and enforce in code. Accent MUST affect these targets:
+
+TIER A (must change instantly):
+- Primary CTA buttons (Boost, Like, Save Theme, Purchase)
+- Active navigation tab indicator (top tabs)
+- Active sidebar item highlight (settings left menu)
+- Slider thumb + filled track + focus ring
+- Toggle ON state + selected pills
+- Notification count badges (e.g., Messages badge)
+- Focus ring for keyboard navigation (outline)
+
+TIER B (should change):
+- Card edge glow / halo intensity visuals
+- Story ring / check-in ring / boost ring
+
+TIER C (DO NOT treat as accent):
+- primary text color, base surfaces, backgrounds (keep legibility)
+
+IMPLEMENTATION RULE:
+No Tier A element may use a hardcoded accent hex. All Tier A must compute from tokens.
+
+================================================================================
+B) SINGLE SOURCE OF TRUTH + DOM APPLICATION (ROOT FIX)
+================================================================================
+1) Create/confirm a single theme store:
+- themeMode: dark | light | system
+- accentHue (0-360) and accentPreset
+- glassTintHue (0-360) and tintPreset
+- intensities (accentIntensity, glassIntensity, haloIntensity)
+- reduceMotion
+
+2) Apply theme ONLY via CSS variables written to document.documentElement:
+document.documentElement.style.setProperty("--vv-accent-h", String(accentHue))
+document.documentElement.style.setProperty("--vv-tint-h", String(glassTintHue))
+etc.
+
+3) Live preview:
+Every UI control change MUST call setThemePartial() which MUST call applyThemeToDOM() immediately.
+SaveTheme() persists only (localStorage + optional DB) and must NOT be required for visible changes.
+
+4) Bootstrapping:
+Load theme and apply BEFORE first render to prevent stale theme:
+- In main.tsx (or App bootstrap), call loadTheme() then applyThemeToDOM() before React renders.
+
+================================================================================
+C) TOKEN LAYER (MAKE OVERRIDES IMPOSSIBLE TO MISS)
+================================================================================
+Create/verify tokens in a single CSS file that loads LAST (highest priority):
+- src/styles/vv-theme-tokens.css (import it last in main entry)
+Define:
+:root {
+  --vv-accent-h: 190;
+  --vv-accent-a: 1;
+  --vv-tint-h: 190;
+  --vv-tint-a: 0.25;
+  --vv-accent: hsl(var(--vv-accent-h) 100% 60% / var(--vv-accent-a));
+  --vv-accent-soft: hsl(var(--vv-accent-h) 100% 60% / 0.25);
+  --vv-focus: hsl(var(--vv-accent-h) 100% 70% / 0.9);
+}
+
+Then map Tier A components to tokens:
+- Buttons: border/glow uses --vv-accent / --vv-accent-soft
+- Active nav indicator: uses --vv-accent
+- Sliders: thumb + filled track use --vv-accent
+- Badges: outline or fill uses --vv-accent
+- Focus rings: use --vv-focus
+
+ABSOLUTE RULE:
+Search and remove hardcoded accent hex from Tier A targets.
+If you must keep semantic colors (success/warn/danger), keep them separate and do NOT override with accent.
+
+================================================================================
+D) DEBUG INSTRUMENTATION (PROVE IT FIXED)
+================================================================================
+Add a hidden dev panel toggle: `?uiAudit=1`
+When enabled, show:
+- current accentHue + computed --vv-accent value
+- a list of Tier A targets with a small swatch preview that reads computed styles:
+  - active tab underline background-color
+  - primary button box-shadow color
+  - slider thumb background-color
+If any target does NOT match the token (within tolerance), show FAIL.
+
+This forces verification instead of “it looks okay”.
+
+================================================================================
+E) FIX THE SPECIFIC “NOT OVERWRITING IMMEDIATELY” SYMPTOM
+================================================================================
+Common bug: controls update local component state but do not call applyThemeToDOM().
+Fix by:
+- Removing local-only state for hue/preset and binding directly to themeStore.
+- On change events: call setThemePartial({accentHue, accentPreset}) which applies immediately.
+
+Also ensure no memoized style objects prevent updates:
+- Avoid `useMemo` returning style object that doesn’t include accentHue dependency.
+
+================================================================================
+F) ACCEPTANCE TEST (AUTOMATED)
+================================================================================
+Add Playwright E2E:
+1) Go /settings/appearance
+2) Click Accent preset “Rose”
+3) Immediately assert:
+   - active sidebar highlight has border-color = computed --vv-accent
+   - Save Theme button shadow color matches --vv-accent-soft
+4) Reload page; assert it persists.
+
+Do not stop until audit panel shows PASS for all Tier A targets.

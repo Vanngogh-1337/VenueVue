@@ -102,7 +102,7 @@ export default function AppearanceSettings() {
                   onClick={() => handleThemeChange(option.value)}
                   className={`relative flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all duration-200 ${
                     isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 shadow-[0_0_20px_rgba(0,255,255,0.3)]"
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 shadow-accent"
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] hover:border-[var(--neon-cyan)]/50 hover:bg-[var(--surface-3)]"
                   }`}
                 >
@@ -160,7 +160,7 @@ export default function AppearanceSettings() {
                   onClick={() => setPartial({ haloIntensity: intensity.value })}
                   className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
                     isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
@@ -186,7 +186,7 @@ export default function AppearanceSettings() {
                   onClick={() => setPartial({ rgbSpeed: speed.value })}
                   className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
                     isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
@@ -213,7 +213,7 @@ export default function AppearanceSettings() {
                   onClick={() => setPartial({ bloomStyle: bloom.value })}
                   className={`px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
                     isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-[0_0_16px_rgba(0,255,255,0.2)]"
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
@@ -249,10 +249,10 @@ export default function AppearanceSettings() {
               className="h-8 rounded-lg transition-all duration-300"
               style={{
                 background: `linear-gradient(90deg, 
-                  rgba(0, 255, 255, ${config.accentIntensity / 200}) 0%, 
-                  rgba(0, 255, 255, ${config.accentIntensity / 100}) 50%, 
-                  rgba(0, 255, 255, ${config.accentIntensity / 200}) 100%)`,
-                boxShadow: `0 0 ${config.accentIntensity / 5}px rgba(0, 255, 255, ${config.accentIntensity / 100})`,
+                  hsla(${config.accentHue}, 92%, 55%, ${config.accentIntensity / 200}) 0%, 
+                  hsla(${config.accentHue}, 92%, 55%, ${config.accentIntensity / 100}) 50%, 
+                  hsla(${config.accentHue}, 92%, 55%, ${config.accentIntensity / 200}) 100%)`,
+                boxShadow: `0 0 ${config.accentIntensity / 5}px hsla(${config.accentHue}, 92%, 55%, ${config.accentIntensity / 100})`,
               }}
             />
             <p className="text-xs text-[var(--text-3)]">Controls neon glow intensity throughout the app.</p>
@@ -334,7 +334,7 @@ export default function AppearanceSettings() {
         <Button
           onClick={handleSave}
           disabled={isSaving}
-          className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all"
+          className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-accent transition-all"
         >
           <Save className="h-4 w-4 mr-2" />
           {isSaving ? 'Saving...' : 'Save Theme'}
