@@ -134,8 +134,8 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const handleSubmit = async () => {
     if (!selectedImage) {
       toast({
-        title: "No Image Selected",
-        description: "Please select an image for your story",
+        title: "No Media Selected",
+        description: "Please select a photo or video for your story",
         variant: "destructive",
       });
       return;
@@ -143,63 +143,34 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
 
     setIsUploading(true);
     try {
-      if (featureFlags.enableMediaStackV1) {
-        try {
-          const mediaResult = await uploadMedia({
-            file: selectedImage,
-            context: 'story',
-            caption: caption || undefined,
-            venueId,
-          });
-
-          if (mediaResult.success && mediaResult.media) {
-            await createStory(mediaResult.media.publicUrl, caption || undefined, venueId);
-
-            toast({
-              title: "Story Posted! ✨",
-              description: "Your Tonight's Look is now live for 24 hours",
-              variant: "default",
-            });
-
-            queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-            
-            setSelectedImage(null);
-            setImagePreview(null);
-            setIsVideo(false);
-            setVideoDuration(null);
-            setCaption("");
-            onClose();
-            return;
-          }
-        } catch (mediaError) {
-          console.warn("[StoryModal] Media stack upload failed, falling back to legacy upload:", mediaError);
-        }
+      const formData = new FormData();
+      formData.append("media", selectedImage);
+      if (caption) formData.append("caption", caption);
+      formData.append("venueId", String(venueId));
+      formData.append("mediaType", isVideo ? "video" : "image");
+      if (isVideo && videoDuration !== null) {
+        formData.append("videoDuration", String(Math.ceil(videoDuration)));
       }
 
-      const formData = new FormData();
-      formData.append("image", selectedImage);
-
-      const uploadRes = await fetch("/api/upload/image", {
+      const uploadRes = await fetch("/api/stories", {
         method: "POST",
         body: formData,
         credentials: "include",
       });
 
       if (!uploadRes.ok) {
-        throw new Error("Failed to upload image");
+        const errData = await uploadRes.json().catch(() => ({}));
+        throw new Error(errData.message || `Upload failed (${uploadRes.status})`);
       }
 
-      const uploadData = await uploadRes.json();
-      
-      if (!uploadData.success || !uploadData.url) {
-        throw new Error(uploadData.message || "Upload failed");
+      const result = await uploadRes.json();
+      if (!result.success) {
+        throw new Error(result.message || "Story creation failed");
       }
-
-      await createStory(uploadData.url, caption || undefined, venueId);
 
       toast({
-        title: "Story Posted! ✨",
-        description: "Your Tonight's Look is now live for 24 hours",
+        title: "Story Posted!",
+        description: isVideo ? "Your video story is now live for 24 hours" : "Your Tonight's Look is now live for 24 hours",
         variant: "default",
       });
 
@@ -211,11 +182,11 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       setVideoDuration(null);
       setCaption("");
       onClose();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error posting story:", error);
       toast({
         title: "Error",
-        description: "Failed to post your story. Please try again.",
+        description: error.message || "Failed to post your story. Please try again.",
         variant: "destructive",
       });
     } finally {

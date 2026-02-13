@@ -1,7 +1,7 @@
 export const MEDIA_LIMITS = {
   STORY_MAX_DURATION_S: 60,
   PROFILE_MAX_DURATION_S: 120,
-  STORY_MAX_SIZE_MB: 35,
+  STORY_MAX_SIZE_MB: 100,
   PROFILE_MAX_SIZE_MB: 60,
   IMAGE_MAX_SIZE_MB: 20,
   SUPPORTED_VIDEO_TYPES: ['video/mp4', 'video/webm', 'video/quicktime'],

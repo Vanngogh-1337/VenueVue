@@ -57,7 +57,7 @@ const MEDIA_ALLOWED_MIME_TYPES = [
   "video/quicktime",
 ];
 
-const MEDIA_MAX_FILE_SIZE = 60 * 1024 * 1024;
+const MEDIA_MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 const mediaFileFilter = (
   _req: Express.Request,

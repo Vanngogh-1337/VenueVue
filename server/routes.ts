@@ -5119,7 +5119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Story routes (Tonight's Look) - Supports both file upload and imageUrl
-  app.post('/api/stories', requireAuth, upload.single('image'), async (req: AuthRequest, res) => {
+  app.post('/api/stories', requireAuth, mediaUpload.single('media'), async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
         return res.status(401).json({ message: 'Authentication required' });
@@ -5131,28 +5131,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: storyCheck.reason });
       }
       
-      const { mediaType, videoDuration } = req.body;
-      if (mediaType === 'video' && videoDuration && parseInt(videoDuration) > 60) {
+      const reqMediaType = req.body.mediaType || 'image';
+      const reqVideoDuration = req.body.videoDuration ? parseInt(req.body.videoDuration) : null;
+      if (reqMediaType === 'video' && reqVideoDuration && reqVideoDuration > 60) {
         return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
       }
       
       let imageUrl = req.body.imageUrl;
       const { caption, venueId, storyType } = req.body;
       
-      // Handle file upload
       if (req.file) {
         imageUrl = `/uploads/${req.file.filename}`;
+        if (req.file.mimetype.startsWith('video/') && reqMediaType !== 'video') {
+          req.body.mediaType = 'video';
+        }
       }
       
-      // Sanitize caption
       const sanitizedCaption = sanitizeInput(caption);
       
       if (!imageUrl) {
-        return res.status(400).json({ message: 'Image is required (upload a file or provide imageUrl)' });
+        return res.status(400).json({ message: 'Media is required (upload a file or provide imageUrl)' });
       }
       
-      // Check if user is checked in (required for Tonight's Look)
-      // Venue users can post stories without being checked in
       const sessionId = req.user.id.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       const fullUser = await storage.getUser(req.user.id);
@@ -5162,7 +5162,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'You must be checked in to post a story' });
       }
       
-      // For venue users, resolve their owned venue if no venueId provided
       let resolvedVenueId = venueId ? parseInt(venueId) : (checkIn ? checkIn.venueId : null);
       if (isVenueUser && !resolvedVenueId) {
         const venues = await storage.getVenues();
@@ -5172,8 +5171,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Story expires in 24 hours
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      
+      const finalMediaType = req.body.mediaType || reqMediaType || 'image';
       
       const story = await storage.createStory({
         userId: req.user.id,
@@ -5181,6 +5181,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         imageUrl,
         caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
         storyType: storyType || 'user',
+        mediaType: finalMediaType,
+        videoDuration: finalMediaType === 'video' ? reqVideoDuration : null,
         expiresAt,
       });
       

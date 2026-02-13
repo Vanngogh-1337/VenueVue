@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2, Building2 } from "lucide-react";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2, Building2, Film } from "lucide-react";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,9 +32,7 @@ interface EnrichedStory extends Story {
   authorDisplayName?: string;
   authorUsername?: string;
   authorProfilePictureUrl?: string | null;
-  mediaType?: string;
   posterUrl?: string | null;
-  videoDuration?: number;
 }
 
 type CategoryFilter = "all" | "users" | "venues" | "hot";
@@ -523,12 +521,28 @@ export default function Stories() {
                 >
                   <div className="vv-activity-card vv-trim-frame overflow-hidden h-full" data-selected={index === selectedStoryIndex}>
                     <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                      <img
-                        src={story.imageUrl}
-                        alt={`${displayName}'s story`}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
-                      />
+                      {story.mediaType === 'video' ? (
+                        <video
+                          src={story.imageUrl}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                          muted
+                          playsInline
+                          preload="metadata"
+                        />
+                      ) : (
+                        <img
+                          src={story.imageUrl}
+                          alt={`${displayName}'s story`}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                        />
+                      )}
                       <div className="vv-activity-gradient"></div>
+                      {story.mediaType === 'video' && (
+                        <div className="absolute top-3 left-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
+                          <Film className="h-3 w-3" />
+                          {story.videoDuration ? `${story.videoDuration}s` : 'Video'}
+                        </div>
+                      )}
                       <div data-testid="story-timer" className="vv-glass-pill absolute top-3 right-3 text-white text-xs font-medium flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {formatTimeRemaining(story.expiresAt)}
@@ -591,10 +605,10 @@ export default function Stories() {
         (() => {
           const storyItems: StoryItem[] = filteredStories.map(s => ({
             id: s.id,
-            type: ((s.mediaType || (s as any).mediaType) === 'video' ? 'video' : 'image') as 'image' | 'video',
+            type: (s.mediaType === 'video' ? 'video' : 'image') as 'image' | 'video',
             url: s.imageUrl,
-            posterUrl: s.posterUrl || (s as any).posterUrl || null,
-            duration: s.videoDuration || (s as any).videoDuration || undefined,
+            posterUrl: s.posterUrl || null,
+            duration: s.videoDuration || undefined,
             caption: s.caption,
             userId: s.userId,
             authorDisplayName: s.authorDisplayName,

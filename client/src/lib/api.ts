@@ -430,8 +430,8 @@ export async function checkInWithCode(code: string, status?: string, tag?: strin
 }
 
 // Story API (Tonight's Look)
-export async function createStory(imageUrl: string, caption?: string, venueId?: number) {
-  const res = await apiRequest('POST', '/api/stories', { imageUrl, caption, venueId });
+export async function createStory(imageUrl: string, caption?: string, venueId?: number, mediaType?: string, videoDuration?: number) {
+  const res = await apiRequest('POST', '/api/stories', { imageUrl, caption, venueId, mediaType: mediaType || 'image', videoDuration: videoDuration || null });
   return res.json();
 }
 
