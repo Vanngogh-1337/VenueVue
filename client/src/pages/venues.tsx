@@ -111,23 +111,6 @@ export default function Venues() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!isAuthenticated || !effectiveShadowVenues || currentPlace || isResolving) return;
-    const device = getDeviceLocation();
-    if (device.lat && device.lng) {
-      resolvePlace(device.lat, device.lng);
-      return;
-    }
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolvePlace(position.coords.latitude, position.coords.longitude);
-      },
-      () => {},
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }, [isAuthenticated, effectiveShadowVenues]);
-
   const handleGuidelinesAccept = () => {
     setShowGuidelinesModal(false);
     if (!isOnboardingCompleted()) {

@@ -1848,6 +1848,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ connected, error: initError, tableOk, tableError });
   });
 
+  function getFriendlyPlaceType(types: string[] | null): string | null {
+    if (!types || types.length === 0) return null;
+    const typeMap: Record<string, string> = {
+      'bar': 'Bar', 'restaurant': 'Restaurant', 'cafe': 'Cafe', 'night_club': 'Nightclub',
+      'gym': 'Gym', 'university': 'University', 'library': 'Library', 'movie_theater': 'Cinema',
+      'shopping_mall': 'Mall', 'store': 'Store', 'lodging': 'Hotel', 'stadium': 'Stadium',
+      'museum': 'Museum', 'art_gallery': 'Gallery', 'park': 'Park', 'bowling_alley': 'Bowling',
+      'spa': 'Spa', 'casino': 'Casino', 'book_store': 'Bookstore', 'clothing_store': 'Clothing',
+      'bakery': 'Bakery', 'pharmacy': 'Pharmacy', 'supermarket': 'Supermarket',
+      'convenience_store': 'Convenience Store', 'gas_station': 'Gas Station',
+      'hair_care': 'Salon', 'beauty_salon': 'Salon', 'dentist': 'Dentist',
+      'doctor': 'Clinic', 'hospital': 'Hospital', 'church': 'Church',
+      'mosque': 'Mosque', 'synagogue': 'Synagogue', 'school': 'School',
+    };
+    for (const t of types) {
+      if (typeMap[t]) return typeMap[t];
+    }
+    return null;
+  }
+
+  const placesCache = new Map<string, { data: any; timestamp: number }>();
+  const PLACES_CACHE_TTL = 2 * 60 * 1000;
+
   app.put('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
     if (!isPresenceAvailable()) {
       return res.json({ ok: false, error: 'Presence backend not available' });
@@ -1885,7 +1908,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
       boost_active: boost_active || false,
     });
 
-    res.json(result);
+    let resolvedPlace = null;
+    if (lat && lng) {
+      const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+      const cached = placesCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < PLACES_CACHE_TTL) {
+        resolvedPlace = cached.data;
+      } else if (!placesCache.has(cacheKey + '_pending')) {
+        placesCache.set(cacheKey + '_pending', { data: null, timestamp: Date.now() });
+        const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+        if (apiKey) {
+          const bgLat = lat;
+          const bgLng = lng;
+          (async () => {
+            try {
+              const radius = 50;
+              const typeWhitelist = 'bar|restaurant|cafe|night_club|gym|university|library|movie_theater|shopping_mall|store|lodging|stadium|museum|art_gallery|park|bowling_alley|spa|casino';
+              const placeUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${bgLat},${bgLng}&radius=${radius}&type=${typeWhitelist}&key=${apiKey}`;
+              const placeRes = await fetch(placeUrl);
+              const placeData = await placeRes.json() as any;
+              let resolved: any = { status: 'OUT_AND_ABOUT', place: null };
+
+              if (placeData.status === 'OK' && placeData.results && placeData.results.length > 0) {
+                const candidates = placeData.results
+                  .filter((p: any) => p.business_status !== 'CLOSED_PERMANENTLY')
+                  .map((p: any) => {
+                    const plat = p.geometry?.location?.lat;
+                    const plng = p.geometry?.location?.lng;
+                    const dist = plat && plng ? haversineDistance(bgLat, bgLng, plat, plng) : 9999;
+                    return { ...p, _distance: dist };
+                  })
+                  .sort((a: any, b: any) => a._distance - b._distance);
+
+                const best = candidates[0];
+                if (best && best._distance <= 50) {
+                  const friendlyType = getFriendlyPlaceType(best.types || null);
+                  resolved = {
+                    status: 'PLACE_FOUND',
+                    place: {
+                      placeId: best.place_id,
+                      name: best.name,
+                      displayLabel: `${best.name}${friendlyType ? ' · ' + friendlyType : ''}`,
+                      lat: best.geometry.location.lat,
+                      lng: best.geometry.location.lng,
+                      address: best.vicinity || best.formatted_address || null,
+                      types: best.types || null,
+                      distance: Math.round(best._distance),
+                    },
+                  };
+                }
+              }
+              placesCache.set(cacheKey, { data: resolved, timestamp: Date.now() });
+              placesCache.delete(cacheKey + '_pending');
+            } catch (e) {
+              placesCache.delete(cacheKey + '_pending');
+            }
+          })();
+        }
+      }
+    }
+
+    res.json({ ...result, resolvedPlace });
   });
 
   app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
@@ -2027,29 +2110,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GOOGLE PLACES SHADOW VENUES
   // =====================================================================
 
-  function getFriendlyPlaceType(types: string[] | null): string | null {
-    if (!types || types.length === 0) return null;
-    const typeMap: Record<string, string> = {
-      'bar': 'Bar', 'restaurant': 'Restaurant', 'cafe': 'Cafe', 'night_club': 'Nightclub',
-      'gym': 'Gym', 'university': 'University', 'library': 'Library', 'movie_theater': 'Cinema',
-      'shopping_mall': 'Mall', 'store': 'Store', 'lodging': 'Hotel', 'stadium': 'Stadium',
-      'museum': 'Museum', 'art_gallery': 'Gallery', 'park': 'Park', 'bowling_alley': 'Bowling',
-      'spa': 'Spa', 'casino': 'Casino', 'book_store': 'Bookstore', 'clothing_store': 'Clothing',
-      'bakery': 'Bakery', 'pharmacy': 'Pharmacy', 'supermarket': 'Supermarket',
-      'convenience_store': 'Convenience Store', 'gas_station': 'Gas Station',
-      'hair_care': 'Salon', 'beauty_salon': 'Salon', 'dentist': 'Dentist',
-      'doctor': 'Clinic', 'hospital': 'Hospital', 'church': 'Church',
-      'mosque': 'Mosque', 'synagogue': 'Synagogue', 'school': 'School',
-    };
-    for (const t of types) {
-      if (typeMap[t]) return typeMap[t];
-    }
-    return null;
-  }
-
-  const placesCache = new Map<string, { data: any; timestamp: number }>();
-  const PLACES_CACHE_TTL = 2 * 60 * 1000; // 2 minutes
-
   app.get('/api/places/resolve', requireAuth, async (req: AuthRequest, res) => {
     try {
       const lat = parseFloat(req.query.lat as string);
@@ -2094,7 +2154,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .sort((a: any, b: any) => a._distance - b._distance);
       
       const best = candidates[0];
-      if (!best || best._distance > 30) {
+      if (!best || best._distance > 50) {
         const result = { status: 'OUT_AND_ABOUT', place: null };
         placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
         return res.json(result);
