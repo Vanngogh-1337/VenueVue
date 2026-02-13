@@ -1,0 +1,389 @@
+MEGA PROMPT (COPY/PASTE) — VenueVue Web (React+Vite+Express+Supabase)
+SAFETY-CRITICAL PRIVACY PATCH + RELATIONSHIP PERMISSIONS HARDENING
+“Checked-In Bar Must Never Leak to Other Users Unless Confirmed Contact”
+(Do NOT redesign UI. Do NOT break existing working routing. Add-only where possible.)
+
+========================================================
+0) EXEC SUMMARY (READ FIRST)
+========================================================
+We have a SAFETY/PRIVACY regression on user profile views:
+- When User B views User A’s profile, the “Currently at / Checked-in venue” bar appears incorrectly.
+- Sometimes it shows B’s own check-in (viewer) on A’s profile (binding bug).
+- Sometimes it shows A’s check-in to non-contacts (privacy leak).
+This enables stalking/tracking and is unacceptable.
+
+PRIMARY GOAL:
+1) Keep Profile page layout EXACTLY the same.
+2) Keep check-in bar EXACTLY the same for SELF view (profile owner viewing self).
+3) For OTHER user views, check-in bar MUST be HIDDEN by default.
+4) Only users with CONFIRMED CONTACT can see the other user’s live check-in venue.
+   - NOT “follower”
+   - NOT “requested”
+   - Not “matched pending”
+5) Enforce server-side (API) + client-side (render logic), with hard tests.
+6) Add guardrails so future prompts do NOT regress this.
+
+THIS MUST BE A HARDENED CHANGE:
+- single source of truth for relationship states
+- single safe “ProfileViewModel” endpoint
+- no component may infer check-in visibility from client-side only state
+- add tests + UI audit toggles to prevent false passes
+
+========================================================
+1) NON-NEGOTIABLES / DO-NOT-TOUCH
+========================================================
+A) DO NOT redesign: no spacing changes, no layout changes, no style token changes.
+B) DO NOT remove features: check-in still works, HUD still works, profile routing still works.
+C) DO NOT rewire routes except if absolutely necessary for canonical profile route stability.
+D) DO NOT relax privacy. Default is “contacts only” for check-in visibility.
+E) DO NOT expose coordinates/latlng in profile views for any viewer.
+F) DO NOT break other modes: beaconing, in-your-vue, following, people-here, messages.
+G) Keep this WEB-ONLY: React + Vite + Express; no Expo assumptions.
+
+========================================================
+2) DEFINITIONS — STOP AMBIGUITY FOREVER
+========================================================
+2.1 “Viewer” vs “Profile Owner” (must be explicit everywhere)
+- viewerId: current logged-in user id (auth session)
+- profileUserId: user id of the profile being viewed (route param)
+- isSelf = viewerId === profileUserId
+
+HARD RULE:
+- NO profile component may read “currentUser.checkin” unless isSelf === true.
+- Other-user views must use a safe server-computed view model that already applied privacy.
+
+2.2 “Confirmed Contact”
+This must be an explicit relationship state. If you currently treat “mutual follow” as contact, define that clearly.
+Minimum: confirmed contact occurs when:
+- follower relation accepted in BOTH directions (mutual)
+OR
+- dating match accepted in both directions (mutual match)
+OR
+- message request accepted + policy says that equals “contact”
+You must pick ONE canonical condition and name it “confirmed contact”.
+Do NOT invent new logic each time. Put it in a single helper.
+
+2.3 “Live Check-in”
+- Only the venue name (and maybe category) is displayed.
+- NEVER expose raw coordinates.
+- NEVER expose map links to the exact place from the profile view unless the user is self-view.
+
+========================================================
+3) REQUIRED DESIGN: SERVER-SIDE PROFILE VIEW MODEL (PRIVACY-FIRST)
+========================================================
+3.1 Implement “ProfileViewModel” endpoint (single source of truth)
+Create endpoint:
+GET /api/profile/:profileUserId/view
+
+IMPORTANT:
+- viewerId MUST come from server auth/session (Supabase auth JWT or your existing auth middleware).
+- NEVER accept viewerId from query params as the authority.
+
+Return type:
+
+ProfileViewModel = {
+  profileUser: {
+    id,
+    displayName,
+    avatarUrl,
+    photos,                // existing
+    pinnedPhotos,          // if exists
+    bio,
+    curatedChips,          // optional, but safe to return
+    badges,                // safe subset
+    relationshipStatus,    // safe subset (NOT sexual orientation unless user chose public)
+    ...other existing profile fields already on the page...
+  },
+  viewerContext: {
+    viewerId,
+    profileUserId,
+    isSelf,
+    relationshipState,      // canonical enum below
+    permissions: {
+      canViewFullProfile,
+      canMessage,
+      canSeeLiveCheckin,    // the focus
+      ...other permissions already used
+    }
+  },
+  liveCheckin: null | {
+    venueId,
+    venueName,
+    placeId,               // OK to return; do NOT return coords
+    checkedInAt
+  }
+}
+
+3.2 RelationshipState enum (canonical)
+Create a single enum used everywhere:
+
+relationshipState:
+- "self"
+- "public"
+- "requested_outgoing_follow"
+- "requested_incoming_follow"
+- "following_one_way"
+- "mutual_follow_confirmed"
+- "matched_confirmed"              (if you separate)
+- "blocked"
+- "age_restricted"                 (optional)
+- "admin_override"                 (optional)
+
+You may simplify to fewer, but must be stable and explicit.
+
+3.3 Compute permissions server-side
+Implement a single function:
+derivePermissions(viewerId, profileUserId) => {
+  relationshipState,
+  canSeeLiveCheckin,
+  canViewFullProfile,
+  canMessage
+}
+
+HARD POLICY:
+canSeeLiveCheckin === true only if:
+- isSelf === true
+OR
+- relationshipState in {"mutual_follow_confirmed","matched_confirmed"} (your definition of confirmed contact)
+Everything else MUST be false.
+
+3.4 Ensure server never leaks check-in in response when canSeeLiveCheckin false
+- liveCheckin must be null
+- ideally, do not even query the check-in table for that user if permissions disallow (performance + safety)
+
+========================================================
+4) CLIENT SIDE: RENDER-ONLY WITH SERVER PERMISSIONS
+========================================================
+4.1 Profile page data fetching
+On profile route `/u/:id` (or your canonical route),
+fetch only:
+GET /api/profile/:profileUserId/view
+
+Do NOT fetch separate check-in info in client for other users.
+Do NOT attach viewer’s check-in.
+
+4.2 Refactor Check-in bar component to be “dumb”
+Current bug strongly suggests the component reads global state (viewer’s checkin).
+Refactor:
+<CheckinBar checkin={profileVM.liveCheckin} />
+
+No global reads. No “currentUser” reads.
+
+4.3 Render rules (no placeholder)
+If profileVM.viewerContext.permissions.canSeeLiveCheckin === true AND profileVM.liveCheckin != null:
+- render the bar exactly as currently designed (same layout, same style)
+Else:
+- render nothing (no empty container)
+
+4.4 Add “privacy safe fallback”
+If you currently display “Out & About” or similar for self, keep it only for self.
+For other-user view, show nothing.
+
+========================================================
+5) CRITICAL BUGFIX: STOP USING VIEWER CONTEXT FOR PROFILE OWNER UI
+========================================================
+We must explicitly audit the following anti-pattern:
+- Profile header uses `useAuthUser()` and binds check-in
+- Or uses `currentUser` store for everything, even when viewing other profiles
+
+Fix by introducing a stable “profile owner” object:
+- `profileUser` from API
+and a stable “viewer” object:
+- `viewer` from auth store
+Never conflate.
+
+Add explicit naming in code:
+- viewerUser (auth)
+- profileUser (route target)
+
+========================================================
+6) SCENARIOS: BEHAVIOR MATRIX (REPLIT MUST MATCH EXACTLY)
+========================================================
+SCENARIO S1 — Self view
+- viewerId == profileUserId
+Expected:
+- check-in bar visible
+- shows your own current check-in if active
+- no privacy changes applied
+
+SCENARIO S2 — Stranger public state
+- viewerId != profileUserId
+- no follow, no request, no mutual, no match
+Expected:
+- check-in bar NOT rendered at all
+- no “currently at” anywhere
+- profile page content otherwise unchanged
+
+SCENARIO S3 — Outgoing follow request (viewer requested)
+Expected:
+- still cannot see live check-in
+- bar hidden
+
+SCENARIO S4 — Following one-way
+Expected:
+- still cannot see live check-in
+- bar hidden
+
+SCENARIO S5 — Mutual confirmed contact
+Expected:
+- check-in bar visible
+- venueName only
+- no exact location coords
+
+SCENARIO S6 — Matched confirmed contact (dating mutual match)
+Expected:
+- check-in bar visible
+- venueName only
+
+SCENARIO S7 — Blocked either direction
+Expected:
+- no check-in, no query, no data
+- return permissions.canSeeLiveCheckin=false
+
+SCENARIO S8 — Admin override (optional)
+Admin can view check-in only if explicitly allowed by policy flag:
+- featureFlags.adminMayViewCheckins
+Default false.
+
+========================================================
+7) HARD TESTS — NO FALSE PASS (MANDATORY)
+========================================================
+We need deterministic tests with freezeAnimations-compatible flows.
+Add tests in the existing test framework. If none exists, use Playwright.
+
+7.1 API tests (supertest / vitest)
+Test A1:
+- viewer != profileUser
+- relationshipState=public
+- Assert response.viewerContext.permissions.canSeeLiveCheckin === false
+- Assert response.liveCheckin === null
+- Assert response DOES NOT contain lat/lng fields anywhere
+
+Test A2:
+- viewer != profileUser
+- relationshipState=mutual_confirmed
+- Assert canSeeLiveCheckin true
+- Assert liveCheckin.venueName exists (if checked-in)
+- Assert no coords
+
+Test A3 (Regression killer):
+- Seed viewer check-in active
+- Seed profileUser check-in inactive
+- viewer visits profileUser
+- Assert response.liveCheckin === null (should not accidentally show viewer check-in)
+
+Test A4 (Blocked):
+- Either side blocked
+- Assert liveCheckin null always
+
+7.2 UI tests (Playwright)
+Test U1:
+- Open /u/:otherUser
+- Assert check-in bar selector not in DOM
+
+Test U2:
+- Open /u/:self
+- Assert check-in bar selector present
+
+Test U3:
+- Mutual confirmed contact
+- open /u/:otherUser
+- Assert bar exists
+
+7.3 Add “uiAudit=1” overlay (non-invasive)
+When URL includes `?uiAudit=1`, show a small fixed debug overlay:
+- viewerId
+- profileUserId
+- relationshipState
+- canSeeLiveCheckin
+- liveCheckin present? (true/false)
+This helps validate quickly without changing layout.
+
+========================================================
+8) SECURITY / PRIVACY GUARDRAILS (MUST IMPLEMENT)
+========================================================
+8.1 Never expose raw coordinates in profile API
+Audit JSON responses for:
+- lat
+- lng
+- latitude
+- longitude
+Block them at serializer level if necessary.
+
+8.2 Apply RLS or server enforcement
+If check-in data is stored in Supabase:
+- add RLS policy to prevent selecting others’ check-ins unless mutual confirmed contact
+OR
+- keep check-ins behind server endpoints and never expose direct table selects in client
+
+8.3 Logging hygiene
+Do not log check-in payloads in server logs unless admin debug mode is enabled and redacted.
+
+========================================================
+9) IMPLEMENTATION PLAN (PHASED, HARD GATES)
+========================================================
+PHASE 1 — SERVER VIEW MODEL + PERMISSIONS
+- Add /api/profile/:profileUserId/view
+- Implement deriveRelationshipState() + derivePermissions()
+- Ensure liveCheckin only returned when canSeeLiveCheckin is true
+
+HARD GATE:
+- API tests A1–A4 pass
+- manual test: viewing other profile never shows bar
+
+PHASE 2 — CLIENT BINDING FIX
+- Refactor ProfilePage to use ProfileViewModel
+- Refactor CheckinBar to accept props only
+- Add uiAudit overlay behind ?uiAudit=1
+
+HARD GATE:
+- UI tests U1–U3 pass
+- manual: viewer check-in never appears on others’ profiles
+
+PHASE 3 — REGRESSION PREVENTION
+- add lint rule or code comment guard:
+  “Do not use currentUser.checkin except when isSelf”
+- ensure all check-in related rendering uses profileVM.permissions
+
+HARD GATE:
+- run full test suite
+- confirm no layout drift (bounding boxes) is unchanged
+
+========================================================
+10) FILE-LEVEL INSTRUCTIONS (REPLIT MUST FOLLOW)
+========================================================
+You MUST locate and modify the actual files in this repo (do not invent structure).
+Perform a repo scan and identify:
+- Router file where /u/:id route is defined
+- ProfilePage component file
+- CheckinBar component file
+- Server route file for /api/profile
+- Supabase access utilities / DB layer
+
+Then:
+A) Add server route handler in Express:
+- routes/profile.ts or similar
+B) Add relationship state helper:
+- src/server/permissions/relationship.ts (or appropriate)
+C) Add client query hook:
+- src/hooks/useProfileViewModel.ts
+D) Update ProfilePage to use the hook
+E) Update CheckinBar to pure props
+F) Add tests:
+- server tests under /server/__tests__ or /tests/api
+- playwright tests under /e2e
+
+IMPORTANT:
+If you cannot find an exact location, create minimal new files in the nearest existing pattern and wire them cleanly.
+
+========================================================
+11) FINAL ACCEPTANCE GATES (DO NOT CLAIM SUCCESS UNTIL TRUE)
+========================================================
+- Viewing someone else’s profile NEVER shows check-in bar unless confirmed contact.
+- Viewing someone else’s profile NEVER shows viewer’s check-in (binding regression eliminated).
+- Self-view check-in bar remains unchanged.
+- All API/UI tests pass.
+- No layout regressions on profile page.
+
+START IMPLEMENTATION NOW. TREAT THIS AS SAFETY-CRITICAL.
+DO NOT CHANGE ANY OTHER PROFILE FEATURES.
