@@ -280,21 +280,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 );
               })()}
 
-              {/* Theme toggle button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleTheme}
-                data-testid="theme-toggle"
-                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-sm text-white border-2 border-white/25 transition-transform hover:scale-105 hover:bg-white/25 press-scale"
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-6 w-6" />
-                ) : (
-                  <Moon className="h-6 w-6" />
-                )}
-              </Button>
-
               {boostHudEnabled && boostStatus?.active && boostTimeLeft && (
                 <div
                   data-testid="boost-hud-pill"
