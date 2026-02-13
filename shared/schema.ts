@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, doublePrecision, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -677,9 +677,11 @@ export const follows = pgTable("follows", {
   id: serial("id").primaryKey(),
   followerId: integer("follower_id").notNull(),
   followingId: integer("following_id").notNull(),
-  status: text("status").notNull().default("approved"), // 'pending', 'approved'
+  status: text("status").notNull().default("approved"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  uniqueIndex("follows_unique_pair").on(table.followerId, table.followingId),
+]);
 
 export const insertFollowSchema = createInsertSchema(follows).omit({
   id: true,

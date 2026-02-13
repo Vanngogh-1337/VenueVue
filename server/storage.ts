@@ -3089,6 +3089,9 @@ export class DatabaseStorage implements IStorage {
       followerId,
       followingId,
       status
+    }).onConflictDoUpdate({
+      target: [follows.followerId, follows.followingId],
+      set: { status }
     }).returning();
     return follow;
   }
