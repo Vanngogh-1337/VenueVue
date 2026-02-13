@@ -413,12 +413,6 @@ export default function CheckIn() {
                   <span className="text-sm font-medium px-4 py-2 rounded-full flex items-center bg-green-500/20 text-green-400 border border-green-500/30">
                     <span className="mr-1">✓</span> Checked In
                   </span>
-                  {timeRemaining && (
-                    <span className="text-xs font-medium px-3 py-1.5 rounded-full flex items-center bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                      <Clock className="h-3 w-3 mr-1" />
-                      {timeRemaining}
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center space-x-2">
                   <DropdownMenu>
