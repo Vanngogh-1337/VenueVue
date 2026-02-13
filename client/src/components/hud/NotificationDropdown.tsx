@@ -67,7 +67,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
       role="dialog"
       aria-label="Notifications"
       aria-modal="true"
-      className={`fixed top-0 left-0 right-0 z-[100] ${
+      className={`fixed top-0 left-0 right-0 z-[200] ${
         prefersReducedMotion ? '' : 'animate-in slide-in-from-top duration-300'
       }`}
       style={{ maxHeight: 'min(70vh, 640px)' }}

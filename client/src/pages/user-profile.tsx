@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
-import { ArrowLeft, MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2, Heart, Briefcase, Users } from "lucide-react";
+import { ArrowLeft, MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2, Heart, Briefcase, Users, X, MoreVertical, Eye, Globe, Sparkles } from "lucide-react";
 import { useState, useEffect } from "react";
 import { tryAwardFollowBadge } from '@/badges/badgeService';
 import {
@@ -33,6 +33,7 @@ export default function UserProfile() {
   const [reportReason, setReportReason] = useState("");
   const [showBlockDialog, setShowBlockDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   useEffect(() => {
     if (currentUser?.id === userId) {
@@ -151,30 +152,30 @@ export default function UserProfile() {
 
   const getTagStyle = (tag: string) => {
     const styles: Record<string, string> = {
-      'Networking': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-      'Single': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
-      'New in Town': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-      'Local': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-      'Tourist': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-      'Dating': 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200',
-      'Partying': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-      'Exploring': 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
-      'Studying': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
+      'Networking': 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
+      'Single': 'bg-pink-500/10 text-pink-400 border border-pink-500/20',
+      'New in Town': 'bg-purple-500/10 text-purple-400 border border-purple-500/20',
+      'Local': 'bg-green-500/10 text-green-400 border border-green-500/20',
+      'Tourist': 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
+      'Dating': 'bg-pink-500/10 text-pink-400 border border-pink-500/20',
+      'Partying': 'bg-purple-500/10 text-purple-400 border border-purple-500/20',
+      'Exploring': 'bg-teal-500/10 text-teal-400 border border-teal-500/20',
+      'Studying': 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20',
     };
-    return styles[tag] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+    return styles[tag] || 'bg-white/5 text-white/70 border border-white/10';
   };
 
   const getInterestStyle = (interest: string) => {
     const styles: Record<string, string> = {
-      'music': 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200',
-      'fitness': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
-      'tech': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-      'art': 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200',
-      'travel': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
-      'nightlife': 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900 dark:text-fuchsia-200',
-      'food': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+      'music': 'bg-violet-500/10 text-violet-400 border border-violet-500/20',
+      'fitness': 'bg-orange-500/10 text-orange-400 border border-orange-500/20',
+      'tech': 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20',
+      'art': 'bg-rose-500/10 text-rose-400 border border-rose-500/20',
+      'travel': 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
+      'nightlife': 'bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20',
+      'food': 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
     };
-    return styles[interest.toLowerCase()] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+    return styles[interest.toLowerCase()] || 'bg-white/5 text-white/70 border border-white/10';
   };
 
   const getModeStyle = (mode: string) => {
@@ -191,8 +192,8 @@ export default function UserProfile() {
     return (
       <div data-testid="public-profile-page" className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6" data-glass="true">
         <div className="space-y-6">
-          <Skeleton className="w-24 h-24 rounded-full mx-auto" />
-          <Skeleton className="h-6 w-32 mx-auto" />
+          <Skeleton className="w-full h-48 rounded-xl" />
+          <Skeleton className="h-6 w-32" />
           <Skeleton className="h-20 w-full" />
         </div>
       </div>
@@ -222,197 +223,294 @@ export default function UserProfile() {
   const displayName = user.displayName || user.username;
   const isBusinessMode = user.profileModes?.includes('Business');
   const isDatingMode = user.profileModes?.includes('Dating');
+  const isFollowing = followStatus?.isFollowing === true;
 
   return (
-    <div data-testid="public-profile-page" className="vv-page-root vv-glass vv-glass-v3 vv-glass-card rounded-2xl overflow-hidden" data-glass="true">
-      <div className="relative h-32 bg-gradient-to-r from-[var(--neon-cyan)]/30 to-[var(--neon-purple)]/30">
-        <Button 
-          variant="ghost" 
-          onClick={() => window.history.back()}
-          className="absolute top-4 left-4 text-white hover:bg-white/20"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" /> Go Back
-        </Button>
-      </div>
+    <div data-testid="public-profile-page" className="vv-page-root vv-glass vv-glass-v3 rounded-2xl overflow-hidden bg-[hsla(225,20%,8%,0.92)] backdrop-blur-xl border border-white/10 relative flex flex-col" data-glass="true" style={{ maxHeight: 'calc(100vh - 120px)' }}>
 
-      <div className="px-6 pb-6">
-        <div className="relative -mt-16 mb-4 flex flex-col items-center">
-          {user.profilePictureUrl ? (
-            <img
-              src={user.profilePictureUrl}
-              alt={displayName}
-              className="w-32 h-32 rounded-full object-cover shadow-lg border-[3px] border-border"
-            />
-          ) : (
-            <div className="w-32 h-32 rounded-full flex items-center justify-center shadow-lg bg-gradient-to-br from-cyan-500 to-purple-500 border-[3px] border-border">
-              <span className="text-foreground uppercase font-bold text-4xl">
-                {displayName.charAt(0)}
-              </span>
+      <div className="relative w-full" style={{ minHeight: '220px' }}>
+        {user.profilePictureUrl ? (
+          <img
+            src={user.profilePictureUrl}
+            alt={displayName}
+            className="w-full h-full object-cover absolute inset-0"
+            style={{ minHeight: '220px', maxHeight: '280px' }}
+          />
+        ) : (
+          <div className="w-full absolute inset-0 flex items-center justify-center bg-gradient-to-br from-cyan-500/30 to-purple-500/30" style={{ minHeight: '220px' }}>
+            <span className="text-foreground uppercase font-bold text-6xl opacity-40">
+              {displayName.charAt(0)}
+            </span>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[hsla(225,20%,8%,0.95)] via-[hsla(225,20%,8%,0.3)] to-transparent" />
+
+        <button
+          onClick={() => window.history.back()}
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm border border-white/20 flex items-center justify-center hover:bg-black/60 transition-colors z-10"
+          aria-label="Close"
+        >
+          <X className="h-4 w-4 text-white" />
+        </button>
+
+        <div className="absolute bottom-4 left-4 right-4 z-10">
+          <h3 className="text-xl font-bold text-white">
+            {displayName}
+            {user.age && <span className="font-normal text-white/70">, {user.age}</span>}
+          </h3>
+          {user.city && (
+            <div className="flex items-center text-white/60 mt-1">
+              <MapPin className="h-3.5 w-3.5 mr-1 text-cyan-400" />
+              <span className="text-sm">{user.city}</span>
             </div>
           )}
         </div>
+      </div>
 
-        <div className="text-center space-y-2">
-          <h3 className="text-2xl font-bold text-foreground">
-            {displayName}
-            {user.age && <span className="font-normal text-muted-foreground">, {user.age}</span>}
-          </h3>
-          
-          <p className="text-muted-foreground">@{user.username}</p>
-          
-          {user.city && (
-            <div className="flex items-center justify-center text-muted-foreground">
-              <MapPin className="h-4 w-4 mr-1 text-cyan-400" />
-              <span>{user.city}</span>
+      {isFollowing && (
+        <div className="px-4 pt-3">
+          <button
+            data-testid="profile-view-btn"
+            onClick={() => setLocation(`/user/${userId}`)}
+            className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 text-white/90 transition-all flex items-center justify-center gap-2"
+          >
+            <Eye className="h-4 w-4" />
+            View Profile
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto" style={{ overscrollBehavior: 'contain' }}>
+        <div className="px-4 pt-3 pb-2">
+          {currentUser?.id !== userId && (
+            <div className="flex items-center gap-2 mb-4">
+              {!isFollowing ? (
+                <>
+                  <Button 
+                    data-testid="profile-follow-btn"
+                    className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl"
+                    onClick={() => followMutation.mutate()}
+                    disabled={followMutation.isPending}
+                    size="sm"
+                  >
+                    {followMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    ) : (
+                      <UserPlus className="h-4 w-4 mr-1.5" />
+                    )}
+                    {followMutation.isPending ? 'Loading...' : 'Follow'}
+                  </Button>
+                  <Button 
+                    data-testid="profile-message-btn"
+                    className="flex-1 vv-btn-outline rounded-xl"
+                    onClick={() => setLocation(`/chat/${userId}`)}
+                    size="sm"
+                  >
+                    <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+                  </Button>
+                </>
+              ) : (
+                <Button 
+                  data-testid="profile-follow-btn"
+                  className="flex-1 vv-btn-outline rounded-xl"
+                  onClick={() => followMutation.mutate()}
+                  disabled={followMutation.isPending}
+                  size="sm"
+                >
+                  {followMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <UserCheck className="h-4 w-4 mr-1.5" />
+                  )}
+                  {followMutation.isPending ? 'Loading...' : 'Following'}
+                </Button>
+              )}
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowMoreMenu(!showMoreMenu)}
+                  className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-colors"
+                  aria-label="More actions"
+                >
+                  <MoreVertical className="h-4 w-4 text-white/60" />
+                </button>
+                {showMoreMenu && (
+                  <div className="absolute right-0 top-11 w-44 rounded-xl bg-[hsla(225,20%,12%,0.95)] backdrop-blur-xl border border-white/10 shadow-xl z-50 overflow-hidden">
+                    <button
+                      onClick={() => { setShowMoreMenu(false); setLocation(`/chat/${userId}`); }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-white/80 hover:bg-white/5 flex items-center gap-2 transition-colors"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" /> Message
+                    </button>
+                    <button
+                      onClick={() => { setShowMoreMenu(false); setShowBlockDialog(true); }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-white/80 hover:bg-white/5 flex items-center gap-2 transition-colors"
+                    >
+                      <Ban className="h-3.5 w-3.5" /> {isUserBlocked ? 'Unblock' : 'Block'}
+                    </button>
+                    <button
+                      onClick={() => { setShowMoreMenu(false); setShowReportDialog(true); }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
+                    >
+                      <Flag className="h-3.5 w-3.5" /> Report
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {isDatingMode && user.relationshipStatus && (
-            <Badge className="bg-pink-500/15 text-pink-400 border border-pink-500/30">
-              <Heart className="h-3 w-3 mr-1 fill-current" />
-              {user.relationshipStatus.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-            </Badge>
+            <div className="mb-3">
+              <Badge className="bg-pink-500/15 text-pink-400 border border-pink-500/30">
+                <Heart className="h-3 w-3 mr-1 fill-current" />
+                {user.relationshipStatus.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+              </Badge>
+            </div>
+          )}
+
+          <div className="flex gap-4 mb-4 py-3 border-t border-b border-white/5">
+            <div className="text-center flex-1">
+              <p className="text-lg font-bold text-foreground">{user.followerCount}</p>
+              <p className="text-xs text-muted-foreground">Followers</p>
+            </div>
+            <div className="text-center flex-1">
+              <p className="text-lg font-bold text-foreground">{user.followingCount}</p>
+              <p className="text-xs text-muted-foreground">Following</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 space-y-4 pb-24">
+          {isBusinessMode && user.occupation && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1 mb-2">
+                <Briefcase className="h-3 w-3" /> OCCUPATION
+              </p>
+              <p className="text-sm text-foreground">
+                {user.occupation}
+                {user.company && <span className="text-muted-foreground"> at {user.company}</span>}
+              </p>
+            </div>
+          )}
+
+          {user.interests && user.interests.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1 mb-2">
+                <Sparkles className="h-3 w-3" /> {isBusinessMode ? 'SKILLS' : 'INTERESTS'}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {user.interests.map((interest) => (
+                  <Badge key={interest} className={`text-xs ${getInterestStyle(interest)}`}>
+                    {interest.charAt(0).toUpperCase() + interest.slice(1)}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {user.lookingFor && user.lookingFor.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                OPEN TO
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {user.lookingFor.map((item) => (
+                  <Badge key={item} className={`text-xs ${getTagStyle(item)}`}>
+                    {item}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {user.profileModes && user.profileModes.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                HERE FOR
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {user.profileModes.map((mode) => {
+                  const modeStyle = getModeStyle(mode);
+                  const Icon = modeStyle.icon;
+                  return (
+                    <Badge key={mode} className={`text-xs ${modeStyle.bg} border`}>
+                      {Icon && <Icon className="h-3 w-3 mr-1" />}
+                      {mode}
+                    </Badge>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {user.photoGallery && user.photoGallery.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                PHOTOS
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {user.photoGallery.map((photo, index) => (
+                  <div key={index} className="aspect-square rounded-lg overflow-hidden">
+                    <img
+                      src={photo}
+                      alt={`Photo ${index + 1}`}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform cursor-pointer"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {user.bio && (
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                ABOUT
+              </p>
+              <p className="text-sm text-muted-foreground leading-relaxed">{user.bio}</p>
+            </div>
           )}
         </div>
+      </div>
 
-        <div className="flex justify-center gap-8 my-6 py-4 border-t border-b border-border">
-          <div className="text-center">
-            <p className="text-xl font-bold text-foreground">{user.followerCount}</p>
-            <p className="text-sm text-muted-foreground">Followers</p>
-          </div>
-          <div className="text-center">
-            <p className="text-xl font-bold text-foreground">{user.followingCount}</p>
-            <p className="text-sm text-muted-foreground">Following</p>
-          </div>
-        </div>
-
-        {currentUser?.id !== userId && (
-          <div className="flex gap-3 mb-6">
-            <Button 
-              data-testid="profile-follow-btn"
-              className={`flex-1 ${followStatus?.isFollowing ? 'vv-btn-outline' : 'bg-cyan-500 hover:bg-cyan-600 text-white'}`}
-              onClick={() => followMutation.mutate()}
-              disabled={followMutation.isPending}
-            >
-              {followMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : followStatus?.isFollowing ? (
-                <UserCheck className="h-4 w-4 mr-2" />
-              ) : (
-                <UserPlus className="h-4 w-4 mr-2" />
-              )}
-              {followMutation.isPending ? 'Loading...' : followStatus?.isFollowing ? 'Following' : 'Follow'}
-            </Button>
-            <Button 
-              data-testid="profile-message-btn"
-              className="flex-1 vv-btn-outline"
-              onClick={() => setLocation(`/chat/${userId}`)}
-            >
-              <MessageCircle className="h-4 w-4 mr-2" /> Message
-            </Button>
-          </div>
-        )}
-
-        {user.profileModes && user.profileModes.length > 0 && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">Here For</h4>
-            <div className="flex flex-wrap gap-2">
-              {user.profileModes.map((mode) => {
-                const modeStyle = getModeStyle(mode);
-                const Icon = modeStyle.icon;
-                return (
-                  <Badge key={mode} className={`${modeStyle.bg} border`}>
-                    {Icon && <Icon className="h-3 w-3 mr-1" />}
-                    {mode}
-                  </Badge>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {isBusinessMode && user.occupation && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">Occupation</h4>
-            <div className="flex items-center text-muted-foreground">
-              <Briefcase className="h-4 w-4 mr-2" />
-              <span>{user.occupation}</span>
-              {user.company && <span className="ml-1">at {user.company}</span>}
-            </div>
-          </div>
-        )}
-
-        {user.bio && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">About</h4>
-            <p className="text-muted-foreground">{user.bio}</p>
-          </div>
-        )}
-
-        {user.lookingFor && user.lookingFor.length > 0 && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">Looking for</h4>
-            <div className="flex flex-wrap gap-2">
-              {user.lookingFor.map((item) => (
-                <Badge key={item} className={getTagStyle(item)}>
-                  {item}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {user.interests && user.interests.length > 0 && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">Top Interests</h4>
-            <div className="flex flex-wrap gap-2">
-              {user.interests.map((interest) => (
-                <Badge key={interest} className={getInterestStyle(interest)}>
-                  {interest.charAt(0).toUpperCase() + interest.slice(1)}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {user.photoGallery && user.photoGallery.length > 0 && (
-          <div className="mb-4">
-            <h4 className="font-medium text-muted-foreground mb-2">Photos</h4>
-            <div className="grid grid-cols-3 gap-2">
-              {user.photoGallery.map((photo, index) => (
-                <div key={index} className="aspect-square rounded-lg overflow-hidden">
-                  <img
-                    src={photo}
-                    alt={`Photo ${index + 1}`}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform cursor-pointer"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {currentUser?.id !== userId && (
-          <div className="flex gap-3 pt-4 border-t border-border">
-            <Button 
+      {currentUser?.id !== userId && (
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[hsla(225,20%,8%,0.98)] via-[hsla(225,20%,8%,0.9)] to-transparent pt-6 pb-4 px-4">
+          <div className="flex gap-3">
+            <Button
               variant="outline"
               onClick={() => setShowBlockDialog(true)}
-              className="flex-1 vv-btn-outline"
+              className="flex-1 rounded-xl bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white"
+              size="sm"
             >
-              <Ban className="h-4 w-4 mr-2" /> 
-              {isUserBlocked ? 'Unblock' : 'Block'}
+              <X className="h-4 w-4 mr-1.5" /> Pass
             </Button>
-            
-            <Button 
-              variant="outline"
-              onClick={() => setShowReportDialog(true)}
-              className="flex-1 bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
+            <Button
+              data-testid="profile-connect-btn"
+              className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl"
+              onClick={() => {
+                if (!isFollowing) {
+                  followMutation.mutate();
+                } else {
+                  setLocation(`/chat/${userId}`);
+                }
+              }}
+              disabled={followMutation.isPending}
+              size="sm"
             >
-              <Flag className="h-4 w-4 mr-2" /> Report
+              {isFollowing ? (
+                <>
+                  <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-4 w-4 mr-1.5" /> Connect
+                </>
+              )}
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <AlertDialog open={showBlockDialog} onOpenChange={setShowBlockDialog}>
         <AlertDialogContent>
