@@ -44,7 +44,7 @@ LAYOUT STRUCTURE:
 =====================================================================
 */
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { isAdminRole, AdminRole, AdminRoleType } from "@shared/schema";
@@ -69,6 +69,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import "@/styles/admin-responsive.css";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -96,6 +97,11 @@ const navItems: NavItem[] = [
   { path: "/admin/settings", label: "Settings", icon: <Settings className="h-5 w-5" />, testId: "admin-nav-settings" },
 ];
 
+function getNavItemKey(item: NavItem): string {
+  const seg = item.path.replace("/admin", "").replace("/", "");
+  return seg || "overview";
+}
+
 function getUserRole(user: { isAdmin?: boolean; role?: string } | null): AdminRoleType {
   if (!user) return AdminRole.USER;
   if (user.role && user.role !== 'user') return user.role as AdminRoleType;
@@ -103,11 +109,65 @@ function getUserRole(user: { isAdmin?: boolean; role?: string } | null): AdminRo
   return AdminRole.USER;
 }
 
+function useSwipeLeftToClose(
+  ref: React.RefObject<HTMLElement | null>,
+  onClose: () => void
+) {
+  const startX = useRef(0);
+  const startY = useRef(0);
+  const tracking = useRef(false);
+
+  const onPointerDown = useCallback((e: PointerEvent) => {
+    startX.current = e.clientX;
+    startY.current = e.clientY;
+    tracking.current = true;
+  }, []);
+
+  const onPointerUp = useCallback((e: PointerEvent) => {
+    if (!tracking.current) return;
+    tracking.current = false;
+    const dx = e.clientX - startX.current;
+    const dy = Math.abs(e.clientY - startY.current);
+    if (dx < -60 && dy < 30) {
+      onClose();
+    }
+  }, [onClose]);
+
+  const onPointerCancel = useCallback(() => {
+    tracking.current = false;
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('pointercancel', onPointerCancel);
+    return () => {
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerCancel);
+    };
+  }, [ref, onPointerDown, onPointerUp, onPointerCancel]);
+}
+
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const { user, isLoading } = useAuth();
   const [location] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useSwipeLeftToClose(drawerRef, () => setMobileMenuOpen(false));
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [mobileMenuOpen]);
 
   const userRole = getUserRole(user);
   const hasAccess = isAdminRole(userRole);
@@ -154,7 +214,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <div className="min-h-screen flex relative" data-testid="admin-shell" data-admin-page="true">
-      {/* Admin gets the same rich gradient background as the main app */}
       <div className="vv-app-bg" aria-hidden="true" />
       <div className="vv-noise" aria-hidden="true" />
 
@@ -164,9 +223,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           "vv-panel-glass-rgb rounded-2xl hidden lg:flex flex-col border-r border-[var(--vv-border)] transition-all duration-300 relative z-10",
           collapsed ? "w-16" : "w-56"
         )}
-        data-testid="admin-nav"
+        data-testid="admin-sidebar"
       >
-        {/* Header */}
         <div className="p-4 border-b border-[var(--vv-border)] flex items-center justify-between relative z-10">
           {!collapsed && (
             <div className="flex items-center gap-2">
@@ -184,7 +242,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </Button>
         </div>
 
-        {/* Navigation */}
         <nav className="flex-1 p-2 space-y-1 relative z-10">
           {navItems.map((item) => (
             <Link key={item.path} href={item.path}>
@@ -204,7 +261,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           ))}
         </nav>
 
-        {/* Role Badge */}
         <div className="p-4 border-t border-[var(--vv-border)] relative z-10">
           <div
             className={cn(
@@ -231,54 +287,80 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           size="icon"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="text-[var(--vv-text-dim)] relative z-10"
+          data-testid="admin-mobile-trigger"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
       </div>
 
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            className="vv-panel-glass-rgb absolute top-14 left-0 right-0 rounded-t-none p-4"
-            onClick={(e) => e.stopPropagation()}
+      {/* Mobile Drawer Backdrop */}
+      <div
+        className={cn(
+          "lg:hidden fixed inset-0 z-[60] bg-black/50 transition-opacity duration-300",
+          mobileMenuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        )}
+        onClick={() => setMobileMenuOpen(false)}
+        data-testid="admin-mobile-backdrop"
+      />
+
+      {/* Mobile Drawer */}
+      <div
+        ref={drawerRef}
+        className={cn(
+          "lg:hidden fixed top-0 left-0 bottom-0 z-[70] w-[280px] vv-panel-glass-rgb flex flex-col transition-transform duration-300 ease-in-out touch-pan-y",
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+        data-testid="admin-mobile-drawer"
+      >
+        <div className="p-4 border-b border-[var(--vv-border)] flex items-center justify-between relative z-10">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
+            <span className="font-semibold text-white">Admin</span>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileMenuOpen(false)}
+            className="h-8 w-8 text-[var(--vv-text-dim)] hover:text-white"
           >
-            <nav className="space-y-1 relative z-10">
-              {navItems.map((item) => (
-                <Link key={item.path} href={item.path}>
-                  <button
-                    data-testid={`${item.testId}-mobile`}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
-                      "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
-                      isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
-                    )}
-                  >
-                    {item.icon}
-                    <span className="text-sm">{item.label}</span>
-                  </button>
-                </Link>
-              ))}
-            </nav>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <nav className="flex-1 p-2 space-y-1 overflow-y-auto relative z-10">
+          {navItems.map((item) => (
+            <Link key={item.path} href={item.path}>
+              <button
+                data-testid={`admin-mobile-nav-item-${getNavItemKey(item)}`}
+                onClick={() => setMobileMenuOpen(false)}
+                className={cn(
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
+                  "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
+                  isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
+                )}
+              >
+                {item.icon}
+                <span className="text-sm">{item.label}</span>
+              </button>
+            </Link>
+          ))}
+        </nav>
+        <div className="p-4 border-t border-[var(--vv-border)] relative z-10">
+          <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-white/5">
+            <div className="h-2 w-2 rounded-full bg-[var(--neon-cyan)]" />
+            <span className="text-xs text-[var(--vv-text-dim)] uppercase">{userRole.replace("_", " ")}</span>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pt-0 pt-14 overflow-auto relative z-10" data-testid="admin-canvas">
-        {/* Page Header */}
+      <main className="flex-1 flex flex-col lg:pt-0 pt-14 min-h-0 relative z-10" data-testid="admin-main-panel">
         <header className="rounded-none px-6 py-4 border-b border-[var(--vv-border)]">
           <h1 className="text-xl font-bold text-white relative z-10" data-testid="admin-page-title">
             {pageTitle}
           </h1>
         </header>
 
-        {/* Page Content */}
-        <div className="p-6" data-testid="admin-grid">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-4" data-testid="admin-main-scroll">{children}</div>
       </main>
     </div>
   );

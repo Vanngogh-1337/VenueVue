@@ -1,0 +1,35 @@
+/* Admin responsive density - DO NOT change desktop */
+@media (max-width: 900px) {
+  [data-admin-page="true"] .vv-glass-card {
+    padding: 12px;
+  }
+  [data-admin-page="true"] h1 {
+    font-size: 1.25rem;
+  }
+  [data-admin-page="true"] .text-2xl {
+    font-size: 1.25rem;
+  }
+}
+
+@media (max-width: 420px) {
+  [data-admin-page="true"] .grid-cols-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  [data-admin-page="true"] .md\:grid-cols-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+  [data-admin-page="true"] .vv-glass-card {
+    padding: 10px;
+  }
+}
+
+/* Table overflow handling inside admin */
+[data-admin-page="true"] table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-admin-page="true"] .overflow-x-auto {
+  scrollbar-width: thin;
+}

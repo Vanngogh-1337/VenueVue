@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -371,6 +371,20 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+        {(userProfile?.isAdmin || userProfile?.role === 'venue_owner' || userProfile?.role === 'super_admin' || userProfile?.role === 'org_admin' || userProfile?.role === 'moderator') && (
+          <Link href="/admin" data-testid="settings-admin-link">
+            <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl cursor-pointer hover:bg-white/5 transition-colors" data-glass="true">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-5 w-5 text-cyan-400" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Admin Dashboard</p>
+                  <p className="text-xs text-muted-foreground">Access the admin control panel</p>
+                </div>
+              </div>
+            </div>
+          </Link>
+        )}
 
         {featureFlags.graphicsQualityV1 && (
           <GraphicsQualitySection />

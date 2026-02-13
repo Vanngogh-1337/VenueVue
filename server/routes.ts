@@ -4529,11 +4529,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'isAdmin must be a boolean' });
       }
       
+      const existingUser = await storage.getUser(userId);
+      if (!existingUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
       const updatedUser = await storage.updateUserAdmin(userId, isAdmin);
       
       if (!updatedUser) {
         return res.status(404).json({ message: 'User not found' });
       }
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'user.toggle_admin',
+        targetType: 'user',
+        targetId: String(userId),
+        metadataJson: JSON.stringify({
+          username: existingUser.username,
+          previousAdmin: existingUser.isAdmin,
+          newAdmin: isAdmin,
+        }),
+      });
       
       const { password, ...safeUser } = updatedUser;
       res.json({ success: true, user: safeUser });
@@ -6130,6 +6148,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin System Health Check
+  app.get('/api/admin/system/health', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    const checks: { name: string; status: string; latencyMs?: number; detail: string }[] = [];
+
+    try {
+      const dbStart = Date.now();
+      await db.execute(sql`SELECT 1`);
+      const dbLatency = Date.now() - dbStart;
+      checks.push({ name: 'database', status: 'pass', latencyMs: dbLatency, detail: 'Connected' });
+    } catch (err: any) {
+      checks.push({ name: 'database', status: 'fail', detail: err.message });
+    }
+
+    try {
+      if (storage && typeof storage.getUser === 'function') {
+        checks.push({ name: 'storage', status: 'pass', detail: 'Storage layer operational' });
+      } else {
+        checks.push({ name: 'storage', status: 'fail', detail: 'Storage layer not available' });
+      }
+    } catch (err: any) {
+      checks.push({ name: 'storage', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const result = await db.execute(sql`SELECT count(*) as cnt FROM users`);
+      const userCount = result.rows?.[0]?.cnt ?? 0;
+      checks.push({ name: 'users', status: 'pass', detail: `${userCount} users in system` });
+    } catch (err: any) {
+      checks.push({ name: 'users', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const result = await db.execute(sql`SELECT count(*) as cnt FROM venues`);
+      const venueCount = result.rows?.[0]?.cnt ?? 0;
+      checks.push({ name: 'venues', status: 'pass', detail: `${venueCount} venues in system` });
+    } catch (err: any) {
+      checks.push({ name: 'venues', status: 'fail', detail: err.message });
+    }
+
+    res.json({ success: true, checks, timestamp: new Date().toISOString() });
+  });
+
+  // Admin System Validation Suite
+  app.post('/api/admin/system/validate', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    const results: { name: string; status: string; detail: string }[] = [];
+
+    try {
+      await db.execute(sql`SELECT 1`);
+      results.push({ name: 'db_health', status: 'pass', detail: 'Database responding' });
+    } catch (err: any) {
+      results.push({ name: 'db_health', status: 'fail', detail: err.message });
+    }
+
+    try {
+      if (req.session) {
+        results.push({ name: 'auth_system', status: 'pass', detail: 'Session system operational' });
+      } else {
+        results.push({ name: 'auth_system', status: 'fail', detail: 'Session not available' });
+      }
+    } catch (err: any) {
+      results.push({ name: 'auth_system', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const registeredRoutes = (app as any)._router?.stack
+        ?.filter((r: any) => r.route)
+        ?.map((r: any) => r.route.path) || [];
+      const keyRoutes = ['/api/admin/feature-flags', '/api/users', '/api/auth/login'];
+      const found = keyRoutes.filter(r => registeredRoutes.includes(r));
+      results.push({ name: 'admin_endpoints', status: found.length >= 2 ? 'pass' : 'fail', detail: `${found.length}/${keyRoutes.length} key routes registered` });
+    } catch (err: any) {
+      results.push({ name: 'admin_endpoints', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const result = await db.execute(sql`SELECT count(*) as cnt FROM notifications`);
+      const cnt = result.rows?.[0]?.cnt ?? 0;
+      results.push({ name: 'notification_system', status: 'pass', detail: `${cnt} notifications in system` });
+    } catch (err: any) {
+      results.push({ name: 'notification_system', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const result = await db.execute(sql`SELECT count(*) as cnt FROM admin_audit_log`);
+      const cnt = result.rows?.[0]?.cnt ?? 0;
+      results.push({ name: 'audit_system', status: 'pass', detail: `${cnt} audit entries` });
+    } catch (err: any) {
+      results.push({ name: 'audit_system', status: 'fail', detail: err.message });
+    }
+
+    try {
+      const result = await db.execute(sql`SELECT count(*) as cnt FROM remote_flags`);
+      const cnt = result.rows?.[0]?.cnt ?? 0;
+      results.push({ name: 'feature_flags', status: 'pass', detail: `${cnt} feature flags configured` });
+    } catch (err: any) {
+      results.push({ name: 'feature_flags', status: 'fail', detail: err.message });
+    }
+
+    try {
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'SYSTEM_VALIDATE',
+        targetType: 'system',
+        targetId: 'validation_suite',
+        metadataJson: JSON.stringify({ results }),
+      });
+    } catch (err) {
+      console.error('[AdminAudit] Failed to log validation run:', err);
+    }
+
+    res.json({ success: true, results, timestamp: new Date().toISOString() });
+  });
+
   // Admin Venue Capabilities route
   app.put('/api/admin/venues/:id/capabilities', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -6166,6 +6298,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updatedVenue = await storage.updateVenueCapabilities(venueId, capabilities);
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: req.user!.role || 'admin',
+        actionType: 'venue.update_capabilities',
+        targetType: 'venue',
+        targetId: String(venueId),
+        metadataJson: JSON.stringify({
+          venueName: venue.name,
+          updatedCapabilities: capabilities,
+        }),
+      });
+
       res.json(updatedVenue);
     } catch (error) {
       console.error('Error updating venue capabilities:', error);
