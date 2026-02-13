@@ -203,11 +203,14 @@ export default function Following() {
               ) : (
                 <div className="flex flex-wrap gap-1">
                   {filteredFollowers.slice(0, 14).map((person: User) => (
-                    <button
+                    <div
                       key={person.id}
                       data-testid="mini-profile-view-profile-btn"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
-                      className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105"
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedUserId(person.id); setModalContext('followingTab'); } }}
+                      className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105 cursor-pointer"
                     >
                       <div className="vv-rgb-rim rounded-full p-[2px]">
                         <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
@@ -229,7 +232,7 @@ export default function Following() {
                           <FollowActionButton targetUserId={person.id} size="sm" compact showMenu={false} />
                         </div>
                       )}
-                    </button>
+                    </div>
                   ))}
                 </div>
               )}

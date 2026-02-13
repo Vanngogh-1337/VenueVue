@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { X, MapPin, MessageCircle, Eye, Lock, UserPlus, Sparkles, ImageIcon } from 'lucide-react';
+import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon } from 'lucide-react';
 
 interface MiniProfileModalProps {
   userId: number;
@@ -19,7 +19,7 @@ interface MiniProfileModalProps {
 
 export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalProps) {
   const [_, setLocation] = useLocation();
-  const { relationship, isMutual, follow, isPending } = useFollowStatus(userId);
+  const { relationship, isMutual } = useFollowStatus(userId);
 
   const { data: user, isLoading } = useQuery<PublicProfile>({
     queryKey: ['/api/users', userId, 'public-profile'],
@@ -72,16 +72,6 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
       default:
         return false;
     }
-  })();
-
-  const rightActionButton = (() => {
-    if (context === 'followingTab' && isMutual) {
-      return { label: 'Message', icon: <MessageCircle className="h-4 w-4 mr-1.5" />, action: () => setLocation(`/messages/${userId}`) };
-    }
-    if ((context === 'inYourVue' || context === 'peopleHere') && isMutual) {
-      return { label: 'Message', icon: <MessageCircle className="h-4 w-4 mr-1.5" />, action: () => setLocation(`/messages/${userId}`) };
-    }
-    return { label: 'Connect', icon: <UserPlus className="h-4 w-4 mr-1.5" />, action: follow, disabled: isPending || isFollowing };
   })();
 
   const displayName = user?.displayName || user?.username || '';
@@ -277,24 +267,18 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                 </div>
               </div>
 
-              <div className="px-4 pb-4 pt-1 border-t border-border">
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="ghost"
-                    onClick={onClose}
-                    className="flex-1"
-                  >
-                    <X className="h-4 w-4 mr-1.5" /> Pass
-                  </Button>
-                  <Button
-                    className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
-                    onClick={rightActionButton.action}
-                    disabled={rightActionButton.disabled}
-                  >
-                    {rightActionButton.icon} {rightActionButton.label}
-                  </Button>
+              {canMessage && (
+                <div className="px-4 pb-4 pt-1 border-t border-border">
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
+                      onClick={() => { onClose(); setLocation(`/messages/${userId}`); }}
+                    >
+                      <MessageCircle className="h-4 w-4 mr-1.5" /> Message
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>
