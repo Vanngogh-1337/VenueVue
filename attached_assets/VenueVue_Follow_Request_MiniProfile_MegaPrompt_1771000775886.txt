@@ -1,0 +1,311 @@
+MEGA PROMPT — FOLLOW / REQUEST / PERMISSION STATE MACHINE + MINI PROFILE MODAL FIX (NO LAYOUT REDESIGN)
+COPY/PASTE ALL. WEB ONLY (React + Vite + Express + Supabase).
+PRIMARY GOAL: Fix follow/request transitions, preserve correct permissions, and make the mini profile card behave as a real modal (fixed overlay) that does NOT scroll with the page.
+ABSOLUTE RULE: Do NOT redesign pages. Do NOT change spacing/layout of existing screens. Only correct logic + state + modal behavior.
+
+============================================================
+0) PROBLEM SUMMARY (for Replit)
+============================================================
+Current broken behaviors:
+1) When user taps Follow, button does NOT transition to "Requested" (pending state).
+2) There is no visible place showing outgoing requests: follow requests sent, message requests sent.
+3) Follower chain is not tracked correctly:
+   - If users already follow each other, permissions don’t update (can’t view profile/message).
+   - If not mutual, they still sometimes can view profile, which is wrong.
+4) Replit conflates “Following tab click mini card” with “In Your VUE / venue click mini card” and applies the wrong CTA logic.
+5) Mini profile card popup is not a true overlay: it scrolls away with the page. Must be fixed-position modal overlay with backdrop, scroll-lock on body, internal scroll if needed.
+
+We must implement a strict FOLLOW STATE MACHINE and use it consistently across:
+- Following tab cards
+- In Your VUE beacon cards
+- People Here cards
+- Any user tile that opens mini profile
+
+============================================================
+1) CANONICAL FOLLOW MODEL (Single Source of Truth)
+============================================================
+We need EXACTLY ONE model for relationships, with deterministic states.
+
+1.1 Database table (Supabase) — REQUIRED
+Create/verify a table: `follows`
+Columns:
+- id uuid primary key default gen_random_uuid()
+- requester_id uuid not null references profiles(id) on delete cascade
+- target_id uuid not null references profiles(id) on delete cascade
+- status text not null check (status in ('pending','accepted','blocked','rejected','cancelled'))
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+
+Constraints:
+- unique(requester_id, target_id)
+- requester_id != target_id
+
+Indexes:
+- (requester_id, status)
+- (target_id, status)
+
+RLS:
+- requester can read their own rows
+- target can read rows where target_id = auth.uid()
+- requester can insert pending
+- requester can cancel pending (update status->cancelled)
+- target can accept/reject pending (update status->accepted/rejected)
+- both can delete ONLY their own relationship if accepted? (prefer soft transitions, but allow unfollow via update->cancelled OR delete row)
+Choose a consistent approach; recommended:
+- Keep history: update status to cancelled/rejected rather than delete.
+
+1.2 Relationship derived states (DO NOT GUESS)
+For any viewer (me) and profile (them), compute:
+
+- outgoing = row where requester_id = me AND target_id = them AND status in ('pending','accepted')
+- incoming = row where requester_id = them AND target_id = me AND status in ('pending','accepted')
+
+Derived states:
+A) isFollowing = outgoing.status == 'accepted'
+B) isRequested = outgoing.status == 'pending'
+C) hasIncomingRequest = incoming.status == 'pending'
+D) isMutual = (outgoing.status == 'accepted' AND incoming.status == 'accepted')
+
+Also define:
+E) canViewFullProfile:
+   - true if (isMutual) OR (me is admin) OR (them profile is public) OR (same venue + both opted into “public view in venue”) [if you have that feature]
+   - IMPORTANT: For “In Your VUE”, default should be:
+       if NOT mutual -> show LIMITED preview only (Beacon Card modal), not full profile route
+F) canMessage:
+   - true if isMutual
+   - OR if messageRequests is enabled and accepted (separate table below)
+
+============================================================
+2) MESSAGE REQUEST MODEL (optional but REQUIRED by user request)
+============================================================
+User wants “requested to message” state tracking like modern apps.
+
+Create/verify `message_requests`
+Columns:
+- id uuid pk
+- sender_id uuid not null
+- recipient_id uuid not null
+- status text not null check (status in ('pending','accepted','rejected','cancelled'))
+- created_at, updated_at
+
+Rules:
+- If NOT mutual follow, sending first message creates a message_request pending (and stores message in sender outbox).
+- Recipient must accept before thread moves to DMs.
+- Sender sees “Request Sent” state and an outbox archive of pending requests.
+
+We do NOT redesign inbox UI here; just enforce correct underlying logic and button transitions.
+
+============================================================
+3) UI STATE MACHINE — BUTTON LABELS AND BEHAVIORS (HARD RULES)
+============================================================
+All follow buttons everywhere must reflect the same state machine:
+
+3.1 Follow CTA states for viewer (me) looking at (them)
+Case 1: no relationship rows:
+- Show button: "Follow"
+- On click:
+  - create follows row me->them status='pending'
+  - button becomes "Requested" immediately (optimistic UI), then confirm from server
+
+Case 2: outgoing pending (me requested them):
+- Show button: "Requested"
+- Secondary option (on long-press or “...”) => "Cancel request"
+- On cancel:
+  - update status -> 'cancelled' (or delete row)
+  - button returns to "Follow"
+
+Case 3: outgoing accepted (I follow them) BUT not mutual:
+- Show button: "Following" (or “Unfollow” only on secondary menu to avoid accidental taps)
+- Primary click behavior:
+  - opens small action sheet: Unfollow (confirm)
+- If your UI currently expects direct “Unfollow”, keep it but must be correct:
+  - label should not remain “Follow”
+
+Case 4: mutual (accepted both ways):
+- Show button: "Friends" or "Following" with mutual indicator
+- Must show "Message" button enabled
+
+Case 5: incoming pending (they requested me):
+- Show button: "Accept" + secondary "Decline"
+- Once accepted:
+  - incoming becomes accepted
+  - if outgoing already accepted => mutual
+
+3.2 “Where do I see my outgoing requests?”
+Add (without redesign):
+- Profile page: a small row in “Connections” section or a sub-tab near Following:
+  - “Requests” (shows outgoing pending follow requests + outgoing message requests)
+This can be a simple list view route:
+- /requests or /connections/requests
+Do NOT change existing navigation layout; add a link inside existing Following page or Profile connections area.
+
+============================================================
+4) MINI PROFILE MODAL — ONE COMPONENT, CONTEXT-AWARE CTAs
+============================================================
+The SAME mini profile modal component must be used everywhere, but it must take “context” so CTAs differ correctly.
+
+4.1 Create a single component:
+- `MiniProfileModal.tsx`
+Props:
+- userId (the viewed user)
+- context: 'inYourVue' | 'followingTab' | 'peopleHere' | 'search' | 'messages'
+- onClose()
+
+This component must:
+- Fetch relationship state between viewer and userId (using the derived state logic above).
+- Render the same base content, but CTAs depend on context + permissions.
+
+4.2 CTA logic by context (HARD RULES)
+Context: followingTab
+- Because the user is in my Following list, we assume isFollowing=true (accepted).
+- Modal MUST show:
+  - “View Profile” button ALWAYS enabled (go to full profile route)
+  - “Message” enabled ONLY if mutual OR messageRequest accepted
+  - Follow button should show “Following” with option to unfollow
+
+Context: inYourVue (beacon)
+- If NOT mutual:
+  - show limited preview only
+  - show Follow CTA (Follow/Requested/Following)
+  - show “Message” disabled + helper text: “Match / mutual follow required”
+  - show “View Profile” disabled OR replaced with “Unlock Profile (Mutual)”
+- If mutual:
+  - show “View Profile” enabled
+  - show “Message” enabled
+IMPORTANT: This prevents the bug where users can view full profile without permission.
+
+Context: peopleHere
+- Same as inYourVue unless your rules allow more openness; default to same permission gating.
+
+4.3 Stop confusing following mini card vs inYourVue mini card
+This is the core bug: Replit treated both contexts identical.
+We enforce it by:
+- Passing `context` always from the caller
+- Adding tests that assert correct CTAs per context
+- Never branching on “which page” via brittle route checks; use explicit prop.
+
+============================================================
+5) MODAL MUST BE FIXED OVERLAY (NOT SCROLLING WITH PAGE)
+============================================================
+5.1 REQUIRED UX
+When MiniProfileModal opens:
+- It is a fixed overlay anchored to viewport
+- Backdrop behind it
+- Body scroll is locked
+- Modal content scrolls internally if content exceeds height
+- Closing:
+  - X button
+  - click backdrop
+  - ESC key
+  - swipe down close on mobile (optional)
+
+5.2 IMPLEMENTATION DETAILS
+- Use a portal: ReactDOM.createPortal to document.body
+- CSS:
+  - overlay container: position: fixed; inset: 0; z-index high
+  - modal panel: position: fixed; left: 50%; top: 50%; transform translate(-50%,-50%)
+  - for mobile: bottom sheet variant allowed only under breakpoint, but do not redesign
+- Lock scroll:
+  - on open: document.body.style.overflow = 'hidden'
+  - restore previous overflow on close
+- Internal scroll:
+  - modal body area: max-height: 70vh; overflow-y: auto; overscroll-behavior: contain
+- Add data-testid:
+  - mini-profile-modal
+  - mini-profile-backdrop
+  - mini-profile-close
+
+============================================================
+6) FOLLOW LIST + PERMISSIONS — FIX THE “CHAIN” AND VIEW PROFILE ROUTE
+============================================================
+6.1 Following page source of truth
+The Following tab must render from:
+- accepted outgoing follows where requester_id = me AND status='accepted'
+This list must NOT include pending requests.
+
+6.2 When clicking a user in Following list:
+- open MiniProfileModal with context='followingTab'
+- “View Profile” must navigate to full profile route and work.
+
+6.3 For In Your VUE cards:
+- list must render from:
+  - users beaconing same mode, within radius, AND not blocked
+- clicking a user tile opens MiniProfileModal context='inYourVue'
+- full profile view must be gated by canViewFullProfile derived rule
+
+============================================================
+7) NOTIFICATIONS (minimal: follow requests)
+============================================================
+When follow requested:
+- Create notification for target:
+  - type: 'follow_request'
+  - from_user_id
+  - to_user_id
+  - read=false
+When accepted:
+- Notify requester: 'follow_accepted'
+(Do not change HUD; just ensure notifications exist in feed.)
+
+============================================================
+8) HARD TESTS — NO FALSE PASS
+============================================================
+Add Playwright tests (or your existing harness) that must pass.
+
+Test IDs required:
+- follow-btn
+- requested-btn
+- following-btn
+- accept-follow-btn
+- view-profile-btn
+- message-btn
+- mini-profile-modal
+
+T1 Follow transitions (pending)
+- user A views user B (not following)
+- click Follow -> button becomes Requested immediately
+- reload -> still Requested
+- B sees incoming request + Accept visible
+
+T2 Accept follow -> chain updates
+- B accepts A
+- A’s button becomes Following
+- A should NOT see Message unless mutual (if mutual required)
+
+T3 Mutual follow -> message enabled
+- A follows B AND B follows A => mutual
+- In InYourVUE modal: View Profile enabled + Message enabled
+- In Following modal: View Profile enabled + Message enabled
+
+T4 Context correctness
+- Open mini profile from Following tab => must show View Profile enabled (always)
+- Open mini profile from InYourVUE when not mutual => View Profile disabled
+(THIS prevents Replit’s “wrong if statements” bug)
+
+T5 Modal fixed overlay
+- Open modal
+- Scroll page behind -> page does not scroll
+- Modal stays fixed in viewport
+- Modal content scrolls internally if needed
+
+============================================================
+9) IMPLEMENTATION ORDER (DO NOT SKIP)
+============================================================
+Phase A: Fix DB tables + RLS + indexes for follows and message_requests
+Phase B: Create relationship derivation helper (single function)
+Phase C: Implement MiniProfileModal with context prop and fixed overlay portal
+Phase D: Wire callers (Following tab, InYourVUE, PeopleHere) to pass correct context
+Phase E: Fix Follow button component to use state machine
+Phase F: Add outgoing requests screen/list
+Phase G: Add tests and make them green
+
+============================================================
+10) DELIVERABLES
+============================================================
+- SQL migration(s): follows + message_requests + notifications (if needed)
+- MiniProfileModal.tsx + hooks
+- FollowButton.tsx state machine fix
+- Requests list view
+- Playwright tests
+- Short report: files changed + how to run tests
+
+START NOW. DO NOT CLAIM DONE UNTIL TESTS PASS AND BUTTONS TRANSITION CORRECTLY IN ALL CONTEXTS.

@@ -33,22 +33,14 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
     if (e.key === 'Escape') onClose();
   }, [onClose]);
 
-  const handleClickOutside = useCallback((e: MouseEvent) => {
-    if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-      onClose();
-    }
-  }, [onClose]);
-
   useEffect(() => {
     if (isOpen) {
       document.addEventListener('keydown', handleKeyDown);
-      document.addEventListener('mousedown', handleClickOutside);
       return () => {
         document.removeEventListener('keydown', handleKeyDown);
-        document.removeEventListener('mousedown', handleClickOutside);
       };
     }
-  }, [isOpen, handleKeyDown, handleClickOutside]);
+  }, [isOpen, handleKeyDown]);
 
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
@@ -62,19 +54,25 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const dropdown = (
-    <div
-      data-testid="hud-dropdown"
-      ref={dropdownRef}
-      role="dialog"
-      aria-label="Notifications"
-      aria-modal="true"
-      className={`fixed top-0 left-0 right-0 z-[9999] ${
-        prefersReducedMotion ? '' : 'animate-in slide-in-from-top duration-300'
-      }`}
-      style={{ maxHeight: 'min(70vh, 640px)' }}
-    >
-      <div className="vv-glass-v3 bg-[hsla(225,20%,8%,0.92)] backdrop-blur-xl border-b border-cyan-400/20 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_60px_rgba(45,226,230,0.08)] flex flex-col"
-           style={{ maxHeight: 'min(70vh, 640px)' }}>
+    <div className="fixed inset-0 z-[9998]" data-testid="hud-backdrop">
+      <div
+        className="absolute inset-0"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        data-testid="hud-dropdown"
+        ref={dropdownRef}
+        role="dialog"
+        aria-label="Notifications"
+        aria-modal="true"
+        className={`relative z-[1] ${
+          prefersReducedMotion ? '' : 'animate-in slide-in-from-top duration-300'
+        }`}
+        style={{ maxHeight: 'min(70vh, 640px)' }}
+      >
+        <div className="vv-glass-v3 bg-[hsla(225,20%,8%,0.92)] backdrop-blur-xl border-b border-cyan-400/20 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_60px_rgba(45,226,230,0.08)] flex flex-col"
+             style={{ maxHeight: 'min(70vh, 640px)' }}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 z-10">
           <h2 className="text-base font-semibold text-foreground">Notifications</h2>
           <div className="flex items-center gap-2">
@@ -151,6 +149,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
         >
           <div className="w-10 h-1 rounded-full bg-white/20" />
         </div>
+      </div>
       </div>
     </div>
   );
