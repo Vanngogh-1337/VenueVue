@@ -24,17 +24,7 @@
    TIER A — ACCENT SURFACES (must change instantly with accent)
    ============================================================ */
 
-/* A1: Shadcn Slider — thumb + filled track + focus ring */
-.vv-glass [role="slider"],
-[data-radix-slider-thumb] {
-  background: var(--vv-accent) !important;
-  border-color: var(--vv-accent) !important;
-  box-shadow: 0 0 8px var(--vv-accent-glow) !important;
-}
-[data-radix-slider-thumb]:focus-visible {
-  outline-color: var(--vv-focus) !important;
-  box-shadow: 0 0 0 3px var(--vv-accent-soft), 0 0 12px var(--vv-accent-glow) !important;
-}
+/* A1: Shadcn Slider — filled track only (thumb is excluded to avoid confusing color shifts) */
 .vv-glass [data-orientation="horizontal"] > span:first-child {
   background: var(--vv-accent) !important;
 }
