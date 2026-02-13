@@ -272,6 +272,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 </div>
               )}
 
+              {currentUser && currentUser.venueId && checkinTimeLeft && (
+                <div
+                  data-testid="checkin-timer-bubble"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 backdrop-blur-sm border border-emerald-400/40 text-emerald-300 text-sm font-medium whitespace-nowrap"
+                >
+                  <span className="text-xs">⏳</span>
+                  <span className="font-mono tabular-nums text-xs">{checkinTimeLeft}</span>
+                </div>
+              )}
+
               {currentUser && currentUser.venueId && (
                 <Link
                   href={`/venue/${currentUser.venueId}`}
@@ -281,9 +291,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
                   <span className="hidden sm:inline">Checked In</span>
                   <span className="sm:hidden">📍</span>
-                  {checkinTimeLeft && (
-                    <span className="text-xs text-cyan-400/80 font-mono tabular-nums">{checkinTimeLeft}</span>
-                  )}
                 </Link>
               )}
               
