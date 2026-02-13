@@ -30,6 +30,7 @@ import { useFeatureFlag } from "@/lib/featureFlags";
 import { Link } from "wouter";
 import { useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
 import { usePlaceStore } from '@/lib/placeStore';
+import { getDeviceLocation } from '@/lib/presenceService';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
 
@@ -76,6 +77,11 @@ export default function Venues() {
 
   const handleMapVenuesClick = () => {
     if (isResolving) return;
+    const device = getDeviceLocation();
+    if (device.lat && device.lng) {
+      resolvePlace(device.lat, device.lng);
+      return;
+    }
     if (!navigator.geolocation) {
       toast({ title: 'Location unavailable', description: 'Your browser does not support geolocation.', variant: 'destructive' });
       return;
@@ -107,6 +113,11 @@ export default function Venues() {
 
   useEffect(() => {
     if (!isAuthenticated || !effectiveShadowVenues || currentPlace || isResolving) return;
+    const device = getDeviceLocation();
+    if (device.lat && device.lng) {
+      resolvePlace(device.lat, device.lng);
+      return;
+    }
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (position) => {
