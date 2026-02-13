@@ -16,6 +16,7 @@ import {
   ChevronDown, ImageIcon, Award
 } from 'lucide-react';
 import { getBadgeDefinition } from '@/badges/badgeRegistry';
+import { FollowActionButton } from '@/components/FollowActionButton';
 
 interface BeaconMiniProfileProps {
   candidate: BeaconCandidate;
@@ -766,6 +767,9 @@ export function BeaconMiniProfile({ candidate, onClose }: BeaconMiniProfileProps
           );
         })()}
 
+        <div className="px-4 pt-2 flex items-center justify-end">
+          <FollowActionButton targetUserId={candidate.id} size="sm" compact />
+        </div>
         {expandedV2 && (
           <div className="px-4 pt-3 pb-1 space-y-2.5">
             {renderModeChipSection()}

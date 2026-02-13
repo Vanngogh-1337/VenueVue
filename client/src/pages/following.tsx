@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
+import { FollowActionButton } from '@/components/FollowActionButton';
 import type { User, Venue } from "@shared/schema";
 
 type TabType = 'people' | 'venues';
@@ -216,6 +217,11 @@ export default function Following() {
                       {followFixEnabled && followingList.some(f => f.id === person.id) && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
                       )}
+                      {!followingList.some(f => f.id === person.id) && (
+                        <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+                          <FollowActionButton targetUserId={person.id} size="sm" compact showMenu={false} />
+                        </div>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -278,18 +284,9 @@ export default function Following() {
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
                         )}
                       </button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          unfollowMutation.mutate(person.id);
-                        }}
-                        disabled={unfollowMutation.isPending}
-                        className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity h-5 w-5 p-0 rounded-full bg-black/50 hover:bg-red-500/40"
-                      >
-                        <UserMinus className="h-3 w-3 text-red-400" />
-                      </Button>
+                      <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                        <FollowActionButton targetUserId={person.id} size="sm" compact showMenu={false} variant="ghost" />
+                      </div>
                     </div>
                   ))}
                 </div>

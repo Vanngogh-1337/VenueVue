@@ -212,7 +212,7 @@ export interface IStorage {
   cleanupExpiredRecentlyMet(): Promise<void>;
   
   // Follow operations
-  followUser(followerId: number, followingId: number, status?: 'pending' | 'approved'): Promise<Follow>;
+  followUser(followerId: number, followingId: number, status?: 'pending' | 'approved' | 'blocked'): Promise<Follow>;
   unfollowUser(followerId: number, followingId: number): Promise<void>;
   getFollowers(userId: number): Promise<User[]>;
   getFollowing(userId: number): Promise<User[]>;
@@ -220,9 +220,14 @@ export interface IStorage {
   getFollowCounts(userId: number): Promise<{followers: number, following: number}>;
   getPendingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]>;
   getFollowById(id: number): Promise<Follow | undefined>;
-  updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined>;
+  updateFollowStatus(id: number, status: 'pending' | 'approved' | 'blocked'): Promise<Follow | undefined>;
   deleteFollow(id: number): Promise<boolean>;
   getFollowStatus(followerId: number, followingId: number): Promise<Follow | undefined>;
+  getFullFollowRelationship(currentUserId: number, targetUserId: number): Promise<{
+    relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
+    followId?: number;
+    contactAccepted: boolean;
+  }>;
   
   // Admin extended operations
   getAllUsers(): Promise<User[]>;
@@ -1658,7 +1663,7 @@ export class MemStorage implements IStorage {
   }
 
   // Follow methods
-  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {
+  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' | 'blocked' = 'approved'): Promise<Follow> {
     const id = this.followId++;
     const now = new Date();
 
@@ -1738,7 +1743,7 @@ export class MemStorage implements IStorage {
     return this.followsMap.get(id);
   }
 
-  async updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined> {
+  async updateFollowStatus(id: number, status: 'pending' | 'approved' | 'blocked'): Promise<Follow | undefined> {
     const follow = this.followsMap.get(id);
     if (!follow) return undefined;
     
@@ -1755,6 +1760,36 @@ export class MemStorage implements IStorage {
     return Array.from(this.followsMap.values()).find(
       f => f.followerId === followerId && f.followingId === followingId
     );
+  }
+
+  async getFullFollowRelationship(currentUserId: number, targetUserId: number): Promise<{
+    relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
+    followId?: number;
+    contactAccepted: boolean;
+  }> {
+    const allFollows = Array.from(this.followsMap.values());
+    const outgoing = allFollows.find(f => f.followerId === currentUserId && f.followingId === targetUserId);
+    const incoming = allFollows.find(f => f.followerId === targetUserId && f.followingId === currentUserId);
+    
+    let relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked' = 'none';
+    let followId: number | undefined;
+    
+    if (outgoing?.status === 'blocked' || incoming?.status === 'blocked') {
+      relationship = 'blocked';
+      followId = outgoing?.id || incoming?.id;
+    } else if (outgoing?.status === 'approved') {
+      relationship = 'following';
+      followId = outgoing.id;
+    } else if (outgoing?.status === 'pending') {
+      relationship = 'requested';
+      followId = outgoing.id;
+    } else if (incoming?.status === 'pending') {
+      relationship = 'incoming_request';
+      followId = incoming.id;
+    }
+    
+    const contactAccepted = (outgoing?.status === 'approved') || (incoming?.status === 'approved');
+    return { relationship, followId, contactAccepted };
   }
   
   // Report methods
@@ -3033,7 +3068,7 @@ export class DatabaseStorage implements IStorage {
     return results.length;
   }
 
-  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' = 'approved'): Promise<Follow> {
+  async followUser(followerId: number, followingId: number, status: 'pending' | 'approved' | 'blocked' = 'approved'): Promise<Follow> {
     const [follow] = await db.insert(follows).values({
       followerId,
       followingId,
@@ -3147,7 +3182,7 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async updateFollowStatus(id: number, status: 'pending' | 'approved'): Promise<Follow | undefined> {
+  async updateFollowStatus(id: number, status: 'pending' | 'approved' | 'blocked'): Promise<Follow | undefined> {
     const [updated] = await db.update(follows)
       .set({ status })
       .where(eq(follows.id, id))
@@ -3167,6 +3202,47 @@ export class DatabaseStorage implements IStorage {
         eq(follows.followingId, followingId)
       )
     });
+  }
+
+  async getFullFollowRelationship(currentUserId: number, targetUserId: number): Promise<{
+    relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
+    followId?: number;
+    contactAccepted: boolean;
+  }> {
+    const outgoing = await db.query.follows.findFirst({
+      where: and(
+        eq(follows.followerId, currentUserId),
+        eq(follows.followingId, targetUserId)
+      )
+    });
+    
+    const incoming = await db.query.follows.findFirst({
+      where: and(
+        eq(follows.followerId, targetUserId),
+        eq(follows.followingId, currentUserId)
+      )
+    });
+    
+    let relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked' = 'none';
+    let followId: number | undefined;
+    
+    if (outgoing?.status === 'blocked' || incoming?.status === 'blocked') {
+      relationship = 'blocked';
+      followId = outgoing?.id || incoming?.id;
+    } else if (outgoing?.status === 'approved') {
+      relationship = 'following';
+      followId = outgoing.id;
+    } else if (outgoing?.status === 'pending') {
+      relationship = 'requested';
+      followId = outgoing.id;
+    } else if (incoming?.status === 'pending') {
+      relationship = 'incoming_request';
+      followId = incoming.id;
+    }
+    
+    const contactAccepted = (outgoing?.status === 'approved') || (incoming?.status === 'approved');
+    
+    return { relationship, followId, contactAccepted };
   }
 
   async createReport(insertReport: InsertReport): Promise<Report> {

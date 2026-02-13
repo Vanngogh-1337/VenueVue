@@ -1,0 +1,447 @@
+MEGA PROMPT v2 — VenueVue Web-Only “Follow / Beacon / Requests” FULL SPEC + HARD FIXES
+Copy/paste EVERYTHING. Do not shorten. Do not skip. This is WEB ONLY (React + Vite + Express + Supabase). “Mobile” = responsive web in mobile browsers.
+
+GOAL:
+Re-address ALL issues from the user’s previous prompt, but with MORE direction and explicit expected behaviors — especially the FOLLOW / BEACON / REQUEST flows and what each UI surface must do. Ship real code, not partial UI.
+
+============================================================
+0) NON-NEGOTIABLE RULES
+============================================================
+- DO NOT add Expo / React Native / react-navigation / SafeAreaView.
+- Keep VenueVue glass + halo design system. Reuse existing components/tokens.
+- Every action must be enforced server-side with auth checks.
+- Every per-item UI state must be keyed by unique IDs (userId, followId, mediaId).
+- If you cannot find a component, do NOT guess. Locate it via search.
+- Implement feature flags for high-risk/iterative pieces:
+  featureFlags.followRequestsV2
+  featureFlags.beaconCardsV2
+  featureFlags.hudBoostV2
+  featureFlags.notifTickerV2
+  featureFlags.gallerySwipeV2
+  featureFlags.mobileNavTilesV2
+- Add acceptance gates: Playwright tests or uiAudit=1 debug mode with simulate buttons + data-testid selectors.
+
+============================================================
+1) REQUIRED FILE MAP (MUST DO FIRST)
+============================================================
+Before implementing, locate and list exact paths for:
+A) Explore page
+B) “People Here” section (cards + click behavior)
+C) “In Your VUE” / Beacon list section (the SMALL cards that show nearby people)
+D) The LARGE modal/overlay card opened when clicking a small beacon card
+E) Profile media gallery + viewer
+F) Mobile/bottom nav component
+G) Follow/Following screens and follow buttons (everywhere)
+H) Notifications system (DB + UI + subscription)
+I) Boost button(s) + boost session store + HUD locations
+J) Admin: Moderation queue
+K) Admin: Story management
+L) Theme/Appearance settings page + theme store
+M) Router layout / route-change scroll handler
+
+Output “FILE MAP” at end.
+
+============================================================
+2) CANONICAL CONCEPT DEFINITIONS (Use these terms consistently)
+============================================================
+
+2.1 BEACON
+A “Beacon” is a discoverable presence card. It appears when a user is:
+- checked in to a venue OR
+- within a “Shadow Venue” (Google Place) location scope OR
+- optionally “nearby” in geo radius (if your app supports that)
+
+Beacon purposes:
+- discovery (who is here)
+- interaction starters (Wave, Say Hi)
+- follow initiation (Follow/Request)
+- optional verification cues (professional badges for professional/business modes)
+
+2.2 CONTACT / FOLLOW RELATIONSHIP
+VenueVue uses a permissioned social graph:
+- “Follow” can be:
+  - Instant (if target allows auto-accept)
+  - Request-based (private / approval-required)
+- Some interactions require acceptance:
+  - Messaging (if your product requires mutual acceptance)
+  - “Report user” only after contact accepted (as requested)
+- Must support: follow request notification, accept/decline, and correct UI states everywhere.
+
+2.3 REQUEST TYPES
+There are multiple “requests” in system; DO NOT confuse them:
+- Follow Request: A asks to follow B (pending until B accepts)
+- Message Request: optional if you gate DMs behind acceptance
+- Venue Role Invite: owner invites employee/manager (admin feature)
+This prompt focuses mainly on Follow Request.
+
+============================================================
+3) FOLLOW SYSTEM — FULL EXPECTED BEHAVIOR (CRITICAL)
+============================================================
+
+3.1 REQUIRED DATA MODEL (Supabase)
+Implement canonical follows table:
+
+Table: follows
+- id uuid pk default gen_random_uuid()
+- follower_id uuid not null references profiles(id) on delete cascade
+- followee_id uuid not null references profiles(id) on delete cascade
+- status text not null check (status in ('pending','accepted','declined','blocked'))
+- created_at timestamptz not null default now()
+- updated_at timestamptz not null default now()
+
+Constraints:
+- unique(follower_id, followee_id)
+Indexes:
+- index on followee_id, status
+- index on follower_id, status
+
+Optional (recommended):
+- Table: blocks (or you can use follows.status='blocked' as canonical)
+If using follows for blocks, ensure mutual block logic is handled.
+
+3.2 REQUIRED NOTIFICATIONS MODEL
+Table: notifications
+- id uuid pk
+- user_id uuid not null (recipient)
+- type text not null:
+   'follow_request'
+   'follow_accepted'
+   'follow_declined'
+   'new_follower' (optional)
+   'message_request' (optional)
+   'system' (optional)
+- actor_id uuid null (who did it)
+- entity_type text null ('follow','message','venue','media')
+- entity_id uuid null
+- payload jsonb not null default '{}'::jsonb
+- read_at timestamptz null
+- created_at timestamptz not null default now()
+
+Rules:
+- A follow request MUST create a notification for the followee.
+- Accept/Decline MUST notify the follower.
+- Notifications must be queryable for ticker + inbox + badges.
+
+3.3 PROFILE PRIVACY / FOLLOW MODE SETTINGS
+In user profile settings, define:
+- follow_mode = 'open' | 'approval_required'
+Default: approval_required (safer)
+Store in profiles table or a profile_settings table.
+
+3.4 SERVER-SIDE ENDPOINTS (Express)
+All must validate auth + enforce rules. Do NOT implement follow purely client-side.
+
+POST /api/follow/request
+Body: { followeeId }
+Behavior:
+- If followeeId == current user => 400
+- If existing row exists:
+   - if status='blocked' => 403
+   - if status='accepted' => return accepted
+   - if status='pending' => return pending
+   - if status='declined' => allow re-request? (define rule: cooldown 24h or allow immediately; choose one and implement)
+- Determine follow_mode of followee:
+   - open => create/update follows.status='accepted'
+     create notification to followee type='new_follower' (or 'follow_accepted' actor=current user)
+   - approval_required => create/update status='pending'
+     create notification to followee type='follow_request'
+
+Return: { status, followId }
+
+POST /api/follow/respond
+Body: { followerId, action: 'accept'|'decline'|'block' }
+Behavior:
+- Find row where follower_id=followerId AND followee_id=current user
+- If no row => 404
+- If action accept => status='accepted', notify follower type='follow_accepted'
+- If decline => status='declined', notify follower type='follow_declined'
+- If block => status='blocked', notify follower type='system' optional
+- Return updated state
+
+GET /api/follow/status?targetUserId=...
+Return:
+- relationship:
+   'none'
+   'following' (you follow them)
+   'requested' (you requested them, pending)
+   'incoming_request' (they requested you)
+   'blocked' (either direction)
+- include followId and direction flags.
+
+GET /api/follow/requests/incoming
+Return list of incoming pending requests for current user with:
+- follower profile preview: displayName, avatar, mode badges (if any), lastActive, etc.
+
+GET /api/follow/requests/outgoing
+Return list of outgoing pending requests
+
+IMPORTANT:
+All these endpoints must be used by all UI surfaces to avoid inconsistent states.
+
+3.5 UI STATES (must be identical everywhere)
+Every “Follow button” in the app must render from canonical relationship state.
+
+States:
+A) NONE (no relationship)
+- Button: “Follow”
+- On click => triggers POST /follow/request
+- Immediately optimistic-update to pending or accepted based on response.
+
+B) REQUESTED (outgoing pending)
+- Button: “Requested”
+- Secondary action in “...” menu: Cancel request (optional)
+- Must show subtle tooltip: “Waiting for approval”
+
+C) INCOMING_REQUEST (they requested you)
+- Button: “Accept”
+- Adjacent small “Decline” (or in menu)
+- After accept => becomes “Following”
+- After decline => becomes “Follow” or “Declined” (pick one consistent rule)
+- Also show notification badge somewhere obvious.
+
+D) FOLLOWING (accepted)
+- Button: “Following”
+- Click => options:
+   - Unfollow
+   - Block
+   - Report User (ONLY if “contact accepted” requirement satisfied; see below)
+- Must not break layout: use “...” overflow menu.
+
+E) BLOCKED (either direction)
+- Hide most actions; show “Blocked”
+- Prevent messaging, prevent interactions, prevent profile visibility depending on your rules.
+
+3.6 “CONTACT ACCEPTED” DEFINITION (for Report User button)
+Your requirement: “Add report user button (after contact is accepted), block and unfollow.”
+
+Define “contact accepted” as:
+- follows.status='accepted' in either direction? OR mutual accepted?
+You must choose ONE and implement consistently.
+
+Recommended:
+- Contact accepted = follows.status='accepted' where current user follows target OR target follows current user (at least one accepted)
+OR stricter:
+- Contact accepted = mutual accepted (two rows accepted). (More formal)
+
+Pick one and implement:
+- Report user button only appears if contact accepted definition is true.
+- Block and unfollow always available.
+
+============================================================
+4) BEACON CARDS — FULL SPEC (SMALL vs LARGE) + PHOTO RULES
+============================================================
+
+We have TWO card types and they must not be confused:
+
+4.1 SMALL BEACON TILE (in “In Your VUE” / People Here horizontal stack)
+Purpose: quick browse, minimal info, consistent with venue explore tiles.
+
+Small card must show:
+- Avatar
+- Display name
+- Mode chips (Dating / Social / Business / Professional)
+- 1–2 short tags:
+   - “Here for” label OR “Vibe” chip
+- Tiny CTA row:
+   - Wave
+   - Say Hi
+   - Follow/Requested/Following (stateful)
+- Optional: small badge count indicator (e.g., 3 badges)
+NO 4-photo gallery here. Keep minimal.
+
+Layout:
+- horizontally scrollable row
+- each tile has consistent width and snap points
+- MUST stack horizontally (like Explore venues)
+
+4.2 LARGE BEACON MODAL (opened when user clicks a small card)
+Purpose: “the real profile preview” — this is where the 4 chosen photos MUST appear.
+
+Large modal must show:
+Header:
+- Hero photo (primary profile photo)
+- Name + age (if relevant in that mode)
+- Location (city)
+- Close button
+
+Body sections (in this order; hide empty sections):
+1) Here For (contextual per mode)
+2) Interests (chips)
+3) Hobbies (chips) (optional)
+4) Badges row (earned + professional)
+5) Relationship/Status (Dating only) or “Role” (Business)
+6) Vibe chips (optional)
+7) Bio preview (2–3 lines)
+8) Actions:
+   - Pass / Like (Dating mode)
+   - Wave / Say Hi (Social)
+   - Follow / Requested / Accept / Following (universal)
+   - “...” menu for Block/Unfollow/Report (report gated by contact accepted)
+
+4.3 4 PHOTO STRIP REQUIREMENT (CRITICAL)
+The large modal must display a bottom photo strip:
+- exactly 4 thumbnails taken from user’s profile gallery
+- rule:
+   - if user has 4 photos => use those 4
+   - if user has >4 photos => choose:
+       - primary photo + next 3 most recent OR
+       - primary + top 3 pinned (if pinning exists)
+     Pick one and implement deterministically.
+- clicking a thumbnail opens the full gallery viewer starting at that index.
+- DO NOT display the 4-strip on small cards.
+
+Acceptance gates:
+- Small beacon card remains minimal.
+- Large modal shows photo strip always if user has photos.
+- If user has 1–3 photos, show those (do NOT invent placeholders).
+
+============================================================
+5) PEOPLE HERE — MUST STACK HORIZONTALLY LIKE VENUE TILES
+============================================================
+Implement People Here exactly like Explore venue tile row:
+- horizontal scroll container
+- snap scrolling
+- card width consistent
+- no vertical stacking unless viewport extremely narrow AND then still prefer horizontal.
+
+Add data-testid:
+- people-here-row
+- people-card-{userId}
+- people-open-modal-{userId}
+
+============================================================
+6) MOBILE NAV — FIX MISSING FOLLOWING TAB + TILE OVERLAP
+============================================================
+Must show all tabs with no gaps:
+Tabs: Explore, Map, Stories, Following, Messages, Profile, Store, Admin (role-gated)
+Rules:
+- Following MUST show on mobile always.
+- If overflow, collapse into More (but never collapse Following).
+- Tiles slightly overlap; no spaces; glass tile look.
+
+Add data-testid for each tab and More items.
+
+============================================================
+7) PROFILE MEDIA GALLERY — SWIPE “FINGER GLIDE” (WEB)
+============================================================
+Implement pointer-events swipe on profile gallery viewer:
+- touch-action: pan-y (don’t kill vertical scroll)
+- dx threshold => change photo
+- preload next/prev
+- keyboard arrows on desktop
+
+Add acceptance tests.
+
+============================================================
+8) FOLLOW REQUESTS — NOTIFICATIONS + UI INTEGRATION EVERYWHERE
+============================================================
+Places follow must work:
+- People Here small card
+- Large beacon modal
+- Following tab
+- User profile page
+- Search results (if any)
+- Messaging view header (if any)
+
+Notification requirements:
+- follow_request notification appears for followee
+- show unread indicator on bell or messages count area
+- add notifications ticker HUD (see below)
+- provide “Accept follow request” CTA on:
+   A) notification center
+   B) the incoming user’s beacon modal
+   C) Following tab request section
+
+============================================================
+9) CRITICAL BUG: Media deletion restore appears across accounts
+============================================================
+Fix must ensure:
+- media row has owner_user_id
+- restore UI only renders for that mediaId row when status=deleted
+- no global “deleted” state shared across lists
+- admin views join media.owner_user_id -> profiles.display_name
+
+Also enforce server auth:
+- Only owner or admin can delete/restore.
+
+============================================================
+10) MODERATION — “Instagram-level” practical implementation (no hate speech)
+============================================================
+Implement moderation pipeline:
+A) Text: messages, bios, captions
+- normalization + leetspeak mapping
+- hard banned list => block
+- soft flagged list => allow but queue
+Store:
+- moderation_state
+- moderation_reasons
+
+B) Media: upload -> processing -> queue
+Admin moderation queue must allow:
+- filters: user, venue/place_id, date range, type, state, location, check-in status
+- search by username/displayName, venue name, place_id
+- pagination
+
+Add tuning settings page (admin):
+- thresholds and lists editable
+
+============================================================
+11) HUD FIXES — Boost timer bubble + Notification ticker
+============================================================
+11.1 BOOST HUD BUBBLE
+After check-in icon success, add boost bubble next to it:
+- shows remaining time
+- only visible if user has active boost session
+- countdown from ends_at server value
+- sync every 30s
+- disappears on end
+
+11.2 NOTIFICATIONS TICKER
+Between VenueVue logo and toggles:
+- scrolling ticker showing most recent notification text
+- persists showing last received notification
+- clicking opens notifications panel
+
+Must be responsive and not overlap.
+
+============================================================
+12) BOOST DROPDOWN — MUST APPEAR BEFORE BOOSTING (ALL BOOST BUTTONS)
+============================================================
+Boost button must be split-button:
+- main “Boost Now”
+- caret opens package selector BEFORE boost
+
+Behavior:
+- if user owns multiple boost SKUs, list them
+- selecting sets active package
+- clicking Boost starts that package session
+- if none selected, prompt to select OR choose last used
+- this behavior must apply to every boost button in app.
+
+============================================================
+13) ROUTE CHANGE AUTO-SCROLL TO TOP (GLOBAL)
+============================================================
+On route change:
+- window.scrollTo(0,0) OR scroll container ref
+This must happen for every navigation.
+
+============================================================
+14) ADMIN STORY MANAGEMENT — display name mapping
+============================================================
+Admin story list must join:
+story.user_id -> profiles.display_name
+No “unknown user” mismaps.
+
+============================================================
+15) DELIVERABLES REQUIRED IN RESPONSE
+============================================================
+After implementation, output:
+1) FILE MAP
+2) DB SQL migrations
+3) Backend endpoints added/modified
+4) Frontend components modified
+5) Realtime subscriptions used
+6) Acceptance gates + how to run (Playwright or uiAudit)
+7) PASS/FAIL checklist with each requirement above.
+
+GO IMPLEMENT NOW. DO NOT CLAIM DONE WITHOUT PASSING ACCEPTANCE GATES.

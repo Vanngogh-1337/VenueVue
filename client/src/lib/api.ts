@@ -524,10 +524,34 @@ export async function getFollowing(userId: number) {
   return res.json();
 }
 
-export async function getFollowStatus(userId: number) {
+export interface FollowRelationship {
+  relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
+  followId?: number;
+  contactAccepted: boolean;
+  isFollowing: boolean;
+  followerCount: number;
+  followingCount: number;
+}
+
+export async function getFollowStatus(userId: number): Promise<FollowRelationship> {
   const res = await fetch(`/api/follow/status/${userId}`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch follow status');
-  return res.json() as Promise<{ isFollowing: boolean; isFollowedBy: boolean }>;
+  return res.json();
+}
+
+export async function acceptFollowRequest(followId: number) {
+  const res = await apiRequest('PATCH', `/api/follow/requests/${followId}`, { action: 'accept' });
+  return res.json();
+}
+
+export async function declineFollowRequest(followId: number) {
+  const res = await apiRequest('PATCH', `/api/follow/requests/${followId}`, { action: 'decline' });
+  return res.json();
+}
+
+export async function blockFollowUser(userId: number) {
+  const res = await apiRequest('POST', `/api/follow/block/${userId}`, {});
+  return res.json();
 }
 
 export interface MessageRequestWithUser {

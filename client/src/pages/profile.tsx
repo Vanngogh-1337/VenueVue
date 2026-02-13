@@ -75,6 +75,9 @@ export default function Profile() {
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(0);
+  const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
   const [showStoryViewer, setShowStoryViewer] = useState(false);
   const [storyViewerIndex, setStoryViewerIndex] = useState(0);
   const [peekStory, setPeekStory] = useState<EnrichedStory | null>(null);
@@ -199,6 +202,52 @@ export default function Profile() {
       setShowStoryViewer(true);
     }
   }, [peekStory]);
+
+  const handlePhotoClick = useCallback((photo: string, allPhotos: string[]) => {
+    const index = allPhotos.indexOf(photo);
+    setSelectedPhotoIndex(index >= 0 ? index : 0);
+    setGalleryPhotos(allPhotos);
+    setSelectedPhoto(photo);
+  }, []);
+
+  const nextPhoto = useCallback(() => {
+    if (galleryPhotos.length === 0) return;
+    const nextIndex = (selectedPhotoIndex + 1) % galleryPhotos.length;
+    setSelectedPhotoIndex(nextIndex);
+    setSelectedPhoto(galleryPhotos[nextIndex]);
+  }, [galleryPhotos, selectedPhotoIndex]);
+
+  const prevPhoto = useCallback(() => {
+    if (galleryPhotos.length === 0) return;
+    const prevIndex = selectedPhotoIndex === 0 ? galleryPhotos.length - 1 : selectedPhotoIndex - 1;
+    setSelectedPhotoIndex(prevIndex);
+    setSelectedPhoto(galleryPhotos[prevIndex]);
+  }, [galleryPhotos, selectedPhotoIndex]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStart(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStart === null) return;
+    const diff = touchStart - e.changedTouches[0].clientX;
+    if (Math.abs(diff) > 50) {
+      if (diff > 0) nextPhoto();
+      else prevPhoto();
+    }
+    setTouchStart(null);
+  };
+
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') prevPhoto();
+      if (e.key === 'ArrowRight') nextPhoto();
+      if (e.key === 'Escape') setSelectedPhoto(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedPhoto, nextPhoto, prevPhoto]);
 
   const enrichedStories: EnrichedStory[] = userStories.filter(story => {
     const now = new Date();
@@ -430,6 +479,7 @@ export default function Profile() {
             galleryTab={galleryTab}
             setGalleryTab={setGalleryTab}
             setSelectedPhoto={setSelectedPhoto}
+            onPhotoClick={handlePhotoClick}
             toast={toast}
           />
           
@@ -438,21 +488,56 @@ export default function Profile() {
         </div>
       </div>
 
-      {/* Photo lightbox dialog */}
+      {/* Photo lightbox dialog with swipe/keyboard navigation */}
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
-        <DialogContent className="max-w-3xl p-0 bg-black/95 border-0">
+        <DialogContent 
+          className="max-w-3xl p-0 bg-black/95 border-0"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
           <button 
             onClick={() => setSelectedPhoto(null)} 
             className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors"
           >
             <X className="h-6 w-6" />
           </button>
-          {selectedPhoto && (
-            <img 
-              src={selectedPhoto} 
-              alt="Photo" 
-              className="w-full h-auto max-h-[85vh] object-contain" 
-            />
+          
+          {selectedPhoto && galleryPhotos.length > 0 && (
+            <>
+              {/* Left chevron navigation */}
+              <button
+                onClick={prevPhoto}
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors group"
+                aria-label="Previous photo"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
+              {/* Photo */}
+              <img 
+                src={selectedPhoto} 
+                alt="Photo" 
+                className="w-full h-auto max-h-[85vh] object-contain" 
+              />
+
+              {/* Right chevron navigation */}
+              <button
+                onClick={nextPhoto}
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors group"
+                aria-label="Next photo"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Photo counter */}
+              <div className="absolute bottom-4 right-4 z-10 bg-black/50 text-white text-sm px-3 py-1.5 rounded-full">
+                {selectedPhotoIndex + 1} / {galleryPhotos.length}
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
@@ -578,12 +663,14 @@ function PhotoGalleryCard({
   galleryTab, 
   setGalleryTab, 
   setSelectedPhoto,
+  onPhotoClick,
   toast 
 }: {
   userProfile: UserType | undefined;
   galleryTab: string;
   setGalleryTab: (tab: string) => void;
   setSelectedPhoto: (photo: string | null) => void;
+  onPhotoClick: (photo: string, allPhotos: string[]) => void;
   toast: any;
 }) {
   const galleryUploadRef = useRef<HTMLInputElement>(null);
@@ -728,7 +815,7 @@ function PhotoGalleryCard({
               >
                 <button 
                   className="w-full h-full"
-                  onClick={() => setSelectedPhoto(media.url)}
+                  onClick={() => onPhotoClick(media.url, visibleMedia.map(m => m.url))}
                 >
                   {(media.type === 'video' || media.url?.match(/\.(mp4|webm|mov)$/i)) ? (
                     <>
@@ -780,7 +867,7 @@ function PhotoGalleryCard({
               <button 
                 key={`legacy-${index}`} 
                 className="aspect-square rounded-lg overflow-hidden relative group"
-                onClick={() => setSelectedPhoto(photo)}
+                onClick={() => onPhotoClick(photo, [...visibleMedia.map(m => m.url), ...legacyPhotos])}
               >
                 <img 
                   src={photo} 

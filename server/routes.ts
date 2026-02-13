@@ -5761,6 +5761,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const followStatus = targetUser.followerApprovalRequired ? 'pending' : 'approved';
       const follow = await storage.followUser(req.user.id, targetUserId, followStatus);
 
+      try {
+        if (followStatus === 'pending') {
+          await storage.createNotification({
+            userId: targetUserId,
+            type: 'follow_request',
+            title: 'New Follow Request',
+            message: `${req.user.username} wants to follow you`,
+            payload: JSON.stringify({ followId: follow.id, fromUserId: req.user.id }),
+          });
+        } else {
+          await storage.createNotification({
+            userId: targetUserId,
+            type: 'new_follower',
+            title: 'New Follower',
+            message: `${req.user.username} is now following you`,
+            payload: JSON.stringify({ followId: follow.id, fromUserId: req.user.id }),
+          });
+        }
+      } catch (notifError) {
+        console.error('Error creating follow notification:', notifError);
+      }
+
       res.json({ 
         success: true, 
         follow,
@@ -5859,10 +5881,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Invalid user ID' });
       }
 
-      // Check if currently following
-      const isFollowing = await storage.isFollowing(req.user.id, targetUserId);
-      if (!isFollowing) {
-        return res.status(400).json({ message: 'Not following this user' });
+      const existingFollow = await storage.getFollowStatus(req.user.id, targetUserId);
+      if (!existingFollow) {
+        return res.status(400).json({ message: 'No follow relationship exists' });
       }
 
       await storage.unfollowUser(req.user.id, targetUserId);
@@ -5871,6 +5892,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error unfollowing user:', error);
       res.status(500).json({ message: 'Failed to unfollow user' });
+    }
+  });
+
+  app.post('/api/follow/block/:userId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const targetUserId = parseInt(req.params.userId);
+      if (isNaN(targetUserId) || targetUserId === req.user.id) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      await storage.unfollowUser(req.user.id, targetUserId).catch(() => {});
+      await storage.unfollowUser(targetUserId, req.user.id).catch(() => {});
+
+      await storage.followUser(req.user.id, targetUserId, 'blocked');
+
+      res.json({ success: true, message: 'User blocked' });
+    } catch (error) {
+      console.error('Error blocking user:', error);
+      res.status(500).json({ message: 'Failed to block user' });
     }
   });
 
@@ -5963,17 +6007,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Invalid user ID' });
       }
 
-      // Check if target user exists
       const targetUser = await storage.getUser(targetUserId);
       if (!targetUser) {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      const isFollowing = await storage.isFollowing(req.user.id, targetUserId);
+      const rel = await storage.getFullFollowRelationship(req.user.id, targetUserId);
       const followCounts = await storage.getFollowCounts(targetUserId);
 
       res.json({
-        isFollowing,
+        relationship: rel.relationship,
+        followId: rel.followId,
+        contactAccepted: rel.contactAccepted,
+        isFollowing: rel.relationship === 'following',
         followerCount: followCounts.followers,
         followingCount: followCounts.following
       });

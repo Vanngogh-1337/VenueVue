@@ -40,6 +40,15 @@ interface Story {
   createdAt: string;
   username?: string;
   venueName?: string;
+  authorDisplayName?: string;
+  authorUsername?: string;
+  user?: {
+    id: number;
+    username: string;
+    displayName?: string;
+    profilePictureUrl?: string | null;
+    userType?: string;
+  };
 }
 
 export default function AdminContent() {
@@ -153,7 +162,7 @@ export default function AdminContent() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <User className="h-4 w-4 text-[var(--text-muted)]" />
-                            <span className="text-[var(--text-1)]">{story.username || `User #${story.userId}`}</span>
+                            <span className="text-[var(--text-1)]">{story.authorDisplayName || story.authorUsername || `User #${story.userId}`}</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-[var(--text-muted)] max-w-[200px] truncate">
@@ -235,7 +244,7 @@ export default function AdminContent() {
                     </div>
                     <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
                       <div className="text-xs text-[var(--text-muted)] mb-1">User</div>
-                      <div className="text-[var(--text-1)]">{selectedStory.username || `User #${selectedStory.userId}`}</div>
+                      <div className="text-[var(--text-1)]">{selectedStory.authorDisplayName || selectedStory.authorUsername || `User #${selectedStory.userId}`}</div>
                     </div>
                   </div>
 
