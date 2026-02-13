@@ -1,0 +1,250 @@
+REPLIT — VenueVue (React + Vite + Express web-only) CRITICAL FIX PROMPT
+Goal: Fix (1) “View Profile” routing to the wrong place, and (2) “People Here” cards regressing/missing user data. This must be solved with a single canonical profile route + a single relationship state machine + a single “People Here” view-model returned by the server. Do NOT change the HUD bar layout/config (it works). Only ADD the requested close/toggle behavior later if needed, but do not remove/resize/reposition the HUD.
+
+====================================================================
+A) NON-NEGOTIABLE CONSTRAINTS
+====================================================================
+1) WEB ONLY. This project is React + Vite + Express. No Expo, no React Navigation.
+2) Do NOT remove existing UI. Only fix routing, state logic, and data joins.
+3) Do NOT change HUD bar layout/settings. Do NOT re-theme it. Leave as-is.
+4) All “View Profile” buttons anywhere must route to the SAME canonical “actual user profile” page.
+5) People Here must never render from “presence-only” objects. The server must return expanded card data.
+
+====================================================================
+B) DEFINE CANONICAL “ACTUAL PROFILE” (stop the confusion)
+====================================================================
+Problem: There are multiple “profile-like” UIs (mini card/modal, self profile/settings, public user profile page). Regressions happen because routing isn’t canonical.
+
+Canonical definition:
+- “Actual user profile” = a dedicated route/page that shows a user’s full profile view driven by target userId.
+- It is NOT the mini-card overlay. It is NOT the settings page.
+- It must fetch the profile by userId and render the full profile.
+
+REQUIRED ROUTE:
+- Use ONE canonical route:
+  /u/:userId
+- This is the only route “View Profile” navigates to.
+
+Implementation:
+1) Add/ensure a router entry for /u/:userId -> <UserProfilePage />
+2) UserProfilePage must read userId from route params and fetch target profile:
+   GET /api/users/:userId (or existing endpoint)
+3) If userId equals current logged-in userId, you may either:
+   - show same page with “Your Profile” context, OR
+   - redirect to existing “/profile” page
+   But do NOT break /u/:userId route.
+
+Server fallback for refresh:
+- Ensure Express serves the SPA for /u/* so refresh works.
+
+====================================================================
+C) FIX ALL “VIEW PROFILE” BUTTONS (routing bug)
+====================================================================
+Problem:
+- “View Profile” is routing to the wrong page or opening the wrong component state.
+- Replit likely wired it to current user profile or a modal-only profile.
+
+Required:
+- Every “View Profile” button calls navigate(`/u/${targetUserId}`).
+
+Implementation (do all):
+1) Create a single helper:
+   src/lib/navigation.ts (or similar)
+   export function navigateToUserProfile(navigate, userId) { navigate(`/u/${userId}`); }
+2) Replace ALL handlers for “View Profile” in:
+   - People Here cards
+   - Following page
+   - Search results
+   - Any mini-card modal
+   to call navigateToUserProfile with the TARGET userId (not auth userId).
+
+Acceptance:
+- Clicking “View Profile” from People Here always lands on /u/<clickedUserId>.
+- Clicking “View Profile” from Following always lands on /u/<clickedUserId>.
+- Pasting /u/<id> in URL loads profile correctly.
+
+====================================================================
+D) PEOPLE HERE MUST STACK HORIZONTALLY AND SHOW FULL RELEVANT DATA
+====================================================================
+Problems:
+1) People Here is currently displaying incorrectly (not horizontally stacked like venues).
+2) Cards regressed and lost relevant user data (likely rendering from presence-only shape).
+
+Required UI:
+- People Here section must be a horizontal carousel like Explore venue tiles:
+  - row flex, overflow-x auto, snap optional
+  - consistent card width like venue tiles
+  - subtle right-edge fade/chevron hint if more content exists
+
+Required data:
+- People Here must show relevant user fields (displayName, avatar, short bio, beacon mode tags, etc.)
+- Do NOT rely on presence objects alone.
+
+Create a canonical PeopleHere view model returned by the SERVER:
+Type: PeopleHereCardVM
+{
+  userId: string,
+  displayName: string,
+  avatarUrl: string | null,
+  primaryPhotoUrl: string | null,
+  tagline: string | null,            // fallback “Just hanging out”
+  beaconMode: "dating"|"social"|"business"|"academic",
+  badgesPreview: Array<{ badgeId, name, iconUrl, rarity }>, // up to 4
+  relationship: {
+    state: "self"|"blocked"|"none"|"following"|"requested"|"incoming_request"|"mutual",
+    canViewProfile: boolean,
+    canMessage: boolean,
+    canWave: boolean
+  },
+  location: { city?: string, distanceKm?: number } // optional
+}
+
+SERVER ENDPOINT (must exist):
+GET /api/presence/people-here?placeId=<placeId>
+Return: PeopleHereCardVM[]
+
+Server logic:
+1) Query presence table for all active presences at that placeId (exclude offline/expired).
+2) Extract userIds.
+3) Join users table to get displayName/avatar/tagline + profile basics.
+4) Join relationships table to compute relationship state per viewer->target.
+5) Join user_badges to get top 4 badge previews (or “displayed badges” if Badge Case exists).
+6) Apply privacy rules:
+   - If blocked either direction: remove from results OR hide details and mark blocked.
+7) Return fully expanded VM. The client must not do “N+1 fetch” per user.
+
+Client logic:
+- People Here component calls this endpoint, renders from VM only.
+- Add skeleton loading state.
+
+Acceptance:
+- People Here renders horizontally and scrolls horizontally.
+- Cards show user’s name + avatar + tagline + mode + buttons.
+- No “empty gray cards” for real users.
+
+====================================================================
+E) MINI-CARD MODAL MUST BE A TRUE POPUP (fixed, not scrolling with page)
+====================================================================
+Problem:
+- The mini card opened from People Here scrolls with the page (not fixed).
+
+Required:
+- Modal overlay must be position: fixed (viewport anchored)
+- Background scroll locked while modal open (body overflow hidden)
+- Close by:
+  - X
+  - backdrop click
+  - Esc key
+
+Implementation:
+- Create/ensure a Modal component that uses a portal to body.
+- Add scroll lock on open/close.
+
+Acceptance:
+- Scroll page with modal open: modal stays fixed, background doesn’t scroll.
+
+====================================================================
+F) FOLLOW / REQUEST / MUTUAL PERMISSION LOGIC (NO LOGIC GAPS)
+====================================================================
+Core issue:
+Replit is confusing states and not updating buttons to Requested/Following, and not granting permissions when mutual.
+
+Define relationship state machine between viewer (A) and target (B):
+States:
+- self (A==B)
+- blocked (either direction blocks)
+- none (no relationship)
+- following (A follows B; B does not follow A)
+- requested (A requested B; pending approval)
+- incoming_request (B requested A; A needs accept/decline)
+- mutual (A follows B AND B follows A)
+
+Rules:
+1) Follow button transitions:
+   - If B is public: clicking Follow => state becomes following immediately.
+   - If B is private: clicking Follow => state becomes requested immediately.
+2) Requested state:
+   - Button shows “Requested”
+   - Clicking opens option “Cancel Request”
+3) Following state:
+   - Button shows “Following”
+   - Clicking opens confirm “Unfollow”
+4) Incoming_request:
+   - Show “Accept” and “Decline” actions (in notifications + on profile page)
+   - Accept => mutual (or following depending on your model; for VV use mutual to unlock messaging)
+5) Mutual unlocks permissions:
+   - canViewProfile = true
+   - canMessage = true
+6) Private profile permissions:
+   - If not mutual and target is private: canViewProfile = false
+   - If mutual OR target is public: canViewProfile = true
+7) UI must reflect relationship state immediately (optimistic update) and then confirm with server.
+
+Required backend tables (use existing if present; otherwise implement):
+- follows (follower_id, following_id)
+- follow_requests (requester_id, target_id, status: pending/accepted/declined/cancelled)
+OR consolidate as relationships table if already exists.
+
+Required API:
+POST /api/follow/request { targetUserId }
+POST /api/follow/cancel { targetUserId }
+POST /api/follow/unfollow { targetUserId }
+POST /api/follow/accept { requesterUserId }
+POST /api/follow/decline { requesterUserId }
+GET  /api/relationships/state?targetUserId=<id>   (or included in PeopleHereCardVM + profile payload)
+
+Notifications requirement (must fix):
+- When A requests to follow B (private), B receives a notification immediately.
+- B sees “Accept follow request” inside notifications list AND on B’s notifications page.
+- When accepted, A receives a notification.
+
+Acceptance:
+- Tap Follow -> button becomes Requested (private) or Following (public) immediately.
+- If mutual, People Here mini card shows Message and View Profile enabled.
+- If not mutual and private, View Profile disabled/hidden.
+
+====================================================================
+G) PEOPLE HERE + FOLLOWING TAB MUST USE SAME MINI CARD COMPONENT BUT WITH CONTEXT PROP
+====================================================================
+Problem:
+Replit is treating “Following tab clicked user mini card” as same as “In-venue mini card” without context, causing wrong buttons/fields.
+
+Required:
+- Use one MiniProfileCard component with explicit prop:
+  context = "peopleHere" | "following" | "search"
+- Context only affects minor layout, NOT routing or state logic.
+- Routing always uses navigate(`/u/${userId}`) when permitted.
+
+Following tab behavior:
+- Clicking a followed user must either:
+  - route directly to /u/:id OR
+  - open modal with View Profile button that routes to /u/:id
+- In either case, the correct userId must be used.
+
+====================================================================
+H) HARDEN AGAINST REGRESSIONS (MINIMUM TESTS)
+====================================================================
+Add automated tests so changes don’t break admin/follow/wave randomly.
+
+Use whichever exists already (Vitest/RTL or Playwright). Add at least 4 tests:
+1) People Here renders displayName for VM response.
+2) Clicking View Profile navigates to /u/<targetId>.
+3) Follow -> Requested for private target; Follow -> Following for public target (mock API).
+4) Modal is fixed and scroll-locked (assert body overflow hidden and modal stays mounted).
+
+If tests fail, show failure clearly in console and do not mark task complete.
+
+====================================================================
+DELIVERABLE CHECKLIST (MUST COMPLETE ALL)
+====================================================================
+1) Canonical route /u/:userId created and works on refresh.
+2) All View Profile buttons route to /u/:userId with correct target.
+3) People Here section renders horizontal stacked cards like venue tiles.
+4) People Here cards use expanded PeopleHereCardVM from server (joined data, not presence-only).
+5) Mini-card modal is fixed overlay + scroll lock.
+6) Follow/request/mutual state machine implemented; buttons update immediately; notifications for requests/accepts exist.
+7) Following tab mini-card uses correct context + correct routing + correct permissions.
+8) Add 4 tests above.
+
+Do NOT stop at “dropdown works after boost” style partial success; fully enforce all acceptance checks.
+Return a concise summary of files changed + what was implemented + how to manually verify.
