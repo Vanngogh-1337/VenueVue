@@ -5659,7 +5659,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
-      const notifications = await storage.getNotifications(req.user.id);
+      let notifications = await storage.getNotifications(req.user.id);
+      if (req.user.isAdmin) {
+        notifications = notifications.filter(n => !(n.type === 'message' && n.title === 'VenueVue'));
+      }
       res.json(notifications);
     } catch (error) {
       console.error('Error fetching notifications:', error);
@@ -5673,8 +5676,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
       
-      const count = await storage.getUnreadNotificationCount(req.user.id);
-      res.json({ count });
+      if (req.user.isAdmin) {
+        const allNotifications = await storage.getNotifications(req.user.id);
+        const filtered = allNotifications.filter(n => !(n.type === 'message' && n.title === 'VenueVue'));
+        const count = filtered.filter(n => !n.read).length;
+        res.json({ count });
+      } else {
+        const count = await storage.getUnreadNotificationCount(req.user.id);
+        res.json({ count });
+      }
     } catch (error) {
       console.error('Error fetching notification count:', error);
       res.status(500).json({ message: 'Failed to fetch notification count' });
@@ -9097,14 +9107,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             toUserId: u.id,
             content: trimmedMessage,
           });
-          if (u.isAdmin !== true) {
-            await storage.createNotification({
-              userId: u.id,
-              type: 'message',
-              title: 'VenueVue',
-              message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
-            });
-          }
+          await storage.createNotification({
+            userId: u.id,
+            type: 'message',
+            title: 'VenueVue',
+            message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
+          });
           sentCount++;
         } catch {}
       }
