@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Bell } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationTicker } from "./NotificationTicker";
@@ -7,6 +7,16 @@ import { NotificationDropdown } from "./NotificationDropdown";
 export function HudBar() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const { latestUnread, unreadCount } = useNotifications();
+
+  useEffect(() => {
+    const header = document.querySelector('.ps5-header') as HTMLElement;
+    if (header) {
+      header.style.zIndex = isDropdownOpen ? '9999' : '';
+    }
+    return () => {
+      if (header) header.style.zIndex = '';
+    };
+  }, [isDropdownOpen]);
 
   return (
     <div data-testid="hud-root" className="contents">
@@ -18,7 +28,7 @@ export function HudBar() {
       <button
         data-testid="hud-open"
         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-        className="relative w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+        className="relative z-[1] w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
         aria-label="Open notifications"
       >
         <Bell className="h-5 w-5 text-white/80" />
