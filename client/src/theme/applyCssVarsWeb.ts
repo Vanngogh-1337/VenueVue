@@ -31,6 +31,9 @@ export function applyCssVarsWeb(config: ThemeConfig): void {
   root.style.setProperty('--vv-accent-s', '92%');
   root.style.setProperty('--vv-accent-l', '55%');
 
+  root.style.setProperty('--vv-rim-1', `rgba(${r}, ${g}, ${b}, 0.70)`);
+  root.style.setProperty('--rgb-gradient', `linear-gradient(90deg, rgba(${r}, ${g}, ${b}, 1), rgba(122, 92, 255, 1), rgba(255, 79, 216, 1), rgba(${r}, ${g}, ${b}, 1))`);
+
   root.style.setProperty('--vv-accent-a', String(config.accentIntensity / 100));
   root.style.setProperty('--vv-tint-h', String(config.glassTintHue));
   root.style.setProperty('--vv-glass-a', String(config.glassIntensity / 100));

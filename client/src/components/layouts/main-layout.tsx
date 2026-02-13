@@ -10,6 +10,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/components/theme-provider";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { useVVTheme } from "@/theme/VVThemeProvider";
+import { TINT_HUE_MAP, DEFAULT_THEME } from "@/theme/themes";
+import type { ThemeConfig } from "@/theme/themes";
+import { saveTheme } from "@/theme/themeStore";
 import { UserMenuPopover } from "@/components/UserMenuPopover";
 
 interface MainLayoutProps {
@@ -44,21 +47,34 @@ export default function MainLayout({ children }: MainLayoutProps) {
   });
 
   useEffect(() => {
-    if (user && (user as any).uiTheme) {
+    if (!user) return;
+
+    if (user.uiTheme) {
       try {
-        const parsed = JSON.parse((user as any).uiTheme);
-        const patch: Record<string, any> = {};
-        if (parsed.accentHue) patch.accentHue = parsed.accentHue;
-        if (parsed.glassTint) patch.tint = parsed.glassTint;
+        const parsed = JSON.parse(user.uiTheme);
+        const patch: Partial<ThemeConfig> = {};
+
+        if (parsed.accentHue != null) patch.accentHue = parsed.accentHue;
+        if (parsed.glassTint) {
+          patch.tint = parsed.glassTint;
+          const hue = TINT_HUE_MAP[parsed.glassTint];
+          if (hue != null) patch.glassTintHue = hue;
+        }
         if (parsed.haloIntensity) patch.haloIntensity = parsed.haloIntensity;
         if (parsed.bubbleSpeed) patch.rgbSpeed = parsed.bubbleSpeed;
         if (parsed.bloomStyle) patch.bloomStyle = parsed.bloomStyle;
+
         if (Object.keys(patch).length > 0) {
-          setThemePartial(patch);
+          const fullConfig: ThemeConfig = { ...DEFAULT_THEME, ...patch };
+          setThemePartial(fullConfig);
+          saveTheme(fullConfig);
         }
       } catch {}
+    } else {
+      setThemePartial({ ...DEFAULT_THEME });
+      saveTheme(DEFAULT_THEME);
     }
-  }, [user, setThemePartial]);
+  }, [user?.id]);
 
   const { data: unreadData } = useQuery({
     queryKey: ['/api/dm/unread-count'],

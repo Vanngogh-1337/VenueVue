@@ -18,6 +18,13 @@
   --neon-cyan: hsl(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l)) !important;
   --neon-glow-cyan: 0 0 12px hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.5),
                     0 0 24px hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.3) !important;
+
+  --vv-rim-1: hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 0.70) !important;
+  --rgb-gradient: linear-gradient(90deg,
+    hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 1),
+    rgba(122, 92, 255, 1),
+    rgba(255, 79, 216, 1),
+    hsla(var(--vv-accent-h), var(--vv-accent-s), var(--vv-accent-l), 1)) !important;
 }
 
 /* ============================================================

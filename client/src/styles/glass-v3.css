@@ -871,8 +871,6 @@
   --neon-glow-magenta: 0 0 12px rgba(255, 45, 170, 0.5), 0 0 24px rgba(255, 45, 170, 0.3);
   --neon-glow-purple: 0 0 12px rgba(122, 92, 255, 0.5), 0 0 24px rgba(122, 92, 255, 0.3);
   
-  /* RGB Rotating Gradient */
-  --rgb-gradient: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-purple), var(--neon-cyan));
 }
 
 /* ===== THEME TINT OVERRIDES ===== */
@@ -886,11 +884,9 @@
   --vv-glow-magenta: 0 0 8px rgba(255, 79, 216, 0.45), 0 0 20px rgba(255, 79, 216, 0.22), 0 0 40px rgba(255, 79, 216, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(20, 184, 166, 0.35), 0 0 16px rgba(122, 92, 255, 0.30), 0 0 28px rgba(255, 79, 216, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(20, 184, 166, 1), rgba(122, 92, 255, 1), rgba(255, 79, 216, 1), rgba(20, 184, 166, 1));
-  --rgb-gradient: linear-gradient(90deg, #14b8a6, #ff4fd8, #7a5cff, #14b8a6);
   --vv-glass-tint: rgba(20, 184, 166, 0.06);
   --vv-bg-blob-1: rgba(20, 184, 166, 0.12);
   --vv-sheen-accent: rgba(20, 184, 166, 0.08);
-  --vv-rim-1: rgba(20, 184, 166, 0.70);
 }
 
 [data-theme-tint="purple"] {
@@ -904,11 +900,9 @@
   --vv-glow-magenta: 0 0 8px rgba(139, 92, 246, 0.45), 0 0 20px rgba(139, 92, 246, 0.22), 0 0 40px rgba(139, 92, 246, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(168, 85, 247, 0.35), 0 0 16px rgba(139, 92, 246, 0.30), 0 0 28px rgba(99, 102, 241, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(168, 85, 247, 1), rgba(139, 92, 246, 1), rgba(99, 102, 241, 1), rgba(168, 85, 247, 1));
-  --rgb-gradient: linear-gradient(90deg, #a855f7, #8b5cf6, #6366f1, #a855f7);
   --vv-glass-tint: rgba(168, 85, 247, 0.06);
   --vv-bg-blob-1: rgba(168, 85, 247, 0.12);
   --vv-sheen-accent: rgba(168, 85, 247, 0.08);
-  --vv-rim-1: rgba(168, 85, 247, 0.70);
 }
 
 [data-theme-tint="rose"] {
@@ -922,11 +916,9 @@
   --vv-glow-magenta: 0 0 8px rgba(236, 72, 153, 0.45), 0 0 20px rgba(236, 72, 153, 0.22), 0 0 40px rgba(236, 72, 153, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(244, 63, 94, 0.35), 0 0 16px rgba(236, 72, 153, 0.30), 0 0 28px rgba(249, 115, 22, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(244, 63, 94, 1), rgba(236, 72, 153, 1), rgba(249, 115, 22, 1), rgba(244, 63, 94, 1));
-  --rgb-gradient: linear-gradient(90deg, #f43f5e, #ec4899, #f97316, #f43f5e);
   --vv-glass-tint: rgba(244, 63, 94, 0.06);
   --vv-bg-blob-1: rgba(244, 63, 94, 0.12);
   --vv-sheen-accent: rgba(244, 63, 94, 0.08);
-  --vv-rim-1: rgba(244, 63, 94, 0.70);
 }
 
 [data-theme-tint="amber"] {
@@ -940,11 +932,9 @@
   --vv-glow-magenta: 0 0 8px rgba(249, 115, 22, 0.45), 0 0 20px rgba(249, 115, 22, 0.22), 0 0 40px rgba(249, 115, 22, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(245, 158, 11, 0.35), 0 0 16px rgba(249, 115, 22, 0.30), 0 0 28px rgba(234, 179, 8, 0.22);
   --vv-rgb: linear-gradient(90deg, rgba(245, 158, 11, 1), rgba(249, 115, 22, 1), rgba(234, 179, 8, 1), rgba(245, 158, 11, 1));
-  --rgb-gradient: linear-gradient(90deg, #f59e0b, #f97316, #eab308, #f59e0b);
   --vv-glass-tint: rgba(245, 158, 11, 0.06);
   --vv-bg-blob-1: rgba(245, 158, 11, 0.12);
   --vv-sheen-accent: rgba(245, 158, 11, 0.08);
-  --vv-rim-1: rgba(245, 158, 11, 0.70);
 }
 
 /* ===== LIGHT MODE TINT OVERRIDES ===== */
@@ -958,7 +948,6 @@
   --ring: 46 68% 47%;
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
-  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
   --vv-glass-tint: rgba(13, 148, 136, 0.04);
   --vv-bg-blob-1: rgba(13, 148, 136, 0.05);
   --vv-sheen-accent: rgba(13, 148, 136, 0.06);
@@ -970,7 +959,6 @@
   --ring: 46 68% 47%;
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
-  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
   --vv-glass-tint: rgba(124, 58, 237, 0.04);
   --vv-bg-blob-1: rgba(124, 58, 237, 0.05);
   --vv-sheen-accent: rgba(124, 58, 237, 0.06);
@@ -982,7 +970,6 @@
   --ring: 46 68% 47%;
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
-  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
   --vv-glass-tint: rgba(225, 29, 72, 0.04);
   --vv-bg-blob-1: rgba(225, 29, 72, 0.05);
   --vv-sheen-accent: rgba(225, 29, 72, 0.06);
@@ -994,7 +981,6 @@
   --ring: 46 68% 47%;
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
-  --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
   --vv-glass-tint: rgba(217, 119, 6, 0.04);
   --vv-bg-blob-1: rgba(217, 119, 6, 0.05);
   --vv-sheen-accent: rgba(217, 119, 6, 0.06);

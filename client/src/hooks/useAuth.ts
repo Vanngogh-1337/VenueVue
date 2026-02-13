@@ -29,6 +29,7 @@ interface AuthUser {
   profilePictureUrl?: string | null;
   beaconEnabled?: boolean | null;
   beaconMode?: string | null;
+  uiTheme?: string | null;
 }
 
 interface AuthState {

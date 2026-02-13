@@ -1,0 +1,438 @@
+MEGA PROMPT — VenueVue Web-Only Hard Fix Pack (React + Vite + Express + Supabase)
+Copy/paste everything. DO NOT shorten. DO NOT skip sections.
+
+You are editing a WEB-ONLY VenueVue repo:
+- Frontend: React + Vite
+- Backend: Express
+- DB/Auth/Storage/Realtime: Supabase
+There is NO Expo / React Native. “Mobile” = responsive web + touch gestures in mobile browsers.
+
+Mission for this change-set:
+Fix multiple high-severity product issues WITHOUT UI regressions and WITHOUT cross-account data leaks.
+Implement robust state models, DB constraints, server-side verification, and hard acceptance gates.
+
+============================================================
+0) GLOBAL RULES (non-negotiable)
+============================================================
+A. Do not introduce Expo, React Native, react-navigation, SafeAreaView, native tab bars, etc.
+B. Preserve VenueVue “glass + halo” UI language. New UI must reuse existing tokens/components.
+C. Add feature flags for riskier changes:
+   featureFlags.gallerySwipeV1
+   featureFlags.navMoreV1
+   featureFlags.followRequestsV1
+   featureFlags.hudBoostV1
+   featureFlags.notifTickerV1
+D. No “global booleans” for per-item state. Anything per-media/per-user MUST be keyed by ID.
+E. All sensitive actions must be authorized server-side (owner or role-gated admin).
+F. Add acceptance gates (Playwright preferred; if absent, add UI audit mode with data-testid selectors).
+G. Print a final PASS/FAIL checklist with how to run tests and what was verified.
+
+============================================================
+1) FILE MAP FIRST (MANDATORY)
+============================================================
+Before coding, identify exact files/paths for:
+- Profile media gallery / photo viewer (large image viewer)
+- People Here section (Explore) and user cards
+- Bottom/mobile navigation component
+- Follow workflow UI (Follow/Following/Request/Accept) and any follower list screens
+- Notifications system UI + server routes
+- Boost UI + boost session persistence
+- Theme/Appearance settings + token store
+- Admin: Moderation queue
+- Admin: Story management
+- Router layout / route change handler
+
+Output a short “FILE MAP” as comments in code and in your final response.
+
+============================================================
+2) FIX: Gallery swipe / finger glide between photos (Profile viewer)
+============================================================
+Problem:
+Swipe is missing. Users must glide with finger to move next/prev photo.
+
+Technical recommendation:
+Implement pointer-event based swipe (works for touch + mouse) with horizontal-dominant detection.
+Use a small “gesture state machine”:
+- pointerdown: store startX/startY/startTime, set dragging=true, capture pointer
+- pointermove: compute dx/dy; if dy dominates early, abort swipe and let scroll happen
+- pointerup: if abs(dx) > threshold AND abs(dx) > abs(dy)*1.2 then navigate index; else snap back
+
+Implementation details:
+- Use Pointer Events: onPointerDown/onPointerMove/onPointerUp/onPointerCancel
+- Threshold = min(80px, 0.2 * viewportWidth)
+- Prevent accidental scroll capture: if |dy| > |dx| and |dy| > 12px early, stop handling as swipe.
+- Add CSS: touch-action: pan-y; (allows vertical scroll but still lets horizontal tracking work)
+- Add smooth transitions for snap-back and slide
+- Support keyboard arrows on desktop
+- Preload next/prev images (new Image().src)
+- Feature flag: featureFlags.gallerySwipeV1; if off, existing behavior remains.
+
+Acceptance gates:
+- On mobile viewport, swipe left advances; swipe right goes back.
+- Small drags do not change photo.
+- Vertical scroll still works.
+- Add a Playwright test OR uiAudit test button that simulates pointer drag and asserts photo index changed.
+
+============================================================
+3) FIX: Mobile nav missing Following tab + spacing prevents all tabs
+============================================================
+Problem:
+Mobile nav has gaps; Following disappears; can’t fit tabs.
+
+Technical recommendation:
+Use a glass “tile strip” bottom nav with:
+- display:flex; gap:0;
+- tiles slightly overlap: negative margin-left on subsequent tiles (1–3px)
+- enforce min-width and shrink logic
+- If overflow, collapse low-priority tabs into a “More” tile that opens a glass bottom sheet.
+- Following MUST NEVER be collapsed. Messages and Explore also should remain visible.
+
+Implementation approach:
+A) Calculate visible tabs based on viewport width:
+- measure container width
+- estimate tile width or measure via refs after first render
+- keep “core tabs” always visible: Explore, Following, Messages, Profile
+- everything else goes into More if needed
+B) Add safe padding for mobile browsers:
+- padding-bottom: env(safe-area-inset-bottom)
+C) Ensure hit targets >= 44px height
+D) Provide data-testid for each tab and More list items
+
+Acceptance gates:
+- On 360px width, Following visible.
+- No dead gaps between tiles (overlap acceptable).
+- More opens and routes correctly.
+- Visual does not break glass style.
+
+============================================================
+4) FIX: Follow request workflow + notifications + “Accept follow request”
+============================================================
+Problem:
+Follow requests don’t notify; accept UI missing; follower chain inconsistent; profile access broken.
+
+Technical recommendation:
+Implement canonical DB model for follow relationships and drive UI from it ONLY.
+
+DB schema (Supabase):
+Table: follows
+- id uuid pk
+- follower_id uuid not null references profiles(id)
+- followee_id uuid not null references profiles(id)
+- status text check in ('pending','accepted','rejected','blocked') not null
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+Unique constraint: (follower_id, followee_id)
+
+Table: notifications
+- id uuid pk
+- user_id uuid not null (recipient)
+- type text not null (follow_request, follow_accepted, etc.)
+- actor_id uuid null (who did it)
+- entity_type text null
+- entity_id uuid null
+- payload jsonb default '{}'::jsonb
+- read_at timestamptz null
+- created_at timestamptz default now()
+
+Server routes (Express):
+POST /api/follow/request { followeeId }
+- If followee is public => create/UPSERT follows status=accepted
+  - create notification to followee: type='follow_accepted' or 'new_follower'
+- If private/approval required => create/UPSERT follows status=pending
+  - create notification to followee: type='follow_request'
+- Must prevent duplicates: use upsert by unique constraint
+
+POST /api/follow/respond { followerId, action: 'accept'|'decline'|'block' }
+- Verify current user is followee in that row
+- Update status accordingly
+- If accept: notify follower type='follow_accepted'
+- If block: also enforce messaging restrictions (future-proof)
+
+GET /api/follow/status?targetUserId=...
+- Return status in {none,pending,accepted,blocked}
+
+Frontend:
+- Every card (People Here, mini beacon, full profile modal, Following list) must compute follow UI from follows.status
+- States:
+  none => Follow
+  pending (you requested) => Requested
+  pending (they requested you) => Accept Follow Request (with accept/decline)
+  accepted => Following
+  blocked => Blocked (and hide actions)
+- Ensure “View Profile” transitions:
+  - If accepted or public => open full profile route/modal
+  - If pending and private => show limited preview but still allow accept/decline if you are followee
+
+Realtime:
+- Subscribe to notifications and follows changes for current user using Supabase Realtime.
+- Update badge counts and button states live.
+
+Acceptance gates:
+- A requests B => B receives notification and sees Accept Follow Request.
+- B accepts => A sees Following + notification.
+- Refresh preserves state.
+- Playwright or uiAudit test simulates the flow.
+
+============================================================
+5) CRITICAL FIX: Media deletion/restore cross-account bug
+============================================================
+Problem:
+Deleted media “restore” appears under every account; indicates state/data contamination.
+
+Technical recommendation:
+Enforce ownership at all layers and key UI state by mediaId.
+
+DB table: media
+- id uuid pk
+- owner_user_id uuid not null references profiles(id)
+- bucket_path text not null
+- media_type text not null (image/video)
+- status text check in ('active','deleted','processing') not null default 'active'
+- deleted_at timestamptz null
+- created_at timestamptz default now()
+
+Server:
+DELETE /api/media/:mediaId
+- Verify requester is owner OR admin role
+- Update media.status='deleted', deleted_at=now()
+- Do NOT remove record yet (soft delete)
+
+POST /api/media/:mediaId/restore
+- Verify requester is owner OR admin role
+- Update status='active', deleted_at=null
+
+Frontend:
+- The restore button must render ONLY for that media item where item.status==='deleted'
+- UI state MUST be keyed:
+  deletedById[mediaId] or better: trust DB status and refetch after mutate
+- Remove any global “deleted” boolean.
+- In admin screens, list deleted items joined with owner display name via profiles join:
+  media.owner_user_id -> profiles.display_name + avatar_url
+
+Acceptance gates:
+- Delete media for User A => only that media shows restore; User B unaffected.
+- Refresh => consistent from DB.
+- Admin deleted list shows correct owner name.
+- Add test: delete A’s media; assert B has no restore controls.
+
+============================================================
+6) MODERATION: “Instagram-level” practical moderation (text + media) with tunable thresholds
+============================================================
+Reality check:
+We cannot clone Instagram’s proprietary models, but we CAN build a strong moderation pipeline:
+- strict hate speech blocking
+- configurable “borderline” review mode
+- admin moderation queue filters
+- future provider integration hooks
+
+A) Text moderation (messages, bios, captions)
+Implement server-side moderation middleware:
+- Normalize text: lowercase, trim, remove diacritics, basic leetspeak mapping (a->@/4, i->1, o->0, etc.)
+- Check against:
+  1) hard_ban_terms table (immediate block)
+  2) soft_flag_terms table (allow but mark needs_review)
+- Store moderation result on content row:
+  - moderation_state: 'clean'|'flagged'|'blocked'
+  - moderation_reasons: jsonb
+
+B) Media moderation
+On upload:
+- media.status='processing'
+- create media_moderation row: state='pending'
+Admin moderation queue must support:
+- filters: venueId, userId, location/city, checkinOnly, mediaType, moderationState
+- actions: mark clean, remove, escalate
+- pagination + search
+
+Acceptance gates:
+- A message containing hard-banned slur is blocked with friendly error.
+- Soft-flag words mark content needs_review and appear in moderation queue.
+- Admin filters return correct results.
+
+============================================================
+7) HUD: Boost timer bubble + Notifications ticker (must actually work)
+============================================================
+A) Boost timer HUD bubble
+Problem:
+Boost timer did not configure.
+
+Technical recommendation:
+Model boosts as “sessions” with authoritative end time.
+
+DB: boost_sessions
+- id uuid pk
+- user_id uuid not null
+- scope_type text not null ('venue'|'place_id')
+- scope_id text not null (venueId or Google place_id)
+- package_sku text not null
+- started_at timestamptz not null default now()
+- ends_at timestamptz not null
+- status text check in ('active','ended','cancelled') default 'active'
+Index: (user_id, status)
+
+Client:
+- On page load and on focus, fetch active session for user
+- Compute remaining = ends_at - now
+- Render HUD bubble ONLY if remaining > 0 and status='active'
+- Countdown using requestAnimationFrame or 1s interval
+- Re-sync from server every 30s to prevent drift
+- When remaining <= 0, mark ended client-side and refetch; optionally server cron/edge function to expire
+
+B) Notifications ticker HUD
+Problem:
+Ticker not configured.
+
+Technical recommendation:
+A single “Latest notification” observable:
+- Query latest unread or latest overall (by created_at)
+- Subscribe realtime to notifications insert for current user
+- Display small ticker between logo and toggles:
+  - text fades/scrolls horizontally (CSS animation)
+  - pause on hover; tap opens notifications panel
+- On mobile, must not overflow: clamp width and allow ellipsis if needed
+
+Acceptance gates:
+- Start boost => bubble appears immediately and counts down.
+- End boost => bubble disappears.
+- New notification arrives => ticker updates without refresh.
+
+============================================================
+8) BOOST BUTTON: package dropdown MUST appear BEFORE boosting (all boost buttons)
+============================================================
+Problem:
+Dropdown only appears after boosting; wrong.
+
+Technical recommendation:
+Boost buttons should always be a split-button:
+- Primary: “Boost Now”
+- Secondary caret: “^” (or chevron) opens package selector dropdown BEFORE boost
+
+Implementation:
+- Query user’s purchased boost packages (inventory) OR available packages if none owned
+- On click caret: open menu listing packages with duration and scope rules
+- Selecting package sets active selection state
+- Clicking Boost triggers activation using selected package
+- If no selection: default to last used or prompt “Choose a boost package”
+- Apply this to ALL boost entry points (Explore header boost, venue pages, etc.)
+
+Acceptance gates:
+- Dropdown is visible before boost.
+- User can select package first; boost starts using that SKU.
+- After boost begins, UI shows active package + HUD timer.
+
+============================================================
+9) ROUTE CHANGE AUTO-SCROLL TO TOP
+============================================================
+Problem:
+Switching pages keeps scroll position.
+
+Technical recommendation:
+Add a top-level route listener (React Router):
+- on location pathname change => window.scrollTo({top:0,left:0,behavior:'auto'})
+Also handle main scroll container if you use one:
+- containerRef.current.scrollTo(0,0)
+
+Acceptance gates:
+- Navigate between pages => always starts at top.
+
+============================================================
+10) ADMIN: Story management must map userId to display name
+============================================================
+Problem:
+Story management shows wrong/missing display names.
+
+Technical recommendation:
+Always join stories.user_id -> profiles for display_name and avatar_url.
+
+Server:
+GET /api/admin/stories?...
+- Return: story rows plus owner {id, displayName, avatarUrl}
+- Use a single query or two-step join; ensure consistent mapping.
+
+Acceptance gates:
+- Admin story list shows correct display names for each story item.
+
+============================================================
+11) PEOPLE HERE: stack horizontally like Explore venue tiles
+============================================================
+Problem:
+People Here stacking/scrolling is wrong.
+
+Technical recommendation:
+Use same pattern as Explore venue tile row:
+- Horizontal scroll container with snap points
+- Each user card is a “tile” with consistent width
+- On mobile, allow swipe scroll
+- Ensure the SMALL “In Your VUE” cards remain minimal
+- The LARGE modal card (after clicking) is the one with more photos/info.
+
+Acceptance gates:
+- People Here shows horizontal stack and scrolls smoothly.
+- Clicking user opens larger modal card with more details/photos.
+
+============================================================
+12) THEME / APPEARANCE: instant apply + consistent accent/tint controls + Save at bottom
+============================================================
+Problems:
+- Theme changes not applying instantly
+- Save buttons not at bottom
+- Accent Color and Glass Tint controls mismatch (must be identical UI: 7 bubbles + hue slider)
+- Some elements not updating after save
+
+Technical recommendation:
+Centralize theme state in ONE store and apply via CSS variables on :root instantly.
+Use “draft vs applied” state correctly.
+
+Implementation model:
+A) Theme store:
+- appliedTheme (current live theme)
+- draftTheme (what user edits on settings page)
+- setDraft(partial)
+- applyDraft() => sets appliedTheme and writes to localStorage + DB
+- resetDefaults()
+
+B) CSS variables:
+On appliedTheme change:
+- document.documentElement.style.setProperty('--vv-accent-h', ...)
+- set all tokens: foreground/background/text/border/glow/halo etc.
+- Ensure components reference vars only, not hard-coded colors
+
+C) INSTANT APPLY:
+- While editing in Appearance page, update appliedTheme live (preview mode)
+- On Save, persist to DB and keep appliedTheme
+- If user cancels/back, restore last persisted theme
+
+D) Controls:
+Accent Color section AND Glass Tint section must share the same component:
+- 7 primary bubbles: Cyan, Teal, Green, Purple, Rose, Amber, Blue
+- Hue slider identical in both
+- Preview chip identical in both
+
+E) Save / Reset placement:
+- Move Save Theme + Reset Defaults to bottom sticky action bar:
+  - position: sticky; bottom: 0; backdrop blur; safe-area padding
+
+Acceptance gates:
+- Changing bubble/slider updates UI immediately across app.
+- Clicking Save persists and does not revert.
+- Buttons are at bottom on mobile and desktop.
+- Navigate away and back: theme remains.
+
+============================================================
+13) OUTPUT REQUIREMENTS (MANDATORY)
+============================================================
+When done, respond with:
+1) FILE MAP (paths)
+2) DB migrations SQL
+3) Backend route changes (list endpoints)
+4) Frontend component changes (list components)
+5) Realtime subscriptions (what channels/tables)
+6) Acceptance gates results + how to run tests
+7) PASS/FAIL checklist
+
+If something cannot be completed due to missing repo context, you MUST:
+- still implement best effort
+- mark TODOs with exact integration points
+- NOT skip the requirement.
+
+GO IMPLEMENT NOW.
