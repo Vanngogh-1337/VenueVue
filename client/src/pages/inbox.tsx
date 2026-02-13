@@ -50,12 +50,14 @@ import {
   MoreHorizontal,
   UserPlus,
   UserCheck,
-  Sparkles
+  Sparkles,
+  Pin
 } from "lucide-react";
 import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import type { Notification, DirectMessage, User as UserType } from "@shared/schema";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { tryAwardDMBadge } from '@/badges/badgeService';
+import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 
 interface Conversation {
   id: number;
@@ -66,6 +68,8 @@ interface Conversation {
   lastMessageAt: string;
   unreadCount: number;
   isMuted?: boolean;
+  isPinned?: boolean;
+  isSystemThread?: boolean;
 }
 
 type FilterType = "all" | "unread" | "requests" | "sent" | "matchbox";
@@ -750,7 +754,9 @@ export default function InboxPage() {
                             <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
                               conversation.unreadCount > 0 ? 'ring-2 ring-[var(--neon-cyan)]/50' : 'ring-1 ring-border'
                             }`}>
-                              {conversation.otherProfilePicture ? (
+                              {conversation.isSystemThread ? (
+                                <img src={logoImage} alt="VenueVue" className="w-full h-full object-contain bg-black/40 p-1" />
+                              ) : conversation.otherProfilePicture ? (
                                 <img 
                                   src={conversation.otherProfilePicture} 
                                   alt={conversation.otherUsername}
@@ -774,6 +780,7 @@ export default function InboxPage() {
                                 conversation.unreadCount > 0 ? 'font-bold text-foreground' : 'font-medium text-foreground/80'
                               }`}>
                                 {conversation.otherUsername || `User #${conversation.otherUserId}`}
+                                {conversation.isPinned && <Pin className="h-3 w-3 text-amber-400 ml-1 flex-shrink-0" />}
                               </h4>
                               <span className="text-[10px] text-muted-foreground flex-shrink-0 ml-2">
                                 {formatTime(conversation.lastMessageAt)}
@@ -823,7 +830,9 @@ export default function InboxPage() {
                       onClick={() => setLocation(`/user/${selectedConversation.otherUserId}`)}
                     >
                       <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-border">
-                        {selectedConversation.otherProfilePicture ? (
+                        {selectedConversation.isSystemThread ? (
+                          <img src={logoImage} alt="VenueVue" className="w-full h-full object-contain bg-black/40 p-1" />
+                        ) : selectedConversation.otherProfilePicture ? (
                           <img 
                             src={selectedConversation.otherProfilePicture} 
                             alt={selectedConversation.otherUsername}
@@ -911,7 +920,9 @@ export default function InboxPage() {
                                 >
                                   {!isMe && (
                                     <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-1 ring-border">
-                                      {otherUser?.profilePictureUrl ? (
+                                      {selectedConversation?.isSystemThread ? (
+                                        <img src={logoImage} alt="VenueVue" className="w-full h-full object-contain bg-black/40 p-0.5" />
+                                      ) : otherUser?.profilePictureUrl ? (
                                         <img
                                           src={otherUser.profilePictureUrl}
                                           alt={otherUser.username || "User"}

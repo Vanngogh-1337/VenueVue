@@ -3036,11 +3036,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const userId = req.user.id;
       const rawConversations = await storage.getConversations(userId);
+      const SYSTEM_USER_ID = 20;
       
-      // Transform to the expected frontend format
       const conversations = await Promise.all(
         rawConversations.map(async (conv) => {
           const otherUser = await storage.getUser(conv.userId);
+          const isSystem = conv.userId === SYSTEM_USER_ID;
           return {
             id: conv.userId,
             otherUserId: conv.userId,
@@ -3049,9 +3050,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
             lastMessage: conv.lastMessage.content,
             lastMessageAt: conv.lastMessage.createdAt,
             unreadCount: conv.unreadCount,
+            isPinned: req.user!.isAdmin && isSystem,
+            isSystemThread: isSystem,
           };
         })
       );
+
+      if (req.user.isAdmin) {
+        const hasSystemThread = conversations.some(c => c.otherUserId === SYSTEM_USER_ID);
+        if (!hasSystemThread) {
+          const systemUser = await storage.getUser(SYSTEM_USER_ID);
+          conversations.unshift({
+            id: SYSTEM_USER_ID,
+            otherUserId: SYSTEM_USER_ID,
+            otherUsername: systemUser?.username || 'VenueVue',
+            otherProfilePicture: systemUser?.profilePictureUrl || null,
+            lastMessage: 'VenueVue Broadcast',
+            lastMessageAt: new Date(),
+            unreadCount: 0,
+            isPinned: true,
+            isSystemThread: true,
+          });
+        }
+        conversations.sort((a, b) => {
+          if (a.isPinned && !b.isPinned) return -1;
+          if (!a.isPinned && b.isPinned) return 1;
+          return new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime();
+        });
+      }
       
       res.json(conversations);
     } catch (error) {
@@ -9066,19 +9092,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const u of allUsers) {
         if (u.id === SYSTEM_USER_ID) continue;
         try {
-          // Create DM from VenueVue
           await db.insert(directMessages).values({
             fromUserId: SYSTEM_USER_ID,
             toUserId: u.id,
             content: trimmedMessage,
           });
-          // Create notification
-          await storage.createNotification({
-            userId: u.id,
-            type: 'message',
-            title: 'VenueVue',
-            message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
-          });
+          if (u.isAdmin !== true) {
+            await storage.createNotification({
+              userId: u.id,
+              type: 'message',
+              title: 'VenueVue',
+              message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
+            });
+          }
           sentCount++;
         } catch {}
       }
@@ -9096,6 +9122,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error broadcasting message:', error);
       res.status(500).json({ message: 'Failed to broadcast message' });
+    }
+  });
+
+  // GET /api/admin/broadcast-messages - Get all broadcast messages (admin shared inbox)
+  app.get('/api/admin/broadcast-messages', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const SYSTEM_USER_ID = 20;
+      const messages = await db.select().from(directMessages).where(eq(directMessages.fromUserId, SYSTEM_USER_ID)).orderBy(desc(directMessages.createdAt));
+      res.json(messages);
+    } catch (error) {
+      console.error('Error fetching broadcast messages:', error);
+      res.status(500).json({ message: 'Failed to fetch broadcast messages' });
     }
   });
 
