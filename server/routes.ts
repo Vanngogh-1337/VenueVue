@@ -2027,6 +2027,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GOOGLE PLACES SHADOW VENUES
   // =====================================================================
 
+  function getFriendlyPlaceType(types: string[] | null): string | null {
+    if (!types || types.length === 0) return null;
+    const typeMap: Record<string, string> = {
+      'bar': 'Bar', 'restaurant': 'Restaurant', 'cafe': 'Cafe', 'night_club': 'Nightclub',
+      'gym': 'Gym', 'university': 'University', 'library': 'Library', 'movie_theater': 'Cinema',
+      'shopping_mall': 'Mall', 'store': 'Store', 'lodging': 'Hotel', 'stadium': 'Stadium',
+      'museum': 'Museum', 'art_gallery': 'Gallery', 'park': 'Park', 'bowling_alley': 'Bowling',
+      'spa': 'Spa', 'casino': 'Casino', 'book_store': 'Bookstore', 'clothing_store': 'Clothing',
+      'bakery': 'Bakery', 'pharmacy': 'Pharmacy', 'supermarket': 'Supermarket',
+      'convenience_store': 'Convenience Store', 'gas_station': 'Gas Station',
+      'hair_care': 'Salon', 'beauty_salon': 'Salon', 'dentist': 'Dentist',
+      'doctor': 'Clinic', 'hospital': 'Hospital', 'church': 'Church',
+      'mosque': 'Mosque', 'synagogue': 'Synagogue', 'school': 'School',
+    };
+    for (const t of types) {
+      if (typeMap[t]) return typeMap[t];
+    }
+    return null;
+  }
+
   const placesCache = new Map<string, { data: any; timestamp: number }>();
   const PLACES_CACHE_TTL = 2 * 60 * 1000; // 2 minutes
 
@@ -2050,7 +2070,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ status: 'error', message: 'Google Maps API key not configured' });
       }
       
-      const radius = 80;
+      const radius = 50;
       const typeWhitelist = 'bar|restaurant|cafe|night_club|gym|university|library|movie_theater|shopping_mall|store|lodging|stadium|museum|art_gallery|park|bowling_alley|spa|casino';
       const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=${typeWhitelist}&key=${apiKey}`;
       
@@ -2074,7 +2094,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .sort((a: any, b: any) => a._distance - b._distance);
       
       const best = candidates[0];
-      if (!best || best._distance > 50) {
+      if (!best || best._distance > 30) {
         const result = { status: 'OUT_AND_ABOUT', place: null };
         placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
         return res.json(result);
@@ -2129,6 +2149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           isClaimed: upserted.isClaimed,
           claimedVenueId: upserted.claimedVenueId,
           distance: Math.round(best._distance),
+          displayLabel: `${upserted.name}${getFriendlyPlaceType(upserted.types) ? ' · ' + getFriendlyPlaceType(upserted.types) : ''}`,
         },
       };
       

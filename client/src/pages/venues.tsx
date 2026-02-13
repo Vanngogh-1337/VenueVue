@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap, Info } from "lucide-react";
+import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap, Info, Loader2 } from "lucide-react";
 import VenueCard from "@/components/venue-card";
 import PromotedVenueCard from "@/components/promoted-venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -71,6 +71,25 @@ export default function Venues() {
   const effectiveShadowVenues = useEffectivePlaceShadowVenues();
   const currentPlace = usePlaceStore((s) => s.currentPlace);
   const isOutAndAbout = usePlaceStore((s) => s.isOutAndAbout);
+  const isResolving = usePlaceStore((s) => s.isResolving);
+  const resolvePlace = usePlaceStore((s) => s.resolvePlace);
+
+  const handleMapVenuesClick = () => {
+    if (isResolving) return;
+    if (!navigator.geolocation) {
+      toast({ title: 'Location unavailable', description: 'Your browser does not support geolocation.', variant: 'destructive' });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolvePlace(position.coords.latitude, position.coords.longitude);
+      },
+      (error) => {
+        toast({ title: 'Location access denied', description: 'Please enable location services to use Map Venues.', variant: 'destructive' });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && searchQuery.trim()) {
@@ -85,6 +104,18 @@ export default function Venues() {
       setShowOnboardingModal(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !effectiveShadowVenues || currentPlace || isResolving) return;
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolvePlace(position.coords.latitude, position.coords.longitude);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }, [isAuthenticated, effectiveShadowVenues]);
 
   const handleGuidelinesAccept = () => {
     setShowGuidelinesModal(false);
@@ -321,22 +352,31 @@ export default function Venues() {
       {effectiveShadowVenues && (
         <div className="mb-4 flex items-center gap-3">
           <button
-            onClick={() => setShowMapVenuesInfo(true)}
+            onClick={handleMapVenuesClick}
+            disabled={isResolving}
             className="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-all
               bg-[var(--glass-bg)] border border-[var(--border-soft)] text-cyan-400
-              hover:border-cyan-400/50 hover:shadow-[0_0_8px_rgba(45,226,230,0.2)]"
+              hover:border-cyan-400/50 hover:shadow-[0_0_8px_rgba(45,226,230,0.2)]
+              disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="map-venues-pill"
           >
-            <MapPin className="h-4 w-4" />
-            <span>Map Venues</span>
-            <Info className="h-3 w-3 opacity-60" />
+            {isResolving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <MapPin className="h-4 w-4" />
+            )}
+            <span>{isResolving ? 'Locating...' : 'Map Venues'}</span>
           </button>
           {currentPlace && (
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <MapPin className="h-3 w-3 text-cyan-400" />
-              Currently at: <span className="text-cyan-400 font-medium">{currentPlace.name}</span>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-cyan-500/30 text-cyan-400/70">Map Location</Badge>
+            <span className="text-sm flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="text-cyan-400 font-semibold">{currentPlace.displayLabel || currentPlace.name}</span>
             </span>
+          )}
+          {currentPlace && (
+            <button onClick={() => setShowMapVenuesInfo(true)} className="text-muted-foreground hover:text-cyan-400 transition-colors">
+              <Info className="h-3.5 w-3.5" />
+            </button>
           )}
           {isOutAndAbout && !currentPlace && (
             <span className="text-xs text-muted-foreground">Out & About</span>

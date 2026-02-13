@@ -11,6 +11,7 @@ export interface ResolvedPlace {
   isClaimed: boolean;
   claimedVenueId: number | null;
   distance: number;
+  displayLabel: string | null;
 }
 
 interface PlaceState {
