@@ -18,6 +18,8 @@ interface PersonHereRailCardProps {
     city?: string | null;
     age?: number | null;
     occupation?: string | null;
+    badges?: Array<{ badgeId: string }>;
+    lastSeen?: string | null;
   };
   isNew?: boolean;
   onTap?: (userId: number) => void;
@@ -30,6 +32,57 @@ const modeEmoji: Record<string, string> = {
   academic: '📚',
 };
 
+const badgeEmoji: Record<string, string> = {
+  welcome: '⭐',
+  first_checkin: '📍',
+  checkin_5: '🔥',
+  checkin_25: '👑',
+  first_wave: '👋',
+  first_like: '❤️',
+  first_mutual_match: '💞',
+  first_dm_sent: '💬',
+  weekend_warrior: '🎉',
+  early_bird: '🌅',
+  night_owl: '🌙',
+  'safety_first': '🛡️',
+  profile_published: '✨',
+  first_follow: '👥',
+};
+
+function calculateFreshness(lastSeenIso: string | null | undefined): string {
+  if (!lastSeenIso) {
+    return 'active now';
+  }
+
+  const lastSeenDate = new Date(lastSeenIso);
+  const now = new Date();
+  const diffMs = now.getTime() - lastSeenDate.getTime();
+  const diffSecs = Math.floor(diffMs / 1000);
+  const diffMins = Math.floor(diffSecs / 60);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSecs < 60) {
+    return 'active now';
+  } else if (diffMins < 60) {
+    return `seen ${diffMins}m ago`;
+  } else if (diffHours < 24) {
+    return `seen ${diffHours}h ago`;
+  } else {
+    return `seen ${diffDays}d ago`;
+  }
+}
+
+function isFreshPresence(lastSeenIso: string | null | undefined): boolean {
+  if (!lastSeenIso) {
+    return true;
+  }
+  const lastSeenDate = new Date(lastSeenIso);
+  const now = new Date();
+  const diffMins = Math.floor((now.getTime() - lastSeenDate.getTime()) / 60000);
+  return diffMins < 5;
+}
+
 export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
   const userId = parseInt(user.sessionId);
 
@@ -40,7 +93,10 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
   };
 
   const displayInterests = (user.interests || []).slice(0, 3);
+  const displayBadges = (user.badges || []).slice(0, 3);
   const bioSnippet = user.bio ? (user.bio.length > 40 ? user.bio.slice(0, 40) + '…' : user.bio) : null;
+  const freshness = calculateFreshness(user.lastSeen);
+  const isFresh = isFreshPresence(user.lastSeen);
 
   return (
     <button
@@ -90,12 +146,35 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
         )}
       </div>
 
+      <div className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${isFresh ? 'text-green-400 bg-green-500/10 border border-green-500/20' : 'text-muted-foreground bg-white/5 border border-white/10'}`}>
+        {freshness}
+      </div>
+
       {displayInterests.length > 0 && (
         <div className="flex flex-wrap gap-1 justify-center w-full">
           {displayInterests.map((interest, i) => (
             <span key={i} className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/20 truncate max-w-[70px]">
               {interest}
             </span>
+          ))}
+        </div>
+      )}
+
+      {displayBadges.length > 0 && (
+        <div className="flex gap-1 justify-center w-full">
+          {displayBadges.map((badge, i) => (
+            <TooltipProvider key={i}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="text-xs cursor-help">
+                    {badgeEmoji[badge.badgeId] || '🏆'}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-xs capitalize">{badge.badgeId.replace(/_/g, ' ')}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ))}
         </div>
       )}
