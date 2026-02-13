@@ -24,10 +24,6 @@
    TIER A — ACCENT SURFACES (must change instantly with accent)
    ============================================================ */
 
-/* A1: Shadcn Slider — filled track only (thumb is excluded to avoid confusing color shifts) */
-.vv-glass [data-orientation="horizontal"] > span:first-child {
-  background: var(--vv-accent) !important;
-}
 
 /* A2: Shadcn Switch (Toggle) ON state */
 button[role="switch"][data-state="checked"] {
