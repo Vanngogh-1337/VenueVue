@@ -84,6 +84,7 @@ export function useFollowStatus(targetUserId: number | null | undefined) {
     relationship: data?.relationship ?? 'none',
     followId: data?.followId,
     contactAccepted: data?.contactAccepted ?? false,
+    isMutual: data?.isMutual ?? false,
     followerCount: data?.followerCount ?? 0,
     followingCount: data?.followingCount ?? 0,
     isLoading,

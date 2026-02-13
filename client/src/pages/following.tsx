@@ -11,6 +11,7 @@ import { useFeatureFlag } from "@/lib/featureFlags";
 import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { FollowActionButton } from '@/components/FollowActionButton';
+import { MiniProfileModal } from '@/components/MiniProfileModal';
 import type { User, Venue } from "@shared/schema";
 
 type TabType = 'people' | 'venues';
@@ -30,6 +31,8 @@ export default function Following() {
   const [activeTab, setActiveTab] = useState<TabType>('people');
   const [venueCategory, setVenueCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [modalContext, setModalContext] = useState<'followingTab' | 'inYourVue' | 'peopleHere' | 'search' | 'messages'>('followingTab');
   const followFixEnabled = useFeatureFlag('followFixV1');
 
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
@@ -55,6 +58,11 @@ export default function Following() {
       queryClient.invalidateQueries({ queryKey: ['/api/following'] });
       queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
     },
+  });
+
+  const { data: outgoingRequests = [], isLoading: outgoingLoading } = useQuery<any[]>({
+    queryKey: ['/api/follow/requests/outgoing'],
+    enabled: activeTab === 'people' && !!user?.id,
   });
 
   const { data: venues = [], isLoading: venuesLoading } = useQuery<Venue[]>({
@@ -198,7 +206,7 @@ export default function Following() {
                     <button
                       key={person.id}
                       data-testid="mini-profile-view-profile-btn"
-                      onClick={() => setLocation(`/u/${person.id}`)}
+                      onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
                       className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105"
                     >
                       <div className="vv-rgb-rim rounded-full p-[2px]">
@@ -263,7 +271,7 @@ export default function Following() {
                     >
                       <button
                         data-testid="mini-profile-view-profile-btn"
-                        onClick={() => setLocation(`/u/${person.id}`)}
+                        onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
                         className="flex flex-col items-center gap-1"
                       >
                         <div className="vv-rgb-rim rounded-full p-[2px]">
@@ -292,7 +300,40 @@ export default function Following() {
             </section>
           </div>
 
-          {/* Recently Met Section */}
+          <div className="vv-trim-frame">
+            <section className="vv-glass vv-glass-v3 vv-glass-card p-5" data-testid="outgoing-requests-panel" data-glass="true">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-title flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-amber-400" />
+                  Sent Requests <span className="text-amber-400">{outgoingRequests.length}</span>
+                </h3>
+              </div>
+              {outgoingLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : outgoingRequests.length === 0 ? (
+                <p className="text-caption text-center py-4">No pending follow requests</p>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {outgoingRequests.map((req: any) => (
+                    <button key={req.id} className="flex flex-col items-center gap-1 w-[72px]" onClick={() => { setSelectedUserId(req.targetUserId || req.followingId); setModalContext('followingTab'); }}>
+                      <div className="w-16 h-16 rounded-full overflow-hidden bg-muted border-2 border-amber-400/30">
+                        {req.profilePictureUrl ? (
+                          <img src={req.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <span className="text-lg font-bold text-muted-foreground">{(req.username || '?').charAt(0).toUpperCase()}</span>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-xs font-medium truncate w-full text-center text-foreground">{req.username || 'User'}</p>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/30">Pending</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
           <div className="vv-trim-frame">
             <section 
               className="vv-glass vv-glass-v3 vv-glass-card p-5"
@@ -563,6 +604,13 @@ export default function Following() {
             </section>
           </div>
         </div>
+      )}
+      {selectedUserId && (
+        <MiniProfileModal
+          userId={selectedUserId}
+          context={modalContext}
+          onClose={() => setSelectedUserId(null)}
+        />
       )}
     </div>
   );

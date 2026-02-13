@@ -1,0 +1,306 @@
+import { useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
+import { useFollowStatus } from '@/hooks/useFollowStatus';
+import { getPublicProfile, type PublicProfile } from '@/lib/api';
+import { FollowActionButton } from '@/components/FollowActionButton';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
+import { X, MapPin, MessageCircle, Eye, Lock, UserPlus, Sparkles, ImageIcon } from 'lucide-react';
+
+interface MiniProfileModalProps {
+  userId: number;
+  context: 'followingTab' | 'inYourVue' | 'peopleHere' | 'search' | 'messages';
+  onClose: () => void;
+}
+
+export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalProps) {
+  const [_, setLocation] = useLocation();
+  const { relationship, isMutual, follow, isPending } = useFollowStatus(userId);
+
+  const { data: user, isLoading } = useQuery<PublicProfile>({
+    queryKey: ['/api/users', userId, 'public-profile'],
+    queryFn: () => getPublicProfile(userId),
+    enabled: userId > 0,
+  });
+
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    document.addEventListener('keydown', handleKeyDown);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prev;
+    };
+  }, [handleKeyDown]);
+
+  const isFollowing = relationship === 'following';
+
+  const canViewProfile = (() => {
+    switch (context) {
+      case 'followingTab':
+      case 'messages':
+        return true;
+      case 'inYourVue':
+      case 'peopleHere':
+        return isMutual;
+      case 'search':
+        return isFollowing;
+      default:
+        return false;
+    }
+  })();
+
+  const canMessage = (() => {
+    switch (context) {
+      case 'followingTab':
+        return isMutual;
+      case 'inYourVue':
+      case 'peopleHere':
+        return isMutual;
+      case 'messages':
+        return true;
+      case 'search':
+        return false;
+      default:
+        return false;
+    }
+  })();
+
+  const rightActionButton = (() => {
+    if (context === 'followingTab' && isMutual) {
+      return { label: 'Message', icon: <MessageCircle className="h-4 w-4 mr-1.5" />, action: () => setLocation(`/messages/${userId}`) };
+    }
+    if ((context === 'inYourVue' || context === 'peopleHere') && isMutual) {
+      return { label: 'Message', icon: <MessageCircle className="h-4 w-4 mr-1.5" />, action: () => setLocation(`/messages/${userId}`) };
+    }
+    return { label: 'Connect', icon: <UserPlus className="h-4 w-4 mr-1.5" />, action: follow, disabled: isPending || isFollowing };
+  })();
+
+  const displayName = user?.displayName || user?.username || '';
+  const gallery = user?.photoGallery || [];
+  const heroUrl = user?.profilePictureUrl;
+
+  const modal = (
+    <div
+      data-testid="mini-profile-modal"
+      className="fixed inset-0 z-[9990] flex items-end sm:items-center justify-center"
+    >
+      <div
+        data-testid="mini-profile-backdrop"
+        className="absolute inset-0 bg-black/50"
+        onClick={onClose}
+      />
+
+      <div className="relative z-[1] w-full sm:max-w-md sm:mx-auto">
+        <div className="vv-glass-v3 vv-glass-card bg-[hsla(225,20%,8%,0.95)] rounded-t-2xl sm:rounded-2xl overflow-hidden">
+          <button
+            data-testid="mini-profile-close"
+            onClick={onClose}
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          {isLoading ? (
+            <div className="p-6 space-y-6">
+              <Skeleton className="w-full h-48 rounded-xl" />
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ) : !user ? (
+            <div className="text-center py-12 px-4">
+              <h3 className="text-lg font-medium text-foreground mb-2">User not found</h3>
+              <p className="text-muted-foreground">This user may have deleted their account.</p>
+            </div>
+          ) : (
+            <>
+              {heroUrl ? (
+                <div className="relative h-48 bg-muted">
+                  <img src={heroUrl} alt={displayName} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-4">
+                    <h3 className="text-xl font-bold text-white">
+                      {displayName}
+                      {user.age && <span>, {user.age}</span>}
+                    </h3>
+                    {user.city && (
+                      <p className="text-sm text-white/80 flex items-center gap-1">
+                        <MapPin className="h-3 w-3" /> {user.city}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="relative h-48 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center">
+                  <span className="text-6xl font-bold text-foreground/20">{displayName.charAt(0)}</span>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-4">
+                    <h3 className="text-xl font-bold text-white">
+                      {displayName}
+                      {user.age && <span>, {user.age}</span>}
+                    </h3>
+                    {user.city && (
+                      <p className="text-sm text-white/80 flex items-center gap-1">
+                        <MapPin className="h-3 w-3" /> {user.city}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {canViewProfile ? (
+                <div className="px-4 pt-3">
+                  <button
+                    onClick={() => { onClose(); setLocation(`/user/${userId}`); }}
+                    className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 text-white/90 transition-all flex items-center justify-center gap-2"
+                  >
+                    <Eye className="h-4 w-4" />
+                    View Profile
+                  </button>
+                </div>
+              ) : (context === 'inYourVue' || context === 'peopleHere') && !isMutual ? (
+                <div className="px-4 pt-3">
+                  <div className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/5 border border-white/10 text-white/40 flex items-center justify-center gap-2 cursor-not-allowed">
+                    <Lock className="h-4 w-4" />
+                    Mutual follow required
+                  </div>
+                </div>
+              ) : context === 'search' && !isFollowing ? (
+                <div className="px-4 pt-3">
+                  <div className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/5 border border-white/10 text-white/40 flex items-center justify-center gap-2 cursor-not-allowed">
+                    <Lock className="h-4 w-4" />
+                    Follow to view profile
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="px-4 pt-2 flex items-center justify-between">
+                <div className="flex items-center gap-4 text-sm">
+                  <span className="text-foreground">
+                    <span className="font-bold">{user.followerCount ?? 0}</span>{' '}
+                    <span className="text-muted-foreground">Followers</span>
+                  </span>
+                  <span className="text-foreground">
+                    <span className="font-bold">{user.followingCount ?? 0}</span>{' '}
+                    <span className="text-muted-foreground">Following</span>
+                  </span>
+                </div>
+                <FollowActionButton targetUserId={userId} size="sm" compact />
+              </div>
+
+              <div className="max-h-[70vh] overflow-y-auto" style={{ overscrollBehavior: 'contain' }}>
+                <div className="px-4 py-4 space-y-4">
+                  {user.interests && user.interests.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                        <Sparkles className="h-3 w-3" /> Interests
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {user.interests.map((interest) => (
+                          <Badge key={interest} variant="secondary" className="text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                            {interest.charAt(0).toUpperCase() + interest.slice(1)}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {user.lookingFor && user.lookingFor.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Looking For</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {user.lookingFor.map((item) => (
+                          <Badge key={item} variant="secondary" className="text-xs bg-green-500/10 text-green-400 border border-green-500/20">
+                            {item}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {user.profileModes && user.profileModes.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {user.profileModes.map((mode) => {
+                          const modeStyles: Record<string, string> = {
+                            'Dating': 'bg-pink-500/10 text-pink-400 border border-pink-500/20',
+                            'Business': 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
+                            'Academic': 'bg-purple-500/10 text-purple-400 border border-purple-500/20',
+                            'Social': 'bg-green-500/10 text-green-400 border border-green-500/20',
+                          };
+                          return (
+                            <Badge key={mode} variant="secondary" className={`text-xs ${modeStyles[mode] || 'bg-muted text-muted-foreground'}`}>
+                              {mode}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {user.bio && (
+                    <div className="space-y-1">
+                      <p className="text-sm text-muted-foreground leading-relaxed">{user.bio}</p>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Photos</p>
+                    <div className="flex gap-1.5">
+                      {[0, 1, 2, 3].map((slotIdx) => {
+                        const photo = gallery[slotIdx];
+                        if (photo) {
+                          return (
+                            <div key={slotIdx} className="flex-1 aspect-square rounded-lg overflow-hidden bg-muted">
+                              <img src={photo} alt="" className="w-full h-full object-cover" loading="lazy" />
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={slotIdx} className="flex-1 aspect-square rounded-lg bg-muted/30 border border-border/50 flex items-center justify-center">
+                            <ImageIcon className="h-4 w-4 text-muted-foreground opacity-20" />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-4 pb-4 pt-1 border-t border-border">
+                <div className="flex gap-3 pt-2">
+                  <Button
+                    variant="ghost"
+                    onClick={onClose}
+                    className="flex-1"
+                  >
+                    <X className="h-4 w-4 mr-1.5" /> Pass
+                  </Button>
+                  <Button
+                    className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
+                    onClick={rightActionButton.action}
+                    disabled={rightActionButton.disabled}
+                  >
+                    {rightActionButton.icon} {rightActionButton.label}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return createPortal(modal, document.body);
+}

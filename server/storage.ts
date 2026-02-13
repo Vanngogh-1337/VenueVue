@@ -219,6 +219,7 @@ export interface IStorage {
   isFollowing(followerId: number, followingId: number): Promise<boolean>;
   getFollowCounts(userId: number): Promise<{followers: number, following: number}>;
   getPendingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]>;
+  getOutgoingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]>;
   getFollowById(id: number): Promise<Follow | undefined>;
   updateFollowStatus(id: number, status: 'pending' | 'approved' | 'blocked'): Promise<Follow | undefined>;
   deleteFollow(id: number): Promise<boolean>;
@@ -227,6 +228,7 @@ export interface IStorage {
     relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
     followId?: number;
     contactAccepted: boolean;
+    isMutual: boolean;
   }>;
   
   // Admin extended operations
@@ -1739,6 +1741,18 @@ export class MemStorage implements IStorage {
       .filter((item): item is {follow: Follow; user: User} => item !== null);
   }
 
+  async getOutgoingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]> {
+    const pendingFollows = Array.from(this.followsMap.values())
+      .filter(f => f.followerId === userId && f.status === 'pending');
+    
+    return pendingFollows
+      .map(follow => {
+        const user = this.users.get(follow.followingId);
+        return user ? { follow, user } : null;
+      })
+      .filter((item): item is {follow: Follow; user: User} => item !== null);
+  }
+
   async getFollowById(id: number): Promise<Follow | undefined> {
     return this.followsMap.get(id);
   }
@@ -1766,6 +1780,7 @@ export class MemStorage implements IStorage {
     relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
     followId?: number;
     contactAccepted: boolean;
+    isMutual: boolean;
   }> {
     const allFollows = Array.from(this.followsMap.values());
     const outgoing = allFollows.find(f => f.followerId === currentUserId && f.followingId === targetUserId);
@@ -1789,7 +1804,8 @@ export class MemStorage implements IStorage {
     }
     
     const contactAccepted = (outgoing?.status === 'approved') || (incoming?.status === 'approved');
-    return { relationship, followId, contactAccepted };
+    const isMutual = outgoing?.status === 'approved' && incoming?.status === 'approved';
+    return { relationship, followId, contactAccepted, isMutual };
   }
   
   // Report methods
@@ -3176,6 +3192,26 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
+  async getOutgoingFollowRequests(userId: number): Promise<{follow: Follow; user: User}[]> {
+    const pendingFollows = await db.query.follows.findMany({
+      where: and(
+        eq(follows.followerId, userId),
+        eq(follows.status, 'pending')
+      )
+    });
+    
+    const results: {follow: Follow; user: User}[] = [];
+    for (const follow of pendingFollows) {
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, follow.followingId)
+      });
+      if (user) {
+        results.push({ follow, user });
+      }
+    }
+    return results;
+  }
+
   async getFollowById(id: number): Promise<Follow | undefined> {
     return db.query.follows.findFirst({
       where: eq(follows.id, id)
@@ -3208,6 +3244,7 @@ export class DatabaseStorage implements IStorage {
     relationship: 'none' | 'following' | 'requested' | 'incoming_request' | 'blocked';
     followId?: number;
     contactAccepted: boolean;
+    isMutual: boolean;
   }> {
     const outgoing = await db.query.follows.findFirst({
       where: and(
@@ -3241,8 +3278,9 @@ export class DatabaseStorage implements IStorage {
     }
     
     const contactAccepted = (outgoing?.status === 'approved') || (incoming?.status === 'approved');
+    const isMutual = outgoing?.status === 'approved' && incoming?.status === 'approved';
     
-    return { relationship, followId, contactAccepted };
+    return { relationship, followId, contactAccepted, isMutual };
   }
 
   async createReport(insertReport: InsertReport): Promise<Report> {

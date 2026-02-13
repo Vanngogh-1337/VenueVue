@@ -5877,6 +5877,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/follow/requests/outgoing', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const outgoing = await storage.getOutgoingFollowRequests(req.user.id);
+
+      const formatted = outgoing.map(({ follow, user }) => ({
+        id: follow.id,
+        followingId: follow.followingId,
+        targetUserId: follow.followingId,
+        createdAt: follow.createdAt,
+        username: user.username,
+        displayName: user.displayName,
+        profilePictureUrl: user.profilePictureUrl,
+      }));
+
+      res.json(formatted);
+    } catch (error) {
+      console.error('Error fetching outgoing follow requests:', error);
+      res.status(500).json({ message: 'Failed to fetch outgoing follow requests' });
+    }
+  });
+
   // Accept or decline a follow request
   app.patch('/api/follow/requests/:followId', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -6074,6 +6099,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         followId: rel.followId,
         contactAccepted: rel.contactAccepted,
         isFollowing: rel.relationship === 'following',
+        isMutual: rel.isMutual,
         followerCount: followCounts.followers,
         followingCount: followCounts.following
       });

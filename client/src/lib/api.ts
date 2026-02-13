@@ -529,6 +529,7 @@ export interface FollowRelationship {
   followId?: number;
   contactAccepted: boolean;
   isFollowing: boolean;
+  isMutual: boolean;
   followerCount: number;
   followingCount: number;
 }
