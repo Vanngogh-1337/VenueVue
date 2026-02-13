@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
@@ -307,8 +307,10 @@ function Router() {
 
 function ScrollToTop() {
   const [location] = useLocation();
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    const main = document.querySelector('.app-shell-content');
+    if (main) main.scrollTop = 0;
   }, [location]);
   return null;
 }

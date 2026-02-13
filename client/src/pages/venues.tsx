@@ -31,6 +31,7 @@ import { Link } from "wouter";
 import { useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
 import { usePlaceStore } from '@/lib/placeStore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
 
 interface EnrichedVenueEvent extends VenueEvent {
   venue: {
@@ -386,24 +387,26 @@ export default function Venues() {
               </div>
             )}
           </div>
-          <div
-            ref={trendingScrollRef}
-            className="flex gap-4 overflow-x-auto pt-4 pb-2 -mt-2 snap-x snap-mandatory"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-            data-testid="explore.rail.trending"
-          >
-            {trendingVenues.map((venue) => (
-              <div key={venue.id} className="flex-shrink-0 w-[300px] relative snap-start">
-                <div className="absolute -top-2 -right-2 z-10">
-                  <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
-                    <Flame className="h-3 w-3" />
-                    Trending
+          <ScrollHintWrapper scrollRef={trendingScrollRef}>
+            <div
+              ref={trendingScrollRef}
+              className="flex gap-4 overflow-x-auto pt-4 pb-2 -mt-2 snap-x snap-mandatory"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              data-testid="explore.rail.trending"
+            >
+              {trendingVenues.map((venue) => (
+                <div key={venue.id} className="flex-shrink-0 w-[300px] relative snap-start">
+                  <div className="absolute -top-2 -right-2 z-10">
+                    <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
+                      <Flame className="h-3 w-3" />
+                      Trending
+                    </div>
                   </div>
+                  <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
                 </div>
-                <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </ScrollHintWrapper>
         </div>
       )}
 
@@ -487,11 +490,12 @@ export default function Venues() {
             ))}
           </div>
         ) : venueEvents && venueEvents.length > 0 ? (
-          <div
-            ref={eventsScrollRef}
-            className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
+          <ScrollHintWrapper scrollRef={eventsScrollRef}>
+            <div
+              ref={eventsScrollRef}
+              className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
             {venueEvents.map((event) => (
               <div
                 key={event.id}
@@ -568,7 +572,8 @@ export default function Venues() {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          </ScrollHintWrapper>
         ) : (
           <div className="text-center py-8 vv-glass-v3 vv-glass-card" data-glass="true">
             <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
@@ -635,6 +640,7 @@ export default function Venues() {
           )}
         </div>
       ) : (
+        <ScrollHintWrapper scrollRef={venuesScrollRef}>
         <div
           ref={venuesScrollRef}
           className="flex gap-4 overflow-x-auto pt-4 pb-2 -mt-2 snap-x snap-mandatory"
@@ -658,6 +664,7 @@ export default function Venues() {
             </div>
             ))}
           </div>
+        </ScrollHintWrapper>
       )}
       </div>
 

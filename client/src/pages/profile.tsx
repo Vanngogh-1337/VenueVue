@@ -78,6 +78,7 @@ export default function Profile() {
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(0);
   const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
   const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchStartY, setTouchStartY] = useState<number | null>(null);
   const [showStoryViewer, setShowStoryViewer] = useState(false);
   const [storyViewerIndex, setStoryViewerIndex] = useState(0);
   const [peekStory, setPeekStory] = useState<EnrichedStory | null>(null);
@@ -226,16 +227,19 @@ export default function Profile() {
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStart(e.touches[0].clientX);
+    setTouchStartY(e.touches[0].clientY);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStart === null) return;
-    const diff = touchStart - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 50) {
-      if (diff > 0) nextPhoto();
+    if (touchStart === null || touchStartY === null) return;
+    const dx = touchStart - e.changedTouches[0].clientX;
+    const dy = touchStartY - e.changedTouches[0].clientY;
+    if (Math.abs(dx) > Math.abs(dy) * 1.2 && Math.abs(dx) > 50) {
+      if (dx > 0) nextPhoto();
       else prevPhoto();
     }
     setTouchStart(null);
+    setTouchStartY(null);
   };
 
   useEffect(() => {
@@ -492,6 +496,8 @@ export default function Profile() {
       <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
         <DialogContent 
           className="max-w-3xl p-0 bg-black/95 border-0"
+          data-testid="gallery-viewer"
+          style={{ touchAction: 'pan-y' }}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -507,6 +513,7 @@ export default function Profile() {
               {/* Left chevron navigation */}
               <button
                 onClick={prevPhoto}
+                data-testid="gallery-prev"
                 className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors group"
                 aria-label="Previous photo"
               >
@@ -525,6 +532,7 @@ export default function Profile() {
               {/* Right chevron navigation */}
               <button
                 onClick={nextPhoto}
+                data-testid="gallery-next"
                 className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors group"
                 aria-label="Next photo"
               >
@@ -534,7 +542,7 @@ export default function Profile() {
               </button>
 
               {/* Photo counter */}
-              <div className="absolute bottom-4 right-4 z-10 bg-black/50 text-white text-sm px-3 py-1.5 rounded-full">
+              <div data-testid="gallery-photo-index" className="absolute bottom-4 right-4 z-10 bg-black/50 text-white text-sm px-3 py-1.5 rounded-full">
                 {selectedPhotoIndex + 1} / {galleryPhotos.length}
               </div>
             </>

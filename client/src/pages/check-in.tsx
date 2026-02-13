@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import type { Event, Rsvp } from "@shared/schema";
 import { tryAwardCheckInBadges } from '@/badges/badgeService';
+import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
 
 export default function CheckIn() {
   const { toast } = useToast();
@@ -43,6 +44,8 @@ export default function CheckIn() {
   const [showCallStaffModal, setShowCallStaffModal] = useState(false);
   const [staffCallMessage, setStaffCallMessage] = useState("");
   const [isCallingStaff, setIsCallingStaff] = useState(false);
+  const whosHereScrollRef = useRef<HTMLDivElement>(null);
+  const peopleHereRailRef = useRef<HTMLDivElement>(null);
 
   const handleOpenProfile = (userId: number) => {
     setSelectedUserId(userId);
@@ -585,37 +588,39 @@ export default function CheckIn() {
             <p className="text-sm">No one here yet. Be the first!</p>
           </div>
         ) : (
-          <div className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
-            {sortedUsers.map((user) => {
-              const userId = parseInt(user.sessionId);
-              return (
-                <button
-                  key={user.id}
-                  onClick={() => !isNaN(userId) && handleOpenProfile(userId)}
-                  className="relative flex-shrink-0 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-110"
-                  title={user.displayName}
-                >
-                  <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md overflow-hidden ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
-                    {user.profilePictureUrl ? (
-                      <img 
-                        src={user.profilePictureUrl} 
-                        alt={user.displayName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>{user.displayName.charAt(0)}</span>
+          <ScrollHintWrapper scrollRef={whosHereScrollRef}>
+            <div ref={whosHereScrollRef} className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
+              {sortedUsers.map((user) => {
+                const userId = parseInt(user.sessionId);
+                return (
+                  <button
+                    key={user.id}
+                    onClick={() => !isNaN(userId) && handleOpenProfile(userId)}
+                    className="relative flex-shrink-0 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-110"
+                    title={user.displayName}
+                  >
+                    <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md overflow-hidden ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+                      {user.profilePictureUrl ? (
+                        <img 
+                          src={user.profilePictureUrl} 
+                          alt={user.displayName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span>{user.displayName.charAt(0)}</span>
+                      )}
+                    </div>
+                    {user.boosted && (
+                      <div className="absolute -right-1 -top-1 text-sm">🔥</div>
                     )}
-                  </div>
-                  {user.boosted && (
-                    <div className="absolute -right-1 -top-1 text-sm">🔥</div>
-                  )}
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-gray-900/80 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
-                    {user.displayName}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-gray-900/80 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                      {user.displayName}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </ScrollHintWrapper>
         )}
 
         <p className="text-xs text-muted-foreground mt-3 text-center">
@@ -656,15 +661,17 @@ export default function CheckIn() {
             <p className="text-sm mt-1 text-muted-foreground">Be the first to check in!</p>
           </div>
         ) : (
-          <div className="vv-peopleHere__rail" data-testid="people-here-list">
-            {sortedUsers.map((user, index) => (
-              <PersonHereRailCard
-                key={user.id}
-                user={user}
-                onTap={handleOpenProfile}
-              />
-            ))}
-          </div>
+          <ScrollHintWrapper scrollRef={peopleHereRailRef}>
+            <div ref={peopleHereRailRef} className="vv-peopleHere__rail" data-testid="people-here-list">
+              {sortedUsers.map((user, index) => (
+                <PersonHereRailCard
+                  key={user.id}
+                  user={user}
+                  onTap={handleOpenProfile}
+                />
+              ))}
+            </div>
+          </ScrollHintWrapper>
         )}
 
         {!isCheckedInHere && (

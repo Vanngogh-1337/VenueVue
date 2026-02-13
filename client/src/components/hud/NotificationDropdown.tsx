@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { X, CheckCheck } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notifications";
 import { NotificationItemRow } from "./NotificationItemRow";
 import { useAuth } from "@/hooks/useAuth";
+import { useSwipeToClose } from "@/hooks/useSwipeToClose";
 
 interface NotificationDropdownProps {
   isOpen: boolean;
@@ -14,7 +14,10 @@ interface NotificationDropdownProps {
 export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownProps) {
   const [activeFilter, setActiveFilter] = useState<NotificationCategory>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const grabHandleRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
+
+  useSwipeToClose(grabHandleRef, onClose);
 
   const { notifications, markRead, markAllRead, unreadCount, unreadByCategory } = useNotifications({
     filter: activeFilter,
@@ -71,7 +74,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
     >
       <div className="vv-glass-v3 bg-[hsla(225,20%,8%,0.92)] backdrop-blur-xl border-b border-cyan-400/20 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_60px_rgba(45,226,230,0.08)] flex flex-col"
            style={{ maxHeight: 'min(70vh, 640px)' }}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-0 z-10">
           <h2 className="text-base font-semibold text-foreground">Notifications</h2>
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (
@@ -94,7 +97,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
           </div>
         </div>
 
-        <div className="flex items-center gap-1 px-3 py-2 border-b border-white/5 overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-1 px-3 py-2 border-b border-white/5 overflow-x-auto scrollbar-hide sticky top-[52px] z-10 bg-[hsla(225,20%,8%,0.95)]">
           {visibleCategories.map((cat) => {
             const catUnread = cat.key === 'all' ? unreadCount : (unreadByCategory[cat.key] || 0);
             return (
@@ -118,7 +121,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
           })}
         </div>
 
-        <ScrollArea className="flex-1 min-h-0" style={{ maxHeight: 'calc(min(70vh, 640px) - 100px)' }}>
+        <div data-testid="notif-scroll" className="flex-1 min-h-0 overflow-y-auto" style={{ maxHeight: 'calc(min(70vh, 640px) - 100px)', overscrollBehavior: 'contain' }}>
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
               <span className="text-3xl mb-2 opacity-40">🔔</span>
@@ -138,7 +141,15 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
               ))}
             </div>
           )}
-        </ScrollArea>
+        </div>
+
+        <div
+          ref={grabHandleRef}
+          data-testid="notif-grab-handle"
+          className="flex justify-center py-2 cursor-grab active:cursor-grabbing"
+        >
+          <div className="w-10 h-1 rounded-full bg-white/20" />
+        </div>
       </div>
     </div>
   );
