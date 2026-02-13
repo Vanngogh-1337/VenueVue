@@ -1,0 +1,253 @@
+MEGA PROMPT — VenueVue (Web-only: React + Vite + Express) — THEME + HUD + PEOPLE HERE HORIZONTAL + ROUTE SCROLL RESET
+Goal: Fix the remaining “polish + correctness” issues that keep reappearing because previous prompts updated only some components. This prompt MUST be implemented end-to-end so theme + accent systems are unified and every page is consistent.
+
+You are working in a WEB-ONLY project (React + Vite + Express). NO Expo, NO React Native, NO app/ directory, NO React Navigation. Use React Router.
+
+================================================================================
+0) HARD RULES (Do NOT skip)
+================================================================================
+- Do not create “Phase flags” as placeholders and stop. If you add config UI, it MUST actually apply to the app.
+- If any UI is controlled by theme variables, it MUST read from ONE unified theme store and ONE unified token system.
+- Do not “fix” by hardcoding colors into random components. Everything must be driven by CSS variables / tokens.
+- The theme MUST apply instantly when changed (live preview), AND persist when saved (localStorage + DB optional).
+- Every fix must include verification steps and at least one automated check (Playwright or Vitest + RTL).
+
+Definition of Done (non-negotiable):
+1) Accent Color UI is IDENTICAL in both relevant sections:
+   - Both show EXACT SAME 7 primary color bubbles.
+   - Both have the SAME hue slider bar UI (the rainbow slider).
+   - Both update the same underlying theme token(s).
+2) Theme change applies instantly (live) + also works after Save click.
+3) Save/Reset buttons on Appearance page are moved to the bottom (sticky bottom bar).
+4) Every route change scrolls user to top automatically.
+5) “People Here” list stacks HORIZONTALLY (carousel/row) just like venue tiles.
+6) Notification HUD ticker exists and shows last notification summary in a scrolling marquee between logo and mode/check-in controls.
+7) Boost HUD bubble countdown exists next to check-in indicator:
+   - Only displays while boosting is active
+   - Countdown updates every second
+   - Reads from persisted “boost session” state
+   - Works across refresh + navigation
+
+================================================================================
+1) AUDIT FIRST (quick but real)
+================================================================================
+Search repo for:
+- theme, tokens, css variables, :root, data-theme, localStorage keys
+- Appearance page components
+- existing “Glass Tint” section + existing “Accent Color” section
+- any theme saving endpoints
+- People Here component(s) and Explore venue row component(s)
+- any “boost” state / store / purchase gating logic
+- notification system (even if minimal)
+
+Output a short internal plan, then implement.
+
+================================================================================
+2) UNIFY THE THEME SYSTEM (ROOT CAUSE FIX)
+================================================================================
+Current problem: Theme changes are applied in some places but not others because tokens are inconsistent OR theme state is not centralized OR “Save” updates a different store than live preview.
+
+Implement a SINGLE source of truth:
+- Create `src/theme/themeStore.ts` (or similar) with:
+  - `ThemeMode`: "dark" | "light" | "system"
+  - `accentHue`: number (0-360)
+  - `accentPreset`: one of 7 preset names OR "custom"
+  - `glassTintHue`: number (0-360) OR preset mapping
+  - `glassTintPreset`: one of 7 preset names OR "custom"
+  - `accentIntensity`: 0..1
+  - `glassIntensity`: 0..1
+  - `haloIntensity`: 0..1 (or low/med/high mapped)
+  - `rgbSpeed`: "slow" | "standard" | "fast"
+  - `reduceMotion`: boolean (must respect prefers-reduced-motion too)
+- Provide functions:
+  - `loadTheme()` from localStorage (and from DB if user is authed)
+  - `applyThemeToDOM(theme)` that writes CSS variables + sets `[data-theme]`
+  - `setThemePartial(patch)` that updates state + applies immediately
+  - `saveTheme()` that persists to localStorage + to DB via API if signed in
+  - `resetThemeDefaults()`
+
+CRITICAL: applyThemeToDOM(theme) MUST run:
+- on app boot (before first paint if possible)
+- on ANY theme change (live preview)
+- after Save (no-op visually, but verifies persistence)
+
+How to apply:
+- Add `<html data-theme="dark|light">` OR `<body data-theme="...">`
+- Use CSS variables:
+  - `--vv-accent-h` (0-360)
+  - `--vv-tint-h` (0-360)
+  - `--vv-accent-a` (intensity alpha multiplier)
+  - `--vv-glass-a`
+  - plus any existing tokens you already use
+- In CSS compute:
+  - accent color: `hsl(var(--vv-accent-h) 100% 60% / var(--vv-accent-a))`
+  - tint color: `hsl(var(--vv-tint-h) 80% 55% / 0.25)` etc
+- Ensure existing components read from tokens, not hardcoded hex.
+
+Theme Mode:
+- If "system": follow `prefers-color-scheme` and listen for changes.
+
+Instant apply:
+- On any slider or bubble change, call `setThemePartial(...)` which MUST call `applyThemeToDOM` immediately (no Save required).
+- Save button persists; it does not “activate” the theme. Theme already active.
+
+================================================================================
+3) APPEARANCE PAGE FIXES (UI + behavior)
+================================================================================
+A) Make Accent Color section and Glass Tint section MATCH EXACTLY.
+
+Both sections MUST use the SAME reusable component:
+Create `src/components/settings/ColorTunePanel.tsx`:
+Props:
+- title (e.g., "Accent Color" / "Glass Tint")
+- presets: 7 presets list (name + hue)
+- selectedPreset
+- customHue
+- onPresetSelect(preset)
+- onHueChange(hue)
+
+UI requirements:
+- Show 7 bubbles (same set for BOTH sections)
+  Example 7: Cyan, Teal, Green, Purple, Rose, Amber, Blue (you can adjust names but MUST be 7)
+- Under bubbles: hue slider bar (rainbow gradient) + knob + numeric degree display (like “187°”)
+- Selecting a bubble sets preset + sets hue accordingly.
+- Moving slider sets preset="custom" and hue updates live.
+
+B) Save/Reset buttons placement:
+- Move Save Theme + Reset Defaults into a sticky bottom bar:
+  - Always visible at bottom of viewport when on Appearance page
+  - Mobile-safe: no overlap with browser UI
+  - Desktop: aligned to right (Save) and left (Reset) or both right grouped
+- Remove any mid-page Save/Reset duplicates.
+
+C) Theme not taking instantly (fix):
+- Ensure the Appearance page reads and writes ONLY to themeStore.
+- Ensure it does NOT keep local component state that never commits to store.
+- Any control change triggers store update + applyThemeToDOM.
+
+D) Page should start at top on navigation:
+- Implement a global `ScrollToTop` route listener component:
+  - On location.pathname change: `window.scrollTo({top:0,left:0,behavior:"instant"})`
+- Ensure it runs for all major routes (Explore, Map, Stories, Following, Messages, Profile, Store, Admin, Settings).
+- Do not break “modal scroll lock” behavior (if you have modals).
+
+================================================================================
+4) PEOPLE HERE — HORIZONTAL STACKING
+================================================================================
+Current bug: People Here stack is wrong (vertical list / layout mismatch). Requirement:
+- People Here should stack horizontally EXACTLY like venue tiles on Explore.
+- Same spacing logic (gap, overflow, snap)
+- “New users entering” should appear appended/prepended consistently (choose one)
+- Should be scrollable horizontally on mobile (touch swipe)
+- On desktop: show left/right chevrons like venue carousel if you already do that.
+
+Implementation:
+- Find the Explore venue carousel component (the row that shows venues).
+- Extract its layout logic into a reusable `HorizontalRail` component:
+  - `title`, `rightBadge` (e.g., “3 active”), `items`, `renderItem`
+  - uses `display:flex; overflow-x:auto; scroll-snap-type:x mandatory;`
+  - items use `scroll-snap-align:start; flex:0 0 auto;`
+- Apply this to People Here:
+  - Each person card is a tile card
+  - Ensure actions still fit without breaking the tile dimensions.
+
+================================================================================
+5) TOP HUD — BOOST BUBBLE + NOTIFICATION TICKER
+================================================================================
+A) Boost HUD bubble countdown (next to check-in icon):
+- You already have a check-in indicator icon that appears when user is checked in (major success).
+- Add a second bubble ONLY when boosting is active:
+  - Show “Boost” icon + remaining time (mm:ss)
+  - Updates every second
+  - Clicking opens Boost details / manage boost page (optional)
+- Data source:
+  - Create `boostSession` in DB (or reuse existing purchase logic):
+    Fields:
+      - user_id
+      - started_at
+      - ends_at
+      - package_id
+      - venue_id (optional)
+      - status: "active"|"expired"
+  - On client load: fetch active boost session for user (if authed)
+  - Persist minimal in localStorage for instant UI, but DB is truth
+- Countdown:
+  - compute `remaining = max(0, ends_at - now)`
+  - when hits 0: hide bubble, set status expired (client triggers refresh; server should also validate)
+- IMPORTANT: bubble should only display if remaining > 0 AND status active.
+
+B) Notification HUD ticker (you missed this before):
+- Add a small ticker strip between VenueVue logo and mode/check-in toggles (as requested).
+- It should show the last notification summary (single line) and auto-scroll horizontally (marquee style).
+- If no notifications: show nothing or subtle placeholder.
+- It should not eat space on mobile: collapses to a small icon that expands on tap OR truncates with fade.
+- Source:
+  - Use your notifications system if present; otherwise create minimal:
+    table: notifications(id, user_id, created_at, type, title, message, read_at)
+  - API: `GET /api/notifications/latest` returns latest 1 (or 3)
+- Behavior:
+  - Show latest notification title/message combined, e.g. “New follower: Remmy” or “Boost activated: 30m”
+  - Animate scroll using CSS keyframes; respect reduceMotion toggle.
+
+================================================================================
+6) FIX “THEME DOES NOT APPLY UNTIL SAVE” (SPECIFIC BUG GUARDRAILS)
+================================================================================
+- If Save is the only thing that updates CSS variables, you must change that.
+- All controls must do:
+  - update store -> applyThemeToDOM immediately
+- Save only does persistence:
+  - localStorage
+  - optional DB write
+
+Also ensure:
+- On page refresh, theme loads BEFORE rendering to prevent “flash of wrong theme”.
+  - Use a tiny inline script in index.html OR run loadTheme early in App bootstrap.
+- Ensure Admin pages also read the same tokens (no gray/white tint regressions).
+
+================================================================================
+7) TESTS / ACCEPTANCE GATES (MUST IMPLEMENT)
+================================================================================
+Add automated checks (pick one approach your repo already supports):
+
+A) Playwright E2E (preferred):
+1) Theme instant apply:
+   - Go to /settings/appearance
+   - Change Accent preset to Purple
+   - Assert computed style of a known accent element changed (e.g., nav active underline or button glow)
+   - Reload page
+   - Assert same computed style persists (persistence)
+2) Save bar position:
+   - Assert Save/Reset buttons are within sticky bottom container and not mid-page.
+3) ScrollToTop:
+   - Scroll down on Explore, navigate to Profile, assert scrollY == 0.
+4) People Here horizontal:
+   - Visit page with People Here rail
+   - Assert container has overflow-x and children are flex row (bounding boxes have similar y, increasing x).
+5) Boost HUD:
+   - Mock active boost session (or seed)
+   - Assert Boost bubble appears and text includes remaining time pattern \d\d:\d\d
+
+B) If you can’t do Playwright, do React Testing Library + Vitest:
+- At least test themeStore applyThemeToDOM writes CSS variables and persists.
+
+================================================================================
+8) FILES YOU WILL LIKELY TOUCH (DO NOT GUESS BLINDLY; SEARCH)
+================================================================================
+- src/App.tsx (or router root) — add ScrollToTop and theme bootstrap
+- src/theme/* — new theme store + apply function
+- src/styles/*.css — unify tokens; ensure data-theme is respected
+- src/pages/Settings/Appearance.tsx — use ColorTunePanel twice
+- src/components/nav/TopNav.tsx (or similar) — add ticker + boost bubble
+- src/components/explore/PeopleHere.tsx — convert to HorizontalRail
+- src/components/explore/VenueRail.tsx — extract shared rail
+- server routes for theme save / notifications / boost session if missing
+
+================================================================================
+9) DELIVERABLES
+================================================================================
+When done, provide:
+1) Short summary of what changed (bullet list)
+2) Where to verify each item in the UI (exact pages)
+3) Test command to run + what it checks
+
+Start now. Implement fully. Do not stop at scaffolding.

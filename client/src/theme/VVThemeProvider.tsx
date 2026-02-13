@@ -1,14 +1,17 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { ThemeConfig, DEFAULT_THEME } from './themes';
-import { loadTheme, saveTheme } from './themeStore';
+import { loadTheme, saveTheme, resetTheme } from './themeStore';
 import { applyCssVarsWeb } from './applyCssVarsWeb';
 import type { ThemeMode, GlassTint } from './tokens';
 
 interface VVThemeContextValue {
   config: ThemeConfig;
+  resolvedMode: 'dark' | 'light';
+  setPartial: (patch: Partial<ThemeConfig>) => void;
+  save: () => void;
+  reset: () => void;
   setMode: (mode: ThemeMode) => void;
   setTint: (tint: GlassTint) => void;
-  resolvedMode: 'dark' | 'light';
 }
 
 const VVThemeContext = createContext<VVThemeContextValue | null>(null);
@@ -38,30 +41,41 @@ export function VVThemeProvider({ children }: { children: React.ReactNode }) {
     const tintOverride = params.get('themeTint') as GlassTint | null;
     if (modeOverride || tintOverride) {
       setConfig(prev => ({
+        ...prev,
         mode: modeOverride || prev.mode,
         tint: tintOverride || prev.tint,
       }));
     }
   }, []);
 
-  const setMode = useCallback((mode: ThemeMode) => {
+  const setPartial = useCallback((patch: Partial<ThemeConfig>) => {
     setConfig(prev => {
-      const next = { ...prev, mode };
-      saveTheme(next);
+      const next = { ...prev, ...patch };
+      applyCssVarsWeb(next);
       return next;
     });
   }, []);
+
+  const save = useCallback(() => {
+    saveTheme(config);
+  }, [config]);
+
+  const reset = useCallback(() => {
+    const defaults = resetTheme();
+    setConfig(defaults);
+    applyCssVarsWeb(defaults);
+  }, []);
+
+  const setMode = useCallback((mode: ThemeMode) => {
+    setPartial({ mode });
+  }, [setPartial]);
 
   const setTint = useCallback((tint: GlassTint) => {
-    setConfig(prev => {
-      const next = { ...prev, tint };
-      saveTheme(next);
-      return next;
-    });
-  }, []);
+    setPartial({ tint });
+  }, [setPartial]);
 
   return (
-    <VVThemeContext.Provider value={{ config, setMode, setTint, resolvedMode }}>
+    <VVThemeContext.Provider value={{ config, resolvedMode, setPartial, save, reset, setMode, setTint }}>
       {children}
     </VVThemeContext.Provider>
   );

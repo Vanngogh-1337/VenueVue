@@ -13,15 +13,23 @@ export function applyCssVarsWeb(config: ThemeConfig): void {
   root.setAttribute('data-theme', resolvedMode);
   root.setAttribute('data-theme-tint', config.tint);
 
-  console.log(
-    `[VV Theme] mode=${resolvedMode} tint=${config.tint}`,
-    `accent=${getComputedStyle(root).getPropertyValue('--neon-cyan').trim()}`,
-    `glass-bg=${getComputedStyle(root).getPropertyValue('--vv-glass-tint').trim()}`,
-    `text=${getComputedStyle(root).getPropertyValue('--vv-text').trim()}`,
-    `border=${getComputedStyle(root).getPropertyValue('--vv-glass-border').trim()}`,
-    `bg-solid=${getComputedStyle(root).getPropertyValue('--app-bg-solid').trim()}`,
-    `surface-1=${getComputedStyle(root).getPropertyValue('--surface-1').trim()}`,
-    `blur=${getComputedStyle(root).getPropertyValue('--vv-glass-blur').trim()}`,
-    `glow=${getComputedStyle(root).getPropertyValue('--neon-glow-cyan').trim()}`
-  );
+  root.style.setProperty('--vv-accent-h', String(config.accentHue));
+  root.style.setProperty('--vv-accent', `hsl(${config.accentHue}, 92%, 55%)`);
+  root.style.setProperty('--vv-accent-a', String(config.accentIntensity / 100));
+  root.style.setProperty('--vv-tint-h', String(config.glassTintHue));
+  root.style.setProperty('--vv-glass-a', String(config.glassIntensity / 100));
+  root.style.setProperty('--neon-intensity', `${config.accentIntensity}%`);
+  root.style.setProperty('--vv-trim-opacity', String(config.accentIntensity / 100));
+  root.style.setProperty('--vv-glass-blur', `${config.glassIntensity / 5}px`);
+  root.style.setProperty('--glass-blur', `${config.glassIntensity / 5}px`);
+
+  root.setAttribute('data-halo', config.haloIntensity);
+  root.setAttribute('data-bubble-speed', config.rgbSpeed);
+  root.setAttribute('data-bloom', config.bloomStyle);
+
+  if (config.reduceMotion) {
+    root.classList.add('reduce-motion');
+  } else {
+    root.classList.remove('reduce-motion');
+  }
 }

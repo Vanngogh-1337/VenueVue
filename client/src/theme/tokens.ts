@@ -19,9 +19,13 @@ export const THEME_TOKENS = {
   HALO_OPACITY: '--halo-opacity',
   HALO_DURATION: '--halo-duration',
   ACCENT: '--vv-accent',
+  ACCENT_H: '--vv-accent-h',
   ACCENT_2: '--vv-accent-2',
   ACCENT_GLOW: '--vv-accent-glow',
+  TINT_H: '--vv-tint-h',
+  ACCENT_A: '--vv-accent-a',
+  GLASS_A: '--vv-glass-a',
 } as const;
 
 export type ThemeMode = 'dark' | 'light' | 'system';
-export type GlassTint = 'teal' | 'purple' | 'rose' | 'amber';
+export type GlassTint = 'teal' | 'purple' | 'rose' | 'amber' | 'green' | 'blue' | 'cyan';

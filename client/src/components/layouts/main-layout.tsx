@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/components/theme-provider";
 import { useFeatureFlag } from "@/lib/featureFlags";
+import { useVVTheme } from "@/theme/VVThemeProvider";
 import { UserMenuPopover } from "@/components/UserMenuPopover";
 
 interface MainLayoutProps {
@@ -24,6 +25,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const userAvatarRef = useRef<HTMLButtonElement>(null);
   const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
+  const { setPartial: setThemePartial } = useVVTheme();
 
   const { data: venueRolesData } = useQuery<{ hasVenueAccess: boolean }>({
     queryKey: ['/api/user/venue-roles'],
@@ -45,13 +47,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
     if (user && (user as any).uiTheme) {
       try {
         const parsed = JSON.parse((user as any).uiTheme);
-        if (parsed.glassTint) document.documentElement.setAttribute('data-theme-tint', parsed.glassTint);
-        if (parsed.haloIntensity) document.documentElement.setAttribute('data-halo', parsed.haloIntensity);
-        if (parsed.bubbleSpeed) document.documentElement.setAttribute('data-bubble-speed', parsed.bubbleSpeed);
-        if (parsed.bloomStyle) document.documentElement.setAttribute('data-bloom', parsed.bloomStyle);
+        const patch: Record<string, any> = {};
+        if (parsed.accentHue) patch.accentHue = parsed.accentHue;
+        if (parsed.glassTint) patch.tint = parsed.glassTint;
+        if (parsed.haloIntensity) patch.haloIntensity = parsed.haloIntensity;
+        if (parsed.bubbleSpeed) patch.rgbSpeed = parsed.bubbleSpeed;
+        if (parsed.bloomStyle) patch.bloomStyle = parsed.bloomStyle;
+        if (Object.keys(patch).length > 0) {
+          setThemePartial(patch);
+        }
       } catch {}
     }
-  }, [user]);
+  }, [user, setThemePartial]);
 
   const { data: unreadData } = useQuery({
     queryKey: ['/api/dm/unread-count'],
