@@ -362,18 +362,23 @@ export default function Venues() {
             <span>{isResolving ? 'Locating...' : 'Map Venues'}</span>
           </button>
           {currentPlace && (
-            <span className="text-sm flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="text-cyan-400 font-semibold">{currentPlace.displayLabel || currentPlace.name}</span>
-            </span>
-          )}
-          {currentPlace && (
-            <button onClick={() => setShowMapVenuesInfo(true)} className="text-muted-foreground hover:text-cyan-400 transition-colors">
-              <Info className="h-3.5 w-3.5" />
+            <button
+              onClick={() => setShowMapVenuesInfo(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all
+                bg-[var(--glass-bg)] border border-cyan-400/30 text-cyan-400
+                hover:border-cyan-400/50 hover:shadow-[0_0_8px_rgba(45,226,230,0.2)]
+                max-w-[200px] truncate"
+            >
+              <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+              <span className="truncate">{currentPlace.displayLabel || currentPlace.name}</span>
             </button>
           )}
           {isOutAndAbout && !currentPlace && (
-            <span className="text-xs text-muted-foreground">Out & About</span>
+            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs
+              bg-[var(--glass-bg)] border border-white/10 text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+              Out & About
+            </span>
           )}
         </div>
       )}
