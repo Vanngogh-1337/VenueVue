@@ -1,0 +1,193 @@
+MEGA PROMPT PATCH — Admin Dashboard Mobile Access + Responsive Sidebar (NO DESKTOP LAYOUT CHANGE) + Overview Panel Fit Fix
+COPY/PASTE ALL. Do not shorten. WEB ONLY (React + Vite + Express + Supabase).
+ABSOLUTE RULE: Do NOT redesign the Admin page. Do NOT change desktop layout/spacing. Only add responsive behavior for mobile viewports and minor internal sizing fixes.
+
+============================================================
+0) NON-NEGOTIABLES
+============================================================
+- Desktop Admin page must remain pixel-identical in layout, spacing, hierarchy.
+- We are ONLY adding:
+  (A) A mobile navigation solution for the Admin sidebar that does not alter desktop.
+  (B) A safe responsive scaling solution for the Admin “main overview window” content so it fits inside the main square on smaller viewports (including laptop small widths and mobile).
+- No route changes. No removing modules. No “coming soon” placeholders.
+- Maintain VV Glass + Halo design language.
+
+============================================================
+1) PROBLEM STATEMENT (What is broken)
+============================================================
+- On mobile/responsive view, Admin sidebar is not visible, so navigation is impossible.
+- In Admin main content area (“main square / overview window”), the inner content is too large for the container.
+
+We must fix BOTH without touching desktop.
+
+============================================================
+2) ADMIN SIDEBAR MOBILE SOLUTION (Additive; Desktop unchanged)
+============================================================
+
+2.1 REQUIRED BEHAVIOR
+For viewport widths <= 900px (or your existing breakpoint):
+- Sidebar becomes hidden by default.
+- A “hamburger / admin menu” button appears in the Admin header area (top-left of admin content, not global HUD).
+- Clicking the button opens a GLASS OFF-CANVAS DRAWER from the left that contains:
+  - the exact same sidebar nav items, same order, same icons
+  - section headings (System, Users, Moderation, Audit, Storage, etc.)
+- Selecting a nav item:
+  - navigates to that section (same route or same internal view)
+  - closes the drawer
+- Drawer also closes via:
+  - clicking outside (backdrop)
+  - ESC
+  - swipe left to close (mobile-friendly)
+- Drawer must not affect desktop layout at all.
+
+2.2 IMPLEMENTATION SPEC (React)
+Locate your admin layout component:
+- likely: src/pages/admin/AdminLayout.tsx OR src/pages/admin/index.tsx OR a route-level layout.
+DO NOT create a new admin layout file unless none exists.
+
+Add:
+- state: `isMobileNavOpen`
+- toggle button visible only on small screens: `@media (max-width: 900px)` or tailwind `lg:hidden`
+
+Create a component:
+- `src/pages/admin/components/AdminMobileNavDrawer.tsx` (or within existing admin components folder)
+This component:
+- renders a fixed-position left drawer
+- uses the same nav data source as desktop sidebar (do not duplicate nav definitions)
+- has a glass surface (use your vv-glass classes)
+- adds data-testid:
+  - admin-mobile-nav-open
+  - admin-mobile-drawer
+  - admin-mobile-backdrop
+  - admin-mobile-nav-item-{key}
+
+2.3 IMPORTANT: SINGLE NAV SOURCE OF TRUTH
+If your desktop sidebar is hardcoded, refactor minimally:
+- Extract nav items into a constant array:
+  `const ADMIN_NAV = [{ key, label, icon, href }, ...]`
+- Desktop sidebar maps over ADMIN_NAV.
+- Mobile drawer maps over ADMIN_NAV.
+This is not a layout change, it’s a DRY refactor.
+
+2.4 DESKTOP BEHAVIOR MUST NOT CHANGE
+On desktop:
+- Sidebar stays visible exactly as-is.
+- No hamburger button shown.
+- No drawer logic interferes.
+
+============================================================
+3) ADMIN MAIN CONTENT “TOO BIG” — FIT FIX (Desktop safe)
+============================================================
+
+3.1 REQUIRED BEHAVIOR
+- The main admin content panel (“main square / overview window”) must never overflow.
+- On smaller screens, content must either:
+  A) shrink slightly via responsive typography + spacing within the panel, OR
+  B) allow internal scrolling INSIDE the panel (preferred for dense dashboards),
+  OR ideally both:
+    - responsive scale down minor text sizes at small widths
+    - internal scroll for long content sections
+
+Desktop should look identical; only apply responsive adjustments at breakpoints.
+
+3.2 IMPLEMENTATION STRATEGY (choose safest)
+Apply responsive rules to admin content container:
+
+A) Make the main panel a proper flex container:
+- parent: display:flex; flex-direction:column; min-height:0;
+- body region: flex:1; min-height:0; overflow:auto;
+
+B) Add safe “density” tokens at small widths:
+- For <= 900px:
+  - reduce card internal padding from e.g. 16px to 12px
+  - reduce large headings one step (e.g., 24 -> 20)
+  - reduce table row height slightly
+- For <= 420px:
+  - use 2-column “stats grid” instead of 3/4 (without changing the order of items)
+
+IMPORTANT: Do NOT change desktop sizes. Only apply via responsive classes:
+- tailwind example:
+  - `p-4 md:p-4 sm:p-3`
+  - `text-2xl md:text-2xl sm:text-xl`
+Or CSS media queries in admin-only stylesheet.
+
+C) Add “panel clamps”
+Ensure the panel uses:
+- `max-height: calc(100vh - <headerHeight> - <topPadding>)`
+- The scroll happens inside the panel, not the whole page.
+
+3.3 SPECIFIC BUG YOU MENTIONED (“main square is too big to fit the space”)
+This usually means one of:
+- inner widgets have fixed widths/heights
+- charts/tables lack overflow handling
+- grid has too many columns on small widths
+
+Fix rules:
+- Any grid inside admin main window must be responsive:
+  - use `grid-template-columns: 1fr` on small, 2fr on medium, etc.
+- Any table must have:
+  - horizontal scroll wrapper: `overflow-x:auto` with subtle scroll hint
+- Any chart must be:
+  - width: 100%; height: auto or clamped; no fixed px widths that exceed container
+
+Add data-testid:
+- admin-main-panel
+- admin-main-scroll
+- admin-sidebar
+- admin-mobile-trigger
+
+============================================================
+4) MOBILE ENTRY POINT TO ADMIN (role gated)
+============================================================
+Ensure mobile users can reach Admin:
+- If global navigation does not show Admin tab on mobile, add:
+  - Profile “...” menu item: “Admin Dashboard” (role gated)
+  - or a Settings row: “Admin”
+This does NOT change desktop nav; it’s additive and role gated.
+
+Gate:
+- only show if user has admin role or venueOwner role
+- backend must enforce route guard as well
+
+============================================================
+5) ACCEPTANCE GATES (No false pass)
+============================================================
+
+GATE A — Desktop parity
+- Open Admin on desktop width >= 1200px:
+  - Sidebar visible as before
+  - Main content identical spacing
+  - No new buttons visible
+
+GATE B — Mobile navigation
+- Set viewport to 390x844:
+  - Sidebar not shown by default
+  - Admin header shows hamburger button
+  - Click opens glass drawer with nav items
+  - Select nav item -> navigates + drawer closes
+  - Tap outside -> closes
+  - ESC -> closes
+  - Swipe left on drawer -> closes
+
+GATE C — Main panel fit
+- On mobile:
+  - no content spills outside main panel border
+  - main panel scrolls internally when content is long
+  - tables/charts do not overflow horizontally without scroll wrapper
+
+GATE D — Tablet
+- 768px wide:
+  - either show sidebar (if you choose) OR drawer (consistent rule)
+  - main panel still fits
+
+============================================================
+6) REQUIRED OUTPUT FROM REPLIT
+============================================================
+After implementing, report:
+1) Exact files changed + created
+2) Which breakpoint you used
+3) How main panel overflow was fixed (min-height:0 + overflow region)
+4) Data-testids added
+5) Quick manual test checklist pass confirmation
+
+IMPLEMENT NOW. DO NOT REWRITE ADMIN UI. ADD RESPONSIVE BEHAVIOR ONLY.

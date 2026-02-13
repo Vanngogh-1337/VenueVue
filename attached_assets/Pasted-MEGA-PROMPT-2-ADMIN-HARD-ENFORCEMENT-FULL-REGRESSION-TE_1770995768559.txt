@@ -1,0 +1,335 @@
+MEGA PROMPT #2 — ADMIN “HARD ENFORCEMENT” + FULL REGRESSION TEST HARNESS (NO FEATURE BREAKS)
+COPY/PASTE ALL. DO NOT SHORTEN. WEB ONLY (React + Vite + Express + Supabase).
+PRIMARY PURPOSE: make Admin actions bulletproof AND prevent unrelated features (waving, beaconing, messaging) from regressing when new changes land.
+
+ABSOLUTE RULES:
+- Do NOT redesign Admin UI.
+- Do NOT remove any existing features.
+- Do NOT “fake pass” by disabling buttons or hiding modules.
+- All enforcement must be real: server-side permission checks + audited action logs + deterministic test gates.
+- Every admin action must have:
+  (1) route guard
+  (2) server validation
+  (3) UI confirmation + error messaging
+  (4) audit log entry
+  (5) E2E test (or equivalent harness) that proves it works
+- Tests must run in CI or a local “Validate System” button in Admin. Either is acceptable, but at least one must exist.
+
+============================================================
+0) WHY WE ARE DOING THIS (context for Replit)
+============================================================
+We repeatedly observe regressions: Admin breaks when other areas change, and unrelated user features like “Wave” break. This is unacceptable for a production platform.
+We need:
+- “Admin God Mode” to be stable and provably working
+- A regression harness that re-validates core flows continuously, without the founder manually testing every time.
+
+============================================================
+1) ADMIN ACTIONS — REQUIRED CAPABILITIES (HARD LIST)
+============================================================
+Implement or verify ALL below are working end-to-end with real backend enforcement:
+
+A) Users
+1. View user details (profile, roles, status)
+2. Reset password (admin-triggered) OR send password reset email (if using Supabase Auth)
+3. Force sign-out / revoke sessions (if possible)
+4. Delete user account (hard delete or soft delete per policy) + delete/retain media per retention rules
+5. Ban / Unban (global)
+6. Shadowban (optional) but if present must be enforced server-side
+7. Block/unblock user interactions platform-wide (admin override)
+8. Set roles:
+   - admin
+   - venueOwner
+   - venueStaff/employee
+   - normalUser
+   - ageRestricted (OU) based on DOB at signup
+9. Move user into OU “Age Restricted Accounts” (auto if <18 at creation)
+10. Trigger Age Verification flow after 18 (admin state + user re-verify)
+
+B) Venues
+1. Create/Edit venue listing (including “Shadow Venue” place_id entries)
+2. Assign owners/employees to venue:
+   - add owner
+   - add staff
+   - revoke role
+3. Verify venue (badge/flag)
+4. Suspend venue (cannot post stories/boost)
+5. View venue analytics + check-in logs
+6. Force checkout for a user from a venue (admin)
+
+C) Moderation
+1. Moderation Queue list must filter/search by:
+   - userId, displayName, email
+   - venueId, place_id
+   - location/city
+   - check-in status
+   - content type (photo/video/story)
+   - severity (graphic, hate, harassment)
+2. Actions:
+   - remove content
+   - restore content (only the correct owner’s content; no “restore appears under every user” bug)
+   - warn user
+   - ban user
+   - escalate (admin-only internal flag)
+
+D) System
+1. System Health panels (DB, storage usage, error logs)
+2. Payments dashboard summary (revenue/events) if present
+3. Audit logs (must include every admin action above)
+
+E) Notifications / Admin inboxes
+- Ensure admin notifications don’t break user notifications.
+- Admin “inboxes” (reports queue) must be stable:
+  - report count accurate
+  - can open report detail
+  - can action report
+
+============================================================
+2) PERMISSIONS — SERVER-SIDE ENFORCEMENT (NO CLIENT TRUST)
+============================================================
+2.1 Define roles
+- user_roles table or auth claims:
+  - 'admin', 'venue_owner', 'venue_staff', 'user'
+- OU flag for age restricted:
+  - user_profile.age_restricted = boolean (derived at creation if DOB < 18)
+
+2.2 Every admin endpoint must enforce:
+- requester is admin
+- if venue-specific action: requester is venue_owner for that venue OR admin
+- return 403 with consistent error shape if not authorized
+
+2.3 Audit logging is mandatory
+Table: audit_logs
+- id
+- actor_user_id
+- action_type (e.g., 'user.delete', 'user.reset_password', 'venue.assign_owner')
+- target_type ('user','venue','media','report')
+- target_id
+- metadata jsonb (before/after snapshots, reason, IP/userAgent if available)
+- created_at
+
+Write audit log entries from backend only.
+
+============================================================
+3) ADMIN API SURFACE (Express) — REQUIRED ENDPOINTS
+============================================================
+Create/verify all endpoints exist and are wired from UI:
+
+Users:
+- GET    /api/admin/users?query=&ou=&role=&limit=&cursor=
+- GET    /api/admin/users/:id
+- POST   /api/admin/users/:id/reset-password   { mode: 'email'|'temporary' }  (prefer 'email')
+- POST   /api/admin/users/:id/ban              { reason, duration? }
+- POST   /api/admin/users/:id/unban
+- POST   /api/admin/users/:id/roles            { roles: [...] }
+- POST   /api/admin/users/:id/delete           { mode: 'soft'|'hard', reason }
+
+Venues:
+- GET    /api/admin/venues?query=&place_id=&limit=&cursor=
+- POST   /api/admin/venues/create-shadow       { place_id, name, lat, lng, ... } (if not auto)
+- POST   /api/admin/venues/:id/assign-owner    { userId }
+- POST   /api/admin/venues/:id/assign-staff    { userId }
+- POST   /api/admin/venues/:id/revoke-role     { userId, role }
+- POST   /api/admin/venues/:id/suspend         { reason }
+- POST   /api/admin/venues/:id/unsuspend
+
+Moderation:
+- GET    /api/admin/moderation?filters...
+- POST   /api/admin/moderation/:itemId/remove  { reason }
+- POST   /api/admin/moderation/:itemId/restore { reason }
+- POST   /api/admin/reports/:reportId/resolve  { actionTaken }
+
+System:
+- GET    /api/admin/system/health
+- GET    /api/admin/audit?query=&action_type=&target_type=&limit=&cursor=
+
+All must:
+- validate input with zod/joi
+- return typed response bodies
+- write audit logs
+
+============================================================
+4) “DO NOT BREAK OTHER FEATURES” — REGRESSION CONTRACT
+============================================================
+We must prevent changes from breaking core user flows like waving, beaconing, following, requests, matches.
+
+Define a “Core Feature Contract” with tests that MUST pass on every change:
+Core user flows:
+- Auth: signup/login basic
+- Explore loads
+- Check-in works
+- Beaconing shows users in scope
+- Wave sends and recipient gets notification
+- Follow request sends; accept works; UI updates
+- Messaging request -> accepted -> moves to DMs (if used)
+- Dating like -> mutual -> matchbox thread opens (if dating enabled)
+- Story view auto timer works (if present)
+- Upload photo works (if present)
+Admin flows:
+- admin login + route guard
+- user search
+- reset password flow
+- ban/unban
+- delete user
+- assign venue owner/staff
+- moderation remove/restore
+- audit log entries exist for each action
+
+We will implement TWO enforcement layers:
+LAYER 1: Automated E2E tests (Playwright strongly preferred)
+LAYER 2: In-app “Validate System” runner accessible from Admin > System Control, which triggers server health checks + smoke tests.
+
+============================================================
+5) PLAYWRIGHT E2E — REQUIRED IMPLEMENTATION (HARD ENFORCE)
+============================================================
+5.1 Add Playwright to project (if not present)
+- npm i -D @playwright/test
+- npx playwright install
+
+5.2 Create seed scripts
+We need deterministic seed users and test data:
+- admin user
+- normal user A
+- normal user B
+- optional venue owner
+- a shadow venue place_id entry
+Use a seed step that runs before tests:
+- either direct Supabase SQL via service role in test env
+- or a dev-only seed endpoint protected by TEST_SECRET (not accessible in prod)
+
+5.3 Test IDs (must exist)
+Add stable data-testid attributes on:
+- wave button: wave-btn-{userId}
+- follow button: follow-btn-{userId}
+- accept follow request: follow-accept-btn-{userId}
+- notification bell: bell-btn
+- notif dropdown: notif-dropdown
+- admin nav: admin-nav-users, admin-nav-venues, admin-nav-moderation, admin-nav-system
+- admin actions:
+  reset-password-btn-{userId}
+  ban-btn-{userId}
+  unban-btn-{userId}
+  delete-btn-{userId}
+  assign-owner-btn-{venueId}
+  assign-staff-btn-{venueId}
+  moderation-remove-btn-{itemId}
+  moderation-restore-btn-{itemId}
+
+5.4 REQUIRED TEST SUITE (must all be written)
+Create /tests/e2e/:
+
+T1_core_wave.spec.ts
+- login as user A
+- ensure user B is in same “People Here” or test scope (seed presence)
+- click wave
+- assert notification exists for B (poll notifications API or UI via second session)
+- assert audit not required, but no errors
+
+T2_core_follow_request.spec.ts
+- A requests follow B
+- B sees incoming request + accepts
+- A now sees following state
+- assert permission to view profile changes
+
+T3_core_beacon_visibility.spec.ts
+- enable beacon mode for both users in same category
+- assert In Your VUE list shows the other
+- assert switching category hides them (correct gating)
+
+T4_admin_route_guard.spec.ts
+- non-admin cannot access /admin => 403 or redirect
+- admin can access
+
+T5_admin_reset_password.spec.ts
+- admin triggers reset password for user A
+- assert server returned success
+- assert audit log entry exists
+(If using “email reset”, in test env stub an email outbox table.)
+
+T6_admin_delete_user.spec.ts
+- admin deletes user B (soft delete recommended for safety)
+- assert user cannot login
+- assert user media is handled correctly (per policy)
+- assert audit log entry
+
+T7_admin_assign_venue_roles.spec.ts
+- admin assigns owner/staff
+- assert those users can see venue actions
+- assert audit log entry
+
+T8_admin_moderation_remove_restore.spec.ts
+- seed a media item
+- remove it
+- ensure it disappears ONLY for correct user
+- restore it
+- ensure restore action does not appear globally (fix your known bug)
+- assert audit log entries
+
+T9_regression_smoke.spec.ts
+- run quick load of key routes: Explore, Profile, Messages, Admin
+- ensure no console errors, no 500 responses for core endpoints
+
+5.5 HARD FAIL CONDITIONS
+- Any test failure blocks “success”
+- If a feature flag disables a flow, tests must explicitly set it ON for test env
+
+============================================================
+6) IN-APP “VALIDATE SYSTEM” BUTTON (SECOND SAFETY NET)
+============================================================
+Add in Admin > System Control:
+- A “Run Validation Suite” button
+- This triggers a server endpoint:
+  POST /api/admin/system/validate
+This endpoint runs:
+- DB health check
+- Storage health check
+- Presence/beacon sanity check
+- Notification insert/read check
+- Permission checks for admin endpoints
+Return:
+- list of PASS/FAIL checks with timestamps
+Log to:
+- system_health_logs table
+
+This does NOT replace Playwright; it supplements it.
+
+============================================================
+7) BUG-PROOFING THE ADMIN UI (don’t break on future changes)
+============================================================
+7.1 Admin module isolation
+- Ensure Admin routes/components import from stable “admin” folder
+- Use explicit exports to prevent accidental import path changes
+
+7.2 Contract tests for Admin UI
+- Add snapshot-like checks for Admin nav rendering (data-testid presence)
+- Add a “No missing actions” check:
+  - Admin Users list must render reset/ban/delete actions for each row
+  - If any missing, test fails
+
+7.3 Strict typing
+- Add TypeScript types for admin endpoints
+- Add zod validation both server and client
+- If response shape changes, it breaks compile-time rather than runtime
+
+============================================================
+8) REQUIRED OUTPUT (Replit must report this after work)
+============================================================
+1) File list created/changed
+2) DB schema changes (audit_logs, any required admin columns)
+3) Endpoint list implemented + sample request/response JSON
+4) Playwright installed + commands:
+   - npm run test:e2e
+5) A list of test IDs added and where
+6) The validation button location and what it checks
+7) Proof of regression protection: demonstrate that wave/follow/beacon tests pass after admin changes
+
+============================================================
+9) IMPLEMENTATION ORDER (No skipping)
+============================================================
+Phase 1: Add audit_logs + server permission middleware + missing endpoints
+Phase 2: Wire UI buttons to endpoints (reset/delete/assign)
+Phase 3: Add testids everywhere
+Phase 4: Implement Playwright suite + seed harness
+Phase 5: Add in-app validation endpoint + Admin button
+Phase 6: Run tests, fix failures, do not stop until green
+
+START NOW. DO NOT CLAIM “ALL VALIDATIONS PASS” UNLESS PLAYWRIGHT PASSES AND VALIDATE SYSTEM PASSES.

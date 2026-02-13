@@ -1,0 +1,257 @@
+MEGA PROMPT PATCH — HUD CLOSE UX + Swipe Fixes + Route Auto-Scroll + Horizontal Scroll Hints + Notification Panel Scrollbar
+COPY/PASTE ALL. DO NOT SHORTEN. DO NOT REFACTOR EXISTING HUD BAR. DO NOT CHANGE ANY HUD BAR STYLES/TOKENS/STRUCTURE.
+This is WEB ONLY (React + Vite + Express + Supabase). “Mobile” = responsive web.
+
+============================================================
+0) NON-NEGOTIABLES (READ CAREFULLY)
+============================================================
+- The HUD bar is working perfectly. DO NOT change its layout, spacing, styling, components, icons, tokens, or logic.
+- We are ONLY adding the following behaviors:
+  (A) Clicking the notification bell toggles the notification dropdown: opens if closed, closes if open.
+  (B) Swiping DOWN/UP to close the notifications dropdown (gesture close) WITHOUT changing its size.
+  (C) Add an internal scroll region + visible scrollbar inside the notification dropdown so it never covers the entire screen and is always closable.
+  (D) Fix swipe gestures across the app (photo gallery swipe and any “panel” swipe) to work like real mobile.
+  (E) Fix route navigation so every route change scrolls the page to TOP (no “mid-page carryover”).
+  (F) Add subtle “horizontal scroll hints” on any horizontally scrollable row so users know more content exists.
+
+- DO NOT remove or rename existing HUD data-testids. Add new ones only.
+- Preserve accessibility: keyboard close (ESC), focus management, prefers-reduced-motion.
+- Preserve performance: no heavy listeners attached to window without cleanup.
+
+============================================================
+1) HUD NOTIFICATION DROPDOWN — TOGGLE CLOSE ON BELL CLICK
+============================================================
+
+1.1 REQUIRED STATE: single source of truth
+Locate the HUD dropdown open state (likely in HudBar.tsx or a layout store/hook).
+Implement:
+- If bell icon clicked AND dropdown is open => close dropdown.
+- If bell icon clicked AND dropdown is closed => open dropdown.
+
+This must be true even if:
+- user clicks the bell multiple times rapidly
+- user clicks bell after interacting inside the dropdown
+
+Implementation requirement:
+- Use a single boolean: `isNotifOpen`
+- Use a single toggle handler: `toggleNotifOpen()`
+
+Add data-testid:
+- bell-btn (if not already)
+- notif-dropdown (must remain)
+- notif-overlay-backdrop (if exists)
+
+Do NOT change any HUD visuals.
+
+============================================================
+2) HUD NOTIFICATION DROPDOWN — GESTURE CLOSE (SWIPE UP/DOWN)
+============================================================
+
+2.1 WHAT WE WANT (behavior)
+When notification dropdown is open:
+- A swipe “up” gesture on the dropdown should close it
+- (Optional) a swipe “down” gesture also closes it
+- This gesture must feel like mobile “pull panel away” behavior
+- Must not interfere with scrolling the notifications list inside the panel
+
+2.2 HOW TO IMPLEMENT SAFELY ON WEB
+Create a small, isolated hook: `useSwipeToClose(ref, onClose, options)`
+- Only attaches pointer/touch events to the dropdown container (NOT window)
+- Only triggers close when:
+  - gesture starts near the bottom edge of the dropdown OR on a specific “grab handle”
+  - AND vertical delta exceeds threshold (e.g., 60px)
+  - AND horizontal movement is small (abs(dx) < 30px)
+  - AND the user is not actively scrolling inside the list (see 2.3)
+
+Add a “grab handle” area (DO NOT change dropdown size):
+- Add a tiny, subtle handle bar at the bottom or top of the dropdown content
+- 100% width, 3–4px height, low-opacity
+- This is additive and should not change the dropdown height
+- data-testid: notif-grab-handle
+
+2.3 CRITICAL: DON’T BREAK SCROLLING
+The dropdown will contain a scrollable list. We must ensure:
+- If user is scrolling the list (finger drag inside list) => do NOT close
+- Only close when gesture begins on the handle or in the bottom safe zone that is NOT the list
+Implementation:
+- Put scrollable list inside a div with data-testid: notif-scroll
+- Only attach swipe-close listeners to handle + non-scroll footer zone, NOT to notif-scroll region
+
+============================================================
+3) HUD NOTIFICATION DROPDOWN — INTERNAL SCROLLBAR + MAX HEIGHT
+============================================================
+
+3.1 REQUIREMENT
+Without shrinking the notification bubble size, ensure:
+- Dropdown never becomes a full-page takeover that cannot be closed
+- The notifications list becomes internally scrollable with a visible scrollbar
+
+3.2 CSS/STYLE REQUIREMENTS (no redesign)
+In NotificationDropdown container:
+- Keep existing width/positioning EXACTLY.
+Add only:
+- `max-height: min(70vh, 640px)` (or keep your existing max-height if already present)
+- The list area should be:
+  - `overflow-y: auto;`
+  - `overscroll-behavior: contain;` (prevents body scroll chaining)
+  - visible scrollbar (native is fine; subtle styling optional)
+- Ensure close actions always accessible (bell toggle, click-outside, ESC, swipe)
+
+Add data-testid:
+- notif-scroll (the internal scrolling list div)
+
+3.3 ALWAYS-CLOSABLE GUARD
+If list is long, the panel must still allow closing:
+- Keep close actions pinned: top header area remains visible (sticky) OR close via bell toggle always works.
+Do NOT remove existing header; if no sticky header exists, add:
+- `position: sticky; top: 0;` to dropdown header row (minimal style change only)
+
+============================================================
+4) FIX GLOBAL ROUTE AUTO-SCROLL TO TOP (NO MID-PAGE CARRYOVER)
+============================================================
+
+4.1 REQUIREMENT
+When user navigates to any new route using nav icons/links:
+- The page must start at the top (scroll position 0)
+- This must happen on every route transition, regardless of previous scroll.
+- Must not fight the user if the new page intentionally restores scroll (we do not want restoration for now).
+
+4.2 IMPLEMENTATION (React Router)
+Add a global ScrollToTop component in your main router layout:
+- On pathname change:
+  - `window.scrollTo({ top: 0, left: 0, behavior: 'instant' as any })`
+  - If you have a main scroll container (e.g., <main> with overflow), scroll that container to 0 instead (detect via ref).
+- Ensure this triggers before page paint if possible:
+  - useLayoutEffect instead of useEffect
+
+Add data-testid:
+- scroll-to-top-hook-mounted (optional)
+
+Acceptance gate:
+- Reproduce: scroll halfway down Explore -> click Profile -> Profile loads at top always.
+- Same for Admin -> back -> any route.
+
+============================================================
+5) SWIPE GESTURES IN APP — FIX “MOBILE-LIKE” SWIPING
+============================================================
+
+We need real swiping in:
+A) Profile gallery viewer (swipe between photos)
+B) Any carousels where swipe is expected (horizontal rows)
+C) Optional: close panels by swipe (notification dropdown handled above)
+
+5.1 REQUIREMENTS FOR SWIPE BETWEEN PHOTOS
+- Horizontal swipe changes photo
+- Vertical movement should scroll the page (don’t lock entire page)
+- Should support:
+  - touch + pointer (mobile browsers)
+  - mouse drag optionally (desktop)
+- Use thresholds:
+  - min dx 50px to advance
+  - velocity assist (fast flick advances even with smaller dx)
+- Must not double-trigger when user scrolls vertically
+Implementation:
+- Add `touch-action: pan-y;` to the photo viewer container
+- Track pointer down/move/up
+- Determine gesture orientation early:
+  - if abs(dx) > abs(dy) * 1.2 => treat as horizontal swipe
+  - else ignore and let scroll happen
+- For performance: use requestAnimationFrame for transforms if animating drag
+
+Add data-testid:
+- gallery-viewer
+- gallery-photo-index
+- gallery-next
+- gallery-prev
+
+5.2 CAROUSEL SWIPE (horizontal rows)
+- Ensure horizontal rows are scrollable via trackpad and touch drag
+- Add `scroll-snap-type: x mandatory;` if consistent with existing design (do not alter sizing)
+- Add “scroll hint” (next section)
+
+============================================================
+6) HORIZONTAL SCROLL HINTS — SHOW USERS “MORE TO THE RIGHT”
+============================================================
+
+6.1 REQUIREMENT
+Any horizontally scrollable row (Explore carousels, People Here, badge rows, chips rows if overflow) should indicate there is more content off-screen.
+We need subtle, friendly cues (not ugly arrows).
+
+6.2 IMPLEMENTATION OPTIONS (use BOTH for best UX)
+A) Gradient edge fade:
+- Add a pseudo-element or overlay on the right edge:
+  - a subtle transparent-to-glass gradient
+  - visible only when the row is not fully scrolled to end
+- Same optional left fade when not at start
+
+B) Tiny chevron indicator:
+- A small right chevron floating at the row’s right edge
+- low opacity; pulses gently once on first render
+- disappears once the user scrolls the row at least 30px
+- data-testid: scroll-hint-right-{rowId}
+
+6.3 TECHNICAL: detecting scrollability
+Create a hook `useScrollHint(ref)`:
+- Observes scrollLeft, clientWidth, scrollWidth
+- sets flags: canScrollLeft, canScrollRight
+- updates on scroll + resize (ResizeObserver)
+
+Apply to these rows at minimum:
+- Explore: venues near me row
+- Explore: trending row
+- Venue page: People Here row
+- Profile: Tonight’s Look strip
+- Profile: badge case row (if it scrolls)
+
+Acceptance gate:
+- On first load, user sees subtle “more to right” cue.
+- After user scrolls horizontally, cue disappears appropriately.
+- Cue never overlaps clickable content in a way that blocks taps.
+
+============================================================
+7) ACCEPTANCE GATES (NO FALSE PASS)
+============================================================
+
+GATE A — HUD TOGGLE
+1) Click bell opens dropdown.
+2) Click bell again closes dropdown (no delay, no double-open).
+3) Click outside closes dropdown.
+4) ESC closes dropdown.
+
+GATE B — HUD SWIPE CLOSE
+1) Open dropdown.
+2) Swipe up on grab handle closes dropdown.
+3) Scroll list does NOT close dropdown.
+4) Swipe attempts inside list only scroll list.
+
+GATE C — HUD INTERNAL SCROLL
+1) Seed 100 notifications.
+2) Dropdown height remains <= 70vh and still shows header + close access.
+3) List scrolls internally with visible scrollbar.
+
+GATE D — ROUTE AUTO-SCROLL
+1) Scroll Explore halfway down.
+2) Click any nav icon → new route loads at top.
+3) Use browser back/forward → also loads at top (unless you intentionally preserve history; if it conflicts, disable scroll restoration).
+
+GATE E — PHOTO SWIPE
+1) Open profile gallery viewer with multiple photos.
+2) Swipe left/right changes photo reliably.
+3) Vertical scroll on page still works; no accidental photo flips.
+
+GATE F — SCROLL HINTS
+1) Rows that overflow show right hint.
+2) Hints disappear after user scrolls row.
+3) Hints return when user scrolls back (optional) OR remain hidden after first interaction (choose and implement consistently).
+
+============================================================
+8) EXACT “ITEMS FOR REPLIT” (don’t generalize)
+============================================================
+- Add `toggleNotifOpen()` to bell click handler.
+- Add `useSwipeToClose()` hook + `notif-grab-handle` area (additive).
+- Add internal list wrapper `notif-scroll` with max-height + overflow-y:auto.
+- Add global `ScrollToTop` component in router layout using useLayoutEffect.
+- Add `useScrollHint()` + gradient edge / chevron hints to all horizontal rows.
+- Fix gallery swipe with pointer/touch logic + `touch-action: pan-y`.
+
+DO THIS NOW. DO NOT MODIFY HUD BAR LAYOUT OR VISUALS. ADD ONLY THE BEHAVIORS ABOVE.
