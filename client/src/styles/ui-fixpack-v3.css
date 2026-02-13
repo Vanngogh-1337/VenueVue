@@ -1,34 +1,59 @@
-/* UI Fix Pack V3 — People Here mobile stacking */
+/* UI Fix Pack V3 — People Here horizontal rail */
 
 .vv-peopleHere {
   width: 100%;
 }
 
-.vv-peopleHere__list {
+.vv-peopleHere__rail {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 0.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0.5rem 0;
 }
 
-.vv-peopleHere__card {
+.vv-peopleHere__rail::-webkit-scrollbar {
+  display: none;
+}
+
+.vv-peopleHere__railCard {
+  flex: 0 0 auto;
+  width: 140px;
+  scroll-snap-align: start;
+}
+
+.vv-peopleHere__railCard--new {
+  animation: vv-newGlow 1.5s ease-out;
+}
+
+@keyframes vv-newGlow {
+  0% { box-shadow: 0 0 12px rgba(0, 255, 255, 0.5); }
+  100% { box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-peopleHere__railCard--new {
+    animation: none;
+  }
+}
+
+/* People Here empty state */
+.vv-peopleHere__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
   width: 100%;
-  max-width: 100%;
 }
 
-@media (max-width: 520px) {
-  .vv-peopleHere__list {
-    flex-direction: column;
-    overflow: visible;
-  }
-  
-  .vv-peopleHere__list.vv-horizontal {
-    overflow-x: visible;
-    white-space: normal;
-  }
-  
-  .vv-peopleHere__card .mt-3.flex {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
+/* Phase 5: Chat bubble readability */
+.light [data-bubble="own"],
+:root:not(.dark) [data-bubble="own"] {
+  background: hsla(200, 20%, 92%, 0.85) !important;
+  color: hsl(220, 15%, 15%) !important;
+  border-color: hsla(200, 30%, 70%, 0.3) !important;
 }

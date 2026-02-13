@@ -364,9 +364,10 @@ export default function Chat() {
                         <div
                           className={`max-w-[75%] px-4 py-2.5 select-none ${
                             isMe
-                              ? "rounded-2xl rounded-br-md vv-glass-v3 bg-gradient-to-br from-cyan-500/40 to-cyan-600/30 text-white border border-cyan-400/20 backdrop-blur-sm"
+                              ? "rounded-2xl rounded-br-md vv-glass-v3 bg-[hsla(187,40%,15%,0.6)] text-white border border-cyan-400/15 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
                               : "rounded-2xl rounded-bl-md vv-glass-v3 bg-[hsla(225,20%,10%,0.54)] border border-[hsla(187,92%,49%,0.15)] text-foreground backdrop-blur-sm"
                           }`}
+                          data-bubble={isMe ? "own" : "other"}
                           onMouseDown={() => startLongPress(msg.id)}
                           onMouseUp={cancelLongPress}
                           onMouseLeave={cancelLongPress}

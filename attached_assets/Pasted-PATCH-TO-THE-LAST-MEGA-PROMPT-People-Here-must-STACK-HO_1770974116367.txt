@@ -1,0 +1,87 @@
+PATCH TO THE LAST MEGA PROMPT — “People Here must STACK HORIZONTALLY (Explore-style rail)”
+COPY/PASTE THIS ENTIRE PATCH INTO THE TOP OF THE PRIOR PROMPT, REPLACING THE PEOPLE HERE SECTION COMPLETELY.
+
+IMPORTANT CORRECTION:
+“People Here” should NOT be a vertical stacked feed on mobile. It must stack HORIZONTALLY as an Explore-style rail (carousel row), with the same behavior/pattern as venue cards on Explore. The rail must feel like tiled glass cards slightly overlapping / tightly spaced (no awkward gaps), swipeable on mobile, scrollable horizontally on desktop.
+
+══════════════════════════════════════════════════════════════════════
+REPLACE ENTIRE PHASE 1 WITH THIS NEW PHASE 1
+PHASE 1 — PEOPLE HERE: HORIZONTAL RAIL (EXPLORE-LIKE CARD STACKING)
+PROBLEM: “People Here” is displaying incorrectly on mobile web. It must stack horizontally exactly like Explore’s venue rail/cards.
+
+REQUIREMENTS (NON-NEGOTIABLE)
+1) “People Here” renders as a SINGLE horizontal rail of person cards, not a vertical list.
+   - Mobile: swipe horizontally with momentum
+   - Desktop: horizontal scroll with mouse wheel/trackpad; optional chevrons left/right
+2) New users who appear (presence enter) should insert at the FRONT (leftmost) of the rail.
+3) Visual parity with Explore venue rail:
+   - same card size class (small card)
+   - same glass border + blur + halo logic
+   - same spacing rules (tight, premium—no “random padding”)
+   - cards appear like “tiles of glass” (slight overlap allowed, but must not clip tap targets)
+4) Each card must remain fully tappable:
+   - The entire card opens the large “expanded beacon card” modal (your green circled area requirement).
+   - Buttons (Wave / Say Hi / Like / Follow / View Profile) remain inside the expanded card, not required on the small rail card (small rail card can be simplified).
+5) “Active count” pill remains at the section header right side and updates live.
+6) Must handle 0 users gracefully:
+   - show empty state inside the rail container (same height as rail)
+7) Sorting:
+   - Primary: isActiveNow desc
+   - Secondary: lastSeenAt desc
+   - Tertiary: stable by userId
+8) No duplicates:
+   - presence updates must not create multiple cards for same userId
+   - dedupe strictly by userId
+
+CARD DESIGN (SMALL RAIL CARD)
+Small “PersonHereRailCard” shows ONLY:
+- avatar or 1:1 cover image
+- displayName + age (if allowed for that mode)
+- 1–2 mini chips (mode badge / “Local” / small vibe)
+- optional tiny badges row (max 3 icons)
+Do NOT cram 4 photos into the small rail card. The 4-photo strip belongs ONLY to the EXPANDED beacon modal (green circled card).
+
+DATA/REALTIME
+- Subscribe to presence updates (Supabase realtime presence or existing)
+- On presence enter: unshift into array (front)
+- On presence leave: mark inactive or remove (depending on your existing logic)
+- Use a stable “presenceKey” for each venue context (venueId or place_id)
+
+FILES (CREATE/UPDATE)
+- src/components/people/PeopleHereRail.tsx   (NEW canonical)
+- src/components/people/PersonHereRailCard.tsx
+- src/components/people/usePeopleHerePresence.ts (hook for realtime + dedupe)
+- src/styles/people-here-rail.css (or equivalent)
+
+INTERACTION
+- Swipe rail card (mobile) should not accidentally trigger click; require a tap threshold:
+  - Use pointer events and a small drag threshold; only open card on true tap.
+- Clicking a rail card opens the EXPANDED beacon modal (the “green” area card).
+- Ensure expanded modal is the one that shows “more info” + 4-photo strip (addressed elsewhere).
+
+ACCEPTANCE TESTS (UPDATE EXISTING TESTS)
+Replace the vertical stacking tests with horizontal rail tests:
+- At mobile width 390px:
+  - PeopleHere section contains a horizontally scrollable container (overflow-x: auto; display: flex; flex-direction: row)
+  - Cards render in a single row (same y coordinate within tolerance)
+- New presence event:
+  - inserts at index 0 (leftmost)
+- Dedupe:
+  - two presence events for same userId results in 1 card
+- Optional:
+  - chevron buttons scroll the rail by exactly one card width on desktop
+
+BOUNDING BOX “NO LAYOUT DRIFT” TEST
+- Confirm the rail container height is constant
+- Confirm card width/height matches Explore venue cards class (or your shared token)
+
+IMPLEMENTATION NOTE (IMPORTANT)
+Do NOT build People Here as a totally separate visual system.
+- Reuse Explore “Rail” component if it exists:
+  - src/components/rails/Rail.tsx (or similar)
+  - Feed it PersonHereRailCard items the same way Explore feeds VenueCards.
+
+END PHASE 1 REPLACEMENT.
+══════════════════════════════════════════════════════════════════════
+
+Everything else in the mega prompt remains the same.

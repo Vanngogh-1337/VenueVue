@@ -5,6 +5,7 @@ import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, crea
 import { Button } from "@/components/ui/button";
 import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown } from "lucide-react";
 import UserCard from "@/components/user-card";
+import PersonHereRailCard from "@/components/people/PersonHereRailCard";
 import CheckInModal from "@/components/check-in-modal";
 import VenueChat from "@/components/venue-chat";
 import UserProfileModal from "@/components/user-profile-modal";
@@ -661,21 +662,13 @@ export default function CheckIn() {
             <p className="text-sm mt-1 text-muted-foreground">Be the first to check in!</p>
           </div>
         ) : (
-          <div className="space-y-3 animate-stagger vv-peopleHere__list" data-testid="people-here-list">
+          <div className="vv-peopleHere__rail" data-testid="people-here-list">
             {sortedUsers.map((user, index) => (
-              <div 
-                key={user.id} 
-                className="animate-slide-up vv-peopleHere__card"
-                style={{ animationDelay: `${index * 50}ms` }}
-                data-testid="people-here-card"
-              >
-                <UserCard 
-                  user={user} 
-                  isCheckedIn={isCheckedInHere}
-                  currentUserId={currentUser?.id}
-                  onOpenProfile={handleOpenProfile}
-                />
-              </div>
+              <PersonHereRailCard
+                key={user.id}
+                user={user}
+                onTap={handleOpenProfile}
+              />
             ))}
           </div>
         )}

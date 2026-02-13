@@ -1,0 +1,404 @@
+MEGA PROMPT (Web-only: React + Vite + Express + Supabase) — “UI HUD + People Here stacking + Boost dropdown/countdown + Appearance accent picker + Messaging bubble readability + Story timer autoplay + Followers chain fixes + Profile view transition + Notification HUD ticker”
+COPY THIS ENTIRE PROMPT INTO A COPY WINDOW. DO NOT SUMMARIZE. DO NOT SKIP SECTIONS.
+
+You are working in a WEB-ONLY codebase:
+- Frontend: React + Vite
+- Backend: Express (server routes)
+- Data/Auth/Storage/Realtime: Supabase
+- NO Expo, NO React Native, NO app/ directory. Any mobile behavior is “mobile web” (responsive UI) only.
+
+PRIMARY GOAL
+Implement the following fixes COMPLETELY and VERIFIABLY without breaking existing UI settings, glass theme system, payments gating, or feature flags:
+A) “People Here” list layout on mobile web is wrong; it must stack and paginate like Explore venue rails/cards.
+B) Add Boost HUD countdown bubble near the existing Check-in HUD icon. Only visible while boosted. It must count down in real time and persist after refresh.
+C) Add Notification HUD ticker between VenueVue logo and the check-in + mode toggles area. It should show the most recent notification as a brief scrolling marquee, updating live.
+D) Appearance Settings: add accent color selector (“color wheel” behavior) + 3 additional preset colors; allow user to control TWO color channels: (1) Glass Tint (already exists) and (2) Accent/Neon Color (NEW). Ensure full app-wide propagation.
+E) Move Save/Reset buttons to BOTTOM of Appearance page (sticky bottom action bar), not mid-page.
+F) Venue chat bubble (user’s own message bubble) is too bright; convert to VV “clear text bubble” style for readability in dark AND light mode.
+G) Story auto-scrolling timer/autoplay isn’t working; fix IG-style timed progression + hold-to-pause behavior.
+H) Followers chain broken: follow state doesn’t update behavior; profile view buttons don’t transition correctly; users can’t open full profiles reliably. Fix follow/unfollow state machine + routing.
+
+IMPORTANT UX NOTE (BOOST DROPDOWN):
+Boost dropdown currently appears only AFTER boosting. It must appear BEFORE boosting on ALL boost entry points (Home/Explore header “Boost Now”, any floating boost buttons, and any mini menus). User must choose boost package first, then boost. After boosting, dropdown remains accessible to “switch package next time” but cannot change current active boost mid-session.
+
+NON-NEGOTIABLE UI RULES
+1) Maintain VenueVue design language: PS5 Activity Cards + Material You glass. No flat white blocks.
+2) Vertical page scroll; horizontal rails for sections (TV library feel). Do not regress.
+3) Light mode must remain “white & gold” coherent; dark mode remains “dark glass + neon”.
+4) Respect prefers-reduced-motion and existing freezeAnimations/uiAudit toggles if present.
+5) No breaking changes to existing theme settings or store/payment gating.
+
+IMPLEMENTATION PLAN (MANDATORY)
+You must execute these steps IN ORDER and keep changes cohesive. If any file does not exist, create it with the exact naming below. If something similar already exists, extend it—do not duplicate competing systems.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 0 — QUICK BASELINE AUDIT (DO THIS FIRST)
+1) Locate where these are implemented:
+   - Explore page (sections/rails)
+   - People Here component (likely venue page or explore “people here” module)
+   - Boost button(s) (header + floating)
+   - Theme system (dark/light/system + glass tint + accent intensity)
+   - Notifications system (toasts? supabase realtime? local store?)
+   - Stories viewer (timer/autoplay)
+   - Following / follower pages (follow state + profile view)
+   - Messaging UI bubbles
+
+2) Report (in code comments) the canonical files for each feature you touch.
+   - Add a short comment header like:
+     // VenueVue MegaPatch: HUD+Boost+PeopleHere+Stories+FollowChain+ThemeAccent
+
+3) Add a single constant “MEGAPATCH_VERSION” exported from a shared module:
+   - src/lib/megapatch.ts exporting MEGAPATCH_VERSION = "2026-02-13.megapatch.hud-boost-peoplehere-theme-stories-follow"
+   - Log it once in console in dev mode ONLY.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 1 — PEOPLE HERE: STACKING + EXPLORE-LIKE CARD FLOW (MOBILE WEB)
+PROBLEM: “People Here” shows incorrectly; it should “stack new users who enter” exactly like Explore venue cards.
+
+REQUIREMENTS
+1) “People Here” must render as a vertical feed of uniform “PersonHereCard” items on mobile widths, matching spacing, glass borders, and alignment.
+2) On desktop widths, it can be a grid (2 columns) but must remain uniform.
+3) “New users who enter” (presence changes) should appear at top with a subtle “new” glow pulse (respect reduce motion).
+4) Behavior must mirror Explore:
+   - same card padding
+   - same avatar sizing rules
+   - consistent button row alignment
+   - consistent “active count” pill
+5) No layout drift: each card must have equal left/right padding; buttons must not overflow.
+
+DATA/REALTIME
+- The list should subscribe to presence updates (Supabase Realtime or existing approach) and update without duplicates.
+- Sorting:
+  - Primary: “isActiveNow” desc
+  - Secondary: “lastSeenAt” desc
+  - Tertiary: stable by userId
+
+FILES (GUIDANCE)
+- Create or update:
+  - src/components/people/PeopleHereList.tsx
+  - src/components/people/PersonHereCard.tsx
+  - src/styles/people-here.css (or equivalent)
+- Use existing glass tokens; do not hardcode random colors.
+
+ACCEPTANCE TESTS (ADD THESE)
+- Add Playwright tests (or existing test framework) ensuring:
+  - At mobile width 390px, PeopleHereList renders cards stacked (one per row).
+  - Cards have equal left/right padding (bounding box checks).
+  - When a new presence event arrives, user appears at index 0.
+  - No duplicates for same userId.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 2 — HUD: BOOST COUNTDOWN BUBBLE + NOTIFICATION TICKER
+You already have a successful check-in HUD icon/bubble. Reuse its pattern.
+
+A) BOOST HUD BUBBLE (COUNTDOWN)
+REQUIREMENTS
+1) Add a Boost HUD pill/bubble adjacent to the existing check-in HUD area (same cluster).
+2) Only visible when user has an active boost session.
+3) Displays:
+   - “BOOST” icon + remaining time (mm:ss)
+   - optional glow ring consistent with UI (subtle RGB trim)
+4) Countdown must:
+   - tick every second
+   - be accurate after refresh (persisted endAt timestamp)
+   - survive tab backgrounding (recompute from endAt)
+5) State source:
+   - Use server truth if exists; else local + Supabase row.
+   - Minimum: store boostSession in Supabase table (recommended) OR existing store if already implemented, but must persist.
+
+DATA MODEL (IF NEEDED)
+- supabase table: boost_sessions
+  columns:
+    id uuid pk
+    user_id uuid
+    started_at timestamptz
+    ends_at timestamptz
+    boost_sku text
+    is_active boolean (or computed)
+    created_at timestamptz
+- RLS: user can select own session; server/admin can view all.
+- Index on (user_id, ends_at desc)
+
+B) NOTIFICATION HUD TICKER
+REQUIREMENTS
+1) Place a slim ticker area between:
+   - left: VenueVue logo
+   - right: the HUD cluster (check-in + mode toggles)
+2) Shows last notification summary text (e.g., “New match: AvaShadow” / “Venue boost activated” / “New message request”).
+3) Must update when new notifications arrive.
+4) Must keep the last notification visible (not just toast) for a short window:
+   - show last message, scroll marquee slowly if too long
+   - then fade to subtle idle state but keep last text accessible (tap to open notifications panel if exists; otherwise no-op)
+5) For accessibility:
+   - Provide aria-label and allow pausing marquee on hover/focus.
+
+DATA SOURCE
+- Use existing notification store/system. If none, implement minimal:
+  - supabase table notifications: id, user_id, type, title, body, created_at, read_at
+  - Realtime subscribe for inserts for that user_id
+  - On receipt: set as “lastNotification” in a Zustand/Context store + optional toast.
+
+FILES
+- src/components/hud/HudCluster.tsx (or create)
+- src/components/hud/BoostHudPill.tsx
+- src/components/hud/NotificationTicker.tsx
+- src/stores/notificationsStore.ts
+- src/stores/boostStore.ts
+
+ACCEPTANCE TESTS
+- When boost active, BoostHudPill appears and counts down.
+- When boost expires, pill disappears within 2 seconds.
+- When new notification inserted, ticker updates within 1 second.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 3 — BOOST BUTTON DROPDOWN (VISIBLE BEFORE BOOSTING)
+PROBLEM
+Dropdown appears only after boost. Must show BEFORE boost, and apply to ALL boost buttons.
+
+REQUIREMENTS
+1) Replace every “Boost Now” button with a split-button:
+   - Main action: “Boost” (uses selected package)
+   - Chevron: opens dropdown to pick package
+2) Default selected package:
+   - last used package if any
+   - else “Free Daily 30m” if user eligible
+   - else cheapest paid option
+3) Dropdown must show:
+   - package name
+   - duration
+   - coin cost (or price)
+   - remaining quota (if free daily)
+4) Selecting a package updates the button label (small subtitle or badge).
+5) Clicking main Boost triggers purchase gating then boost activation.
+6) After boosting starts:
+   - button changes to “Boosting (mm:ss)” and is disabled OR becomes “Extend” if allowed by business rules.
+   - dropdown still opens but packages are “for next time” and cannot change current session.
+
+IMPLEMENTATION
+- Create reusable component:
+  - src/components/boost/BoostSplitButton.tsx
+- Ensure used in:
+  - Explore header boost button
+  - Any floating boost CTA
+  - Any mini-menu boost button
+- Ensure state is shared:
+  - store selectedBoostSku in local storage + store.
+
+ACCEPTANCE TESTS
+- Dropdown opens before boosting.
+- Selected SKU is applied to boost start.
+- After start, countdown appears on button and HUD.
+- Refresh page: HUD still shows remaining time.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 4 — APPEARANCE SETTINGS: ACCENT COLOR PICKER + 3 MORE PRESETS + BUTTON PLACEMENT
+You already have:
+- Theme: Dark/Light/System
+- Glass Tint presets: Teal/Purple/Rose/Amber
+- Accent Intensity slider
+- Glass Intensity slider
+We are ADDING:
+- Accent Color selector (user chooses neon/accent hue separately from glass tint)
+- 3 more preset accent colors
+- Save/Reset buttons at bottom, sticky
+
+REQUIREMENTS
+1) Add “Accent Color” section:
+   - Presets: add 3 more (e.g., Cyan, Magenta, Lime) IN ADDITION to current list (do not remove existing).
+   - Provide a color picker UI (“color wheel” request):
+     - web-safe: use <input type="color"> for now (works on mobile browsers)
+     - show preview swatch + hex value
+   - When user chooses custom, mark preset as “Custom”.
+2) The accent color must affect “accent surfaces” app-wide:
+   - selected nav tab highlight
+   - glow trims
+   - primary CTA buttons (like Boost)
+   - icons that currently use the accent color
+   - focus rings
+   - chips highlight and any neon lines
+3) Do NOT break Light Mode:
+   - In light mode, accent must remain visible without low-contrast.
+   - Ensure text remains readable (use contrast-aware token).
+4) Persist settings:
+   - Save to local storage immediately + to user profile in Supabase if available
+   - On load: hydrate before first paint to avoid theme flash.
+5) Move Save/Reset:
+   - Create sticky bottom action bar:
+     - left: Reset Defaults
+     - right: Save Theme
+   - On mobile, it must not cover bottom nav; respect safe space.
+
+TOKENS
+- Implement tokens:
+  - --vv-accent-h
+  - --vv-accent-s
+  - --vv-accent-l
+  - --vv-accent-rgb
+  - --vv-accent-contrast (computed)
+- Store accent as HSL internally for easier intensity scaling.
+
+FILES
+- src/theme/tokens.ts (or equivalent)
+- src/theme/applyTheme.ts
+- src/pages/Settings/Appearance.tsx (or wherever)
+- src/components/settings/AccentColorPicker.tsx
+- src/styles/theme.css
+
+ACCEPTANCE TESTS
+- Changing accent color updates buttons and highlights in both dark and light mode.
+- Save/Reset always visible at bottom and not overlapping nav.
+- No grey/black illegible elements in light mode (add regression snapshots if available).
+
+══════════════════════════════════════════════════════════════════════
+PHASE 5 — MESSAGING: “MY BUBBLE” READABILITY FIX (VV CLEAR TEXT BUBBLE)
+PROBLEM
+User’s own message bubble is too bright to read.
+
+REQUIREMENTS
+1) Implement “VV Clear Text Bubble” style:
+   - bubble background: translucent glass (not neon solid)
+   - text: high contrast, crisp
+   - subtle accent border only (not filled with accent)
+2) Apply to:
+   - direct messages
+   - requests
+   - matchbox chats (if present)
+3) Must look correct in both themes.
+4) Keep existing layout; change only styling tokens.
+
+FILES
+- src/components/messages/MessageBubble.tsx
+- src/styles/messages.css
+
+ACCEPTANCE
+- At dark mode, user bubble text contrast is readable.
+- At light mode, still readable and not washed out.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 6 — STORIES: TIMER AUTOSCROLL + HOLD-TO-PAUSE (IG-STYLE)
+PROBLEM
+Story auto scrolling timer isn’t working.
+
+REQUIREMENTS
+1) Implement story progression:
+   - each story segment duration:
+     - photo: 5s default (or metadata)
+     - video: actual video duration (cap if needed)
+   - show progress bars at top
+   - autoplay to next segment
+   - end -> return to Stories list
+2) Controls:
+   - tap right: next
+   - tap left: prev
+   - press-and-hold: pause (pauses timer + video playback)
+   - release: resume
+3) Timer must:
+   - remain accurate during backgrounding (pause/resume)
+   - not drift due to setInterval accumulation; use requestAnimationFrame or timestamp delta logic.
+4) Ensure “hold to pause” works on mobile web touch events.
+
+FILES
+- src/components/stories/StoryViewer.tsx
+- src/lib/storyTimer.ts
+- src/styles/stories.css
+
+ACCEPTANCE
+- With 2+ segments, it advances automatically.
+- Hold pauses progress and video; release resumes.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 7 — FOLLOWERS CHAIN + VIEW PROFILE TRANSITION FIX
+PROBLEM
+Follow state doesn’t update behavior; users can’t view actual profiles; button not transitioning.
+
+REQUIREMENTS
+1) Define follow state machine:
+   - not_following
+   - requested (if private logic exists; else skip)
+   - following
+   - mutual_follow (optional)
+2) Ensure buttons reflect state instantly with optimistic update, then reconcile with server.
+3) Ensure “View Profile” always opens full profile route/modal:
+   - fix routing
+   - fix data fetch
+   - ensure it works from People Here list, Following list, In Your VUE list, and message thread header.
+4) After follow/unfollow, update:
+   - counters
+   - lists
+   - message permissions (DM vs Requests)
+5) Provide “...” overflow menu on profile cards (as previously requested):
+   - After contact accepted (following or mutual or match rules): show Report User, Block, Unfollow
+   - Use non-invasive UI; do not break layout
+
+FILES
+- src/stores/followStore.ts
+- src/api/follow.ts
+- src/routes/profileRoutes.tsx
+- src/components/profile/ProfileQuickActionsMenu.tsx
+
+ACCEPTANCE
+- Follow button toggles immediately and persists after refresh.
+- View Profile works from every list.
+- Block removes user from lists and prevents messaging.
+
+══════════════════════════════════════════════════════════════════════
+PHASE 8 — VALIDATOR PANEL (OPTIONAL BUT RECOMMENDED)
+Add a small internal validator page/section that checks:
+- theme tokens present
+- accent color applied
+- boost HUD visible when boost active
+- notification ticker renders last notification
+- stories timer running
+- follow chain transitions
+
+This is INTERNAL and can be behind a debug flag; do not expose publicly.
+
+══════════════════════════════════════════════════════════════════════
+HARD “DO NOT BREAK” LIST
+- Do not break:
+  - existing beaconing presence
+  - store + DevStub payments gating
+  - light/dark theme selection
+  - glass tint presets
+  - bottom nav appearance
+- Do not remove any existing feature flags.
+- Do not rename routes unless you add redirects.
+
+DELIVERABLES (MANDATORY)
+1) Code changes implementing all phases above.
+2) Add/Update tests:
+   - at least 6 Playwright tests covering:
+     a) People Here stacking on mobile
+     b) Boost dropdown visible before boosting
+     c) Boost HUD countdown persists after refresh
+     d) Notification ticker updates on new notification
+     e) Accent color change updates button highlight in both themes
+     f) Stories auto-advance + hold pause/resume
+3) Provide a short “CHANGELOG.md” entry:
+   - list files touched
+   - how to verify manually in browser
+
+MANUAL QA SCRIPT (MUST PASS)
+- Mobile width:
+  - People Here stacks correctly; new user appears on top
+  - Bottom nav not overlapped by settings action bar
+- Start boost:
+  - choose package BEFORE boost
+  - click Boost -> session starts
+  - HUD shows countdown + button shows boosting time
+  - refresh -> countdown continues
+- Receive notification:
+  - ticker shows latest notification text
+- Appearance:
+  - pick accent color via picker -> app updates
+  - switch light mode -> still readable, gold/white coherent
+- Messaging:
+  - my bubble readable
+- Stories:
+  - auto-advance works
+  - hold pauses
+- Following:
+  - follow/unfollow updates
+  - view profile works everywhere
+
+BEGIN IMPLEMENTATION NOW.
