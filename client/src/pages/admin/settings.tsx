@@ -104,6 +104,22 @@ export default function AdminSettings() {
     },
   });
 
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+
+  const broadcastMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const res = await apiRequest('POST', '/api/admin/broadcast', { message });
+      return res.json();
+    },
+    onSuccess: (data: { sentCount: number }) => {
+      toast({ title: "Broadcast sent!", description: `Message delivered to ${data.sentCount} users.` });
+      setBroadcastMessage('');
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to send broadcast", variant: "destructive" });
+    },
+  });
+
   const clearTokensMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('POST', '/api/admin/actions/clear-password-tokens');
@@ -275,6 +291,35 @@ export default function AdminSettings() {
                 </div>
               </>
             )}
+
+            <div className="border-t border-[var(--border-soft)] pt-4 mt-4 space-y-3">
+              <Label className="text-[var(--text-1)] font-medium">Broadcast to All Users</Label>
+              <p className="text-xs text-[var(--text-muted)]">Send a push notification and inbox message from VenueVue to every user</p>
+              <div className="flex gap-2">
+                <Input
+                  value={broadcastMessage}
+                  onChange={(e) => setBroadcastMessage(e.target.value)}
+                  placeholder="Type your broadcast message..."
+                  maxLength={500}
+                  className="flex-1 bg-[var(--surface-1)] border-[var(--border-soft)] text-[var(--text-1)]"
+                  data-testid="broadcast-input"
+                />
+                <Button
+                  onClick={() => broadcastMutation.mutate(broadcastMessage)}
+                  disabled={broadcastMutation.isPending || !broadcastMessage.trim()}
+                  className="bg-pink-500 hover:bg-pink-600 text-white whitespace-nowrap"
+                  data-testid="broadcast-send-btn"
+                >
+                  {broadcastMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <Bell className="h-4 w-4 mr-1" />
+                  )}
+                  Send
+                </Button>
+              </div>
+              <p className="text-[10px] text-[var(--text-muted)]">{broadcastMessage.length}/500 characters</p>
+            </div>
           </CardContent>
         </Card>
 

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -9044,6 +9044,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error clearing old notifications:', error);
       res.status(500).json({ message: 'Failed to clear old notifications' });
+    }
+  });
+
+  // POST /api/admin/broadcast - Send a push notification to all users as DM from VenueVue
+  app.post('/api/admin/broadcast', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { message } = req.body;
+      if (!message || typeof message !== 'string' || message.trim().length === 0) {
+        return res.status(400).json({ message: 'Message is required' });
+      }
+      if (message.length > 500) {
+        return res.status(400).json({ message: 'Message must be under 500 characters' });
+      }
+
+      const trimmedMessage = message.trim();
+      const allUsers = await storage.getAllUsers();
+      const SYSTEM_USER_ID = 20; // VenueVue system account
+
+      let sentCount = 0;
+      for (const u of allUsers) {
+        if (u.id === SYSTEM_USER_ID) continue;
+        try {
+          // Create DM from VenueVue
+          await db.insert(directMessages).values({
+            fromUserId: SYSTEM_USER_ID,
+            toUserId: u.id,
+            content: trimmedMessage,
+          });
+          // Create notification
+          await storage.createNotification({
+            userId: u.id,
+            type: 'message',
+            title: 'VenueVue',
+            message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
+          });
+          sentCount++;
+        } catch {}
+      }
+
+      await storage.createAuditLog({
+        actorAdminId: req.user!.id,
+        actorRole: 'super_admin',
+        actionType: 'BROADCAST_MESSAGE',
+        targetType: 'all_users',
+        targetId: 'broadcast',
+        metadataJson: JSON.stringify({ message: trimmedMessage, sentCount }),
+      });
+
+      res.json({ success: true, sentCount });
+    } catch (error) {
+      console.error('Error broadcasting message:', error);
+      res.status(500).json({ message: 'Failed to broadcast message' });
     }
   });
 
