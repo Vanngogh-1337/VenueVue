@@ -92,7 +92,7 @@ export function getRouteForNotification(notification: { type: string; payload?: 
       case 'wave_received':
       case 'sayhi_received':
       case 'profile_view':
-        return data?.userId ? `/user/${data.userId}` : '/venues';
+        return data?.userId ? `/u/${data.userId}` : '/venues';
       case 'like_received':
       case 'story_like':
       case 'post_like':

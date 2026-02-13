@@ -160,7 +160,7 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
               {canViewProfile ? (
                 <div className="px-4 pt-3">
                   <button
-                    onClick={() => { onClose(); setLocation(`/user/${userId}`); }}
+                    onClick={() => { onClose(); setLocation(`/u/${userId}`); }}
                     className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 text-white/90 transition-all flex items-center justify-center gap-2"
                   >
                     <Eye className="h-4 w-4" />

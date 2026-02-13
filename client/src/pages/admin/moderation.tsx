@@ -387,7 +387,7 @@ function OldModeration() {
                     <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider">Owner</div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2"><User className="h-4 w-4 text-[var(--text-muted)]" /><span className="text-[var(--text-1)]">{selectedItem.ownerDisplayName}</span></div>
-                      <Link href={`/user/${selectedItem.ownerId}`}><Button variant="ghost" size="sm" className="text-[var(--neon-cyan)]"><ExternalLink className="h-4 w-4 mr-1" />View</Button></Link>
+                      <Link href={`/u/${selectedItem.ownerId}`}><Button variant="ghost" size="sm" className="text-[var(--neon-cyan)]"><ExternalLink className="h-4 w-4 mr-1" />View</Button></Link>
                     </div>
                     {selectedItem.venueName && <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-soft)]"><Building2 className="h-4 w-4 text-[var(--text-muted)]" /><span className="text-sm text-[var(--text-muted)]">{selectedItem.venueName}</span></div>}
                   </div>

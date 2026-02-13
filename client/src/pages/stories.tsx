@@ -244,7 +244,7 @@ export default function Stories() {
   const handleUserClick = (userId: number, e: React.MouseEvent) => {
     e.stopPropagation();
     handleCloseViewer();
-    setLocation(`/user/${userId}`);
+    setLocation(`/u/${userId}`);
   };
 
   return (

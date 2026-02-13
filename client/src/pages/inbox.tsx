@@ -827,7 +827,7 @@ export default function InboxPage() {
                     </button>
                     <div 
                       className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-                      onClick={() => setLocation(`/user/${selectedConversation.otherUserId}`)}
+                      onClick={() => setLocation(`/u/${selectedConversation.otherUserId}`)}
                     >
                       <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-border">
                         {selectedConversation.isSystemThread ? (

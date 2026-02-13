@@ -132,7 +132,7 @@ export default function RecentlyMet() {
                   </div>
 
                   <button 
-                    onClick={() => setLocation(`/user/${user.id}`)}
+                    onClick={() => setLocation(`/u/${user.id}`)}
                     className="flex-shrink-0 vv-btn-outline text-sm"
                   >
                     View Profile

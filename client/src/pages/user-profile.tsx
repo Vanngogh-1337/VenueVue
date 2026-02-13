@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
-import { MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2, Heart, Briefcase, Users, X, Eye, Sparkles, ImageIcon } from "lucide-react";
+import { MapPin, MessageCircle, Ban, Flag, UserPlus, UserCheck, Loader2, Heart, Briefcase, Users, X, Sparkles, ImageIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { tryAwardFollowBadge } from '@/badges/badgeService';
 import { FollowActionButton } from '@/components/FollowActionButton';
@@ -236,19 +236,6 @@ export default function UserProfile() {
               </p>
             )}
           </div>
-        </div>
-      )}
-
-      {isFollowing && (
-        <div className="px-4 pt-3">
-          <button
-            data-testid="profile-view-btn"
-            onClick={() => setLocation(`/user/${userId}`)}
-            className="w-full py-2.5 rounded-xl text-sm font-medium bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 text-white/90 transition-all flex items-center justify-center gap-2"
-          >
-            <Eye className="h-4 w-4" />
-            View Profile
-          </button>
         </div>
       )}
 

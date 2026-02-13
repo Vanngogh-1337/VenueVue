@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select";
 import type { Venue, VenueEvent } from "@shared/schema";
 import { InYourView } from '@/components/in-your-view';
-import { BeaconMiniProfile } from '@/components/beacon-mini-profile';
+import { MiniProfileModal } from '@/components/MiniProfileModal';
 import type { BeaconCandidate } from '@/lib/api';
 import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-modal";
 import { BeaconDebugOverlay } from '@/components/beacon-debug-overlay';
@@ -716,8 +716,9 @@ export default function Venues() {
         onClose={handleOnboardingClose} 
       />
       {selectedBeaconUser && (
-        <BeaconMiniProfile
-          candidate={selectedBeaconUser}
+        <MiniProfileModal
+          userId={selectedBeaconUser.id}
+          context="peopleHere"
           onClose={() => setSelectedBeaconUser(null)}
         />
       )}
