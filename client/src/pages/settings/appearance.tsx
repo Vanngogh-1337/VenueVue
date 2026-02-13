@@ -85,7 +85,7 @@ export default function AppearanceSettings() {
 
   return (
     <SettingsLayout>
-      <div className="space-y-6 pb-24">
+      <div className="space-y-6">
         {/* Theme Mode */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
@@ -321,26 +321,24 @@ export default function AppearanceSettings() {
         </div>
       </div>
 
-      {/* Sticky Bottom Save/Reset Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 md:left-auto md:right-0 md:max-w-2xl md:mx-auto">
-        <div className="vv-glass backdrop-blur-xl border-t border-[var(--border-soft)] px-6 py-4 flex justify-between items-center gap-3" data-glass="true">
-          <Button
-            onClick={handleReset}
-            variant="outline"
-            className="vv-btn-glass-outline rounded-full px-5 py-2"
-          >
-            <RotateCcw className="h-4 w-4 mr-2" />
-            Reset
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all"
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {isSaving ? 'Saving...' : 'Save Theme'}
-          </Button>
-        </div>
+      {/* Save/Reset Bar — inline at bottom of content */}
+      <div className="vv-glass backdrop-blur-xl border border-[var(--border-soft)] rounded-2xl px-6 py-4 flex justify-between items-center gap-3 mb-6" data-glass="true">
+        <Button
+          onClick={handleReset}
+          variant="outline"
+          className="vv-btn-glass-outline rounded-full px-5 py-2"
+        >
+          <RotateCcw className="h-4 w-4 mr-2" />
+          Reset
+        </Button>
+        <Button
+          onClick={handleSave}
+          disabled={isSaving}
+          className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-[0_0_20px_rgba(0,255,255,0.3)] transition-all"
+        >
+          <Save className="h-4 w-4 mr-2" />
+          {isSaving ? 'Saving...' : 'Save Theme'}
+        </Button>
       </div>
     </SettingsLayout>
   );

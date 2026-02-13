@@ -1,5 +1,13 @@
 import { ThemeConfig } from './themes';
 
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  s /= 100; l /= 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+
 export function applyCssVarsWeb(config: ThemeConfig): void {
   const root = document.documentElement;
 
@@ -13,8 +21,14 @@ export function applyCssVarsWeb(config: ThemeConfig): void {
   root.setAttribute('data-theme', resolvedMode);
   root.setAttribute('data-theme-tint', config.tint);
 
+  const accentColor = `hsl(${config.accentHue}, 92%, 55%)`;
+  const [r, g, b] = hslToRgb(config.accentHue, 92, 55);
+
   root.style.setProperty('--vv-accent-h', String(config.accentHue));
-  root.style.setProperty('--vv-accent', `hsl(${config.accentHue}, 92%, 55%)`);
+  root.style.setProperty('--vv-accent', accentColor);
+  root.style.setProperty('--neon-cyan', accentColor);
+  root.style.setProperty('--neon-glow-cyan', `0 0 12px rgba(${r}, ${g}, ${b}, 0.5), 0 0 24px rgba(${r}, ${g}, ${b}, 0.3)`);
+
   root.style.setProperty('--vv-accent-a', String(config.accentIntensity / 100));
   root.style.setProperty('--vv-tint-h', String(config.glassTintHue));
   root.style.setProperty('--vv-glass-a', String(config.glassIntensity / 100));
