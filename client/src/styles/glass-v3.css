@@ -879,11 +879,9 @@
 [data-theme-tint="teal"] {
   --primary: 166 72% 40%;
   --ring: 166 72% 40%;
-  --neon-cyan: #14b8a6;
   --vv-cyan: #14b8a6;
   --vv-magenta: #ff4fd8;
   --vv-purple: #7a5cff;
-  --neon-glow-cyan: 0 0 12px rgba(20, 184, 166, 0.5), 0 0 24px rgba(20, 184, 166, 0.3);
   --vv-glow-cyan: 0 0 8px rgba(20, 184, 166, 0.5), 0 0 20px rgba(20, 184, 166, 0.25), 0 0 40px rgba(20, 184, 166, 0.12);
   --vv-glow-magenta: 0 0 8px rgba(255, 79, 216, 0.45), 0 0 20px rgba(255, 79, 216, 0.22), 0 0 40px rgba(255, 79, 216, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(20, 184, 166, 0.35), 0 0 16px rgba(122, 92, 255, 0.30), 0 0 28px rgba(255, 79, 216, 0.22);
@@ -898,12 +896,10 @@
 [data-theme-tint="purple"] {
   --primary: 271 91% 65%;
   --ring: 271 91% 65%;
-  --neon-cyan: #a855f7;
-  --neon-magenta: #c084fc;
   --vv-cyan: #a855f7;
+  --neon-magenta: #c084fc;
   --vv-magenta: #8b5cf6;
   --vv-purple: #6366f1;
-  --neon-glow-cyan: 0 0 12px rgba(168, 85, 247, 0.5), 0 0 24px rgba(168, 85, 247, 0.3);
   --vv-glow-cyan: 0 0 8px rgba(168, 85, 247, 0.5), 0 0 20px rgba(168, 85, 247, 0.25), 0 0 40px rgba(168, 85, 247, 0.12);
   --vv-glow-magenta: 0 0 8px rgba(139, 92, 246, 0.45), 0 0 20px rgba(139, 92, 246, 0.22), 0 0 40px rgba(139, 92, 246, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(168, 85, 247, 0.35), 0 0 16px rgba(139, 92, 246, 0.30), 0 0 28px rgba(99, 102, 241, 0.22);
@@ -918,12 +914,10 @@
 [data-theme-tint="rose"] {
   --primary: 350 89% 60%;
   --ring: 350 89% 60%;
-  --neon-cyan: #f43f5e;
-  --neon-magenta: #fb7185;
   --vv-cyan: #f43f5e;
+  --neon-magenta: #fb7185;
   --vv-magenta: #ec4899;
   --vv-purple: #f97316;
-  --neon-glow-cyan: 0 0 12px rgba(244, 63, 94, 0.5), 0 0 24px rgba(244, 63, 94, 0.3);
   --vv-glow-cyan: 0 0 8px rgba(244, 63, 94, 0.5), 0 0 20px rgba(244, 63, 94, 0.25), 0 0 40px rgba(244, 63, 94, 0.12);
   --vv-glow-magenta: 0 0 8px rgba(236, 72, 153, 0.45), 0 0 20px rgba(236, 72, 153, 0.22), 0 0 40px rgba(236, 72, 153, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(244, 63, 94, 0.35), 0 0 16px rgba(236, 72, 153, 0.30), 0 0 28px rgba(249, 115, 22, 0.22);
@@ -938,12 +932,10 @@
 [data-theme-tint="amber"] {
   --primary: 38 92% 50%;
   --ring: 38 92% 50%;
-  --neon-cyan: #f59e0b;
-  --neon-magenta: #fbbf24;
   --vv-cyan: #f59e0b;
+  --neon-magenta: #fbbf24;
   --vv-magenta: #f97316;
   --vv-purple: #eab308;
-  --neon-glow-cyan: 0 0 12px rgba(245, 158, 11, 0.5), 0 0 24px rgba(245, 158, 11, 0.3);
   --vv-glow-cyan: 0 0 8px rgba(245, 158, 11, 0.5), 0 0 20px rgba(245, 158, 11, 0.25), 0 0 40px rgba(245, 158, 11, 0.12);
   --vv-glow-magenta: 0 0 8px rgba(249, 115, 22, 0.45), 0 0 20px rgba(249, 115, 22, 0.22), 0 0 40px rgba(249, 115, 22, 0.10);
   --vv-glow-rgb: 0 0 8px rgba(245, 158, 11, 0.35), 0 0 16px rgba(249, 115, 22, 0.30), 0 0 28px rgba(234, 179, 8, 0.22);
@@ -964,8 +956,6 @@
 :root:not(.dark)[data-theme-tint="teal"] {
   --primary: 46 68% 47%;
   --ring: 46 68% 47%;
-  --neon-cyan: #B8860B;
-  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
   --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
@@ -978,8 +968,6 @@
 :root:not(.dark)[data-theme-tint="purple"] {
   --primary: 46 68% 47%;
   --ring: 46 68% 47%;
-  --neon-cyan: #B8860B;
-  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
   --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
@@ -992,8 +980,6 @@
 :root:not(.dark)[data-theme-tint="rose"] {
   --primary: 46 68% 47%;
   --ring: 46 68% 47%;
-  --neon-cyan: #B8860B;
-  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
   --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
@@ -1006,8 +992,6 @@
 :root:not(.dark)[data-theme-tint="amber"] {
   --primary: 46 68% 47%;
   --ring: 46 68% 47%;
-  --neon-cyan: #B8860B;
-  --neon-glow-cyan: 0 0 8px rgba(201, 162, 39, 0.25), 0 0 16px rgba(201, 162, 39, 0.12);
   --vv-glow-cyan: 0 0 6px rgba(201, 162, 39, 0.3), 0 0 14px rgba(201, 162, 39, 0.15);
   --vv-glow-rgb: 0 0 6px rgba(201, 162, 39, 0.25), 0 0 12px rgba(233, 216, 166, 0.2);
   --rgb-gradient: linear-gradient(90deg, #C9A227, #E9D8A6, #B8860B, #C9A227);
