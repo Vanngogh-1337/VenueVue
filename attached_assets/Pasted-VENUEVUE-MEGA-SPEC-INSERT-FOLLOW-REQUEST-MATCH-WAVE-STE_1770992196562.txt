@@ -1,0 +1,476 @@
+VENUEVUE MEGA SPEC INSERT — FOLLOW / REQUEST / MATCH / WAVE (STEP-BY-STEP LOGIC + SCENARIOS)
+Copy/paste into Replit. Do not shorten. Do not skip any state. Implement exactly.
+
+Context:
+VenueVue is a real-time social-location app. Presence happens via venues / place_id. Social access must feel safe, predictable, and “console-smooth” (PS5 card clarity) while staying lightweight like Instagram: users always know what a button will do, what’s allowed, and why.
+
+This document defines the canonical relationship state machine + UI transitions + permission gates for:
+- Following
+- Not Following
+- Requested (outgoing + incoming)
+- Matched (dating)
+- Wave (interaction)
+And how those states affect:
+- Ability to View Profile
+- Ability to Message
+- Notifications
+- What buttons display (and when they change)
+
+============================================================
+0) CANONICAL PRINCIPLES (Must match VenueVue design)
+============================================================
+P1) No surprises: every action changes buttons immediately and consistently across ALL surfaces:
+- People Here tile
+- In Your VUE tile
+- Large Beacon Modal
+- Profile page header
+- Following tab
+- Inbox (Requests / DMs / Matchbox)
+P2) “Permissioned access”: messaging and deeper access is earned through acceptance/match rules. No random DMs.
+P3) “Frictionless but safe”: default is approval_required for follow & first contact; reduce harassment and increase trust.
+P4) “Location-first”: actions originate from proximity contexts (venue/place beacon). Buttons show the user’s current context.
+P5) “Single source of truth”: all states come from DB (follows + matches + interactions) and are mirrored in client store with realtime updates.
+
+============================================================
+1) DATA MODELS (must exist server-side; no client-only logic)
+============================================================
+
+1.1 FOLLOW RELATIONSHIP
+Table: follows
+- follower_id
+- followee_id
+- status: 'pending'|'accepted'|'declined'|'blocked'
+Unique: (follower_id, followee_id)
+
+Direction matters:
+- Row always means: follower_id requested access to followee_id
+
+1.2 MATCH RELATIONSHIP (Dating only)
+Table: matches
+- user_a_id
+- user_b_id
+- status: 'proposed'|'matched'|'unmatched'|'blocked'
+- created_by (who initiated)
+Unique: (least(user_a_id,user_b_id), greatest(...)) canonical pair
+
+Important:
+- Match is separate from follow. You can follow without match (social/business), but Dating conversation requires match.
+
+1.3 INTERACTIONS (Wave / SayHi)
+Table: interactions
+- from_user_id
+- to_user_id
+- type: 'wave'|'sayhi'
+- context_scope: 'venue'|'place_id'
+- scope_id: venueId or place_id
+- created_at
+Optional: throttle table / rate limits
+
+1.4 NOTIFICATIONS
+Table: notifications
+- recipient user_id
+- type:
+  follow_request, follow_accepted, follow_declined
+  wave_received, sayhi_received
+  like_received (dating)
+  match_created
+  message_received, message_request (if you use message requests)
+- actor_id
+- entity_type/entity_id
+- read_at
+
+============================================================
+2) PERMISSION GATES — What is allowed when (No gaps)
+============================================================
+
+2.1 PROFILE VISIBILITY LEVELS
+Define 3 tiers for viewing another user:
+
+Tier 0: “Minimal Card” (always allowed if user is beaconing in same scope)
+- What you see: avatar, name, limited chips (mode), maybe 1 hero photo
+- Where: People Here tile, In Your VUE tile
+
+Tier 1: “Beacon Modal Preview” (allowed when beaconing match + basic rules)
+- What you see: richer preview + 4 photo strip + key tags based on beacon mode
+- Where: Large modal after clicking small card
+- Allowed even without follow, because it’s within proximity context (venue/place)
+
+Tier 2: “Full Profile Page”
+- Allowed only if:
+  A) target profile is public/open, OR
+  B) you have accepted follow relationship (following accepted), OR
+  C) you are mutually matched (dating)
+- Otherwise, the “View Full Profile” button must show lock state:
+  - “Request to view full profile” (creates follow request)
+  - Or “Pending approval”
+
+IMPORTANT:
+Full profile route must never silently fail. If blocked, show a glass notice: “Approval required to view full profile.”
+
+2.2 MESSAGING PERMISSIONS
+Messaging has 3 inbox channels:
+- Direct Messages (DMs)
+- Requests (pending message requests, if not allowed yet)
+- Matchbox (dating mode matched conversations)
+
+Rules (strict, consistent):
+R1) If Dating mode:
+- You cannot DM in Matchbox unless match.status == 'matched'
+- Before match: only Wave/SayHi allowed; optionally a single “icebreaker request” can go to Requests (optional; if implemented, it must be clearly labeled and rate-limited)
+
+R2) If Non-Dating modes (Business/Social/Academic):
+- If follows.status is accepted (at least one direction accepted per your definition) THEN DM allowed
+- If not accepted, any message goes to Requests (sender sees “Sent request” archive)
+- Recipient must explicitly accept request to move the thread into DMs
+
+R3) Block overrides everything:
+- If blocked either direction => no messaging, no waves, no follows, no view full profile
+
+2.3 NOTIFICATION RULES
+Every meaningful action must notify exactly once:
+- Follow request => notify followee (follow_request)
+- Follow accepted => notify follower (follow_accepted)
+- Wave => notify recipient (wave_received)
+- Like (dating) => notify recipient (like_received)
+- Match => notify both (match_created)
+- Message received => notify recipient (message_received)
+- Message request => notify recipient (message_request)
+Notifications update:
+- HUD unread dot
+- Ticker preview
+- Dropdown list
+
+============================================================
+3) CANONICAL STATE MACHINE — UI STATES + BUTTON TRANSITIONS
+============================================================
+
+We define a single “RelationshipState” object per (viewer -> target):
+RelationshipState {
+  follow: 'none'|'outgoing_pending'|'incoming_pending'|'accepted'|'blocked'
+  match: 'none'|'proposed_by_me'|'proposed_by_them'|'matched'|'blocked'   // only relevant in Dating
+  canViewFullProfile: boolean
+  canDM: boolean
+  dmChannel: 'dm'|'requests'|'matchbox'|'none'
+  canWave: boolean
+  canSayHi: boolean
+}
+
+This must be computed server-side OR in a single client selector that reads DB truth.
+
+3.1 FOLLOW STATES (viewer perspective)
+F0: Not Following (follow='none')
+- Buttons:
+  Primary: Follow
+  Secondary: Wave (if beaconing in same scope)
+  More: Block (optional)
+- Click Follow:
+  - if target.follow_mode == open -> follow becomes accepted immediately
+  - else -> follow becomes outgoing_pending
+- Notifications:
+  - if pending: follow_request sent to target
+  - if accepted: new_follower / follow_accepted event to target
+
+F1: Requested (outgoing pending) (follow='outgoing_pending')
+- Buttons:
+  Primary: Requested (disabled)
+  Secondary: Wave (still allowed if same scope)
+  More: Cancel request (optional)
+- Permissions:
+  canViewFullProfile = false (unless target is public)
+  canDM = false (messages go to Requests if allowed to send)
+- Notification:
+  target sees follow_request
+
+F2: Incoming Request (follow='incoming_pending')
+This is the “Accept follow request” state (critical).
+- Buttons:
+  Primary: Accept
+  Secondary: Decline (or in menu)
+- After Accept:
+  follow transitions to accepted
+  notify requester: follow_accepted
+  update UI everywhere instantly (tiles, profile header, following list)
+- After Decline:
+  follow transitions to none or declined state (pick one; recommended: none)
+  notify requester: follow_declined (optional)
+
+F3: Following / Accepted (follow='accepted')
+- Buttons:
+  Primary: Following (tap opens menu)
+  Menu: Unfollow, Block, Report (Report only if contact accepted definition satisfied)
+- Permissions:
+  canViewFullProfile = true
+  canDM = true (dmChannel='dm') for non-dating
+  for dating, match rules still apply for Matchbox
+
+F4: Blocked (follow='blocked' OR block table indicates block)
+- Buttons:
+  Primary: Blocked (disabled)
+  Hide: follow, wave, sayhi, message
+- Permissions:
+  none; canViewFullProfile=false
+- UI:
+  show small “You can’t interact with this user” glass notice if attempted
+
+3.2 WAVE STATES (interaction)
+Wave is NOT a relationship; it’s a “tap-to-signal”.
+- Allowed if:
+  - not blocked
+  - user is beaconing in same scope (venue/place) OR within allowed radius
+  - rate limit not exceeded
+
+Wave behavior:
+- On click Wave:
+  - create interaction row
+  - notify recipient (wave_received) with actor and scope
+  - show sender a quick “Wave sent” micro-toast
+- Recipient UI:
+  - HUD shows “X waved at you”
+  - In dropdown notifications, wave rows can include CTA: “View Beacon” (opens the beacon modal for that actor if still present)
+
+Wave does NOT automatically allow messaging.
+
+3.3 MATCH STATES (Dating only)
+Dating has an explicit mutual match to unlock “Matchbox”.
+
+D0: No match (match='none')
+- Buttons in large beacon modal (Dating mode):
+  - Pass
+  - Like
+  - Wave (optional)
+- Like action:
+  - create a “like” record or a match row in proposed state (implementation choice)
+  - notify other user: like_received
+  - viewer UI shows: “Liked” state (disable Like)
+
+D1: Proposed by me (match='proposed_by_me')
+- Buttons:
+  - Like => disabled “Liked”
+  - Optionally “Undo Like” if you monetize or allow limited undos
+- Permissions:
+  cannot message in Matchbox yet
+  can wave
+
+D2: Proposed by them (match='proposed_by_them')
+- This is rare if you don’t expose it; but if you do:
+  - show “They liked you” indicator
+  - Like back => becomes matched
+
+D3: Matched (match='matched')
+- Immediate behaviors:
+  - Create Matchbox thread
+  - Notify both users: match_created
+  - UI transitions:
+     Like/Pass controls disappear
+     New CTA appears: “Message” (opens Matchbox)
+     Also show “Send a Rose” (monetization gesture, if implemented)
+- Permissions:
+  canDM = true
+  dmChannel='matchbox'
+  show venue check-in of each user only if checked-in (privacy)
+
+D4: Unmatched/Blocked
+- Remove ability to message, collapse thread, preserve audit logs for safety.
+
+============================================================
+4) SCENARIOS — Step-by-step user stories (use these as acceptance tests)
+============================================================
+
+SCENARIO 1 — Follow request (private approval)
+Setup:
+- User B follow_mode = approval_required
+Steps:
+1) User A taps B’s card in People Here → opens large beacon modal
+2) A taps Follow
+Expected:
+- Button instantly changes to “Requested”
+- B receives HUD notification “A requested to follow you”
+- B opens HUD dropdown → sees Follow Request row with Accept/Decline
+3) B taps Accept
+Expected:
+- B notification row disappears or becomes read
+- A receives notification “B accepted your follow”
+- A now sees “Following” everywhere
+- A can now view B full profile
+- A can DM B in DMs (not requests)
+
+SCENARIO 2 — Follow request (open follow)
+Setup:
+- User B follow_mode = open
+Steps:
+1) A taps Follow on B
+Expected:
+- Immediately “Following”
+- B receives “New follower” notification (optional)
+- A can view full profile instantly
+
+SCENARIO 3 — Incoming follow request CTA appears on profile header
+Setup:
+- A requested B
+Steps:
+1) B visits A’s profile page (or opens beacon modal)
+Expected:
+- B sees “Accept Follow Request” button (incoming_pending)
+- Accept transitions to Following
+
+SCENARIO 4 — Messaging when NOT accepted (goes to Requests)
+Setup:
+- Non-dating mode (Business)
+- A is not accepted by B
+Steps:
+1) A attempts to message B from beacon modal
+Expected:
+- If your rules allow sending message request:
+  - message goes to Requests
+  - A sees it in “Sent Requests” archive
+  - B sees it under Inbox → Requests with “Accept chat” CTA
+2) B accepts chat
+Expected:
+- Thread moves to DMs for both
+- Notifications clear or marked read
+
+SCENARIO 5 — Dating like -> match -> Matchbox
+Setup:
+- Both users beaconing Dating in same scope
+Steps:
+1) A opens B large beacon modal and taps Like
+Expected:
+- B gets like_received notification
+- A sees Like disabled (Liked)
+2) B taps Like back
+Expected:
+- match is created; both get match_created
+- Matchbox tab appears in inbox
+- New thread appears in Matchbox with B
+- “Message” CTA is visible and opens the thread
+- Wave is still allowed but redundant
+
+SCENARIO 6 — Wave only (no follow, no match)
+Setup:
+- A and B in same venue, no follow relationship
+Steps:
+1) A taps Wave on B small tile
+Expected:
+- Wave sends; B sees wave_received in HUD
+- No change to follow state
+- B can open large modal, still sees Accept Follow Request only if exists, otherwise Follow
+- Messaging not allowed unless accepted/matched rules satisfied
+
+SCENARIO 7 — Block overrides all
+Setup:
+- A blocks B
+Steps:
+1) B tries to follow or wave A
+Expected:
+- server returns forbidden
+- UI shows “Blocked” or “Unavailable”
+- No notifications created
+- No profile view beyond minimal card (optional: hide entirely)
+
+SCENARIO 8 — Already following changes behavior everywhere
+Setup:
+- A and B are accepted
+Steps:
+1) A visits People Here row and sees B
+Expected:
+- Follow button shows “Following”
+- Message button opens DM directly (non-dating) OR Matchbox if matched
+- No request state appears
+
+SCENARIO 9 — Notifications + HUD dropdown
+Setup:
+- B receives wave, follow request, and message
+Expected:
+- HUD unread dot increments
+- ticker shows most recent
+- clicking ticker opens dropdown
+- dropdown grouped tabs filter correctly
+- clicking each row routes to correct destination and marks read
+
+============================================================
+5) EXACT UI SURFACES (must all use the same state machine)
+============================================================
+
+Surface A: People Here small tile
+- Show minimal
+- Show follow state button
+- Show wave
+- clicking tile opens large modal
+
+Surface B: In Your VUE small tile (same pattern as People Here)
+- must be identical layout logic
+
+Surface C: Large Beacon Modal
+- shows richer info + 4 photo strip (mandatory)
+- shows follow buttons based on state
+- shows match controls ONLY if dating mode beacon
+- show “Message” only if allowed (dmChannel != none)
+- show “...” menu for block/unfollow/report (report gated)
+
+Surface D: Profile page header
+- shows follow state (Follow/Requested/Accept/Following)
+- shows Message only if allowed
+- shows lock state if cannot view full profile
+
+Surface E: Inbox tabs
+- DMs (accepted / allowed)
+- Requests (pending message requests)
+- Matchbox (matched dating)
+
+============================================================
+6) IMPLEMENTATION REQUIREMENTS (how to avoid logic gaps)
+============================================================
+
+6.1 Single selector function
+Create a function that produces RelationshipState:
+getRelationshipState(viewerId, targetId, { followsRow, reverseFollowsRow, matchRow, blocks, modes })
+
+6.2 Server truth
+- All follow transitions must happen via Express endpoints.
+- Client may optimistic update, but must reconcile via server response + realtime.
+
+6.3 Realtime subscriptions
+Subscribe current user to:
+- notifications where user_id=current
+- follows where followee_id=current OR follower_id=current (for UI sync)
+- matches where user_a_id=current OR user_b_id=current
+
+6.4 Hard test IDs
+Add data-testid in every button:
+- follow-btn-{targetId}
+- follow-accept-btn-{targetId}
+- wave-btn-{targetId}
+- like-btn-{targetId}
+- message-btn-{targetId}
+- matchbox-tab
+- inbox-requests-tab
+
+============================================================
+7) ACCEPTANCE GATES (No false pass)
+============================================================
+Implement at least ONE of:
+A) Playwright E2E that runs these flows with two test users
+OR
+B) uiAudit=1 page that:
+- renders a matrix of states
+- provides “simulate” buttons that set state (dev-only) and asserts UI labels
+- logs relationship state object for each case
+
+Hard checks:
+- Every state transition must update button labels immediately (within 250ms)
+- No surface shows wrong state (profile header, modal, tile, following list must match)
+- Messaging cannot be opened when not allowed (must route to requests or block)
+- Notifications appear in HUD and dropdown and mark read correctly.
+
+============================================================
+8) DELIVERABLES IN YOUR RESPONSE (required)
+============================================================
+After implementing, output:
+1) File map (paths)
+2) Schema SQL
+3) Endpoint list + request/response shapes
+4) RelationshipState selector signature
+5) UI surfaces touched
+6) Acceptance gates instructions + PASS/FAIL checklist
+
+IMPLEMENT NOW. Do not claim success until acceptance gates pass.
