@@ -90,6 +90,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 10000,
   });
 
+  const { data: recentNotifications } = useQuery<{ id: number; type: string; title: string; message: string; read: boolean; createdAt: string }[]>({
+    queryKey: ['/api/notifications'],
+    enabled: isAuthenticated,
+    refetchInterval: 15000,
+  });
+
   const { data: messageRequestsData } = useQuery<{ length: number }>({
     queryKey: ['/api/message-requests'],
     enabled: isAuthenticated,
@@ -247,6 +253,33 @@ export default function MainLayout({ children }: MainLayoutProps) {
           
           {isAuthenticated && (
             <div className="flex items-center space-x-3">
+              {/* Notification HUD bubble - most recent unread notification */}
+              {(() => {
+                const latestUnread = recentNotifications?.find(n => !n.read);
+                if (!latestUnread) return null;
+                const typeEmoji: Record<string, string> = {
+                  match: '💕',
+                  new_follower: '👤',
+                  follow_request: '🔔',
+                  message: '💬',
+                  reaction: '❤️',
+                  rsvp: '🎟️',
+                  boost_expiry: '🚀',
+                  profile_view: '👁️',
+                };
+                const emoji = typeEmoji[latestUnread.type] || '🔔';
+                return (
+                  <Link
+                    href="/inbox"
+                    data-testid="notification-hud-bubble"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-pink-500/20 backdrop-blur-sm border border-pink-400/40 text-pink-200 text-xs font-medium transition-all hover:bg-pink-500/30 hover:scale-105 press-scale whitespace-nowrap max-w-[200px] animate-in slide-in-from-top-2"
+                  >
+                    <span className="flex-shrink-0">{emoji}</span>
+                    <span className="truncate">{latestUnread.message}</span>
+                  </Link>
+                );
+              })()}
+
               {/* Theme toggle button */}
               <Button
                 variant="ghost"
