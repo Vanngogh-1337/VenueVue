@@ -618,6 +618,8 @@ export const stories = pgTable("stories", {
   imageUrl: text("image_url").notNull(),
   caption: text("caption"),
   storyType: text("story_type").notNull().default("user"), // 'user' (Tonight's Look) or 'venue'
+  mediaType: text("media_type").notNull().default("image"), // 'image' or 'video'
+  videoDuration: integer("video_duration"), // duration in seconds for video stories
   createdAt: timestamp("created_at").defaultNow(),
   expiresAt: timestamp("expires_at").notNull(),
 });
