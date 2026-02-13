@@ -1861,6 +1861,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       'hair_care': 'Salon', 'beauty_salon': 'Salon', 'dentist': 'Dentist',
       'doctor': 'Clinic', 'hospital': 'Hospital', 'church': 'Church',
       'mosque': 'Mosque', 'synagogue': 'Synagogue', 'school': 'School',
+      'home_goods_store': 'Home Goods', 'hardware_store': 'Hardware Store',
+      'furniture_store': 'Furniture Store', 'electronics_store': 'Electronics',
+      'pet_store': 'Pet Store', 'florist': 'Florist', 'jewelry_store': 'Jewelry',
+      'shoe_store': 'Shoe Store', 'department_store': 'Department Store',
+      'laundry': 'Laundry', 'car_wash': 'Car Wash', 'car_dealer': 'Car Dealer',
+      'car_rental': 'Car Rental', 'car_repair': 'Auto Repair',
+      'real_estate_agency': 'Real Estate', 'insurance_agency': 'Insurance',
+      'travel_agency': 'Travel Agency', 'bank': 'Bank', 'atm': 'ATM',
+      'post_office': 'Post Office', 'police': 'Police Station', 'fire_station': 'Fire Station',
+      'airport': 'Airport', 'train_station': 'Train Station', 'bus_station': 'Bus Station',
+      'subway_station': 'Metro Station', 'taxi_stand': 'Taxi Stand',
+      'amusement_park': 'Amusement Park', 'aquarium': 'Aquarium', 'zoo': 'Zoo',
+      'campground': 'Campground', 'rv_park': 'RV Park',
+      'accounting': 'Accounting', 'lawyer': 'Law Office', 'veterinary_care': 'Vet',
+      'physiotherapist': 'Physiotherapy', 'meal_delivery': 'Delivery', 'meal_takeaway': 'Takeaway',
+      'food': 'Food', 'liquor_store': 'Liquor Store',
     };
     for (const t of types) {
       if (typeMap[t]) return typeMap[t];
@@ -1922,11 +1938,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const bgLng = lng;
           (async () => {
             try {
-              const radius = 50;
-              const typeWhitelist = 'bar|restaurant|cafe|night_club|gym|university|library|movie_theater|shopping_mall|store|lodging|stadium|museum|art_gallery|park|bowling_alley|spa|casino';
-              const placeUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${bgLat},${bgLng}&radius=${radius}&type=${typeWhitelist}&key=${apiKey}`;
+              const radius = 100;
+              const placeUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${bgLat},${bgLng}&radius=${radius}&key=${apiKey}`;
               const placeRes = await fetch(placeUrl);
               const placeData = await placeRes.json() as any;
+              console.log(`[Places HB] query=${bgLat},${bgLng} r=${radius} status=${placeData.status} results=${placeData.results?.length || 0}`);
               let resolved: any = { status: 'OUT_AND_ABOUT', place: null };
 
               if (placeData.status === 'OK' && placeData.results && placeData.results.length > 0) {
@@ -1941,7 +1957,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   .sort((a: any, b: any) => a._distance - b._distance);
 
                 const best = candidates[0];
-                if (best && best._distance <= 50) {
+                if (best && best._distance <= 100) {
                   const friendlyType = getFriendlyPlaceType(best.types || null);
                   resolved = {
                     status: 'PLACE_FOUND',
@@ -2130,12 +2146,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ status: 'error', message: 'Google Maps API key not configured' });
       }
       
-      const radius = 50;
-      const typeWhitelist = 'bar|restaurant|cafe|night_club|gym|university|library|movie_theater|shopping_mall|store|lodging|stadium|museum|art_gallery|park|bowling_alley|spa|casino';
-      const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=${typeWhitelist}&key=${apiKey}`;
+      const radius = 100;
+      const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&key=${apiKey}`;
       
       const response = await fetch(url);
       const data = await response.json() as any;
+      console.log(`[Places Resolve] query=${lat},${lng} r=${radius} status=${data.status} results=${data.results?.length || 0}`);
       
       if (data.status !== 'OK' || !data.results || data.results.length === 0) {
         const result = { status: 'OUT_AND_ABOUT', place: null };
@@ -2154,7 +2170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .sort((a: any, b: any) => a._distance - b._distance);
       
       const best = candidates[0];
-      if (!best || best._distance > 50) {
+      if (!best || best._distance > 100) {
         const result = { status: 'OUT_AND_ABOUT', place: null };
         placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
         return res.json(result);
