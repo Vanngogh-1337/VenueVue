@@ -31,7 +31,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
   const { setPartial: setThemePartial } = useVVTheme();
 
-  const { data: venueRolesData } = useQuery<{ hasVenueAccess: boolean }>({
+  const { data: venueRolesData } = useQuery<{ hasVenueAccess: boolean; memberships?: Array<{ role: string; venueId: number }> }>({
     queryKey: ['/api/user/venue-roles'],
     queryFn: async () => {
       const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
@@ -193,7 +193,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const conditionalNavItems = [
     { id: 'store', href: '/store', icon: ShoppingBag, label: 'Store' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    ...(user?.userType === 'venue' ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Venue Ops' }] : []),
+    ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Venue Ops' }] : []),
     ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
   ];
 

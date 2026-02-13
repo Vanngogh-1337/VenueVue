@@ -233,10 +233,21 @@ export default function VenueOps() {
     queryFn: getVenues,
   });
 
+  const { data: venueRolesData } = useQuery<{ memberships: Array<{ venueId: number; role: string }> }>({
+    queryKey: ['/api/user/venue-roles'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
+      if (!res.ok) return { memberships: [] };
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
   const userVenues = useMemo(() => {
     if (!venues || !user) return [];
-    return venues.filter((v: Venue) => v.ownerId === user.id || user.isAdmin);
-  }, [venues, user]);
+    const memberVenueIds = new Set((venueRolesData?.memberships || []).map(m => m.venueId));
+    return venues.filter((v: Venue) => v.ownerId === user.id || user.isAdmin || memberVenueIds.has(v.id));
+  }, [venues, user, venueRolesData]);
 
   useEffect(() => {
     if (!selectedVenueId && userVenues.length > 0) {

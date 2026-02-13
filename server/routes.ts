@@ -282,6 +282,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
               ownerId: newUser.id,
             } as any);
             console.log('Venue created in directory:', newVenue);
+            
+            try {
+              await storage.createVenueMember({
+                venueId: newVenue.id,
+                userId: newUser.id,
+                role: 'owner',
+                status: 'active',
+              });
+              console.log('Venue member (owner) created for user:', newUser.id, 'venue:', newVenue.id);
+            } catch (memberError) {
+              console.error('Error creating venue member entry:', memberError);
+            }
           } catch (venueError) {
             console.error('Error creating venue entry:', venueError);
             // Rollback: delete the user since venue creation failed
@@ -6885,10 +6897,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/user/venue-roles — get current user's venue memberships (for nav visibility)
   app.get('/api/user/venue-roles', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const memberships = await storage.getVenueMembersByUserId(req.user!.id);
+      const userId = req.user!.id;
+      const memberships = await storage.getVenueMembersByUserId(userId);
       const activeMemberships = memberships.filter(m => m.status === 'active');
-      const hasVenueAccess = activeMemberships.some(m => m.role === 'owner' || m.role === 'manager');
-      res.json({ memberships: activeMemberships, hasVenueAccess });
+      
+      // Also check venue ownership via venues.owner_id for legacy venues without venue_members entry
+      const allVenues = await storage.getVenues();
+      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
+      const memberVenueIds = new Set(activeMemberships.map(m => m.venueId));
+      
+      // Synthesize owner memberships for owned venues not in venue_members
+      const syntheticMemberships = ownedVenues
+        .filter(v => !memberVenueIds.has(v.id))
+        .map(v => ({ venueId: v.id, userId, role: 'owner', status: 'active' }));
+      
+      const allMemberships = [...activeMemberships, ...syntheticMemberships];
+      const hasVenueAccess = allMemberships.some(m => m.role === 'owner' || m.role === 'manager');
+      res.json({ memberships: allMemberships, hasVenueAccess });
     } catch (error) {
       console.error('Error fetching user venue roles:', error);
       res.status(500).json({ message: 'Failed to fetch venue roles' });

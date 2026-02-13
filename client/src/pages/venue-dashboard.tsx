@@ -104,7 +104,18 @@ export default function VenueDashboard() {
     queryFn: getVenues,
   });
 
-  const ownedVenue = venues?.find((v: Venue) => v.ownerId === user?.id);
+  const { data: venueRolesData } = useQuery<{ memberships: Array<{ venueId: number; role: string }> }>({
+    queryKey: ['/api/user/venue-roles'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/venue-roles', { credentials: 'include' });
+      if (!res.ok) return { memberships: [] };
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
+  const memberVenueIds = new Set((venueRolesData?.memberships || []).map(m => m.venueId));
+  const ownedVenue = venues?.find((v: Venue) => v.ownerId === user?.id || memberVenueIds.has(v.id));
 
   const { data: stats, isLoading: statsLoading } = useQuery<VenueStats>({
     queryKey: ['/api/admin/venues', ownedVenue?.id, 'stats'],
@@ -193,7 +204,8 @@ export default function VenueDashboard() {
     );
   }
 
-  if (!user || user.userType !== 'venue') {
+  const hasVenueRole = venueRolesData?.memberships && venueRolesData.memberships.length > 0;
+  if (!user || (user.userType !== 'venue' && !hasVenueRole)) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <Card className="w-full max-w-md">
