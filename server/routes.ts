@@ -1344,6 +1344,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.get('/api/user/boost-status', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const sessionId = userId.toString();
+      const now = new Date();
+      const results = await db.select().from(checkIns).where(
+        and(
+          eq(checkIns.sessionId, sessionId),
+          eq(checkIns.boosted, true)
+        )
+      ).limit(1);
+      const checkIn = results[0];
+      if (checkIn && checkIn.boostExpiry && checkIn.boostExpiry > now) {
+        return res.json({ active: true, expiresAt: checkIn.boostExpiry.toISOString(), type: 'profile_boost' });
+      }
+      return res.json({ active: false });
+    } catch (error) {
+      console.error('Error fetching boost status:', error);
+      res.status(500).json({ message: 'Failed to fetch boost status' });
+    }
+  });
+
   // GET /api/user/venue-roles — get current user's venue memberships (for nav visibility)
   // Must be before /api/user/:id to avoid matching "venue-roles" as an ID
   app.get('/api/user/venue-roles', requireAuth, async (req: AuthRequest, res) => {

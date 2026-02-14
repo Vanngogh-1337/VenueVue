@@ -125,7 +125,8 @@ export default function Venues() {
   const { data: venues, isLoading, error, refetch: refetchVenues } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
-    refetchInterval: 15000,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: false,
   });
 
   const { data: currentUser } = useQuery({

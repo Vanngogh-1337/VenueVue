@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
@@ -24,6 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { Event, Rsvp } from "@shared/schema";
 import { tryAwardCheckInBadges } from '@/badges/badgeService';
 import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
+import { useStableRealtimeList } from '@/hooks/useStableRealtimeList';
 
 export default function CheckIn() {
   const { toast } = useToast();
@@ -271,11 +272,18 @@ export default function CheckIn() {
     }
   };
 
-  const sortedUsers = [...(users || [])].sort((a, b) => {
-    if (a.boosted && !b.boosted) return -1;
-    if (!a.boosted && b.boosted) return 1;
-    return 0;
-  });
+  const boostSortedUsers = useMemo(() => {
+    return [...(users || [])].sort((a, b) => {
+      if (a.boosted && !b.boosted) return -1;
+      if (!a.boosted && b.boosted) return 1;
+      return 0;
+    });
+  }, [users]);
+
+  const { items: sortedUsers, leaving: leavingUsers } = useStableRealtimeList(
+    boostSortedUsers,
+    `venue-${venueId}`
+  );
 
   const handleCallStaff = async () => {
     if (!isCheckedInHere) {

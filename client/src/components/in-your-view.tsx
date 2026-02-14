@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Radio, Users, Briefcase, GraduationCap, Heart, Sparkles, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { usePlaceStore } from '@/lib/placeStore';
 import { useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
+import { useStableRealtimeList } from '@/hooks/useStableRealtimeList';
 
 const MODE_CONFIG: Record<string, { label: string; icon: typeof Heart; color: string; bgColor: string; borderColor: string }> = {
   dating: { label: 'Dating', icon: Heart, color: 'text-pink-400', bgColor: 'bg-pink-500/10', borderColor: 'border-pink-500/30' },
@@ -178,12 +179,16 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const isError = legacyQuery.isError && (!usePresenceBackend || presenceQuery.isError);
   const data = { candidates: mergedCandidates };
 
+  // Stable order reducer: prevents heartbeat reshuffle.
+  const stableContextKey = `beacon:${mode}:${usePresenceBackend ? 'presence' : 'legacy'}`;
+  const { items: stableCandidates, leaving: leavingSet } = useStableRealtimeList(mergedCandidates, stableContextKey);
+
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
   if (isError) return null;
 
   const modeConfig = MODE_CONFIG[mode] || MODE_CONFIG.social;
   const ModeIcon = modeConfig.icon;
-  const candidates = data?.candidates || [];
+  const candidates = stableCandidates;
   const cardWidth = useV2Card ? 'w-[220px]' : 'w-[160px]';
 
   const scrollRail = (direction: 'left' | 'right') => {
@@ -253,9 +258,13 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
           data-testid="inYourVue.rail"
         >
           {candidates.map((candidate) => (
-            useV2Card ? (
+            <div
+              key={candidate.id}
+              className={`flex-shrink-0 transition-all duration-300 ${leavingSet.has(candidate.id) ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
+              data-testid={`people-tile-${candidate.id}`}
+            >
+            {useV2Card ? (
               <BeaconCardV2
-                key={candidate.id}
                 candidate={candidate}
                 mode={(mode as BeaconMode) || 'social'}
                 viewerId={viewerId}
@@ -267,7 +276,6 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
               />
             ) : (
             <button
-              key={candidate.id}
               onClick={() => onSelectUser(candidate)}
               className="flex-shrink-0 w-[160px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden text-left transition-all hover:scale-[1.02] hover:ring-1 hover:ring-cyan-400/30 focus:outline-none focus:ring-2 focus:ring-cyan-400/50 press-scale snap-start"
               data-glass="true"
@@ -329,7 +337,8 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
                 )}
               </div>
             </button>
-            )
+            )}
+            </div>
           ))}
         </div>
       )}

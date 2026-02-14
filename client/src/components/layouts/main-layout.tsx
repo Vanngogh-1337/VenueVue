@@ -97,12 +97,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 10000,
   });
 
-  const boostHudEnabled = useFeatureFlag('boostHudV1');
-
   const { data: boostStatus } = useQuery<{ active: boolean; expiresAt?: string; type?: string }>({
     queryKey: ['/api/user/boost-status'],
-    enabled: isAuthenticated && boostHudEnabled,
-    refetchInterval: 30000,
+    enabled: isAuthenticated,
+    refetchInterval: 15000,
   });
 
   const [boostTimeLeft, setBoostTimeLeft] = useState('');
@@ -229,12 +227,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
           {isAuthenticated && (
             <div className="flex items-center space-x-3">
 
-              {boostHudEnabled && boostStatus?.active && boostTimeLeft && (
+              {boostStatus?.active && boostTimeLeft && (
                 <div
                   data-testid="boost-hud-pill"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-sm font-medium animate-pulse whitespace-nowrap"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/20 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-sm font-medium whitespace-nowrap"
                 >
-                  <Rocket className="h-3.5 w-3.5 text-amber-400" />
+                  <Rocket className="h-3.5 w-3.5 text-amber-400 animate-pulse" />
                   <span className="font-mono tabular-nums text-xs">{boostTimeLeft}</span>
                 </div>
               )}

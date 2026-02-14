@@ -1,0 +1,254 @@
+MEGA PROMPT (COPY/PASTE) — VenueVue (WEB: React + Vite + Express + Supabase)
+CRITICAL UX FIX: “Heartbeat Refresh WITHOUT Reshuffle”
+Applies to: In Your VUE (Beaconing list), People Here (Venue presence carousel), Following carousels (if live)
+Goal: keep heartbeat timing EXACTLY AS-IS, but stop the UI from jumping/reordering on every tick.
+
+========================================================
+0) WHAT IS HAPPENING (ROOT CAUSE)
+========================================================
+Right now the heartbeat is “too fast” for humans because every refresh causes:
+- list reorder / reshuffle (because sort keys change like freshness/seenXm)
+- React remounts tiles (unstable keys, index keys, or list replaced wholesale)
+- the user loses spatial memory (tiles move even though the same people are still there)
+
+We DO NOT change heartbeat cadence. We change how we apply updates:
+- refresh should update DATA (freshness, boost timer, active state)
+- refresh must NOT reorder existing users unless a real join/leave or explicit user action happens
+
+This is a classic “realtime correctness vs UI stability” design principle:
+REFRESH DATA, NOT LAYOUT.
+
+========================================================
+1) NON-NEGOTIABLES
+========================================================
+- WEB ONLY (React + Vite + Express).
+- DO NOT change beaconing logic or presence logic that already works.
+- DO NOT slow heartbeat. Timing stays identical.
+- DO NOT redesign layout. Only change list state/merge behavior + minor animations.
+- Must work for BOTH:
+  A) “In Your VUE: {MODE}” beaconing list
+  B) “People Here (now)” venue-scoped list
+- Must preserve existing UI formula (glass tiles, horizontal carousel, etc.)
+
+========================================================
+2) NEW CORE REQUIREMENT: STABLE ORDER + MERGE UPDATES
+========================================================
+We will implement a “Stable Order” layer that:
+- preserves the visual order of people who remain present
+- updates their data in place
+- only inserts/removes items when users truly enter/leave
+- optionally moves a user between “boosted lane” and “normal lane” ONCE at the moment they start/stop boosting (no continuous jitter)
+
+We will NOT reorder the list every heartbeat based on changing values (seenXm, lastSeenAt, distance jitter).
+We will only reorder on explicit user action:
+- user changes beacon mode
+- user changes venue
+- user changes sorting filter in UI (if exists)
+
+========================================================
+3) IMPLEMENTATION — EXACT ARCHITECTURE (DO THIS OR IT WILL FAIL AGAIN)
+========================================================
+3.1 Create a dedicated hook/reducer to manage realtime lists:
+Create:
+- src/hooks/useStableRealtimeList.ts
+or
+- src/state/stablePresenceReducer.ts
+
+This module must manage 2 states:
+A) order: string[]                   // stable UI order of userIds
+B) byId: Record<string, CardVM>      // latest data for each userId
+C) (optional) leaving: Set<string>   // for exit animation
+
+And a small metadata block:
+D) meta = { lastTickAt, addedIds, removedIds, updatedIds }
+
+IMPORTANT: This state must be per “context key”:
+- Context key for InYourVUE: `beacon:${mode}:${scopeId}` where scopeId could be place_id/venue_id/city bucket
+- Context key for PeopleHere: `venue:${venueId|placeId}`
+
+When the context key changes, we reset the stable list (expected).
+When heartbeat updates within same context key, we MERGE.
+
+3.2 Absolutely enforce stable keys in UI
+Every tile MUST use:
+key={user.userId}
+NEVER key by index, never derived from list position.
+
+3.3 The merge algorithm (MANDATORY)
+On each heartbeat tick we receive an array `incoming: CardVM[]` (already filtered to correct radius/venue/mode).
+We compute:
+incomingIds = Set(incoming.map(u => u.userId))
+
+We then update state as follows:
+
+STEP 1: Update byId for all incoming users
+- For each u in incoming:
+  - if byId[u.userId] exists: merge fields (do not replace whole object if it breaks referential equality requirements; but replace is OK if keys stable)
+  - else: add new entry to byId
+
+STEP 2: Add new users to order WITHOUT reshuffling existing
+- newIds = incomingIds - Set(order)
+- For each id in newIds:
+  - determine insert strategy:
+    - default: append to end of order (most stable)
+    - optional: insert after a “NEW” divider group if you have grouping UI
+  - Do NOT resort entire list.
+
+STEP 3: Remove users who left, with animation
+- removedIds = Set(order) - incomingIds
+- For each removedId:
+  - mark leaving (for CSS exit animation), then remove after 220–320ms
+  - or remove immediately if you cannot animate yet (but do not reorder remaining)
+
+STEP 4: Optional — Boost lane separation without jitter
+We want “boosted first” but stable.
+Implement a two-lane stable ordering:
+- boostedOrder: string[]
+- normalOrder: string[]
+Combined order for render = boostedOrder + normalOrder
+
+Rules:
+- When a user first appears:
+  - if isBoosted: add to boostedOrder end
+  - else add to normalOrder end
+- On heartbeat:
+  - DO NOT reorder within lanes
+  - If user’s isBoosted changes:
+    - move them ONCE between lanes (remove from one lane, append to other lane)
+    - animate the move (optional), but never reorder others
+
+This achieves “boosts prioritized” without full list churn.
+
+3.4 Freeze sort inputs that cause reshuffle
+Audit current code for any of these patterns and remove from render path:
+- .sort((a,b)=> b.lastSeenAt - a.lastSeenAt)
+- .sort((a,b)=> a.distance - b.distance) with jitter
+- .sort() inside render
+If you need sort, do it ONLY:
+- on initial list build (context switch)
+- OR on explicit user-initiated “Sort” change
+
+DO NOT sort every heartbeat.
+
+========================================================
+4) UX REQUIREMENTS (VISUAL, MINIMAL CHANGES)
+========================================================
+4.1 New join indication (no reshuffle)
+When a new user enters:
+- their tile should appear with a subtle “enter” animation:
+  - opacity from 0 → 1
+  - transform translateY(6px) → 0
+  - optional halo pulse for 1s
+This helps users notice new arrivals without moving existing tiles.
+
+4.2 Leave indication
+When a user leaves:
+- fade out and slightly shrink (opacity 1→0, scale 1→0.98) then remove.
+Do not collapse the whole list abruptly.
+
+4.3 Horizontal scroll remains stable
+People Here must remain a horizontal carousel.
+It must not jump back to start on refresh.
+Preserve scroll position:
+- Use ref to scroll container
+- Do not re-mount the container
+- Do not change its key
+- Only update children.
+
+========================================================
+5) DEBUG / AUDIT (MUST IMPLEMENT: NO FALSE PASS)
+========================================================
+5.1 Add uiAudit overlay behind `?uiAudit=1`
+Create a small fixed debug panel showing:
+- heartbeat interval ms
+- last tick timestamp
+- context key (beacon:mode:scopeId)
+- counts: added / removed / updated
+- the current stable order (first 10 userIds, abbreviated)
+- “reshuffle detector” flag (see below)
+
+5.2 Add reshuffle detector (hard proof)
+On each tick:
+- take snapshot of current order (prevOrder)
+After merge:
+- compare the relative ordering of IDs that were present in both prev and new:
+  - If any pair changes order => reshuffleDetected = true
+But reshuffle is ALLOWED ONLY if:
+- context key changed OR user explicitly changed sort/filter
+If reshuffleDetected outside those conditions, throw console error and show red warning in uiAudit.
+
+This prevents Replit from claiming success while still reshuffling.
+
+5.3 Add freezeAnimations=1 support
+If ?freezeAnimations=1:
+- disable enter/leave animations (animation-play-state: paused)
+- still apply logic; just no motion
+This helps with stable screenshot/testing.
+
+========================================================
+6) TESTS (PLAYWRIGHT) — MUST FAIL IF REORDER HAPPENS
+========================================================
+Add Playwright test(s):
+File: tests/stablePresence.spec.ts
+
+TEST A — No reshuffle on heartbeat
+1) Seed mock or dev endpoint to return stable set of 8 users for 5 heartbeats.
+2) Capture DOM order of tiles (data-testid="people-tile-{userId}") after first render.
+3) Wait 3 heartbeats.
+4) Capture DOM order again.
+ASSERT: order exactly identical.
+
+TEST B — New user appended without moving existing
+1) Start with 8 users
+2) Next heartbeat returns the same 8 + 1 new user
+ASSERT:
+- first 8 remain in same order
+- new user appears at end (or in “new” slot per strategy)
+
+TEST C — Remove user without reshuffle
+1) Start with 8 users
+2) Next heartbeat returns same minus 1
+ASSERT:
+- remaining 7 preserve relative order
+
+TEST D — Boost lane move without reshuffle
+1) Start with user X not boosted in normal lane.
+2) Next heartbeat toggles user X isBoosted=true
+ASSERT:
+- user X moves to boosted lane ONCE
+- other users preserve relative order
+
+========================================================
+7) WHERE TO APPLY THIS (REQUIRED TARGETS)
+========================================================
+Apply stable list reducer/hook to:
+A) In Your VUE list (beaconing)
+B) People Here list (venue)
+C) Any other live “people” carousel that currently churns
+
+DO NOT change the underlying presence selection/radius logic.
+Only change UI state management.
+
+========================================================
+8) IDENTIFY THE LOGIC ERROR IN CURRENT CODE (MANDATORY)
+========================================================
+Replit MUST locate and fix whichever of these is present:
+- Using Array.sort on every render/tick based on freshness/distance
+- Using index keys in React lists
+- Replacing list state wholesale instead of merging
+- Re-mounting carousel container by changing its key or conditional rendering
+
+Add a short note in code comments near the fix:
+“Stable order reducer: prevents heartbeat reshuffle.”
+
+========================================================
+9) FINAL ACCEPTANCE GATES (DO NOT CLAIM DONE UNTIL ALL PASS)
+========================================================
+1) Heartbeat timing unchanged.
+2) In Your VUE list: users remain stable on screen between ticks.
+3) People Here list: same stability; only add/remove affects composition.
+4) Scroll position preserved; carousel does not jump.
+5) uiAudit shows added/removed/updated and does not show reshuffle warnings during normal ticks.
+6) Playwright tests A–D pass.
+
+START IMPLEMENTATION NOW. DO NOT PROCEED UNTIL TESTS PASS AND UIAUDIT SHOWS NO RESHUFFLE.
