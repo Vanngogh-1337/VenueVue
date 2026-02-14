@@ -2306,6 +2306,57 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
   opacity: 0.9;
+  transition: all 0.2s ease;
+}
+
+.camera-overlay-shutter--recording {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.4), inset 0 0 12px rgba(239, 68, 68, 0.15) !important;
+  animation: recording-pulse 1.5s ease-in-out infinite;
+}
+
+.camera-overlay-shutter--recording .camera-overlay-shutter-inner {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #ef4444;
+  opacity: 1;
+}
+
+@keyframes recording-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.4), inset 0 0 12px rgba(239, 68, 68, 0.15); }
+  50% { box-shadow: 0 0 35px rgba(239, 68, 68, 0.6), inset 0 0 20px rgba(239, 68, 68, 0.25); }
+}
+
+.camera-overlay-recording-timer {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ef4444;
+  white-space: nowrap;
+}
+
+.camera-overlay-recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: recording-dot-blink 1s ease-in-out infinite;
+}
+
+@keyframes recording-dot-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
 }
 
 .camera-overlay-filters-bar {

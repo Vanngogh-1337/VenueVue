@@ -29,7 +29,8 @@ import {
   Settings,
   Grid3X3,
   FlipHorizontal,
-  Sliders
+  Sliders,
+  Video
 } from 'lucide-react';
 import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
 import { FILTER_PRESETS, applyFilterPreset, getFilterById, buildFilterString, serializeFilterMeta, DEFAULT_ADJUSTMENTS, type FilterPreset, type FilterAdjustments } from './utils/filters';
@@ -81,12 +82,23 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     permissionDenied,
     currentFacing,
     quality,
+    isRecording,
+    recordingDuration,
     startCamera,
     stopCamera,
     switchCamera,
     setQuality,
-    captureFrame
+    captureFrame,
+    startRecording,
+    stopRecording,
+    startCameraWithAudio,
+    setOnAutoStop
   } = useCameraStream();
+
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isHoldingRef = useRef(false);
+  const holdCanceledRef = useRef(false);
+  const [isPreparingRecord, setIsPreparingRecord] = useState(false);
 
   const { data: venues = [] } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
@@ -130,6 +142,12 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     if (isVideo && capturedImage) {
       URL.revokeObjectURL(capturedImage);
     }
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    isHoldingRef.current = false;
+    setIsPreparingRecord(false);
     setMode('capture');
     setCapturedImage(null);
     setSelectedFilter(FILTER_PRESETS[0]);
@@ -167,6 +185,103 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       }
     }
   }, [captureFrame, stopCamera, selectedFilter]);
+
+  const processRecordedVideo = useCallback(async (blob: Blob, duration: number) => {
+    const mimeType = blob.type || 'video/webm';
+    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+    const file = new File([blob], `story-video.${ext}`, { type: mimeType });
+
+    if (featureFlags.enableMediaStackV1) {
+      const validation = await validateMedia(file, 'story');
+      if (!validation.valid) {
+        showToast({ title: "Invalid Video", description: validation.error || "Video validation failed", variant: "destructive" });
+        return;
+      }
+    }
+
+    setIsVideo(true);
+    setVideoFile(file);
+    setVideoDuration(duration);
+    const url = URL.createObjectURL(blob);
+    setCapturedImage(url);
+    setMode('preview');
+    stopCamera();
+  }, [stopCamera, showToast]);
+
+  const handleRecordStop = useCallback(async () => {
+    const result = await stopRecording();
+    if (!result) return;
+    await processRecordedVideo(result.blob, result.duration);
+  }, [stopRecording, processRecordedVideo]);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (!isActive) return;
+    e.preventDefault();
+    isHoldingRef.current = false;
+    holdCanceledRef.current = false;
+
+    holdTimerRef.current = setTimeout(async () => {
+      if (holdCanceledRef.current) return;
+      isHoldingRef.current = true;
+      setIsPreparingRecord(true);
+
+      const hasAudio = stream?.getAudioTracks().length && stream.getAudioTracks().length > 0;
+      if (!hasAudio) {
+        await startCameraWithAudio();
+      }
+
+      if (holdCanceledRef.current) {
+        setIsPreparingRecord(false);
+        return;
+      }
+
+      setIsPreparingRecord(false);
+      setOnAutoStop((result: { blob: Blob; duration: number }) => {
+        processRecordedVideo(result.blob, result.duration);
+      });
+      startRecording();
+    }, 300);
+  }, [isActive, stream, startCameraWithAudio, startRecording, setOnAutoStop, processRecordedVideo]);
+
+  const handlePointerUp = useCallback(() => {
+    holdCanceledRef.current = true;
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+
+    if (isRecording) {
+      handleRecordStop();
+    } else if (!isHoldingRef.current && !isPreparingRecord) {
+      handleCapture();
+    }
+    isHoldingRef.current = false;
+  }, [isRecording, isPreparingRecord, handleRecordStop, handleCapture]);
+
+  const handlePointerLeaveOrCancel = useCallback(() => {
+    holdCanceledRef.current = true;
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (isRecording) {
+      handleRecordStop();
+    }
+  }, [isRecording, handleRecordStop]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current) {
+        clearTimeout(holdTimerRef.current);
+      }
+    };
+  }, []);
+
+  const formatRecordingTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -439,13 +554,25 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           <ImageIcon className="w-6 h-6" />
         </button>
 
-        <button
-          className="camera-overlay-shutter"
-          onClick={handleCapture}
-          disabled={!isActive}
-        >
-          <div className="camera-overlay-shutter-inner" />
-        </button>
+        <div className="relative">
+          {(isRecording || isPreparingRecord) && (
+            <div className="camera-overlay-recording-timer">
+              <div className="camera-overlay-recording-dot" />
+              {isPreparingRecord ? 'Starting...' : formatRecordingTime(recordingDuration)}
+            </div>
+          )}
+          <button
+            className={`camera-overlay-shutter ${isRecording ? 'camera-overlay-shutter--recording' : ''}`}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerLeaveOrCancel}
+            onPointerCancel={handlePointerLeaveOrCancel}
+            disabled={!isActive && !isRecording}
+            style={{ touchAction: 'none' }}
+          >
+            <div className="camera-overlay-shutter-inner" />
+          </button>
+        </div>
 
         <button
           className={`camera-overlay-dock-btn ${showFilters ? 'active' : ''}`}

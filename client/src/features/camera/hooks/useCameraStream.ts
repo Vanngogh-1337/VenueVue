@@ -15,6 +15,22 @@ const QUALITY_CONFIGS: Record<CameraQuality, QualityConfig> = {
   'data-saver': { width: 854, height: 480, jpegQuality: 0.75 }
 };
 
+const MAX_RECORDING_DURATION = 60;
+
+function getSupportedMimeType(): string {
+  const types = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm',
+    'video/mp4',
+  ];
+  for (const type of types) {
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) {
+      return type;
+    }
+  }
+  return 'video/webm';
+}
+
 interface UseCameraStreamReturn {
   stream: MediaStream | null;
   isActive: boolean;
@@ -22,11 +38,17 @@ interface UseCameraStreamReturn {
   permissionDenied: boolean;
   currentFacing: CameraFacing;
   quality: CameraQuality;
-  startCamera: (facing?: CameraFacing) => Promise<void>;
+  isRecording: boolean;
+  recordingDuration: number;
+  startCamera: (facing?: CameraFacing, withAudio?: boolean) => Promise<void>;
   stopCamera: () => void;
   switchCamera: () => Promise<void>;
   setQuality: (quality: CameraQuality) => void;
   captureFrame: (videoElement: HTMLVideoElement, filterCss?: string) => string | null;
+  startRecording: () => void;
+  stopRecording: () => Promise<{ blob: Blob; duration: number } | null>;
+  startCameraWithAudio: () => Promise<void>;
+  setOnAutoStop: (cb: ((result: { blob: Blob; duration: number }) => void) | null) => void;
 }
 
 export function useCameraStream(): UseCameraStreamReturn {
@@ -43,8 +65,26 @@ export function useCameraStream(): UseCameraStreamReturn {
     return 'balanced';
   });
   const streamRef = useRef<MediaStream | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingStartTimeRef = useRef<number>(0);
+  const hasAudioRef = useRef(false);
 
   const stopCamera = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current = null;
+    }
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    setIsRecording(false);
+    setRecordingDuration(0);
+    recordedChunksRef.current = [];
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -53,7 +93,7 @@ export function useCameraStream(): UseCameraStreamReturn {
     setIsActive(false);
   }, []);
 
-  const startCamera = useCallback(async (facing: CameraFacing = 'user') => {
+  const startCamera = useCallback(async (facing: CameraFacing = 'user', withAudio: boolean = false) => {
     stopCamera();
     setError(null);
     setPermissionDenied(false);
@@ -68,11 +108,12 @@ export function useCameraStream(): UseCameraStreamReturn {
           height: { ideal: config.height, min: 480 },
           aspectRatio: { ideal: config.width / config.height }
         },
-        audio: false
+        audio: withAudio
       };
 
       const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = mediaStream;
+      hasAudioRef.current = mediaStream.getAudioTracks().length > 0;
       setStream(mediaStream);
       setIsActive(true);
       setCurrentFacing(facing);
@@ -96,10 +137,104 @@ export function useCameraStream(): UseCameraStreamReturn {
     }
   }, [stopCamera, quality]);
 
+  const startCameraWithAudio = useCallback(async () => {
+    await startCamera(currentFacing, true);
+  }, [startCamera, currentFacing]);
+
   const switchCamera = useCallback(async () => {
     const newFacing: CameraFacing = currentFacing === 'user' ? 'environment' : 'user';
-    await startCamera(newFacing);
+    await startCamera(newFacing, hasAudioRef.current);
   }, [currentFacing, startCamera]);
+
+  const onAutoStopRef = useRef<((result: { blob: Blob; duration: number }) => void) | null>(null);
+
+  const cleanupRecordingState = useCallback(() => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    setIsRecording(false);
+    setRecordingDuration(0);
+  }, []);
+
+  const startRecording = useCallback(() => {
+    if (!streamRef.current || isRecording) return;
+
+    recordedChunksRef.current = [];
+    const mimeType = getSupportedMimeType();
+
+    try {
+      const recorder = new MediaRecorder(streamRef.current, { mimeType });
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          recordedChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        cleanupRecordingState();
+        if (recordedChunksRef.current.length > 0) {
+          const blob = new Blob(recordedChunksRef.current, { type: getSupportedMimeType() });
+          const duration = (Date.now() - recordingStartTimeRef.current) / 1000;
+          recordedChunksRef.current = [];
+          if (onAutoStopRef.current) {
+            onAutoStopRef.current({ blob, duration });
+            onAutoStopRef.current = null;
+          }
+        }
+      };
+
+      recorder.start(100);
+      recordingStartTimeRef.current = Date.now();
+      setIsRecording(true);
+      setRecordingDuration(0);
+
+      recordingTimerRef.current = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recordingStartTimeRef.current) / 1000);
+        setRecordingDuration(elapsed);
+        if (elapsed >= MAX_RECORDING_DURATION) {
+          if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            mediaRecorderRef.current.stop();
+          }
+        }
+      }, 1000);
+    } catch (err) {
+      console.error('Failed to start recording:', err);
+    }
+  }, [isRecording, cleanupRecordingState]);
+
+  const stopRecording = useCallback((): Promise<{ blob: Blob; duration: number } | null> => {
+    return new Promise((resolve) => {
+      if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') {
+        cleanupRecordingState();
+        resolve(null);
+        return;
+      }
+
+      const recorder = mediaRecorderRef.current;
+      const duration = (Date.now() - recordingStartTimeRef.current) / 1000;
+
+      onAutoStopRef.current = null;
+
+      recorder.onstop = () => {
+        cleanupRecordingState();
+
+        if (recordedChunksRef.current.length === 0) {
+          resolve(null);
+          return;
+        }
+
+        const mimeType = getSupportedMimeType();
+        const blob = new Blob(recordedChunksRef.current, { type: mimeType });
+        recordedChunksRef.current = [];
+        resolve({ blob, duration });
+      };
+
+      recorder.stop();
+    });
+  }, [cleanupRecordingState]);
 
   const setQuality = useCallback((newQuality: CameraQuality) => {
     setQualityState(newQuality);
@@ -152,10 +287,18 @@ export function useCameraStream(): UseCameraStreamReturn {
     permissionDenied,
     currentFacing,
     quality,
+    isRecording,
+    recordingDuration,
     startCamera,
     stopCamera,
     switchCamera,
     setQuality,
-    captureFrame
+    captureFrame,
+    startRecording,
+    stopRecording,
+    startCameraWithAudio,
+    setOnAutoStop: (cb: ((result: { blob: Blob; duration: number }) => void) | null) => {
+      onAutoStopRef.current = cb;
+    }
   };
 }
