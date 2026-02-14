@@ -10,11 +10,12 @@ import { queryClient } from "@/lib/queryClient";
 import { useFollowStatus } from "@/hooks/useFollowStatus";
 import { FollowActionButton } from '@/components/FollowActionButton';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check, Clock, GraduationCap, Globe, Music, ThumbsUp, ThumbsDown, Zap, Award } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check, Clock, GraduationCap, Globe, Music, ThumbsUp, ThumbsDown, Zap, Award, X } from "lucide-react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { getBadgeDefinition } from '@/badges/badgeRegistry';
 import type { BadgeDefinition, EarnedBadge } from '@/badges/types';
 import BadgeChip from '@/ui/Badge/BadgeChip';
@@ -42,6 +43,8 @@ export default function UserProfile() {
   const [reportReason, setReportReason] = useState("");
   const [showBlockDialog, setShowBlockDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
 
   useEffect(() => {
     if (currentUser?.id === userId) {
@@ -118,6 +121,38 @@ export default function UserProfile() {
     const now = new Date();
     return new Date(story.expiresAt) > now;
   });
+
+  const gallery: string[] = user?.photoGallery || [];
+
+  const openPhoto = useCallback((photo: string, index: number) => {
+    setSelectedPhotoIndex(index);
+    setSelectedPhoto(photo);
+  }, []);
+
+  const nextPhoto = useCallback(() => {
+    if (gallery.length === 0) return;
+    const nextIndex = (selectedPhotoIndex + 1) % gallery.length;
+    setSelectedPhotoIndex(nextIndex);
+    setSelectedPhoto(gallery[nextIndex]);
+  }, [gallery, selectedPhotoIndex]);
+
+  const prevPhoto = useCallback(() => {
+    if (gallery.length === 0) return;
+    const prevIndex = selectedPhotoIndex === 0 ? gallery.length - 1 : selectedPhotoIndex - 1;
+    setSelectedPhotoIndex(prevIndex);
+    setSelectedPhoto(gallery[prevIndex]);
+  }, [gallery, selectedPhotoIndex]);
+
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') nextPhoto();
+      else if (e.key === 'ArrowLeft') prevPhoto();
+      else if (e.key === 'Escape') setSelectedPhoto(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedPhoto, nextPhoto, prevPhoto]);
 
   const handleBlock = async () => {
     try {
@@ -225,7 +260,6 @@ export default function UserProfile() {
   const displayName = user.displayName || user.username;
   const isDatingMode = user.profileModes?.includes('Dating');
   const isBusinessMode = user.profileModes?.includes('Business');
-  const gallery = user.photoGallery || [];
   const canMessage = relationship === 'following' || isMutual;
 
   const aboutFields = [
@@ -524,7 +558,12 @@ export default function UserProfile() {
             {gallery.length > 0 ? (
               <div className="grid grid-cols-3 gap-2">
                 {gallery.map((photo, idx) => (
-                  <div key={idx} className="aspect-square rounded-lg overflow-hidden bg-muted relative group">
+                  <div
+                    key={idx}
+                    className="aspect-square rounded-lg overflow-hidden bg-muted relative group cursor-pointer"
+                    onClick={() => openPhoto(photo, idx)}
+                    data-testid={`gallery-photo-${idx}`}
+                  >
                     <img src={photo} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-105" loading="lazy" />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                   </div>
@@ -594,6 +633,52 @@ export default function UserProfile() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!selectedPhoto} onOpenChange={() => setSelectedPhoto(null)}>
+        <DialogContent
+          className="max-w-3xl p-0 bg-black/95 border-0"
+          data-testid="gallery-viewer"
+        >
+          <button
+            onClick={() => setSelectedPhoto(null)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          {selectedPhoto && gallery.length > 0 && (
+            <>
+              <button
+                onClick={prevPhoto}
+                data-testid="gallery-prev"
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+                aria-label="Previous photo"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <img
+                src={selectedPhoto}
+                alt="Photo"
+                className="w-full h-auto max-h-[85vh] object-contain"
+              />
+              <button
+                onClick={nextPhoto}
+                data-testid="gallery-next"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+                aria-label="Next photo"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+              <div data-testid="gallery-photo-index" className="absolute bottom-4 right-4 z-10 bg-black/50 text-white text-sm px-3 py-1.5 rounded-full">
+                {selectedPhotoIndex + 1} / {gallery.length}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -213,6 +213,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   }, []);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (!e.touches || e.touches.length === 0) return;
     touchStartYRef.current = e.touches[0].clientY;
     isSwiping.current = false;
     setIsDismissing(false);
@@ -220,7 +221,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   }, [handleHoldStart]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (touchStartYRef.current === null) return;
+    if (touchStartYRef.current === null || !e.touches || e.touches.length === 0) return;
     const deltaY = e.touches[0].clientY - touchStartYRef.current;
     if (deltaY > 10) {
       isSwiping.current = true;
