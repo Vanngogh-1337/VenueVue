@@ -45,8 +45,6 @@ export function useAuth(): AuthState & {
 } {
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
-  const initFromUser = useBeaconStore(state => state.initFromUser);
-
   // Get current authenticated user
   const { 
     data, 
@@ -80,9 +78,9 @@ export function useAuth(): AuthState & {
   // Initialize beacon state from user data
   useEffect(() => {
     if (data?.success && data?.user) {
-      initFromUser(data.user.beaconEnabled, data.user.beaconMode, data.user.id);
+      useBeaconStore.getState().initFromUser(data.user.beaconEnabled, data.user.beaconMode, data.user.id);
     }
-  }, [data?.success, data?.user?.beaconEnabled, data?.user?.beaconMode, data?.user?.id, initFromUser]);
+  }, [data?.success, data?.user?.beaconEnabled, data?.user?.beaconMode, data?.user?.id]);
 
   // Login mutation - uses fetch directly to handle 401 responses without throwing
   const loginMutation = useMutation({

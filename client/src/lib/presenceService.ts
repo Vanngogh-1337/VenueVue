@@ -57,6 +57,7 @@ export interface NearbyCandidate {
 
 let _debugState: PresenceDebugState = createDefaultDebugState();
 let _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let _tableNotConfigured = false;
 let _locationWatchId: number | null = null;
 let _currentLat: number | null = null;
 let _currentLng: number | null = null;
@@ -142,6 +143,7 @@ export function getDeviceLocation(): { lat: number | null; lng: number | null; a
 
 async function doHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   if (!featureFlags.enablePresenceBackendV1) return;
+  if (_tableNotConfigured) return;
 
   _debugState.lastUpsertAttempt = new Date().toISOString();
 
@@ -168,6 +170,11 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
     } else {
       _debugState.lastUpsertSuccess = false;
       _debugState.lastUpsertError = data.error || 'Unknown error';
+      if (data.tableNotConfigured) {
+        _tableNotConfigured = true;
+        logPresence('TABLE_NOT_CONFIGURED', 'Stopping heartbeat - presence_sessions table not available');
+        stopHeartbeat();
+      }
     }
 
   } catch (e: any) {

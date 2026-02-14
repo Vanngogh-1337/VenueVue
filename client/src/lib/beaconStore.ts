@@ -249,16 +249,27 @@ export const useBeaconStore = create<BeaconState>()(
       },
 
       initFromUser: (beaconEnabled, beaconMode, userId?) => {
+        const current = get();
+        const newEnabled = beaconEnabled ?? false;
+        const newMode = (beaconMode as BeaconMode) ?? 'social';
+        const newUserId = userId ?? null;
+
+        if (current.userId === newUserId &&
+            current.enabled === newEnabled &&
+            current.mode === newMode) {
+          return;
+        }
+
         set({
-          enabled: beaconEnabled ?? false,
-          mode: (beaconMode as BeaconMode) ?? 'social',
-          userId: userId ?? null,
+          enabled: newEnabled,
+          mode: newMode,
+          userId: newUserId,
         });
 
-        const current = get();
-        if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+        const updated = get();
+        if (featureFlags.enablePresenceBackendV1 && updated.enabled && updated.userId) {
           startLocationWatch();
-          startPresenceHeartbeat(current);
+          startPresenceHeartbeat(updated);
         }
       },
 

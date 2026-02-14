@@ -4,6 +4,8 @@ let _client: SupabaseClient | null = null;
 let _initError: string | null = null;
 let _tableChecked = false;
 let _tableOk = false;
+let _tableLastCheckTime = 0;
+const TABLE_RECHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface PresenceRow {
   user_id: string;
@@ -63,7 +65,11 @@ export function isPresenceAvailable(): boolean {
 }
 
 export async function checkPresenceTable(): Promise<{ ok: boolean; error?: string }> {
-  if (_tableChecked) return { ok: _tableOk, error: _tableOk ? undefined : 'Table check previously failed' };
+  const now = Date.now();
+  if (_tableChecked && _tableOk) return { ok: true };
+  if (_tableChecked && !_tableOk && (now - _tableLastCheckTime) < TABLE_RECHECK_INTERVAL_MS) {
+    return { ok: false, error: 'presence_sessions table not configured' };
+  }
 
   const client = getClient();
   if (!client) return { ok: false, error: _initError || 'No Supabase client' };
@@ -71,6 +77,7 @@ export async function checkPresenceTable(): Promise<{ ok: boolean; error?: strin
   try {
     const { error } = await client.from('presence_sessions').select('user_id').limit(1);
     _tableChecked = true;
+    _tableLastCheckTime = now;
 
     if (error) {
       _tableOk = false;
@@ -92,27 +99,43 @@ CREATE INDEX IF NOT EXISTS idx_presence_beacon_mode ON presence_sessions(beacon_
 CREATE INDEX IF NOT EXISTS idx_presence_updated ON presence_sessions(updated_at);
 CREATE INDEX IF NOT EXISTS idx_presence_place_id_mode ON presence_sessions(place_id, mode, beacon_on);`;
       console.warn('[Presence] presence_sessions table not found. Run this SQL in Supabase:\n' + createSQL);
-      return { ok: false, error: `Table missing: ${error.message}. See console for CREATE SQL.` };
+      return { ok: false, error: 'presence_sessions table not configured' };
     }
 
     _tableOk = true;
-    
-    // Log reminder for place_id column (shadow venues feature)
-    console.log('[Presence] Table OK. If place_id column is missing, run in Supabase SQL Editor: ALTER TABLE presence_sessions ADD COLUMN IF NOT EXISTS place_id TEXT;');
-    
+    console.log('[Presence] Table OK.');
     return { ok: true };
   } catch (e: any) {
     _tableChecked = true;
     _tableOk = false;
+    _tableLastCheckTime = now;
     return { ok: false, error: e.message };
   }
 }
 
-export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: boolean; error?: string; serverUpdatedAt?: string }> {
+export function isPresenceTableAvailable(): boolean {
+  return _tableOk;
+}
+
+export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: boolean; error?: string; serverUpdatedAt?: string; tableNotConfigured?: boolean }> {
   const client = getClient();
   if (!client) return { ok: false, error: _initError || 'No Supabase client' };
 
-  const row = {
+  if (_tableChecked && !_tableOk) {
+    const recheck = await checkPresenceTable();
+    if (!recheck.ok) {
+      return { ok: false, error: 'presence_sessions table not configured', tableNotConfigured: true };
+    }
+  }
+
+  if (!_tableChecked) {
+    const check = await checkPresenceTable();
+    if (!check.ok) {
+      return { ok: false, error: check.error || 'Table not available', tableNotConfigured: true };
+    }
+  }
+
+  const row: Record<string, any> = {
     ...input,
     updated_at: new Date().toISOString(),
   };
@@ -124,6 +147,24 @@ export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: 
     .single();
 
   if (error) {
+    const errLower = (error.message || '').toLowerCase();
+    if (errLower.includes("could not find") && errLower.includes("column")) {
+      const colMatch = error.message.match(/'(\w+)' column/i);
+      const missingCol = colMatch?.[1];
+      if (missingCol && row[missingCol] !== undefined) {
+        console.warn(`[Presence] Column '${missingCol}' missing from presence_sessions, retrying without it`);
+        delete row[missingCol];
+        const retry = await client
+          .from('presence_sessions')
+          .upsert(row, { onConflict: 'user_id' })
+          .select('updated_at')
+          .single();
+        if (retry.error) {
+          return { ok: false, error: retry.error.message };
+        }
+        return { ok: true, serverUpdatedAt: retry.data?.updated_at };
+      }
+    }
     return { ok: false, error: error.message };
   }
 
@@ -178,23 +219,38 @@ export async function clearPresence(userId: string): Promise<{ ok: boolean; erro
   const client = getClient();
   if (!client) return { ok: false, error: _initError || 'No Supabase client' };
 
+  const row: Record<string, any> = {
+    user_id: userId,
+    beacon_on: false,
+    mode: 'social',
+    presence: 'off_grid',
+    venue_id: null,
+    place_id: null,
+    lat: null,
+    lng: null,
+    accuracy_m: null,
+    boost_active: false,
+    updated_at: new Date().toISOString(),
+  };
+
   const { error } = await client
     .from('presence_sessions')
-    .upsert({
-      user_id: userId,
-      beacon_on: false,
-      mode: 'social',
-      presence: 'off_grid',
-      venue_id: null,
-      place_id: null,
-      lat: null,
-      lng: null,
-      accuracy_m: null,
-      boost_active: false,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' });
+    .upsert(row, { onConflict: 'user_id' });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    const errLower = (error.message || '').toLowerCase();
+    if (errLower.includes("could not find") && errLower.includes("column")) {
+      const colMatch = error.message.match(/'(\w+)' column/i);
+      const missingCol = colMatch?.[1];
+      if (missingCol && row[missingCol] !== undefined) {
+        delete row[missingCol];
+        const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
+        if (retry.error) return { ok: false, error: retry.error.message };
+        return { ok: true };
+      }
+    }
+    return { ok: false, error: error.message };
+  }
   return { ok: true };
 }
 

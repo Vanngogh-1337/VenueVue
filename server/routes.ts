@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { seedDefaultProducts } from './seedStoreProducts';
@@ -1941,7 +1941,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
     if (!isPresenceAvailable()) {
-      return res.json({ ok: false, error: 'Presence backend not available' });
+      return res.json({ ok: false, error: 'Presence backend not available', tableNotConfigured: true });
     }
 
     const userId = req.user!.id;
