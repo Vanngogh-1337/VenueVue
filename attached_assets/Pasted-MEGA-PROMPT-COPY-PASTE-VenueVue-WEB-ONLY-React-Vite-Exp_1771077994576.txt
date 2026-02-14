@@ -1,0 +1,469 @@
+MEGA PROMPT (COPY/PASTE) — VenueVue (WEB-ONLY: React + Vite + Express + Supabase)
+CRITICAL FIX (BEACONING V3): “In Your VUE” Matching + Stable Heartbeat + Shadow Venues (place_id) SAFE
+DO NOT BREAK ANYTHING THAT ALREADY WORKS. DO NOT BREAK SHADOW LOCATION CONFIG.
+
+================================================================================
+0) CONTEXT — WHY THIS IS CRITICAL
+================================================================================
+Beaconing “works” (users can toggle modes / presence updates), BUT the core value is broken:
+- “In Your VUE” does NOT reliably show other users beaconing the SAME mode at the SAME place / within radius.
+- Heartbeat refresh causes UI churn / reshuffle, making it too fast to interact.
+- We must correct the full beacon pipeline end-to-end:
+  (A) location anchor (place_id / shadow venues),
+  (B) presence + beacon session truth,
+  (C) matching query (same mode + proximity + rules),
+  (D) stable rendering (no reshuffle on heartbeat),
+  (E) correct interaction permissions (dating vs non-dating).
+
+This must be implemented with:
+- HARD instrumentation (no fake “pass”),
+- HARD acceptance gates,
+- HARD regression protection (so beaconing doesn’t break when other features change).
+
+================================================================================
+1) NON-NEGOTIABLES (READ TWICE)
+================================================================================
+1) WEB ONLY project (React + Vite + Express). No Expo/React-Navigation assumptions.
+2) DO NOT redesign pages or change spacing/layout. This is logic + data + stable rendering only.
+3) DO NOT change the heartbeat timing (it’s “great”). Keep it exactly as-is.
+4) DO NOT break shadow location / shadow venues:
+   - NO duplicate DB entries for the same Google place_id.
+   - Presence + check-ins + beacon matching must use place_id as the canonical anchor.
+5) “In Your VUE” MUST:
+   - be spelled VUE (not VIEW),
+   - appear only while beaconing,
+   - show ONLY users beaconing the SAME mode,
+   - filter by proximity correctly,
+   - not reshuffle the list on every heartbeat,
+   - not expose stalking signals (no showing other user’s live check-in bar unless contact is confirmed).
+6) “People Here” must remain a horizontal carousel and must NOT reshuffle either.
+7) If you must add new flags, do it:
+   - featureFlags.beaconingV3 = true (dev ON)
+   - featureFlags.shadowVenuesV1 = true (already exists or add without breaking)
+   - featureFlags.uiAudit = enabled by ?uiAudit=1
+8) NO PARTIAL PASS: “Beaconing is working” is meaningless if In Your VUE matching is wrong.
+
+================================================================================
+2) THE CORRECT MENTAL MODEL (SOURCE OF TRUTH)
+================================================================================
+Beaconing is not a UI toggle. Beaconing is a server-truth “session”:
+- A user has a presence heartbeat (location + last_seen).
+- A user may have an active beacon session (mode + scope + TTL).
+- A user may have an active check-in session (venue/place) OR “out-and-about” (GPS anchored).
+
+“In Your VUE: MODE” is simply:
+- “the list of other users whose beacon session matches mine (same mode),
+  who are active now,
+  within my allowed radius,
+  and allowed by safety/age rules,
+  displayed in a stable order that doesn’t change each heartbeat.”
+
+If this is not implemented as a clean, explicit system, it will continue failing.
+
+================================================================================
+3) DATA DEFINITIONS (MUST IMPLEMENT CLEANLY)
+================================================================================
+We will standardize these entities. If they exist already, ALIGN them—do not create parallel tables.
+
+3.1 Canonical Places (“Shadow Venues”)
+Table: places
+- place_id TEXT PRIMARY KEY (Google Places place_id)   // CANONICAL UNIQUE
+- name TEXT
+- lat DOUBLE PRECISION
+- lng DOUBLE PRECISION
+- address TEXT
+- city TEXT
+- country TEXT
+- source TEXT DEFAULT 'google_places'
+- is_claimed BOOLEAN DEFAULT FALSE
+- claimed_venue_id UUID NULL  // if a registered venue claims it later
+- updated_at TIMESTAMPTZ
+
+ABSOLUTE RULE:
+- Upsert by place_id ONLY. Never insert duplicates for Starbucks etc.
+- All “check-in”, “beacon anchor”, and “presence place” references should prefer place_id.
+
+3.2 User Presence (Heartbeat truth)
+Table: user_presence
+- user_id UUID PRIMARY KEY
+- last_seen_at TIMESTAMPTZ NOT NULL
+- lat DOUBLE PRECISION
+- lng DOUBLE PRECISION
+- place_id TEXT NULL REFERENCES places(place_id)
+- venue_id UUID NULL  // if you also have internal venues
+- status TEXT CHECK (status IN ('offline','online')) DEFAULT 'online'
+- updated_at TIMESTAMPTZ
+
+Presence TTL:
+- A user is “active now” if now() - last_seen_at <= ACTIVE_WINDOW_SECONDS
+- ACTIVE_WINDOW_SECONDS = max(heartbeatInterval*2 + buffer, 30s) (configure)
+
+3.3 Beacon Session (Mode truth)
+Table: beacon_sessions
+- id UUID PRIMARY KEY
+- user_id UUID NOT NULL
+- mode TEXT NOT NULL CHECK (mode IN ('dating','business','social','academic'))  // keep core set
+- started_at TIMESTAMPTZ NOT NULL
+- last_heartbeat_at TIMESTAMPTZ NOT NULL
+- is_active BOOLEAN NOT NULL DEFAULT TRUE
+- scope_type TEXT CHECK (scope_type IN ('place','gps')) NOT NULL
+- scope_place_id TEXT NULL REFERENCES places(place_id)
+- scope_lat DOUBLE PRECISION NULL
+- scope_lng DOUBLE PRECISION NULL
+- radius_meters INT NOT NULL DEFAULT 60000    // per your requirement (60km). Keep configurable.
+- expires_at TIMESTAMPTZ NOT NULL             // short TTL, renewed by heartbeat
+- boost_active BOOLEAN NOT NULL DEFAULT FALSE
+- boost_expires_at TIMESTAMPTZ NULL
+- stable_rank BIGINT NOT NULL                 // critical for “no reshuffle”
+- updated_at TIMESTAMPTZ
+
+IMPORTANT:
+stable_rank must be assigned ONCE per active session (NOT based on last_seen).
+Best: stable_rank = extract(epoch from started_at)*1000 as bigint
+(or server monotonic counter). It must not change every tick.
+
+3.4 (Dating Only) Minimal Preferences (Flexible)
+Table: dating_prefs
+- user_id UUID PRIMARY KEY
+- min_age INT DEFAULT 18
+- max_age INT DEFAULT 60
+- gender_pref TEXT DEFAULT 'any'              // keep flexible
+- orientation_pref TEXT DEFAULT 'any'         // keep flexible
+- optional_secondary_pref TEXT DEFAULT 'any'  // minimal second criterion, optional
+- updated_at TIMESTAMPTZ
+
+RULE:
+Do NOT allow overly restrictive filters. Defaults wide, user can narrow slightly.
+
+3.5 Relationships / Permissions
+We must not confuse:
+- follow (public-ish)
+- follow_request (private)
+- match (mutual for dating)
+- contact (permission to reveal venue / message)
+
+If tables exist, align names, but conceptually you need:
+
+follows
+- follower_id UUID
+- followee_id UUID
+- status TEXT CHECK (status IN ('requested','accepted','blocked'))   // (or separate blocks table)
+- created_at
+
+matches (dating only)
+- user_a UUID
+- user_b UUID
+- a_liked BOOLEAN
+- b_liked BOOLEAN
+- matched_at TIMESTAMPTZ NULL
+
+contacts (permission tier)
+- user_a UUID
+- user_b UUID
+- level TEXT CHECK(level IN ('none','followers','matched','confirmed_contact')) DEFAULT 'none'
+- created_at
+
+CRITICAL SAFETY RULE (stalker prevention):
+- You do NOT show the other user’s live check-in bar / currently-at venue on their profile view
+  unless contact level is confirmed_contact (or at least matched in dating, per your policy).
+- In Your VUE can show “within your area / active now” and “same place” implicitly, but NOT a persistent check-in bar on profile view.
+
+================================================================================
+4) SERVER ENDPOINTS (SINGLE SOURCE OF TRUTH)
+================================================================================
+Do not do matching purely client-side. The server must return a correct filtered set.
+
+4.1 Shadow Venue Resolve Proxy (place_id)
+Endpoint: GET /api/places/resolve?lat=..&lng=..
+- Uses Google Places nearby search OR your existing map wiring
+- Returns the canonical place_id + name + coords
+- Caches results in DB (places) with upsert by place_id
+- MUST prevent duplicates:
+  INSERT ... ON CONFLICT(place_id) DO UPDATE
+
+If you already have “Shadow Venues” implemented, do NOT rewrite it. Ensure beaconing uses it.
+
+4.2 Start/Stop Beacon
+POST /api/beacon/start
+Body:
+- mode
+- scope_type ('place'|'gps')
+- place_id (if place)
+- lat,lng (if gps)
+- radius_meters (default 60000)
+Behavior:
+- create/activate a beacon_session
+- stable_rank set ONCE
+- expires_at = now()+TTL (TTL refreshed by heartbeat)
+
+POST /api/beacon/stop
+- marks is_active=false
+
+4.3 Heartbeat (Presence + Beacon renewal)
+POST /api/presence/heartbeat
+Body:
+- lat,lng
+- optional place_id (if resolved)
+- optional venue_id (if checked into registered venue)
+Behavior:
+- upsert user_presence last_seen_at + coords + place_id
+- if user has active beacon_session:
+  - refresh last_heartbeat_at
+  - refresh expires_at
+  - update scope_lat/lng if scope_type=gps (BUT DO NOT change stable_rank)
+- return: current beacon session summary + derived “anchor” info
+
+CRITICAL:
+Heartbeat should NOT cause ordering jitter because stable_rank doesn’t change.
+
+4.4 Matching Query (In Your VUE)
+GET /api/beacon/in-your-vue?mode=dating
+Returns the list of users the current user should see in In Your VUE.
+
+Matching rules (MANDATORY):
+- Candidate must have is_active=true beacon_session
+- Candidate.mode must == my mode
+- Candidate must be active now:
+  now() <= candidate.expires_at AND now() - candidate.last_heartbeat_at <= ACTIVE_WINDOW
+- Proximity filter:
+  - If my scope_type=place:
+      distance(center=place.lat/lng, candidate.scope coords) <= radius_meters
+  - If my scope_type=gps:
+      distance(center=my gps coords, candidate gps coords) <= radius_meters
+- If the app has “checked-in required” for dating:
+  - enforce that for dating mode:
+    must have either place_id or venue_id (i.e., cannot beacon dating without location anchor)
+- Dating prefs (minimal):
+  - apply age range match (candidate age within my range, and optionally my age within candidate’s range if you support mutual prefs)
+  - apply gender/orientation loosely (do not over-filter by default)
+- Safety:
+  - minors restrictions (if already in your app rules): minors can’t appear in adult dating set
+- Output must include:
+  - userId
+  - displayName
+  - age (if allowed)
+  - 2–4 curated chips relevant to mode
+  - badges preview
+  - boosted flag + boostRemaining
+  - coarse freshness: “active now” / “seen Xm”
+  - NEVER include candidate’s live check-in bar fields unless contact is confirmed.
+
+Ordering rules (NO RESHUFFLE):
+- Primary: boosted lane first (but stable within lane)
+- Within lane: stable_rank ascending (join order), NOT last_seen, NOT distance jitter
+- Tie-break: initial distance snapshot ONLY on first entry; do not reorder each tick.
+
+================================================================================
+5) CLIENT UI — “IN YOUR VUE” MUST BE STABLE ON HEARTBEAT
+================================================================================
+This is where your current system is failing UX:
+you are replacing arrays and resorting every heartbeat.
+
+We will implement STABLE MERGE LISTS for:
+- In Your VUE carousel
+- People Here carousel
+
+5.1 Implement stable list reducer (MANDATORY)
+Create:
+src/hooks/useStablePresenceList.ts
+
+State:
+- orderBoosted: string[]
+- orderNormal: string[]
+- byId: Record<string, CardVM>
+- leaving: Set<string> (optional animation)
+- meta: { addedIds, removedIds, updatedIds, reshuffleDetected }
+
+Merge algorithm per tick (DO NOT REPLACE LIST):
+- incomingById = map incoming array by userId
+- update existing items in byId (in place or replace object, but keys stable)
+- new users:
+  - if boosted => append to orderBoosted
+  - else append to orderNormal
+- removed users:
+  - remove from whichever order array after fade-out
+- if user boost changes:
+  - move ONCE between lanes (append to destination lane end)
+  - do NOT re-sort whole list
+
+Render order = orderBoosted + orderNormal
+React key MUST be userId. NEVER index.
+
+5.2 “No reshuffle” detector (hard guard)
+Behind ?uiAudit=1:
+- store previous visible order for users still present
+- if relative ordering changes without:
+  (a) context key change (mode/scope),
+  (b) explicit user sorting change,
+  then show a RED “RESHUFFLE BUG” banner and log console.error.
+
+This prevents fake success.
+
+5.3 Context keys (prevents cross-mode contamination)
+In Your VUE list must be keyed by:
+contextKey = `inYourVue:${myMode}:${myAnchorKey}`
+Where myAnchorKey is:
+- if scope_type=place => place_id
+- else => a coarse geokey like `${round(lat,3)}:${round(lng,3)}` (only for caching)
+When contextKey changes, reset list (expected).
+When heartbeat ticks within same contextKey, merge only.
+
+================================================================================
+6) THE MOST COMMON LOGIC FAILURES (YOU MUST HUNT AND KILL THESE)
+================================================================================
+You MUST search the codebase and remove these patterns from beacon lists:
+A) Sorting every tick by freshness/distance:
+   array.sort((a,b)=>b.lastSeenAt-a.lastSeenAt)
+   array.sort((a,b)=>a.distance-b.distance)  // jitter
+B) Using index keys:
+   key={i}
+C) Replacing list state wholesale:
+   setPeople(incoming)  // without merge
+D) Re-mounting the carousel container:
+   <Carousel key={someChangingKey} ...>
+E) Mixing modes in one list:
+   reusing the same state for dating + business + social (must be per mode contextKey)
+F) Using “place name” instead of place_id as anchor
+   Starbucks name duplicates will break; must use place_id.
+
+================================================================================
+7) SHADOW VENUES SAFETY (DO NOT BREAK)
+================================================================================
+Beaconing must not insert duplicate places.
+Hard rules:
+- All place resolution paths must upsert by place_id.
+- All “current location venue label” for unregistered venues must reference the same places row.
+
+If two users are at Starbucks:
+- both should resolve to the SAME place_id
+- both should beacon against that place_id (or at least have presence place_id set)
+- In Your VUE must match them because they share anchor and proximity.
+
+To avoid heavy APIs:
+- You can resolve place_id client-side via Maps JS if already set,
+  BUT final canonical place upsert must still happen on server.
+
+Also add remote kill switch:
+Table: remote_flags
+- key TEXT PRIMARY KEY
+- value JSONB
+Example keys:
+- shadowVenuesEnabled
+- beaconingEnabled
+If disabled, system gracefully falls back to GPS scope matching.
+
+================================================================================
+8) “WHY ME + PARTNER CAN’T SEE EACH OTHER” — REQUIRED DIAGNOSIS FLOW
+================================================================================
+Add a dev-only diagnostics panel (?uiAudit=1) that shows both:
+- MY beacon session state:
+  mode, scope_type, place_id, lat,lng, radius_meters, expires_at, last_heartbeat_at
+- Matching query summary:
+  totalCandidatesSameMode
+  candidatesAfterTTLFilter
+  candidatesAfterRadiusFilter
+  candidatesAfterAgePrefsFilter
+  finalReturned
+
+Also add server logs for /api/beacon/in-your-vue:
+- log my userId + mode + anchor + radius
+- log reason counts for exclusions (ttl, mode mismatch, radius, age, safety)
+
+This will expose the exact failing step (it WILL be one of these).
+
+================================================================================
+9) REQUIRED USER SCENARIOS (REPLIT MUST MATCH THESE EXACTLY)
+================================================================================
+Scenario S1 — Same place, same mode, both visible
+- User A at Starbucks place_id=XYZ, beaconing dating
+- User B at Starbucks place_id=XYZ, beaconing dating
+Expected:
+- A sees B in In Your VUE: Dating within 1 heartbeat cycle
+- B sees A within 1 heartbeat cycle
+- order does not reshuffle every tick
+
+Scenario S2 — Same place, different mode, NOT visible
+- A beaconing dating, B beaconing social
+Expected:
+- A does NOT see B in dating list
+- B does NOT see A in social list
+
+Scenario S3 — Out-of-radius, NOT visible
+- A beaconing dating, B beaconing dating
+- B is beyond radiusMeters
+Expected: not visible
+
+Scenario S4 — B stops beaconing, B disappears without reshuffle
+- B toggles beacon off
+Expected:
+- B fades out and is removed
+- Other tiles do not change order
+
+Scenario S5 — Boost toggles: move ONCE, no churn
+- B becomes boosted
+Expected:
+- B moves to boosted lane ONCE (front group)
+- others retain order
+
+Scenario S6 — Profile privacy (stalker prevention)
+- A clicks B -> sees B profile view
+Expected:
+- B’s “Currently at” / check-in bar is NOT shown to A unless A has confirmed contact/match (policy)
+- Everything else about profile is visible normally (badges, about, gallery) per your design
+This prevents tracking.
+
+================================================================================
+10) HARD ACCEPTANCE GATES (DO NOT CLAIM DONE UNTIL PASS)
+================================================================================
+GATE A — Correct Matching
+- Two accounts at same real location, same mode: must see each other.
+- /api/beacon/in-your-vue must return each other (validated via logs + uiAudit counts).
+
+GATE B — No Reshuffle on Heartbeat
+- With stable set of 10 users, after 10 heartbeats:
+  visible order must be identical (unless join/leave/boost-lane event).
+- uiAudit must show reshuffleDetected=false.
+
+GATE C — Shadow Venues Integrity
+- places table has exactly one row for a given place_id.
+- repeated check-ins and beacons do not create duplicates.
+
+GATE D — Regression Guard
+- Existing routes/features remain functional (do not break check-in, profile, store, admin).
+- Add at least one Playwright test file that asserts:
+  - stable order
+  - matching returns correct set
+  - place_id upsert prevents duplicates
+
+================================================================================
+11) IMPLEMENTATION PLAN (NO SKIPPING)
+================================================================================
+PHASE 1 — Instrumentation + Identify the failing link
+- Add uiAudit panel, server logs, counts
+- Confirm: are both users truly on same place_id? same mode? within TTL?
+HARD PASS: we can see the exact reason why B is excluded from A list.
+
+PHASE 2 — Server matching correctness
+- Fix /api/beacon/in-your-vue filters and anchor logic
+- Ensure place_id canonical matching
+HARD PASS: both users returned in API response in scenario S1.
+
+PHASE 3 — Client stable merge rendering
+- Implement useStablePresenceList and remove sort/replace patterns
+- Ensure keys are userId and container not remounted
+HARD PASS: reshuffle detector stays false during steady-state.
+
+PHASE 4 — Privacy gating on profile view
+- Hide “Currently at” / check-in bar for viewed profiles unless permission threshold is met
+HARD PASS: profile no longer leaks location to non-contacts.
+
+DO NOT PROCEED TO NEXT PHASE UNTIL HARD PASS IS TRUE.
+
+================================================================================
+12) START NOW
+================================================================================
+Begin with PHASE 1.
+Do NOT claim success until:
+- uiAudit reveals both users share same anchor and the API returns each other,
+- stable list prevents reshuffle,
+- place_id uniqueness is maintained.
