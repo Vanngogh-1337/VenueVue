@@ -12,8 +12,24 @@ import { FollowActionButton } from '@/components/FollowActionButton';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check } from "lucide-react";
-import { useState, useEffect } from "react";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check, Clock, GraduationCap, Globe, Music, ThumbsUp, ThumbsDown, Zap, Award } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { getBadgeDefinition } from '@/badges/badgeRegistry';
+import type { BadgeDefinition, EarnedBadge } from '@/badges/types';
+import BadgeChip from '@/ui/Badge/BadgeChip';
+import BadgePopover from '@/ui/Badge/BadgePopover';
+import type { Story } from "@shared/schema";
+
+function formatCountdown(expiryTime: Date): string {
+  const now = new Date();
+  const diff = expiryTime.getTime() - now.getTime();
+  if (diff <= 0) return "Expired";
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  if (hours > 0) return `${hours}h left`;
+  return `${minutes}m left`;
+}
 
 export default function UserProfile() {
   const params = useParams<{ id: string }>();
@@ -48,6 +64,36 @@ export default function UserProfile() {
     queryFn: () => fetch('/api/user/blocked', { credentials: 'include' }).then(r => r.json()),
   });
 
+  const { data: userBadgesData } = useQuery<{ success: boolean; badges: Array<{ badgeKey: string; earnedAt: string }> }>({
+    queryKey: ['/api/badges', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/badges/${userId}`, { credentials: 'include' });
+      if (!res.ok) return { success: false, badges: [] };
+      return res.json();
+    },
+    enabled: userId > 0,
+  });
+
+  const { data: proBadgesData } = useQuery<Array<{ id: number; badgeName: string; issuer: string; category: string; status?: string; badgeId?: number }>>({
+    queryKey: ['/api/pro-badges/user', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/pro-badges/user/${userId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: userId > 0,
+  });
+
+  const { data: userStories = [] } = useQuery<Story[]>({
+    queryKey: ['/api/stories', { userId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/stories?userId=${userId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: userId > 0,
+  });
+
   const {
     relationship,
     isMutual,
@@ -57,6 +103,21 @@ export default function UserProfile() {
 
   const blockedUsers = Array.isArray(blockedUsersData) ? blockedUsersData : [];
   const isUserBlocked = blockedUsers.some((u: any) => u.blockedUserId === userId);
+
+  const earnedBadges = userBadgesData?.badges || [];
+  const earnedKeys = new Set(earnedBadges.map((b: any) => b.badgeKey));
+
+  const featuredDefs = useMemo(() => {
+    return earnedBadges
+      .slice(0, 6)
+      .map((b: any) => getBadgeDefinition(b.badgeKey))
+      .filter((d): d is BadgeDefinition => d !== undefined);
+  }, [earnedBadges]);
+
+  const activeStories = userStories.filter(story => {
+    const now = new Date();
+    return new Date(story.expiresAt) > now;
+  });
 
   const handleBlock = async () => {
     try {
@@ -166,6 +227,20 @@ export default function UserProfile() {
   const isBusinessMode = user.profileModes?.includes('Business');
   const gallery = user.photoGallery || [];
   const canMessage = relationship === 'following' || isMutual;
+
+  const aboutFields = [
+    { label: 'Occupation', value: user.occupation ? `${user.occupation}${user.company ? ` at ${user.company}` : ''}` : null },
+    { label: 'Relationship', value: isDatingMode ? user.relationshipStatus?.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : null },
+    { label: 'Education', value: user.education },
+    { label: 'Languages', value: user.languages?.join(', ') },
+    { label: 'Music Taste', value: user.favoriteMusic },
+    { label: 'Interests', value: user.interests?.join(', ') },
+    { label: 'Looking for', value: user.lookingFor?.join(', ') },
+    { label: 'Here for', value: user.profileModes && user.profileModes.length > 0 ? user.profileModes.join(', ') : null },
+    { label: 'Cities visited', value: user.citiesTraveled?.join(', ') },
+    { label: 'Likes', value: user.funFact },
+    { label: 'Dislikes', value: user.dislikes },
+  ].filter(f => f.value);
 
   return (
     <div data-testid="public-profile-page" className="profile-page animate-fade-in px-2 pt-16 pb-4 lg:px-6 max-w-[1400px] mx-auto overflow-x-hidden">
@@ -289,88 +364,151 @@ export default function UserProfile() {
             data-glass="true"
           >
             <h3 className="font-semibold text-foreground text-sm mb-4">About Me</h3>
-            <div className="space-y-4">
-              {user.occupation && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                    <Briefcase className="h-3 w-3" /> Occupation
-                  </p>
-                  <p className="text-sm text-foreground font-medium">
-                    {user.occupation}
-                    {user.company && <span className="text-muted-foreground"> at {user.company}</span>}
-                  </p>
+            <div className="space-y-2.5">
+              {aboutFields.map((field, i) => (
+                <div key={i} className="flex items-start gap-3 text-sm">
+                  <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
+                  <span className="text-cyan-300">{field.value}</span>
                 </div>
-              )}
+              ))}
 
-              {isDatingMode && user.relationshipStatus && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                    <Heart className="h-3 w-3" /> Relationship Status
-                  </p>
-                  <Badge className="bg-pink-500/15 text-pink-400 border border-pink-500/30">
-                    <Heart className="h-3 w-3 mr-1 fill-current" />
-                    {user.relationshipStatus.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                  </Badge>
-                </div>
-              )}
-
-              {user.interests && user.interests.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> {isBusinessMode ? 'Skills' : 'Interests'}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.interests.map((interest) => (
-                      <Badge key={interest} variant="secondary" className="text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                        {interest.charAt(0).toUpperCase() + interest.slice(1)}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {user.lookingFor && user.lookingFor.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Open To</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.lookingFor.map((item) => (
-                      <Badge key={item} variant="secondary" className="text-xs bg-green-500/10 text-green-400 border border-green-500/20">
-                        {item}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {user.profileModes && user.profileModes.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Here For</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.profileModes.map((mode) => {
-                      const modeStyles: Record<string, string> = {
-                        'Dating': 'bg-pink-500/10 text-pink-400 border border-pink-500/20',
-                        'Business': 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
-                        'Academic': 'bg-purple-500/10 text-purple-400 border border-purple-500/20',
-                        'Social': 'bg-green-500/10 text-green-400 border border-green-500/20',
-                      };
-                      return (
-                        <Badge key={mode} variant="secondary" className={`text-xs ${modeStyles[mode] || 'bg-muted text-muted-foreground'}`}>
-                          {mode}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {!user.occupation && !user.relationshipStatus && (!user.interests || user.interests.length === 0) && (!user.lookingFor || user.lookingFor.length === 0) && (!user.profileModes || user.profileModes.length === 0) && (
+              {aboutFields.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">No details shared yet.</p>
               )}
             </div>
+
+            {user.energyTags && user.energyTags.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
+                {user.energyTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1.5 rounded-full text-xs bg-purple-500/10 text-purple-300 border border-purple-500/20"
+                  >
+                    <Zap className="inline h-3 w-3 mr-1" />
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
+
+          {proBadgesData && proBadgesData.length > 0 && (
+            <div className="vv-glass vv-glass-v3 vv-glass-card p-5" data-glass="true">
+              <div className="flex items-center gap-2 mb-4">
+                <Briefcase className="h-5 w-5 text-blue-400" />
+                <h3 className="font-semibold text-foreground">Professional Badges</h3>
+                <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
+                  {proBadgesData.length}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {proBadgesData.map((badge: any) => {
+                  const isVerified = badge.status === 'verified';
+                  return (
+                    <div
+                      key={badge.id}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                        isVerified
+                          ? 'bg-amber-500/10 border-amber-400/40 text-amber-300'
+                          : 'bg-foreground/5 border-border text-foreground'
+                      }`}
+                      title={isVerified ? 'Verified by admin' : 'Imported badge'}
+                    >
+                      <Briefcase className="w-3 h-3" />
+                      <span className="font-medium">{badge.badgeName || `Badge #${badge.badgeId || badge.id}`}</span>
+                      {isVerified && <Check className="w-3 h-3 text-amber-400" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-4">
+          {earnedBadges.length > 0 && (
+            <div
+              className="vv-glass vv-glass-v3 vv-glass-card p-5"
+              data-glass="true"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-foreground text-sm">Badge Case</h3>
+                <span className="text-muted-foreground text-xs">{earnedBadges.length} earned</span>
+              </div>
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                {featuredDefs.map(def => {
+                  const earned = earnedKeys.has(def.key);
+                  const earnedData = earnedBadges.find((b: any) => b.badgeKey === def.key);
+                  return (
+                    <BadgePopover key={def.key} badge={def} earned={earned} earnedAt={earnedData?.earnedAt}>
+                      <div>
+                        <BadgeChip badge={def} earned={earned} earnedAt={earnedData?.earnedAt} />
+                      </div>
+                    </BadgePopover>
+                  );
+                })}
+              </div>
+              {earnedBadges.length > 6 && (
+                <ScrollArea className="w-full mt-3">
+                  <div className="flex gap-1.5 pb-2">
+                    {earnedBadges.slice(6).map((earned: any) => {
+                      const def = getBadgeDefinition(earned.badgeKey);
+                      if (!def) return null;
+                      return (
+                        <BadgePopover key={earned.badgeKey} badge={def} earned={true} earnedAt={earned.earnedAt}>
+                          <div className="shrink-0">
+                            <BadgeChip badge={def} earned={true} earnedAt={earned.earnedAt} />
+                          </div>
+                        </BadgePopover>
+                      );
+                    })}
+                  </div>
+                  <ScrollBar orientation="horizontal" />
+                </ScrollArea>
+              )}
+            </div>
+          )}
+
+          {activeStories.length > 0 && (
+            <div
+              className="vv-glass vv-glass-v3 vv-glass-card p-5"
+              data-glass="true"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-semibold text-foreground">Tonight's Look</h3>
+                  <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
+                </div>
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" /> {activeStories.length} active
+                </span>
+              </div>
+              <ScrollArea className="w-full">
+                <div className="flex gap-3 pb-2">
+                  {activeStories.map((story) => (
+                    <div
+                      key={story.id}
+                      className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group"
+                    >
+                      <img
+                        src={story.imageUrl}
+                        alt="Story"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                      <div className="absolute bottom-1.5 left-1 right-1 text-center">
+                        <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
+                          <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </div>
+          )}
+
           <div
             className="vv-glass vv-glass-v3 vv-glass-card p-5"
             data-glass="true"
@@ -386,8 +524,9 @@ export default function UserProfile() {
             {gallery.length > 0 ? (
               <div className="grid grid-cols-3 gap-2">
                 {gallery.map((photo, idx) => (
-                  <div key={idx} className="aspect-square rounded-lg overflow-hidden bg-muted">
-                    <img src={photo} alt="" className="w-full h-full object-cover" loading="lazy" />
+                  <div key={idx} className="aspect-square rounded-lg overflow-hidden bg-muted relative group">
+                    <img src={photo} alt="" className="w-full h-full object-cover transition-transform group-hover:scale-105" loading="lazy" />
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                   </div>
                 ))}
               </div>

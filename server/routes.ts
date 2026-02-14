@@ -1466,7 +1466,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         displayName: user.displayName,
         profilePictureUrl: user.profilePictureUrl,
         bio: user.bio,
-        interests: user.interests?.slice(0, 3) || [],
+        interests: user.interests || [],
         occupation: user.occupation,
         company: user.company,
         city: user.city,
@@ -1477,6 +1477,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         photoGallery: user.photoGallery,
         followerCount: followCounts.followers,
         followingCount: followCounts.following,
+        education: user.education,
+        languages: user.languages,
+        citiesTraveled: user.citiesTraveled,
+        favoriteMusic: user.favoriteMusic,
+        funFact: user.funFact,
+        dislikes: user.dislikes,
+        energyTags: user.energyTags,
       };
       
       res.json(publicProfile);

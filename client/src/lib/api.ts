@@ -302,6 +302,13 @@ export interface PublicProfile {
   photoGallery: string[] | null;
   followerCount: number;
   followingCount: number;
+  education: string | null;
+  languages: string[] | null;
+  citiesTraveled: string[] | null;
+  favoriteMusic: string | null;
+  funFact: string | null;
+  dislikes: string | null;
+  energyTags: string[] | null;
 }
 
 export async function getPublicProfile(userId: number): Promise<PublicProfile> {

@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Briefcase, Calendar, Clock, ExternalLink, MessageCircle, User as UserIcon } from "lucide-react";
+import { MapPin, Briefcase, Calendar, Clock, ExternalLink, MessageCircle, User as UserIcon, GraduationCap, Globe, Music, Zap } from "lucide-react";
 import type { User, CheckIn, Venue } from "@shared/schema";
 import { FollowActionButton } from "@/components/FollowActionButton";
 
@@ -251,6 +251,59 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                     </Badge>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {(user.education || user.languages?.length || user.favoriteMusic || user.citiesTraveled?.length || user.funFact || user.dislikes || user.energyTags?.length) && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-white">More About</h4>
+                <div className="space-y-2 text-sm">
+                  {user.education && (
+                    <div className="flex items-start gap-2">
+                      <GraduationCap className="h-3.5 w-3.5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <span className="text-gray-600 dark:text-gray-300">{user.education}</span>
+                    </div>
+                  )}
+                  {user.languages && user.languages.length > 0 && (
+                    <div className="flex items-start gap-2">
+                      <Globe className="h-3.5 w-3.5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <span className="text-gray-600 dark:text-gray-300">{user.languages.join(', ')}</span>
+                    </div>
+                  )}
+                  {user.favoriteMusic && (
+                    <div className="flex items-start gap-2">
+                      <Music className="h-3.5 w-3.5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <span className="text-gray-600 dark:text-gray-300">{user.favoriteMusic}</span>
+                    </div>
+                  )}
+                  {user.citiesTraveled && user.citiesTraveled.length > 0 && (
+                    <div className="flex items-start gap-2">
+                      <MapPin className="h-3.5 w-3.5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                      <span className="text-gray-600 dark:text-gray-300">{user.citiesTraveled.join(', ')}</span>
+                    </div>
+                  )}
+                  {user.funFact && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <span className="text-muted-foreground w-16 flex-shrink-0">Likes</span>
+                      <span className="text-gray-600 dark:text-gray-300">{user.funFact}</span>
+                    </div>
+                  )}
+                  {user.dislikes && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <span className="text-muted-foreground w-16 flex-shrink-0">Dislikes</span>
+                      <span className="text-gray-600 dark:text-gray-300">{user.dislikes}</span>
+                    </div>
+                  )}
+                </div>
+                {user.energyTags && user.energyTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {user.energyTags.map((tag, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                        <Zap className="h-2.5 w-2.5 mr-0.5" /> {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
