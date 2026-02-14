@@ -57,12 +57,19 @@ export interface NearbyCandidate {
 
 let _debugState: PresenceDebugState = createDefaultDebugState();
 let _heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let _selfRepairTimer: ReturnType<typeof setInterval> | null = null;
 let _tableNotConfigured = false;
+let _tableRetryCount = 0;
 let _locationWatchId: number | null = null;
 let _currentLat: number | null = null;
 let _currentLng: number | null = null;
 let _currentAccuracy: number | null = null;
 let _locationTimestamp: string | null = null;
+let _consecutiveFailures = 0;
+let _lastSuccessfulHeartbeat: number = 0;
+let _selfRepairLog: string[] = [];
+let _repairInProgress = false;
+let _lastRepairAttempt: number = 0;
 
 function createDefaultDebugState(): PresenceDebugState {
   return {
@@ -141,9 +148,27 @@ export function getDeviceLocation(): { lat: number | null; lng: number | null; a
   return { lat: _currentLat, lng: _currentLng, accuracy: _currentAccuracy, timestamp: _locationTimestamp };
 }
 
+function logRepair(action: string, detail?: any) {
+  const entry = `[${new Date().toISOString()}] REPAIR: ${action}${detail ? ' ' + JSON.stringify(detail) : ''}`;
+  _selfRepairLog.push(entry);
+  if (_selfRepairLog.length > 50) _selfRepairLog.shift();
+  logPresence('SELF_REPAIR', { action, detail });
+}
+
+export function getSelfRepairLog(): string[] {
+  return [..._selfRepairLog];
+}
+
 async function doHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   if (!featureFlags.enablePresenceBackendV1) return;
-  if (_tableNotConfigured) return;
+
+  if (_tableNotConfigured) {
+    _tableRetryCount++;
+    if (_tableRetryCount < 6) return;
+    logRepair('TABLE_RETRY', { attempt: _tableRetryCount });
+    _tableNotConfigured = false;
+    _tableRetryCount = 0;
+  }
 
   _debugState.lastUpsertAttempt = new Date().toISOString();
 
@@ -167,20 +192,121 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
       _debugState.serverUpdatedAt = data.serverUpdatedAt || null;
       _debugState.supabaseConnected = true;
       _debugState.tableOk = true;
+      _consecutiveFailures = 0;
+      _lastSuccessfulHeartbeat = Date.now();
+
+      if (data.diagnostics) {
+        if (data.diagnostics.locationMissing) {
+          logRepair('LOCATION_MISSING_HINT', 'Server reports no location — triggering geo re-request');
+          attemptLocationRecovery();
+        }
+        if (data.diagnostics.locationInaccurate) {
+          logRepair('LOCATION_INACCURATE', { accuracy: data.diagnostics.accuracy });
+        }
+      }
     } else {
+      _consecutiveFailures++;
       _debugState.lastUpsertSuccess = false;
       _debugState.lastUpsertError = data.error || 'Unknown error';
       if (data.tableNotConfigured) {
         _tableNotConfigured = true;
-        logPresence('TABLE_NOT_CONFIGURED', 'Stopping heartbeat - presence_sessions table not available');
-        stopHeartbeat();
+        _tableRetryCount = 0;
+        logRepair('TABLE_NOT_CONFIGURED', 'Will retry after 6 heartbeat cycles');
       }
     }
 
   } catch (e: any) {
+    _consecutiveFailures++;
     _debugState.lastUpsertSuccess = false;
     _debugState.lastUpsertError = e.message;
     logPresence('HEARTBEAT_ERROR', e.message);
+  }
+}
+
+function attemptLocationRecovery() {
+  if (_locationWatchId !== null) {
+    navigator.geolocation.clearWatch(_locationWatchId);
+    _locationWatchId = null;
+  }
+  startLocationWatch();
+  logRepair('GEO_RESTARTED');
+}
+
+function runSelfRepairCheck() {
+  // Prevent re-entrant repair attempts
+  if (_repairInProgress) {
+    return;
+  }
+
+  const now = Date.now();
+  
+  // Check repair cooldown: skip if less than 45 seconds since last attempt
+  if (_lastRepairAttempt > 0 && now - _lastRepairAttempt < 45000) {
+    return;
+  }
+
+  _repairInProgress = true;
+
+  if (!_currentLat || !_currentLng) {
+    const locAge = _locationTimestamp ? now - new Date(_locationTimestamp).getTime() : Infinity;
+    if (locAge > 30000 || !_locationTimestamp) {
+      logRepair('NO_LOCATION_DETECTED', { locAge: locAge === Infinity ? 'never' : `${Math.round(locAge / 1000)}s` });
+      _lastRepairAttempt = now;
+      attemptLocationRecovery();
+    }
+  }
+
+  if (_heartbeatTimer && _lastSuccessfulHeartbeat > 0) {
+    const heartbeatAge = now - _lastSuccessfulHeartbeat;
+    if (heartbeatAge > 60000) {
+      logRepair('HEARTBEAT_STALE', { ageMs: heartbeatAge, consecutiveFailures: _consecutiveFailures });
+      if (_debugState.userId) {
+        const uid = parseInt(_debugState.userId);
+        logRepair('HEARTBEAT_RESTART', { userId: uid });
+        _lastRepairAttempt = now;
+        stopHeartbeat();
+        // Note: boost_active is not available in _debugState, passing false as fallback
+        startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+          _debugState.venueId ? parseInt(_debugState.venueId) : null,
+          false, _debugState.placeId);
+      }
+    }
+  }
+
+  if (_consecutiveFailures >= 5) {
+    logRepair('CONSECUTIVE_FAILURES', { count: _consecutiveFailures });
+    _consecutiveFailures = 0;
+    if (_debugState.userId) {
+      const uid = parseInt(_debugState.userId);
+      logRepair('FULL_RECOVERY', { userId: uid });
+      _lastRepairAttempt = now;
+      stopHeartbeat();
+      attemptLocationRecovery();
+      setTimeout(() => {
+        _repairInProgress = false;
+        // Note: boost_active is not available in _debugState, passing false as fallback
+        startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+          _debugState.venueId ? parseInt(_debugState.venueId) : null,
+          false, _debugState.placeId);
+      }, 2000);
+      return;
+    }
+  }
+
+  _repairInProgress = false;
+}
+
+function startSelfRepair() {
+  if (_selfRepairTimer) return;
+  _selfRepairTimer = setInterval(runSelfRepairCheck, 30000);
+  logRepair('SELF_REPAIR_STARTED', { checkInterval: '30s' });
+}
+
+function stopSelfRepair() {
+  if (_selfRepairTimer) {
+    clearInterval(_selfRepairTimer);
+    _selfRepairTimer = null;
+    logRepair('SELF_REPAIR_STOPPED');
   }
 }
 
@@ -196,14 +322,17 @@ export function startHeartbeat(userId: number, mode: string, presence: string, v
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
   _debugState.placeId = placeId;
+  _consecutiveFailures = 0;
+  _lastSuccessfulHeartbeat = 0;
 
   doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
 
   _heartbeatTimer = setInterval(() => {
     doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
-  }, 5000);
+  }, 10000);
 
-  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '5s' });
+  startSelfRepair();
+  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '10s', selfRepair: 'enabled' });
 }
 
 export function updateHeartbeatParams(mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
@@ -223,7 +352,9 @@ export function stopHeartbeat() {
     _heartbeatTimer = null;
     logPresence('HEARTBEAT_STOPPED');
   }
+  stopSelfRepair();
   _debugState.beaconOn = false;
+  _consecutiveFailures = 0;
 }
 
 export async function fetchNearbyPresence(mode: string, lat: number, lng: number, radiusMeters: number, placeId?: string | null): Promise<NearbyCandidate[]> {

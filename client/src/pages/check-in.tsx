@@ -76,7 +76,9 @@ export default function CheckIn() {
     queryKey: ['/api/venue', venueId, 'users'],
     queryFn: () => getVenueUsers(venueId),
     enabled: !!venueId,
-    refetchInterval: 15000,
+    refetchInterval: 20000,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
   });
 
   const { data: currentUser, isLoading: currentUserLoading, refetch: refetchCurrentUser } = useQuery({

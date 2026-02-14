@@ -263,7 +263,7 @@ export async function getPresenceByPlaceId(params: {
   const client = getClient();
   if (!client) return { rows: [], error: 'No client' };
   
-  const { placeId, mode, excludeUserId, ttlSeconds = 30 } = params;
+  const { placeId, mode, excludeUserId, ttlSeconds = 90 } = params;
   const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
   
   const { data, error } = await client

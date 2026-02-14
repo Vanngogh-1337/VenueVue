@@ -42,7 +42,6 @@ export function useStableRealtimeList<T extends StableListItem>(
 
   useEffect(() => {
     if (prevContextKey.current !== contextKey) {
-      // Context changed — reset everything
       stateRef.current = { order: [], byId: new Map(), leaving: new Set() };
       prevContextKey.current = contextKey;
     }
@@ -55,7 +54,6 @@ export function useStableRealtimeList<T extends StableListItem>(
     const updatedIds: number[] = [];
     const removedIds: number[] = [];
 
-    // Step 1: Update byId for all incoming
     for (const item of incoming) {
       if (state.byId.has(item.id)) {
         updatedIds.push(item.id);
@@ -63,15 +61,19 @@ export function useStableRealtimeList<T extends StableListItem>(
       state.byId.set(item.id, item);
     }
 
-    // Step 2: Add new users to order WITHOUT reshuffling existing
+    const newIds: number[] = [];
     for (const item of incoming) {
       if (!currentOrderSet.has(item.id)) {
         addedIds.push(item.id);
-        state.order.push(item.id);
+        newIds.push(item.id);
       }
     }
 
-    // Step 3: Remove users who left
+    if (newIds.length > 0) {
+      const boostedEnd = findBoostedEnd(state.order, state.byId);
+      state.order.splice(boostedEnd, 0, ...newIds);
+    }
+
     const toRemove: number[] = [];
     for (const id of state.order) {
       if (!incomingIds.has(id) && !state.leaving.has(id)) {
@@ -81,7 +83,6 @@ export function useStableRealtimeList<T extends StableListItem>(
       }
     }
 
-    // Remove leaving items after animation delay
     if (toRemove.length > 0) {
       setTimeout(() => {
         const s = stateRef.current;
@@ -91,7 +92,7 @@ export function useStableRealtimeList<T extends StableListItem>(
         }
         s.order = s.order.filter(id => !toRemove.includes(id));
         forceUpdate(c => c + 1);
-      }, 300);
+      }, 500);
     }
 
     metaRef.current = {
@@ -108,7 +109,6 @@ export function useStableRealtimeList<T extends StableListItem>(
 
   const state = stateRef.current;
 
-  // Build stable output list from order + byId
   const stableList: T[] = [];
   for (const id of state.order) {
     const item = state.byId.get(id);
@@ -122,4 +122,15 @@ export function useStableRealtimeList<T extends StableListItem>(
     leaving: state.leaving,
     meta: metaRef.current,
   };
+}
+
+function findBoostedEnd<T extends StableListItem>(order: number[], byId: Map<number, T>): number {
+  let lastBoostedIdx = -1;
+  for (let i = 0; i < order.length; i++) {
+    const item = byId.get(order[i]);
+    if (item && (item.boost_active || item.boosted)) {
+      lastBoostedIdx = i;
+    }
+  }
+  return lastBoostedIdx + 1;
 }

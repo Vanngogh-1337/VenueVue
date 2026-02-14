@@ -1985,6 +1985,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     const { mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active } = parsed.data;
 
+    const diagnostics: Record<string, any> = {};
+    if (!lat || !lng) {
+      diagnostics.locationMissing = true;
+    }
+    if (accuracy_m && accuracy_m > 500) {
+      diagnostics.locationInaccurate = true;
+      diagnostics.accuracy = accuracy_m;
+    }
+
     const result = await upsertPresence({
       user_id: String(userId),
       beacon_on: true,
@@ -1998,7 +2007,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       boost_active: boost_active || false,
     });
 
-    res.json({ ...result });
+    if (result.ok && result.serverUpdatedAt) {
+      diagnostics.serverTime = result.serverUpdatedAt;
+    }
+    if (result.tableNotConfigured) {
+      diagnostics.tableNotConfigured = true;
+    }
+
+    res.json({ ...result, diagnostics });
   });
 
   app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
@@ -2027,7 +2043,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     const placeIdQuery = req.query.place_id as string | undefined;
-    const ttlSeconds = 30;
+    const ttlSeconds = 90;
 
     let rows: any[];
     let error: string | undefined;

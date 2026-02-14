@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getBeaconCandidates, sendBeaconLike, type BeaconCandidate } from '@/lib/api';
 import { featureFlags, getDebugParams } from '@/lib/featureFlags';
@@ -153,29 +153,40 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
     queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined }),
     enabled: featureFlags.enableBeaconingV1 && enabled,
-    refetchInterval: 5000,
+    refetchInterval: 12000,
+    staleTime: 10000,
+    refetchOnWindowFocus: false,
   });
 
   const presenceQuery = useQuery({
     queryKey: ['/api/presence/nearby', mode, radiusMeters, currentPlace?.placeId],
     queryFn: async () => {
-      const loc = getDeviceLocation();
+      let loc = getDeviceLocation();
       if (!loc.lat || !loc.lng) {
-        return { candidates: [] as BeaconCandidate[] };
+        if (latitude && longitude) {
+          loc = { lat: latitude, lng: longitude, accuracy: null, timestamp: null };
+        } else {
+          throw new Error('LOCATION_UNAVAILABLE');
+        }
       }
       const placeId = effectiveShadowVenues ? currentPlace?.placeId : undefined;
-      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat, loc.lng, radiusMeters, placeId);
+      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat!, loc.lng!, radiusMeters, placeId);
       return { candidates: presenceToCandidates(nearby) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
-    refetchInterval: 5000,
+    refetchInterval: 12000,
+    staleTime: 10000,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
+    retry: 2,
+    retryDelay: 5000,
   });
 
   const presenceCandidates = presenceQuery.data?.candidates || [];
   const legacyCandidates = legacyQuery.data?.candidates || [];
-  const usePresenceResults = usePresenceBackend && !presenceQuery.isError && presenceCandidates.length > 0;
+  const usePresenceResults = usePresenceBackend && !presenceQuery.isError;
   const mergedCandidates = usePresenceResults ? presenceCandidates : legacyCandidates;
-  const isLoading = legacyQuery.isLoading;
+  const isLoading = legacyQuery.isLoading && presenceQuery.isLoading;
   const isError = legacyQuery.isError && (!usePresenceBackend || presenceQuery.isError);
   const data = { candidates: mergedCandidates };
 
