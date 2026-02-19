@@ -186,6 +186,7 @@ export interface IStorage {
   // Story operations
   createStory(story: InsertStory): Promise<Story>;
   getStoriesByVenue(venueId: number): Promise<Story[]>;
+  getStoriesByPlaceId(placeId: string): Promise<Story[]>;
   getStoriesByUser(userId: number): Promise<Story[]>;
   getActiveStories(): Promise<Story[]>;
   deleteStory(id: number): Promise<boolean>;
@@ -1881,9 +1882,12 @@ export class MemStorage implements IStorage {
       id,
       userId: insertStory.userId,
       venueId: insertStory.venueId || null,
+      placeId: insertStory.placeId || null,
       imageUrl: insertStory.imageUrl,
       caption: insertStory.caption || null,
       storyType: insertStory.storyType || 'user',
+      mediaType: insertStory.mediaType || 'image',
+      videoDuration: insertStory.videoDuration || null,
       createdAt: now,
       expiresAt: insertStory.expiresAt,
     };
@@ -1896,6 +1900,17 @@ export class MemStorage implements IStorage {
     const now = new Date();
     return Array.from(this.storiesMap.values())
       .filter(story => story.venueId === venueId && story.expiresAt > now)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() ?? 0;
+        const bTime = b.createdAt?.getTime() ?? 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getStoriesByPlaceId(placeId: string): Promise<Story[]> {
+    const now = new Date();
+    return Array.from(this.storiesMap.values())
+      .filter(story => story.placeId === placeId && story.expiresAt > now)
       .sort((a, b) => {
         const aTime = a.createdAt?.getTime() ?? 0;
         const bTime = b.createdAt?.getTime() ?? 0;
@@ -3326,6 +3341,17 @@ export class DatabaseStorage implements IStorage {
     return db.query.stories.findMany({
       where: and(
         eq(stories.venueId, venueId),
+        gt(stories.expiresAt, now)
+      ),
+      orderBy: desc(stories.createdAt)
+    });
+  }
+
+  async getStoriesByPlaceId(placeId: string): Promise<Story[]> {
+    const now = new Date();
+    return db.query.stories.findMany({
+      where: and(
+        eq(stories.placeId, placeId),
         gt(stories.expiresAt, now)
       ),
       orderBy: desc(stories.createdAt)

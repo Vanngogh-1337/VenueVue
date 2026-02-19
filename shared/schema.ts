@@ -658,11 +658,12 @@ export const stories = pgTable("stories", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   venueId: integer("venue_id"),
+  placeId: text("place_id"),
   imageUrl: text("image_url").notNull(),
   caption: text("caption"),
-  storyType: text("story_type").notNull().default("user"), // 'user' (Tonight's Look) or 'venue'
-  mediaType: text("media_type").notNull().default("image"), // 'image' or 'video'
-  videoDuration: integer("video_duration"), // duration in seconds for video stories
+  storyType: text("story_type").notNull().default("user"),
+  mediaType: text("media_type").notNull().default("image"),
+  videoDuration: integer("video_duration"),
   createdAt: timestamp("created_at").defaultNow(),
   expiresAt: timestamp("expires_at").notNull(),
 });

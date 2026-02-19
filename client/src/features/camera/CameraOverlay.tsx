@@ -116,6 +116,13 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       tryAwardStoryBadge(isVideo);
       onStoryCreated?.();
       handleClose();
+    },
+    onError: (error: any) => {
+      showToast({
+        title: "Couldn't Post Story",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     }
   });
 

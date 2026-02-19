@@ -1,5 +1,17 @@
 import * as SecureStore from 'expo-secure-store';
 
+/**
+ * API Configuration for Expo Go Mobile App
+ * 
+ * Set EXPO_PUBLIC_API_URL in your .env file to point to your backend server.
+ * For Expo Go on a physical device, use your computer's LAN IP or Replit URL:
+ * 
+ * Examples:
+ *   EXPO_PUBLIC_API_URL=https://your-repl-name.replit.dev
+ *   EXPO_PUBLIC_API_URL=http://192.168.1.5:5000  (for local development with LAN IP)
+ * 
+ * Note: localhost will not work on physical devices - use your actual server URL instead.
+ */
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000';
 const TOKEN_KEY = 'venuevue_auth_token';
 

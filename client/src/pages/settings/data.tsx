@@ -82,10 +82,10 @@ export default function DataSettings() {
       });
       setDeleteStoryId(null);
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Delete Failed",
-        description: "Failed to delete media. Please try again.",
+        description: error.message || "Failed to delete media. Please try again.",
         variant: "destructive",
       });
     },

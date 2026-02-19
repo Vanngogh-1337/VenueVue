@@ -55,6 +55,8 @@ import AdminVenueBoosts from "@/pages/admin/venue-boosts";
 import AdminBadges from "@/pages/admin/badges";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
+import CheckoutSuccess from "@/pages/checkout-success";
+import CheckoutCancel from "@/pages/checkout-cancel";
 import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
 
 function Router() {
@@ -301,6 +303,9 @@ function Router() {
           <Inbox />
         </ProtectedRoute>
       </Route>
+
+      <Route path="/checkout/success" component={CheckoutSuccess} />
+      <Route path="/checkout/cancel" component={CheckoutCancel} />
       
       <Route component={NotFound} />
     </Switch>

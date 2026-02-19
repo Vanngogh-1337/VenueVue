@@ -1453,12 +1453,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/user/:id/checkin', requireAuth, async (req, res) => {
+  app.get('/api/user/:id/checkin', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.id);
       
       if (isNaN(userId)) {
         return res.status(400).json({ message: 'Invalid user ID' });
+      }
+
+      const requesterId = req.user?.id;
+      if (!requesterId) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      if (requesterId !== userId) {
+        const isMutual = await storage.isFollowing(requesterId, userId) && await storage.isFollowing(userId, requesterId);
+        if (!isMutual) {
+          return res.status(403).json({ message: 'Check-in visibility is limited to confirmed contacts' });
+        }
       }
       
       const sessionId = userId.toString();
@@ -5231,7 +5243,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
-      const { caption, venueId, storyType } = req.body;
+      const { caption, venueId, storyType, placeId } = req.body;
       
       if (req.file) {
         imageUrl = `/uploads/${req.file.filename}`;
@@ -5290,9 +5302,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       
+      const resolvedPlaceId = placeId || null;
+
       const story = await storage.createStory({
         userId: req.user.id,
         venueId: resolvedVenueId,
+        placeId: resolvedPlaceId,
         imageUrl,
         caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
         storyType: storyType || 'user',
@@ -5312,10 +5327,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.get('/api/stories', requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { venueId, userId } = req.query;
+      const { venueId, userId, placeId } = req.query;
       
       let stories;
-      if (venueId) {
+      if (placeId) {
+        stories = await storage.getStoriesByPlaceId(placeId as string);
+      } else if (venueId) {
         stories = await storage.getStoriesByVenue(parseInt(venueId as string));
       } else if (userId) {
         stories = await storage.getStoriesByUser(parseInt(userId as string));
@@ -5327,6 +5344,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const enrichedStories = await Promise.all(stories.map(async (story) => {
         const user = await storage.getUser(story.userId);
         const venue = story.venueId ? await storage.getVenue(story.venueId) : null;
+        let place = null;
+        if (story.placeId && !venue) {
+          try {
+            const [p] = await db.select().from(places).where(eq(places.placeId, story.placeId)).limit(1);
+            if (p) place = { placeId: p.placeId, name: p.name, address: p.address };
+          } catch {}
+        }
         const authorDisplayName = user ? (user.displayName ?? user.username) : 'Unknown';
         return {
           ...story,
@@ -5335,6 +5359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           authorProfilePictureUrl: user?.profilePictureUrl ?? null,
           user: user ? { id: user.id, username: user.username, displayName: user.displayName, profilePictureUrl: user.profilePictureUrl, userType: user.userType } : null,
           venue: venue ? { id: venue.id, name: venue.name } : null,
+          place,
         };
       }));
       
