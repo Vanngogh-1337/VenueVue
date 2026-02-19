@@ -24,6 +24,7 @@ import { seedChipCatalog } from './seedChipCatalog';
 import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { CAP_LIMITS } from '@shared/schema';
+import { mobileAuthMiddleware, signToken } from './mobileAuth';
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -151,6 +152,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return { allowed: true };
   }
   
+  // Mobile auth: Bearer token support alongside sessions
+  app.use(mobileAuthMiddleware);
+
   // User creation route
   app.post('/api/users', async (req, res) => {
     console.log('Register request received:', req.body);
@@ -318,7 +322,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: 'User registered successfully',
           userId: newUser.id,
           username: newUser.username,
-          userType: newUser.userType
+          userType: newUser.userType,
+          token: signToken(newUser.id)
         });
       } catch (createError) {
         console.error('Error creating user:', createError);
@@ -404,7 +409,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ok: true,
         success: true,
         userId: user.id,
-        username: user.username
+        username: user.username,
+        token: signToken(user.id)
       });
     } catch (error) {
       console.error('Login error:', error);
@@ -803,6 +809,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Mobile-friendly redirect routes
+  app.post('/api/login', async (req, res, next) => {
+    req.url = '/api/auth/login';
+    (app as any)._router.handle(req, res, next);
+  });
+
+  app.post('/api/register', async (req, res, next) => {
+    req.url = '/api/users';
+    (app as any)._router.handle(req, res, next);
+  });
+
+  app.get('/api/user', async (req, res, next) => {
+    req.url = '/api/auth/user';
+    (app as any)._router.handle(req, res, next);
+  });
+
   // Helper functions for hotness score calculation
   const decay = (tHours: number): number => {
     return Math.exp(-tHours / 3.0);

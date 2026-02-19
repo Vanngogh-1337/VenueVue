@@ -24,14 +24,17 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
     <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
       <View style={styles.icon}>
         <View style={styles.iconText}>
-          {/* Placeholder - in production use proper icons from @expo/vector-icons */}
         </View>
       </View>
     </View>
   );
 }
 
-export default function BottomTabs() {
+interface BottomTabsProps {
+  onLogout?: () => Promise<void>;
+}
+
+export default function BottomTabs({ onLogout }: BottomTabsProps) {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -67,9 +70,10 @@ export default function BottomTabs() {
       />
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
         options={{ title: 'Profile' }}
-      />
+      >
+        {() => <ProfileScreen onLogout={onLogout} />}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
