@@ -196,6 +196,22 @@ export default function StorePage() {
     },
   });
 
+  const stripeCheckoutMutation = useMutation({
+    mutationFn: async ({ priceId, productType }: { priceId: string; productType: string }) => {
+      const res = await apiRequest('POST', '/api/stripe/checkout', { priceId, productType });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    },
+    onError: (err: any) => {
+      const msg = typeof err === 'object' && err?.message ? err.message : 'Failed to start checkout';
+      toast({ title: "Checkout Error", description: msg, variant: "destructive" });
+    },
+  });
+
   const createVenueBadgeMutation = useMutation({
     mutationFn: async (data: { title: string; description: string; imageUrl: string }) => {
       const res = await apiRequest('POST', '/api/venue-badges', data);
@@ -537,12 +553,33 @@ export default function StorePage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="w-full text-xs opacity-60"
-                          disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
+                          className="w-full text-xs"
+                          disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) || stripeCheckoutMutation.isPending || !product.stripePriceId}
+                          onClick={() => {
+                            if (product.stripePriceId) {
+                              stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
+                            }
+                          }}
                         >
-                          {paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
-                            ? 'Buy with Card' 
-                            : 'Requires Stripe Setup'}
+                          {stripeCheckoutMutation.isPending 
+                            ? 'Redirecting...'
+                            : paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
+                              ? `Buy $${((product.usdPrice || 0) / 100).toFixed(2)}` 
+                              : 'Requires Stripe Setup'}
+                        </Button>
+                      ) : product.stripePriceId ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full text-xs"
+                          disabled={stripeCheckoutMutation.isPending}
+                          onClick={() => {
+                            if (product.stripePriceId) {
+                              stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
+                            }
+                          }}
+                        >
+                          {stripeCheckoutMutation.isPending ? 'Redirecting...' : `Buy $${((product.usdPrice || 0) / 100).toFixed(2)}`}
                         </Button>
                       ) : (
                         <Button

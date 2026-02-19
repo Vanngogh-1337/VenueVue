@@ -7740,8 +7740,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isSubscription = !!(price as any).recurring;
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const customerEmail = user.email && emailRegex.test(user.email) ? user.email : undefined;
+      
       const session = await stripeService.createCheckoutSession({
-        customerEmail: user.username,
+        ...(customerEmail ? { customerEmail } : {}),
         priceId,
         mode: isSubscription ? 'subscription' : 'payment',
         successUrl: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
