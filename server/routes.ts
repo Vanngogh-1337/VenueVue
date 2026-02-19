@@ -2523,6 +2523,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No photos uploaded' });
       }
       
+      // Check gallery limit (max 12 photos)
+      const MAX_GALLERY_PHOTOS = 12;
+      const existingMedia = await storage.getUserMedia(req.user.id);
+      if (existingMedia.length + files.length > MAX_GALLERY_PHOTOS) {
+        return res.status(429).json({ 
+          message: `Gallery is limited to ${MAX_GALLERY_PHOTOS} photos. You have ${existingMedia.length} and are trying to add ${files.length}.`,
+          currentCount: existingMedia.length,
+          maxAllowed: MAX_GALLERY_PHOTOS 
+        });
+      }
+      
       const createdMedia = [];
       for (const file of files) {
         const url = `/uploads/${file.filename}`;
@@ -5274,6 +5285,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: storyCheck.reason });
       }
       
+      // Check story limit (max 5 per night)
+      const MAX_STORIES_PER_NIGHT = 5;
+      const userStories = await storage.getStoriesByUser(req.user.id);
+      const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
+      if (activeStories.length >= MAX_STORIES_PER_NIGHT) {
+        return res.status(429).json({ message: 'Maximum 5 active stories allowed. Delete an existing story or wait for one to expire.' });
+      }
+      
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
@@ -5624,6 +5643,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (!req.file) {
         return res.status(400).json({ message: 'No media file uploaded' });
+      }
+
+      // Check story limit (max 5 per night)
+      const MAX_STORIES_PER_NIGHT = 5;
+      const userStories = await storage.getStoriesByUser(req.user.id);
+      const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
+      if (activeStories.length >= MAX_STORIES_PER_NIGHT) {
+        if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+        return res.status(429).json({ message: 'Maximum 5 active stories allowed. Delete an existing story or wait for one to expire.' });
       }
 
       const { caption, venueId, mediaType, posterData } = req.body;

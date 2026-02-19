@@ -580,6 +580,7 @@ function TonightsLookCard({
 }) {
   const { t } = useTranslation();
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
+  const MAX_STORIES_PER_NIGHT = 5;
   
   const handleStoryCreated = () => {
     toast({ title: t('profile.storyUploaded'), description: t('profile.storyUploadedDesc') });
@@ -601,14 +602,15 @@ function TonightsLookCard({
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-foreground">{t('profile.tonightsLook')}</h3>
             <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
+            <span className="text-[10px] text-white/50">{enrichedStories.length}/{MAX_STORIES_PER_NIGHT}</span>
           </div>
           <span className="text-xs text-muted-foreground flex items-center gap-1">
             <Clock className="h-3 w-3" /> {t('profile.longPressPreview')}
           </span>
         </div>
         
-        <ScrollArea className="w-full">
-          <div className="flex gap-3 pb-2">
+        <div className="flex gap-3 pb-2">
+          {enrichedStories.length < MAX_STORIES_PER_NIGHT && (
             <button
               onClick={() => setShowCameraOverlay(true)}
               data-testid="camera-overlay-trigger"
@@ -617,40 +619,44 @@ function TonightsLookCard({
               <Plus className="h-5 w-5 text-cyan-400" />
               <span className="text-[10px] text-cyan-300">{t('common.upload')}</span>
             </button>
-          
-          {enrichedStories.map((story, index) => (
-            <button
-              key={story.id}
-              className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
-              onMouseDown={(e) => handleStoryLongPressStart(story, e)}
-              onMouseUp={handleStoryLongPressEnd}
-              onMouseLeave={handleStoryLongPressEnd}
-              onTouchStart={(e) => handleStoryLongPressStart(story, e)}
-              onTouchEnd={handleStoryLongPressEnd}
-              onClick={() => handleStoryClick(index)}
-            >
-              <img 
-                src={story.imageUrl} 
-                alt="Story" 
-                className="w-full h-full object-cover transition-transform group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-              <div className="absolute bottom-1.5 left-1 right-1 text-center">
-                <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
-                  <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
-                </span>
-              </div>
-            </button>
-          ))}
-          
-          {enrichedStories.length === 0 && (
-            <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-muted flex items-center justify-center">
-              <p className="text-[10px] text-muted-foreground text-center px-1">{t('profile.noStories')}</p>
-            </div>
           )}
+          
+          <ScrollArea className="flex-1 min-w-0">
+            <div className="flex gap-3 pb-2">
+              {enrichedStories.map((story, index) => (
+                <button
+                  key={story.id}
+                  className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
+                  onMouseDown={(e) => handleStoryLongPressStart(story, e)}
+                  onMouseUp={handleStoryLongPressEnd}
+                  onMouseLeave={handleStoryLongPressEnd}
+                  onTouchStart={(e) => handleStoryLongPressStart(story, e)}
+                  onTouchEnd={handleStoryLongPressEnd}
+                  onClick={() => handleStoryClick(index)}
+                >
+                  <img 
+                    src={story.imageUrl} 
+                    alt="Story" 
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-1.5 left-1 right-1 text-center">
+                    <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
+                      <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
+                    </span>
+                  </div>
+                </button>
+              ))}
+              
+              {enrichedStories.length === 0 && (
+                <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-muted flex items-center justify-center">
+                  <p className="text-[10px] text-muted-foreground text-center px-1">{t('profile.noStories')}</p>
+                </div>
+              )}
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
         </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
       </div>
     </>
   );
@@ -757,8 +763,10 @@ function PhotoGalleryCard({
     }
   };
   
+  const MAX_GALLERY_PHOTOS = 12;
   const legacyPhotos = userProfile?.photoGallery || [];
   const visibleMedia = userMediaList.filter(m => !optimisticallyDeleted.includes(m.id));
+  const totalPhotos = visibleMedia.length + legacyPhotos.filter((_, i) => i < Math.max(0, 5 - visibleMedia.length)).length;
   
   return (
     <div 
@@ -770,13 +778,16 @@ function PhotoGalleryCard({
         <div className="flex items-center gap-2">
           <h3 className="font-semibold text-white">{featureFlags.enableMediaStackV1 ? t('profile.mediaGallery') : t('profile.photoGallery')}</h3>
           <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">{t('profile.gallery')}</Badge>
+          <span className="text-[10px] text-white/40 ml-1">{totalPhotos}/{MAX_GALLERY_PHOTOS}</span>
         </div>
-        <button 
-          onClick={() => galleryUploadRef.current?.click()}
-          className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
-        >
-          <Plus className="h-3 w-3" /> {t('common.upload')}
-        </button>
+        {totalPhotos < MAX_GALLERY_PHOTOS && (
+          <button 
+            onClick={() => galleryUploadRef.current?.click()}
+            className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
+          >
+            <Plus className="h-3 w-3" /> {t('common.upload')}
+          </button>
+        )}
       </div>
       
       <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
@@ -806,7 +817,7 @@ function PhotoGalleryCard({
               </button>
             )}
             
-            {visibleMedia.slice(0, visibleMedia.length === 0 ? 5 : 6).map((media) => (
+            {visibleMedia.slice(0, MAX_GALLERY_PHOTOS).map((media) => (
               <div 
                 key={media.id}
                 data-testid={`user-media-tile-${media.id}`}
@@ -877,13 +888,15 @@ function PhotoGalleryCard({
               </button>
             ))}
             
-            <button
-              onClick={() => galleryUploadRef.current?.click()}
-              className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-            >
-              <Plus className="h-5 w-5 text-cyan-400" />
-              <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? t('common.add') : t('common.upload')}</span>
-            </button>
+            {totalPhotos < MAX_GALLERY_PHOTOS && (
+              <button
+                onClick={() => galleryUploadRef.current?.click()}
+                className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+              >
+                <Plus className="h-5 w-5 text-cyan-400" />
+                <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? t('common.add') : t('common.upload')}</span>
+              </button>
+            )}
             <input
               ref={galleryUploadRef}
               type="file"
