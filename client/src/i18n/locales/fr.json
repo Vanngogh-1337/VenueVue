@@ -1,4 +1,9 @@
 {
+  "_meta": {
+    "lang": "fr",
+    "nativeName": "Français",
+    "rtl": false
+  },
   "nav": {
     "home": "Accueil",
     "explore": "Explorer",
@@ -346,5 +351,30 @@
     "delivered": "Envoyé",
     "read": "Lu",
     "reactions": "Réactions"
+  },
+  "userMenu": {
+    "wallet": "Wallet",
+    "profile": "Profile",
+    "settings": "Settings",
+    "privacySafety": "Privacy & Safety",
+    "helpAbout": "Help / About",
+    "darkMode": "Dark Mode",
+    "beaconing": "Beaconing",
+    "energyIntent": "Energy / Intent",
+    "activeVenue": "Active Venue",
+    "change": "Change",
+    "selectVenue": "Select venue",
+    "signOut": "Sign Out",
+    "signedOut": "Signed out",
+    "signedOutDesc": "You have been signed out successfully",
+    "signOutError": "Failed to sign out",
+    "energyTagsHint": "Select up to 5 energy tags",
+    "admin": "Admin",
+    "venueOwner": "Venue Owner",
+    "user": "User",
+    "checkedIn": "Checked In",
+    "loggedOut": "Logged Out",
+    "loggedOutDesc": "You have been logged out successfully",
+    "logoutError": "Failed to log out"
   }
 }

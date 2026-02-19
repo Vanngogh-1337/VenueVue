@@ -1,0 +1,220 @@
+SECONDARY REPLIT PROMPT — VenueVue i18n V1.2 (Add 15 Languages + Clean Dropdown Selector + Brand Locks)
+
+ROLE
+You are a senior i18n engineer working inside the EXISTING VenueVue web app (React + Vite) and the i18n system we already created (i18next/react-i18next + locale utilities + brand locks).
+You will:
+1) Add 15 additional languages (total 20+).
+2) Replace the current language selection UI with ONE clean dropdown selector to keep the page minimal.
+3) Maintain brand-locked strings and ensure “VenueVue / In Your VUE / VUE / Tonight’s Look / Badge Case / Boost / VV” never get translated.
+4) Ensure the app auto-detects system language by default and allows manual override.
+5) Ensure RTL support for Arabic remains correct and does not break layout.
+
+ABSOLUTE GUARDRAILS
+- DO NOT redesign the Appearance page layout besides replacing language UI with a dropdown component.
+- DO NOT move unrelated settings or change spacing/layout of other controls.
+- DO NOT alter theme logic, glass tokens, or accent settings.
+- DO NOT remove any languages currently supported.
+- Brand-locked keys must remain unchanged.
+- Use i18next best practices (namespaces, lazy loading if needed), and avoid huge bundle bloat.
+
+SUPPORTED LANGUAGES (ADD 15)
+Keep existing: en, de, es, fr, ar
+Add these 15:
+1) it (Italian)
+2) pt (Portuguese)
+3) nl (Dutch)
+4) sv (Swedish)
+5) no (Norwegian)
+6) da (Danish)
+7) fi (Finnish)
+8) pl (Polish)
+9) cs (Czech)
+10) tr (Turkish)
+11) el (Greek)
+12) he (Hebrew)  [RTL]
+13) hi (Hindi)
+14) ja (Japanese)
+15) ko (Korean)
+
+NOTE: RTL languages now include: ar, he
+(Do not add more RTL without explicit request.)
+
+========================================================
+PHASE 0 — VERIFY CURRENT i18n STRUCTURE (NO CHANGES YET)
+========================================================
+0.1 Identify existing i18n entry files:
+- client/src/i18n/index.ts (or equivalent)
+- translation JSON location (client/src/i18n/locales/* or similar)
+- locale resolver (client/src/i18n/locale.ts)
+- brand locking utility (brand.ts or equivalent)
+
+0.2 Confirm:
+- language is stored (localStorage or Supabase profile)
+- “System (Auto)” option exists or can be added
+
+GATE 0:
+- Existing 5 languages still switch correctly after this work.
+
+========================================================
+PHASE 1 — ADD LANGUAGE SUPPORT WITHOUT BUNDLE BLOAT
+========================================================
+1.1 Choose translation loading strategy:
+A) Lazy-load JSON per language (recommended)
+- Use dynamic import() per language to avoid shipping all languages at once.
+
+Implement:
+- client/src/i18n/loaders.ts
+Exports:
+- loadLocale(lang: string): Promise<Record<string, any>>
+- Uses import(`./locales/${lang}.json`)
+
+1.2 Add empty (fallback) translations for new languages
+We are not writing perfect translations here yet; we are enabling the infrastructure.
+For each new language JSON:
+- Start by copying en.json keys as fallback strings (English), but mark top-level meta:
+  - "_meta": { "lang": "it", "nativeName": "Italiano", "rtl": false }
+
+Create files:
+- client/src/i18n/locales/it.json
+- pt.json
+- nl.json
+- sv.json
+- no.json
+- da.json
+- fi.json
+- pl.json
+- cs.json
+- tr.json
+- el.json
+- he.json
+- hi.json
+- ja.json
+- ko.json
+
+1.3 Update supported language list
+Create/extend:
+- client/src/i18n/supportedLanguages.ts
+Export:
+- SUPPORTED_LANGS: Array<{ code, name, nativeName, rtl }>
+Include all 20 codes and metadata.
+
+1.4 Ensure i18next initialization supports dynamic loading
+Update i18n init:
+- fallbackLng: "en"
+- supportedLngs: SUPPORTED_LANGS.map(x=>x.code)
+- interpolation escapes disabled for React
+- load: "languageOnly" (so “en-US” -> “en”)
+- on language change, set document.lang + dir (rtl/ltr)
+
+Brand Locks:
+- Ensure brand keys are excluded from translation by using:
+  - a dedicated function: tBrand("brand.inYourVue") returns the locked string
+  - OR a post-processor that prevents replacing locked tokens
+But do NOT rely on translators to preserve them.
+
+GATE 1:
+- Switching between any of the 20 languages does not crash the app.
+- Missing keys fall back to English (no blank strings).
+
+========================================================
+PHASE 2 — CLEAN DROPDOWN LANGUAGE SELECTOR (APPEARANCE PAGE)
+========================================================
+2.1 Replace existing language UI with a single dropdown
+Where: Appearance settings page language section
+
+Requirements:
+- ONE dropdown (select) with:
+  - “System (Auto)” at top
+  - Then languages grouped or sorted:
+    - Suggested: based on user device language first (optional)
+    - Then alphabetical by nativeName
+- Display each option as:
+  - Native name + small English name (e.g., “Deutsch (German)”)
+- On selection:
+  - Update language immediately (preview)
+  - AND persist on Save (if your Appearance page uses Save)
+- If user hits Reset:
+  - restore to System (Auto)
+
+2.2 Dropdown must match glass UI
+- Dropdown trigger is glass pill/button
+- Dropdown menu is glass sheet (blur stronger)
+- Selected item shows subtle RGB halo (if enabled)
+- Keep page CLEAN: no extra bubbles or lists
+
+2.3 Accessibility + keyboard
+- Keyboard nav works (up/down/enter)
+- Screen reader label: “Language”
+- For RTL languages, dropdown menu direction respects RTL but brand locks remain LTR.
+
+GATE 2:
+- Language selector is a dropdown only (no list clutter).
+- Language changes apply instantly AND persist after Save.
+- Reload page: selected language remains.
+
+========================================================
+PHASE 3 — SYSTEM LANGUAGE DETECTION IMPROVEMENTS
+========================================================
+3.1 “System (Auto)” mode:
+- When selected:
+  - use navigator.languages (array) and map to supported codes:
+    - “pt-BR” -> “pt”
+    - “he-IL” -> “he”
+- Fallback to "en"
+
+3.2 If user chooses manual language:
+- override system until changed back to Auto
+
+3.3 Persist where you currently persist appearance settings:
+- localStorage key: vv.languagePreference = "auto" | "manual"
+- vv.manualLanguage = "de" etc
+(If you already store in Supabase user profile, keep it consistent and do not break existing logic.)
+
+GATE 3:
+- Auto mode picks correct language on refresh.
+- Manual mode overrides auto.
+- No infinite loops on init.
+
+========================================================
+PHASE 4 — RTL (AR + HE) HARDENING (NO LAYOUT DRIFT)
+========================================================
+4.1 When language rtl:
+- set <html dir="rtl"> for overall layout
+- BUT for locked brand strings:
+  - wrap with <span dir="ltr">In Your VUE</span>
+  - wrap VenueVue wordmark similarly if needed
+
+4.2 Do NOT mirror icons unless directional (chevrons/back)
+- Leave map pins, bell icons, profile icons unflipped.
+
+GATE 4:
+- Arabic + Hebrew do not break navigation and no brand text gets reversed.
+
+========================================================
+PHASE 5 — TESTS / UI AUDIT (NO FALSE PASS)
+========================================================
+Add uiAudit=1 section:
+- shows:
+  - language preference: auto/manual
+  - resolved locale
+  - dir: rtl/ltr
+  - brand lock check: pass/fail
+  - sample format outputs (number/currency/date/time)
+
+Automated checks:
+- Verify dropdown exists (data-testid="language-select")
+- Verify options include “System (Auto)” + at least 20 languages
+- Verify switching to he sets dir=rtl
+- Verify “In Your VUE” string remains exact
+
+FINAL ACCEPTANCE (MUST PASS)
+- 20 languages total supported (5 existing + 15 new)
+- Appearance page language selector is ONE dropdown
+- Auto detects system language
+- Manual override persists
+- RTL works for ar/he with brand strings locked
+- No bundle explosion (lazy loaded locales)
+- No layout changes beyond language UI
+
+BEGIN IMPLEMENTATION NOW.
+Do Phase 0 then Phase 1… stop if a gate fails.

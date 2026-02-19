@@ -166,14 +166,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
       await logout();
       
       toast({
-        title: "Logged Out",
-        description: "You have been logged out successfully",
+        title: t('userMenu.loggedOut'),
+        description: t('userMenu.loggedOutDesc'),
         variant: "default",
       });
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to log out",
+        title: t('common.error'),
+        description: t('userMenu.logoutError'),
         variant: "destructive",
       });
     }
@@ -257,7 +257,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-all hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap"
                 >
                   <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
-                  <span className="hidden sm:inline">Checked In</span>
+                  <span className="hidden sm:inline">{t('userMenu.checkedIn')}</span>
                   <span className="sm:hidden">📍</span>
                 </Link>
               )}

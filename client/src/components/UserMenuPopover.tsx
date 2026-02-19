@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/components/theme-provider";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ interface UserMenuPopoverProps {
 }
 
 export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopoverProps) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -94,14 +96,14 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
       await checkOut();
       await logout();
       toast({
-        title: "Signed out",
-        description: "You have been signed out successfully",
+        title: t('userMenu.signedOut'),
+        description: t('userMenu.signedOutDesc'),
       });
       onClose();
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to sign out",
+        title: t('common.error'),
+        description: t('userMenu.signOutError'),
         variant: "destructive",
       });
     }
@@ -113,9 +115,9 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   };
 
   const getRoleBadge = () => {
-    if (user?.isAdmin) return { label: "Admin", className: "bg-red-500/20 text-red-400 border-red-500/30" };
-    if (user?.userType === "venue") return { label: "Venue Owner", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" };
-    return { label: "User", className: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" };
+    if (user?.isAdmin) return { label: t('userMenu.admin'), className: "bg-red-500/20 text-red-400 border-red-500/30" };
+    if (user?.userType === "venue") return { label: t('userMenu.venueOwner'), className: "bg-purple-500/20 text-purple-400 border-purple-500/30" };
+    return { label: t('userMenu.user'), className: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" };
   };
 
   const roleBadge = getRoleBadge();
@@ -161,7 +163,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             <div className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
                 <Coins className="w-4 h-4 text-amber-400" />
-                <span className="text-sm text-white">Wallet</span>
+                <span className="text-sm text-white">{t('userMenu.wallet')}</span>
               </div>
               <span className="text-sm font-semibold text-amber-400">{wallet.balance}</span>
             </div>
@@ -177,7 +179,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           role="menuitem"
         >
           <User className="h-5 w-5 text-[var(--neon-cyan)]" />
-          <span className="flex-1">Profile</span>
+          <span className="flex-1">{t('userMenu.profile')}</span>
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
         </button>
 
@@ -188,7 +190,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           data-testid="settings-nav"
         >
           <Settings className="h-5 w-5 text-[var(--neon-cyan)]" />
-          <span className="flex-1">Settings</span>
+          <span className="flex-1">{t('userMenu.settings')}</span>
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
         </button>
 
@@ -198,7 +200,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           role="menuitem"
         >
           <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
-          <span className="flex-1">Privacy & Safety</span>
+          <span className="flex-1">{t('userMenu.privacySafety')}</span>
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
         </button>
 
@@ -208,7 +210,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           role="menuitem"
         >
           <HelpCircle className="h-5 w-5 text-[var(--neon-cyan)]" />
-          <span className="flex-1">Help / About</span>
+          <span className="flex-1">{t('userMenu.helpAbout')}</span>
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
         </button>
       </div>
@@ -225,7 +227,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             ) : (
               <Sun className="h-5 w-5 text-amber-400" />
             )}
-            <span className="text-sm text-[var(--text-1)]">Dark Mode</span>
+            <span className="text-sm text-[var(--text-1)]">{t('userMenu.darkMode')}</span>
           </div>
           <Switch
             checked={theme === "dark"}
@@ -237,7 +239,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Radio className={`h-5 w-5 ${beaconing ? "text-green-400" : "text-[var(--text-muted)]"}`} />
-            <span className="text-sm text-[var(--text-1)]">Beaconing</span>
+            <span className="text-sm text-[var(--text-1)]">{t('userMenu.beaconing')}</span>
           </div>
           <Switch
             checked={beaconing}
@@ -254,13 +256,13 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
               key={mode}
               data-testid={`beacon-mode-chip-${mode}`}
               onClick={() => setBeaconMode(mode)}
-              className={`px-3 py-1 text-xs rounded-full border transition-colors capitalize ${
+              className={`px-3 py-1 text-xs rounded-full border transition-colors ${
                 beaconMode === mode
                   ? "bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)] border-[var(--neon-cyan)]/30"
                   : "bg-[var(--surface-3)] text-[var(--text-muted)] border-[var(--border-soft)] hover:border-[var(--neon-cyan)]/30"
               }`}
             >
-              {mode}
+              {t(`mode.${mode}`)}
             </button>
           ))}
         </div>
@@ -268,7 +270,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
 
       {/* Energy / Intent Tags */}
       <div className="px-3 py-2">
-        <p className="text-xs text-muted-foreground mb-2">Energy / Intent</p>
+        <p className="text-xs text-muted-foreground mb-2">{t('userMenu.energyIntent')}</p>
         <div className="flex flex-wrap gap-1">
           {['Chill', 'Hype', 'Curious', 'Focused', 'Friendly', 'Adventurous', 'Networking', 'Creative'].map(tag => {
             const selected = ((user as any)?.energyTags || []).includes(tag);
@@ -292,7 +294,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             );
           })}
         </div>
-        <p className="text-[9px] text-muted-foreground mt-1">Select up to 5 energy tags</p>
+        <p className="text-[9px] text-muted-foreground mt-1">{t('userMenu.energyTagsHint')}</p>
       </div>
 
       {/* Venue Context (for venue owners) */}
@@ -303,17 +305,17 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-[var(--neon-magenta)]" />
-                <span className="text-xs text-[var(--text-muted)]">Active Venue</span>
+                <span className="text-xs text-[var(--text-muted)]">{t('userMenu.activeVenue')}</span>
               </div>
               <button
                 onClick={() => setShowVenueSelector(!showVenueSelector)}
                 className="text-xs text-[var(--neon-cyan)] hover:underline"
               >
-                Change
+                {t('userMenu.change')}
               </button>
             </div>
             <p className="text-sm font-medium text-[var(--text-1)] mt-1 truncate">
-              {activeVenue?.name || "Select venue"}
+              {activeVenue?.name || t('userMenu.selectVenue')}
             </p>
 
             {showVenueSelector && (
@@ -348,7 +350,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           role="menuitem"
         >
           <LogOut className="h-5 w-5" />
-          <span className="flex-1">Sign Out</span>
+          <span className="flex-1">{t('userMenu.signOut')}</span>
         </button>
       </div>
     </div>

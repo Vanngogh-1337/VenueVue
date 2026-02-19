@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save, RotateCcw, Globe, Check } from "lucide-react";
-import { SUPPORTED_LANGUAGES, saveLanguage, clearLanguageOverride, type SupportedLang } from "@/i18n";
+import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save, RotateCcw, Globe, Check, ChevronDown } from "lucide-react";
+import { SUPPORTED_LANGUAGES, saveLanguage, clearLanguageOverride, isAutoMode as getIsAutoMode, getSystemLanguage, changeLanguage, type SupportedLang } from "@/i18n";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -86,78 +86,120 @@ export default function AppearanceSettings() {
     { value: "system", label: t('settings.system'), icon: Monitor },
   ];
 
-  const handleLanguageChange = (langCode: string) => {
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const langDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (langDropdownRef.current && !langDropdownRef.current.contains(e.target as Node)) {
+        setLangDropdownOpen(false);
+      }
+    };
+    if (langDropdownOpen) document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [langDropdownOpen]);
+
+  const handleLanguageChange = async (langCode: string) => {
     if (langCode === 'auto') {
       clearLanguageOverride();
-      const browserLang = navigator.language.substring(0, 2);
-      const supported = SUPPORTED_LANGUAGES.find(l => l.code === browserLang);
-      i18n.changeLanguage(supported ? supported.code : 'en');
+      const sysLang = getSystemLanguage();
+      await changeLanguage(sysLang);
       toast({
         title: t('settings.languageSaved'),
         description: t('settings.languageSavedDesc', { language: t('settings.systemAuto') }),
       });
     } else {
       saveLanguage(langCode);
-      i18n.changeLanguage(langCode);
-      const langLabel = SUPPORTED_LANGUAGES.find(l => l.code === langCode)?.label || langCode;
+      await changeLanguage(langCode);
+      const langMeta = SUPPORTED_LANGUAGES.find(l => l.code === langCode);
       toast({
         title: t('settings.languageSaved'),
-        description: t('settings.languageSavedDesc', { language: langLabel }),
+        description: t('settings.languageSavedDesc', { language: langMeta?.nativeName || langCode }),
       });
     }
+    setLangDropdownOpen(false);
   };
 
   const currentLang = i18n.language?.substring(0, 2) || 'en';
-  const isAutoMode = !localStorage.getItem('vv:lang');
+  const autoMode = getIsAutoMode();
+  const currentLangMeta = SUPPORTED_LANGUAGES.find(l => l.code === currentLang);
   const browserLangLabel = (() => {
-    const bl = navigator.language.substring(0, 2);
-    return SUPPORTED_LANGUAGES.find(l => l.code === bl)?.label || navigator.language;
+    const sysLang = getSystemLanguage();
+    return SUPPORTED_LANGUAGES.find(l => l.code === sysLang)?.nativeName || navigator.language;
   })();
 
   return (
     <SettingsLayout>
       <div className="space-y-6">
-        {/* Language Selector */}
+        {/* Language Selector — Single Dropdown */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
             <Globe className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.language')}
           </h2>
-          <p className="text-xs text-[var(--text-3)] mb-5">{t('settings.languageDescription')}</p>
-          <div className="space-y-2">
+          <p className="text-xs text-[var(--text-3)] mb-4">{t('settings.languageDescription')}</p>
+          <div className="relative" ref={langDropdownRef}>
             <button
-              onClick={() => handleLanguageChange('auto')}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
-                isAutoMode
-                  ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
-                  : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
-              }`}
+              onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+              data-testid="language-select"
+              aria-label="Language"
+              aria-expanded={langDropdownOpen}
+              aria-haspopup="listbox"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 border-[var(--border-soft)] bg-[var(--surface-2)] text-sm font-medium text-[var(--text-1)] hover:border-[var(--neon-cyan)]/50 transition-all duration-200"
             >
-              <div className="flex flex-col items-start">
-                <span>{t('settings.systemAuto')}</span>
-                <span className="text-xs opacity-70 mt-0.5">
-                  {t('settings.systemAutoDescription', { language: browserLangLabel })}
-                </span>
-              </div>
-              {isAutoMode && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
+              <span>
+                {autoMode
+                  ? `${t('settings.systemAuto')} — ${browserLangLabel}`
+                  : `${currentLangMeta?.nativeName || currentLang} (${currentLangMeta?.label || ''})`
+                }
+              </span>
+              <ChevronDown className={`h-4 w-4 text-[var(--text-muted)] transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
-            {SUPPORTED_LANGUAGES.map((lang) => {
-              const isActive = !isAutoMode && currentLang === lang.code;
-              return (
+
+            {langDropdownOpen && (
+              <div
+                className="absolute z-50 mt-2 w-full max-h-72 overflow-y-auto rounded-xl border border-[var(--border-soft)] bg-[var(--surface-1)] backdrop-blur-2xl shadow-2xl"
+                role="listbox"
+                aria-label="Language options"
+              >
                 <button
-                  key={lang.code}
-                  onClick={() => handleLanguageChange(lang.code)}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
-                      : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+                  onClick={() => handleLanguageChange('auto')}
+                  className={`w-full flex items-center justify-between px-4 py-3 text-sm text-left transition-colors ${
+                    autoMode
+                      ? 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]'
+                      : 'text-[var(--text-2)] hover:bg-[var(--surface-3)]'
                   }`}
+                  role="option"
+                  aria-selected={autoMode}
                 >
-                  <span dir={lang.dir}>{lang.label}</span>
-                  {isActive && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
+                  <div>
+                    <span className="font-medium">{t('settings.systemAuto')}</span>
+                    <span className="block text-xs opacity-60 mt-0.5">{t('settings.systemAutoDescription', { language: browserLangLabel })}</span>
+                  </div>
+                  {autoMode && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
                 </button>
-              );
-            })}
+                <div className="h-px bg-[var(--border-soft)] mx-2" />
+                {SUPPORTED_LANGUAGES.map((lang) => {
+                  const isActive = !autoMode && currentLang === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      onClick={() => handleLanguageChange(lang.code)}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 text-sm text-left transition-colors ${
+                        isActive
+                          ? 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]'
+                          : 'text-[var(--text-2)] hover:bg-[var(--surface-3)]'
+                      }`}
+                      role="option"
+                      aria-selected={isActive}
+                    >
+                      <span dir={lang.dir}>{lang.nativeName} <span className="text-xs opacity-60">({lang.label})</span></span>
+                      {isActive && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
