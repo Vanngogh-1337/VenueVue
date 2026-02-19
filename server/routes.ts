@@ -48,18 +48,21 @@ declare module 'express-session' {
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
-  // Setup session middleware
+  app.set('trust proxy', 1);
+  
   const SessionStore = MemoryStore(session);
   app.use(session({
     store: new SessionStore({
-      checkPeriod: 86400000 // Prune expired entries every 24h
+      checkPeriod: 86400000
     }),
     secret: process.env.SESSION_SECRET || 'venueview_secret',
     resave: false,
-    saveUninitialized: true,
+    saveUninitialized: false,
     cookie: { 
-      secure: process.env.NODE_ENV === 'production', 
-      maxAge: 86400000 // 24 hours
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
+      maxAge: 86400000,
+      httpOnly: true
     }
   }));
   

@@ -85,7 +85,9 @@ app.post(
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: false, limit: '50mb' }));
 
-app.use('/uploads', express.static(nodePath.join(process.cwd(), 'uploads')));
+app.use('/uploads', express.static(nodePath.join(process.cwd(), 'uploads')), (req, res) => {
+  res.redirect('https://api.dicebear.com/7.x/initials/svg?seed=VV&backgroundColor=6366f1');
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
