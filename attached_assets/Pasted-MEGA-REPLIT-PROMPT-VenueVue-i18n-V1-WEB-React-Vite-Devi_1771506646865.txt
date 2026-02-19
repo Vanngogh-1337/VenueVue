@@ -1,0 +1,244 @@
+MEGA REPLIT PROMPT — VenueVue i18n V1 (WEB React+Vite) — “Device Language + Brand Lock + Zero Layout Drift”
+
+ROLE / CONTEXT
+You are implementing INTERNATIONALIZATION (i18n) for an EXISTING WEB-ONLY VenueVue project:
+- client/ (React + Vite)
+- server/ (Express)
+- shared/ (types/constants)
+
+Goal: Add multi-language support for maximum international engagement while:
+1) Defaulting to the user’s device/browser language automatically.
+2) Allowing user override in Settings (optional but recommended).
+3) STRICTLY preserving VenueVue brand terms and certain “locked” strings so they do NOT get translated (e.g., “VenueVue”, “In Your VUE”, “VUE”, “Tonight’s Look”, “Boost”, “Badge Case”, “VV”).
+4) Preserving layout/spacing: no text overflow, no broken glass bubbles, no nav regression, no “white tint” changes. This is pure text localization + minimal UI toggles.
+
+NON-NEGOTIABLES
+- DO NOT redesign any pages. DO NOT change route structure.
+- DO NOT change UI layout spacing, component hierarchy, or glass theme behavior.
+- All new behavior behind a feature flag: `featureFlags.i18nV1 = true` (default ON in dev, OFF in prod until toggled).
+- “Brand locked” labels MUST remain exactly as defined; never auto-translate them.
+- Provide hard checks: missing key detection, brand-term protection, and no layout drift.
+
+SUPPORTED LANGUAGES (V1)
+Implement at minimum:
+- English (en) — base/source
+- German (de)
+- Spanish (es)
+- French (fr)
+- Arabic (ar) [RTL]
+You must design the system to scale to more languages later without refactoring.
+
+IMPORTANT: RTL (Arabic)
+- App must support RTL safely (text direction & alignment), but do NOT flip the entire layout in a way that breaks PS5/Glass design.
+- Use CSS `dir="rtl"` at root when Arabic is active and ensure:
+  - Typography remains readable
+  - Icons that imply direction (chevrons/arrows) flip when needed
+  - Cards still float correctly and do not overflow
+
+BRAND LOCK SPEC (CRITICAL)
+These strings are “Brand Locked” and MUST NOT be translated:
+- “VenueVue”
+- “VUE” (caps)
+- “In Your VUE” (exact casing)
+- “Tonight’s Look”
+- “Boost”
+- “Badge Case”
+- “VV”
+- Any feature-flag names, admin system names, coin names (DevCoins), and store SKU names if explicitly branded
+
+Approach:
+- Build a `brand.ts` file exporting canonical brand strings.
+- For UI labels that include brand terms (e.g., “In Your VUE: Dating”), translate only the non-brand parts:
+  - “In Your VUE: {ModeLabelTranslated}”
+  - Where “In Your VUE” remains fixed and “Dating/Business/Academic/Social” can translate.
+
+Also: The tab header “In Your VUE” MUST remain.
+The sub-label after colon MAY translate.
+
+DEVICE LANGUAGE DETECTION
+- Use browser/device language via:
+  - `navigator.languages` (array) then `navigator.language`
+- Map `en-US` -> `en`, `de-DE` -> `de`, etc.
+- If unsupported language, fallback to English.
+
+PERSISTENCE
+- Store user language override in:
+  - localStorage key `vv:lang`
+  - and (optional) user profile preference in Supabase (if a profile table exists)
+- Priority order:
+  1) User override (localStorage)
+  2) User profile preference (if loaded)
+  3) Device language
+  4) English fallback
+
+========================================================
+PHASE 1 — INSTALL i18n CORE (NO UI MOVES)
+========================================================
+Choose ONE proven web i18n library:
+- Preferred: `i18next` + `react-i18next`
+- Keep it minimal, tree-shakable.
+
+Tasks:
+1) Add dependencies (client):
+   - i18next, react-i18next, i18next-browser-languagedetector (optional)
+2) Create i18n init:
+   - `client/src/i18n/index.ts`
+   - configure:
+     - supportedLngs: ["en","de","es","fr","ar"]
+     - fallbackLng: "en"
+     - interpolation escapeValue: false
+     - react: { useSuspense: false }
+3) Create translation files:
+   - `client/src/i18n/locales/en.json`
+   - `de.json`, `es.json`, `fr.json`, `ar.json`
+4) Create a `brand.ts`:
+   - `client/src/brand/brand.ts`
+   - export constants:
+     - BRAND_APP_NAME = "VenueVue"
+     - BRAND_VUE = "VUE"
+     - BRAND_IN_YOUR_VUE = "In Your VUE"
+     - BRAND_TONIGHTS_LOOK = "Tonight’s Look"
+     - BRAND_BOOST = "Boost"
+     - BRAND_BADGE_CASE = "Badge Case"
+     - BRAND_VV = "VV"
+5) Create a translation helper:
+   - `client/src/i18n/tBrand.ts`
+   - Provide helpers:
+     - `t()` normal
+     - `tBrand(key)` for keys that must use brand constants or brand-safe composition
+
+Brand-safe composition examples:
+- In Your VUE header:
+  - return `${BRAND_IN_YOUR_VUE}: ${t(`mode.${mode}`)}`
+- App top wordmark:
+  - always BRAND_APP_NAME, never `t("app.name")`
+
+6) Wire i18n provider in main entry:
+   - `client/src/main.tsx` or app root
+   - ensure it doesn’t affect theme classnames
+
+Acceptance Gate (Phase 1):
+- App runs with i18nV1 ON and still renders identically in English (no layout drift).
+- If a key is missing, it must show a visible dev warning but not crash.
+
+========================================================
+PHASE 2 — TRANSLATE USER-FACING STRINGS (BRAND LOCKED)
+========================================================
+Rule:
+- Translate common UI copy: buttons, headings, helper text, toasts, placeholders.
+- DO NOT translate brand locked strings.
+
+Implementation:
+1) Identify key areas:
+- Explore/Home: “Venues Near Me”, “Trending”, “Check In”, “People Here”, “Messages”, “Following”, etc.
+- Profile: “About Me”, “Relationship Status”, “Languages”, “Interests”, etc.
+- Stories: “Reply”, “Send”, “Paused”, etc.
+- Admin: “Reports & System Control”, “Moderation Queue”, etc.
+
+2) Replace hardcoded strings:
+- Replace with `t("...")` calls.
+- For brand items, use `brand.ts`.
+
+3) Modes:
+- Translate mode labels for UI:
+  - mode.dating, mode.business, mode.academic, mode.social
+- BUT keep any internal enum values unchanged.
+
+4) Store:
+- Category names translate EXCEPT brand category names if any.
+- Add a rule: SKU titles can be translated only if they are not explicitly branded.
+
+Acceptance Gate (Phase 2):
+- Switching language changes the UI strings, but:
+  - “VenueVue” remains unchanged
+  - “In Your VUE” remains unchanged (including tab title)
+  - “VUE” remains caps
+  - “Tonight’s Look” remains unchanged
+
+========================================================
+PHASE 3 — ADD LANGUAGE SETTING UI (MINIMAL, NO REDESIGN)
+========================================================
+Add to existing Appearance/Settings page (where it fits best) WITHOUT moving layout:
+- New “Language” section with:
+  - “System (Auto)” default (shows detected language)
+  - Manual select list: English, Deutsch, Español, Français, العربية
+- Save/Reset buttons remain at bottom if already configured.
+- When changed:
+  - apply immediately (live preview)
+  - persist on Save
+  - revert on Reset
+
+Also:
+- Provide a “Restart not required” experience.
+
+Acceptance Gate (Phase 3):
+- Set language -> UI updates instantly
+- Refresh page -> language persists
+- Set “System (Auto)” -> uses device language again
+
+========================================================
+PHASE 4 — RTL SUPPORT FOR ARABIC (SAFE)
+========================================================
+1) When current language is “ar”:
+- Set `document.documentElement.dir = "rtl"`
+- Set `document.documentElement.lang = "ar"`
+- Apply an RTL class: `vv-rtl` for small adjustments
+
+2) CSS:
+- Ensure text alignment flips where appropriate:
+  - use logical properties: `margin-inline-start`, `padding-inline-end`, etc.
+- Ensure icon-only buttons remain correct:
+  - chevrons and arrows flip if they indicate direction
+- DO NOT flip complex layouts that break your PS5 card feel.
+  - Keep card positioning; only adjust text alignment and directional icons.
+
+Acceptance Gate (Phase 4):
+- Arabic renders readable and aligned.
+- No glass bubbles overflow or clip content.
+
+========================================================
+PHASE 5 — NO LAYOUT DRIFT / VISUAL SAFETY GUARDS
+========================================================
+Add debug toggles:
+- `?uiAudit=1` shows current:
+  - activeLanguage (auto vs manual)
+  - document.dir
+  - sample translation for a key
+  - brand lock checks status
+
+Add automated checks (Playwright or minimal DOM harness):
+1) Brand Lock Assertion:
+- Query DOM for occurrences:
+  - “In Your VUE” must appear exactly as spelled in the tab header.
+  - “VenueVue” must appear in wordmark.
+- Ensure these are NOT replaced by translations.
+
+2) Bounding Box Layout Drift (top 10 critical selectors):
+- Explore page nav, wordmark, top cards, bottom nav, profile header, admin main container.
+- Compare before/after language switch:
+  - allowed delta <= 1px for x,y,w,h (unless text wraps; if wraps, fix with truncation).
+
+3) Overflow Guard:
+- Add a utility to detect any element with:
+  - scrollWidth > clientWidth by > 2px for key glass cards
+- If overflow detected, apply:
+  - ellipsis
+  - clamp lines
+  - tooltip on long press/hover (desktop only)
+Do NOT shrink font sizes globally.
+
+Acceptance Gate (Phase 5):
+- Switching languages does not break layout or cause overflow in glass cards.
+- Brand terms remain intact.
+
+DELIVERABLES
+- client/src/i18n/index.ts
+- client/src/i18n/locales/*.json
+- client/src/brand/brand.ts
+- (optional) client/src/i18n/tBrand.ts
+- Updated UI components using t() / brand constants
+- Settings UI for language override
+- Debug overlay + tests
+
+START NOW:
+Implement Phase 1 completely, then Phase 2, etc. Do not claim success until all acceptance gates pass.
