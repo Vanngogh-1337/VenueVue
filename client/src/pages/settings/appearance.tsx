@@ -158,7 +158,8 @@ export default function AppearanceSettings() {
 
             {langDropdownOpen && (
               <div
-                className="absolute z-50 mt-2 w-full max-h-72 overflow-y-auto rounded-xl border border-[var(--border-soft)] bg-[var(--surface-1)] shadow-2xl"
+                className="absolute z-50 mt-2 w-full max-h-72 overflow-y-auto rounded-xl border border-[var(--border-soft)] shadow-2xl"
+                style={{ backgroundColor: '#1a1f2e' }}
                 role="listbox"
                 aria-label="Language options"
               >
