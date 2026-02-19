@@ -422,11 +422,13 @@ export const matches = pgTable("matches", {
   mode: text("mode").default("dating"),
   status: text("status").notNull(), // 'pending', 'matched', 'rejected', 'active', 'blocked', 'archived'
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertMatchSchema = createInsertSchema(matches).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertMatch = z.infer<typeof insertMatchSchema>;

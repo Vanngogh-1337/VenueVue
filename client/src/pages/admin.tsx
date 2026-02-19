@@ -43,6 +43,7 @@ export default function Admin() {
   const { toast } = useToast();
   const { user, isLoading: authLoading } = useAuth();
   const [_, setLocation] = useLocation();
+  const [activeSection, setActiveSection] = useState<string>('overview');
   const [newVenue, setNewVenue] = useState<InsertVenue>({
     name: '',
     location: '',
@@ -51,6 +52,16 @@ export default function Admin() {
   });
   const [announcementContent, setAnnouncementContent] = useState('');
   const [selectedVenueForAnnouncement, setSelectedVenueForAnnouncement] = useState<string>('global');
+
+  const adminSections = [
+    { value: 'overview', label: 'Overview & Stats' },
+    { value: 'announcements', label: 'Announcements' },
+    { value: 'venues', label: 'Venue Management' },
+    { value: 'users', label: 'User Management' },
+    { value: 'checkins', label: 'Check-ins' },
+    { value: 'reservations', label: 'Reservations' },
+    { value: 'messages', label: 'Messages' },
+  ];
   
   const [editUserModalOpen, setEditUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -264,6 +275,15 @@ export default function Admin() {
     }
   }, [user, authLoading, setLocation]);
 
+  useEffect(() => {
+    if (activeSection !== 'overview') {
+      const element = document.getElementById(`section-${activeSection}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  }, [activeSection]);
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
@@ -402,7 +422,20 @@ export default function Admin() {
         <p className="text-caption text-white/50 mt-1">Manage venues, users, and platform settings</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-glass="true">
+      <div className="mb-4">
+        <Select value={activeSection} onValueChange={setActiveSection}>
+          <SelectTrigger className="w-full vv-glass-input bg-white/5 border-white/10 text-white/90">
+            <SelectValue placeholder="Jump to section..." />
+          </SelectTrigger>
+          <SelectContent>
+            {adminSections.map(s => (
+              <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div id="section-overview" className="grid grid-cols-1 md:grid-cols-3 gap-4" data-glass="true">
         <Card className="vv-glass vv-glass-v3 vv-glass-card" data-glass="true">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 bg-transparent">
             <CardTitle className="text-sm font-medium text-white/90">Total Venues</CardTitle>
@@ -434,7 +467,7 @@ export default function Admin() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-glass="true">
+      <div id="section-announcements" className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-glass="true">
         <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
           <CardHeader className="bg-transparent">
             <CardTitle className="flex items-center gap-2 text-white/90">
@@ -549,7 +582,7 @@ export default function Admin() {
         </Card>
       </div>
 
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
+      <Card id="section-venues" className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
           <CardTitle className="text-white/90">Venues & Statistics</CardTitle>
           <CardDescription className="text-caption text-white/50">Manage venues and view check-in statistics</CardDescription>
@@ -610,7 +643,7 @@ export default function Admin() {
         </CardContent>
       </Card>
 
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
+      <Card id="section-checkins" className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-white/90">
             <Users className="h-5 w-5 vv-neon-text" />
@@ -675,7 +708,7 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
+      <Card id="section-users" className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-white/90">
             <Shield className="h-5 w-5 vv-neon-text--magenta" />
@@ -777,7 +810,7 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
+      <Card id="section-reservations" className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-white/90">
             <Calendar className="h-5 w-5 vv-neon-text" />
@@ -868,7 +901,7 @@ export default function Admin() {
         </CardContent>
       </Card>
       
-      <Card className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
+      <Card id="section-messages" className="vv-glass vv-glass-v3 vv-glass-card ps5-card" data-glass="true">
         <CardHeader className="bg-transparent">
           <CardTitle className="flex items-center gap-2 text-white/90">
             <MessageSquare className="h-5 w-5 vv-neon-text" />

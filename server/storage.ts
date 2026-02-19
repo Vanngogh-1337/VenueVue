@@ -1097,7 +1097,8 @@ export class MemStorage implements IStorage {
       userId2: insertMatch.userId2,
       mode: insertMatch.mode ?? 'dating',
       status: insertMatch.status,
-      createdAt: now
+      createdAt: now,
+      updatedAt: now
     };
     
     this.matches.set(id, match);
@@ -2692,7 +2693,7 @@ export class DatabaseStorage implements IStorage {
 
   async updateMatchStatus(id: number, status: string): Promise<Match | undefined> {
     const [match] = await db.update(matches)
-      .set({ status })
+      .set({ status, updatedAt: new Date() })
       .where(eq(matches.id, id))
       .returning();
     return match;
@@ -2709,15 +2710,29 @@ export class DatabaseStorage implements IStorage {
 
   async getDatingCandidates(userId: number, limit: number = 20): Promise<User[]> {
     const userMatches = await this.getMatchesByUser(userId);
-    const interactedUserIds = new Set<number>();
+    const permanentExcludes = new Set<number>();
+    const temporaryExcludes = new Set<number>();
+    const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000);
     
     for (const match of userMatches) {
-      if (match.userId1 === userId) {
-        interactedUserIds.add(match.userId2);
+      const otherUserId = match.userId1 === userId ? match.userId2 : match.userId1;
+      
+      if (match.status === 'rejected') {
+        // Only exclude if rejected within last 72 hours
+        const matchDate = match.updatedAt || match.createdAt;
+        if (matchDate && new Date(matchDate) > seventyTwoHoursAgo) {
+          temporaryExcludes.add(otherUserId);
+        }
+        // If older than 72h, don't exclude (user can see them again)
       } else {
-        interactedUserIds.add(match.userId1);
+        // matched, pending, superliked - permanent exclude
+        permanentExcludes.add(otherUserId);
       }
     }
+    
+    const allExcludes = new Set<number>();
+    permanentExcludes.forEach(id => allExcludes.add(id));
+    temporaryExcludes.forEach(id => allExcludes.add(id));
     
     const allUsers = await db.query.users.findMany({
       where: and(
@@ -2725,10 +2740,10 @@ export class DatabaseStorage implements IStorage {
         sql`${users.id} != ${userId}`,
         sql`${users.userType} != 'venue'`
       ),
-      limit
+      limit: limit * 2 // fetch more to account for filtered ones
     });
     
-    return allUsers.filter(user => !interactedUserIds.has(user.id));
+    return allUsers.filter(user => !allExcludes.has(user.id)).slice(0, limit);
   }
 
   async getMatchByUsersAndMode(userId1: number, userId2: number, mode: string): Promise<Match | undefined> {

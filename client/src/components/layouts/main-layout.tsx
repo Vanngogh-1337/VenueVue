@@ -110,6 +110,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
     refetchInterval: 15000,
   });
 
+  const { data: matchCountData } = useQuery<{ count: number }>({
+    queryKey: ['/api/dating/matches/count'],
+    enabled: isAuthenticated && !!user?.datingMode,
+    refetchInterval: 15000,
+  });
+
   const [boostTimeLeft, setBoostTimeLeft] = useState('');
 
   useEffect(() => {
@@ -162,6 +168,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const unreadNotificationCount = notificationCountData?.count || 0;
   const pendingRequestsCount = Array.isArray(messageRequestsData) ? messageRequestsData.length : 0;
   const totalInboxBadge = unreadCount + unreadNotificationCount + pendingRequestsCount;
+  const matchboxCount = matchCountData?.count || 0;
 
   const handleLogout = async () => {
     try {
@@ -197,7 +204,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   const conditionalNavItems = [
     { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches') }] : []),
+    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
     ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];

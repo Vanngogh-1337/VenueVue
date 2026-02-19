@@ -16,6 +16,16 @@ import type { Match } from "@shared/schema";
 import { tryAwardMatchBadge, tryAwardLikeBadge } from '@/badges/badgeService';
 import { useTranslation } from 'react-i18next';
 
+interface EnrichedMatch extends Match {
+  otherUser?: {
+    id: number;
+    username: string;
+    displayName: string;
+    profilePictureUrl: string | null;
+    bio: string | null;
+  } | null;
+}
+
 export default function Matches() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -29,7 +39,7 @@ export default function Matches() {
     currentUser: { id: number; displayName: string; profilePictureUrl: string | null } | null;
   }>({ matchedUser: null, currentUser: null });
 
-  const { data: matches, isLoading: matchesLoading, isError: matchesError, refetch: refetchMatches } = useQuery<Match[]>({
+  const { data: matches, isLoading: matchesLoading, isError: matchesError, refetch: refetchMatches } = useQuery<EnrichedMatch[]>({
     queryKey: ['/api/dating/matches'],
     queryFn: getMatches,
   });
@@ -223,24 +233,24 @@ export default function Matches() {
                 <div className="space-y-3">
                   {confirmedMatches.map((match) => {
                     const otherUserId = getOtherUserId(match);
+                    const otherUserInfo = match.otherUser;
+                    const displayName = otherUserInfo?.displayName || `User #${otherUserId}`;
+                    const profilePictureUrl = otherUserInfo?.profilePictureUrl;
+                    const fallbackAvatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`;
+                    
                     return (
                       <div 
                         key={match.id} 
                         className="vv-glass vv-glass-v3 vv-glass-card flex items-center space-x-4 p-4 rounded-xl transition-all hover:scale-[1.02]"
                         data-glass="true"
                       >
-                        <div 
-                          className="w-14 h-14 rounded-full flex items-center justify-center overflow-hidden"
-                          style={{ 
-                            background: "linear-gradient(135deg, var(--neon-magenta), var(--neon-purple))",
-                          }}
-                        >
-                          <span className="text-white font-bold text-lg">
-                            U
-                          </span>
-                        </div>
+                        <img 
+                          src={profilePictureUrl || fallbackAvatarUrl}
+                          alt={displayName}
+                          className="w-14 h-14 rounded-full object-cover flex-shrink-0"
+                        />
                         <div className="flex-grow">
-                          <h4 className="font-semibold text-foreground">User #{otherUserId}</h4>
+                          <h4 className="font-semibold text-foreground">{displayName}</h4>
                           <span className="text-sm flex items-center gap-1 text-pink-400">
                             <Heart className="h-3 w-3 fill-current" /> Matched!
                           </span>

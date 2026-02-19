@@ -616,6 +616,9 @@ export default function Stories() {
               initialIndex={selectedStoryIndex || 0}
               currentUser={user}
               onClose={handleCloseViewer}
+              onDelete={(storyId) => {
+                deleteStoryMutation.mutate(storyId);
+              }}
             />
           );
         })()
@@ -726,13 +729,23 @@ export default function Stories() {
                 </div>
               </div>
 
-              {/* Story Image */}
+              {/* Story Media */}
               <div className="flex-1 flex items-center justify-center bg-black">
-                <img
-                  src={selectedStory.imageUrl}
-                  alt="Story"
-                  className="max-w-full max-h-full object-contain"
-                />
+                {selectedStory.mediaType === 'video' ? (
+                  <video
+                    src={selectedStory.imageUrl}
+                    autoPlay
+                    playsInline
+                    className="max-w-full max-h-full object-contain"
+                    poster={selectedStory.posterUrl || undefined}
+                  />
+                ) : (
+                  <img
+                    src={selectedStory.imageUrl}
+                    alt="Story"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                )}
               </div>
 
               {/* Caption */}

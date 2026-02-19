@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send, Volume2, VolumeX } from "lucide-react";
 import { followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -63,7 +63,9 @@ export default function StoryViewerOverlay({
       venueId: s.venueId ?? undefined,
       status: (s as any).status || 'READY',
     }));
-    return <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} />;
+    return <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} onDelete={(storyId) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+    }} />;
   }
 
   const { toast } = useToast();
@@ -74,9 +76,11 @@ export default function StoryViewerOverlay({
   const [replyText, setReplyText] = useState('');
   const [reactionSentEmoji, setReactionSentEmoji] = useState<string | null>(null);
   const [timeLeftDisplay, setTimeLeftDisplay] = useState<string>('');
+  const [isFallbackMuted, setIsFallbackMuted] = useState(false);
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef(0);
   const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const fallbackVideoRef = useRef<HTMLVideoElement>(null);
   const STORY_DURATION = 5000;
 
   const currentStory = stories[currentIndex];
@@ -425,18 +429,40 @@ export default function StoryViewerOverlay({
             </div>
           </div>
           
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-          >
-            <X className="h-5 w-5 text-white" />
-          </button>
+          <div className="flex items-center gap-2">
+            {(currentStory as any).mediaType === 'video' && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsFallbackMuted(prev => !prev);
+                  if (fallbackVideoRef.current) {
+                    fallbackVideoRef.current.muted = !fallbackVideoRef.current.muted;
+                  }
+                }}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+              >
+                {isFallbackMuted ? (
+                  <VolumeX className="h-4 w-4 text-white" />
+                ) : (
+                  <Volume2 className="h-4 w-4 text-white" />
+                )}
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+            >
+              <X className="h-5 w-5 text-white" />
+            </button>
+          </div>
         </div>
 
         {(currentStory as any).mediaType === 'video' ? (
           <video
+            ref={fallbackVideoRef}
             src={currentStory.imageUrl}
             autoPlay
+            muted={isFallbackMuted}
             playsInline
             className="w-full h-full object-cover"
           />

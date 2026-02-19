@@ -1,8 +1,16 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { X, Volume2, VolumeX, Loader2 } from 'lucide-react';
+import { X, Volume2, VolumeX, Loader2, Send, UserPlus, UserCheck, MoreVertical, Trash2 } from 'lucide-react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { followUser, unfollowUser, getFollowStatus } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { getDebugParams } from '@/lib/featureFlags';
 import { formatDuration } from '@/lib/mediaUtils';
 import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
+import { tryAwardFollowBadge } from '@/badges/badgeService';
 
 export interface StoryItem {
   id: number;
@@ -27,13 +35,15 @@ interface StoryPlayerProps {
   currentUser?: any;
   onClose: () => void;
   onReaction?: (storyId: number, reaction: string) => void;
+  onDelete?: (storyId: number) => void;
   isPaused?: boolean;
 }
 
 const IMAGE_DURATION = 6;
 const SWIPE_DISMISS_THRESHOLD = 100;
+const REACTION_EMOJIS = ['🔥', '😍', '😂', '😮', '👏'];
 
-export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction, isPaused: externalPaused }: StoryPlayerProps) {
+export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction, onDelete, isPaused: externalPaused }: StoryPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -42,6 +52,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [showPaused, setShowPaused] = useState(false);
   const [translateY, setTranslateY] = useState(0);
   const [isDismissing, setIsDismissing] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const [reactionSentEmoji, setReactionSentEmoji] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const rafRef = useRef<number>(0);
@@ -54,8 +66,89 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const touchStartYRef = useRef<number | null>(null);
   const isSwiping = useRef(false);
 
+  const { toast } = useToast();
+
   const currentStory = stories[currentIndex];
   const { freezeAnimations } = getDebugParams();
+  const isOwnStory = currentUser?.id === currentStory?.userId;
+
+  const { data: followStatus } = useQuery({
+    queryKey: ['/api/follow/status', currentStory?.userId],
+    queryFn: () => getFollowStatus(currentStory!.userId),
+    enabled: !!currentStory?.userId && !isOwnStory,
+  });
+
+  const followMutation = useMutation({
+    mutationFn: () => followStatus?.isFollowing ? unfollowUser(currentStory!.userId) : followUser(currentStory!.userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/status', currentStory?.userId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+      if (!followStatus?.isFollowing) {
+        tryAwardFollowBadge();
+      }
+      toast({
+        title: followStatus?.isFollowing ? "Unfollowed" : "Following",
+        description: followStatus?.isFollowing
+          ? `You unfollowed ${currentStory?.authorDisplayName || currentStory?.authorUsername}`
+          : `You are now following ${currentStory?.authorDisplayName || currentStory?.authorUsername}`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const reactionMutation = useMutation({
+    mutationFn: async (emoji: string) => {
+      const response = await apiRequest('POST', `/api/stories/${currentStory?.id}/react`, { emoji });
+      return { emoji, ...(await response.json()) };
+    },
+    onSuccess: (data: { emoji: string }) => {
+      setReactionSentEmoji(data.emoji);
+      setTimeout(() => setReactionSentEmoji(null), 1500);
+      toast({ title: "Sent!", description: "Your reaction has been sent" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: async (text: string) => {
+      const response = await apiRequest('POST', `/api/stories/${currentStory?.id}/reply`, { text });
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      setReplyText('');
+      if (data.messageType === 'request') {
+        toast({ title: "Message request sent", description: "The story author will see your message in their requests" });
+      } else {
+        toast({ title: "Reply sent!", description: "Your reply has been delivered" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (storyId: number) => {
+      const res = await apiRequest('DELETE', `/api/stories/${storyId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Story deleted", description: "The story has been removed" });
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+      if (onDelete && currentStory) {
+        onDelete(currentStory.id);
+      }
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to delete", description: error.message, variant: "destructive" });
+    },
+  });
 
   const getDuration = useCallback(() => {
     if (!currentStory) return IMAGE_DURATION;
@@ -316,6 +409,48 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentIndex, advance, onClose, stopAnimation]);
 
+  const handleReplyFocus = useCallback(() => {
+    isPausedRef.current = true;
+    setShowPaused(false);
+    pauseStartRef.current = performance.now();
+    if (currentStory?.type === 'video' && videoRef.current) {
+      videoRef.current.pause();
+    }
+  }, [currentStory]);
+
+  const handleReplyBlur = useCallback(() => {
+    if (!isPausedRef.current) return;
+    isPausedRef.current = false;
+    if (pauseStartRef.current > 0) {
+      totalPausedRef.current += performance.now() - pauseStartRef.current;
+      pauseStartRef.current = 0;
+    }
+    if (currentStory?.type === 'video' && videoRef.current) {
+      videoRef.current.play().catch(() => {});
+    }
+  }, [currentStory]);
+
+  const handleReply = useCallback(() => {
+    if (replyText.trim()) {
+      replyMutation.mutate(replyText.trim());
+    }
+  }, [replyText, replyMutation]);
+
+  const handleReplyKeyDown = useCallback((e: React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleReply();
+    }
+  }, [handleReply]);
+
+  const handleReaction = useCallback((emoji: string) => {
+    reactionMutation.mutate(emoji);
+    if (onReaction && currentStory) {
+      onReaction(currentStory.id, emoji);
+    }
+  }, [reactionMutation, onReaction, currentStory]);
+
   if (!stories.length || !currentStory) return null;
 
   const swipeOpacity = translateY > 0 ? Math.max(0.3, 1 - translateY / 400) : 1;
@@ -355,7 +490,11 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
           ))}
         </div>
 
-        <div className="absolute top-4 left-0 right-0 z-30 px-3 flex items-center justify-between">
+        <div className="absolute top-4 left-0 right-0 z-30 px-3 flex items-center justify-between"
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-full overflow-hidden border border-white/30 flex-shrink-0">
               {currentStory.authorProfilePictureUrl ? (
@@ -375,6 +514,30 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
             <span className="text-white text-sm font-semibold truncate" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
               {currentStory.authorDisplayName || currentStory.authorUsername || 'User'}
             </span>
+            {!isOwnStory && currentStory.userId && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  followMutation.mutate();
+                }}
+                disabled={followMutation.isPending}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-white/15 backdrop-blur-sm text-white border border-white/20 transition-colors hover:bg-white/25"
+              >
+                {followMutation.isPending ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : followStatus?.isFollowing ? (
+                  <>
+                    <UserCheck className="h-3 w-3" />
+                    Following
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-3 w-3" />
+                    Follow
+                  </>
+                )}
+              </button>
+            )}
             {currentStory.expiresAt && (
               <span className="text-white/50 text-xs flex-shrink-0" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
                 {formatTimeAgo(currentStory.expiresAt)}
@@ -382,6 +545,27 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
             )}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            {isOwnStory && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-8 h-8 rounded-full bg-black/30 flex items-center justify-center"
+                  >
+                    <MoreVertical className="h-4 w-4 text-white" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => currentStory && deleteMutation.mutate(currentStory.id)}
+                    className="text-red-500 focus:text-red-500 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Story
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {currentStory.type === 'video' && (
               <button
                 onClick={toggleMute}
@@ -454,6 +638,22 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
           </div>
         )}
 
+        {reactionSentEmoji && (
+          <div className="absolute inset-0 flex items-center justify-center z-40 pointer-events-none">
+            <div className="text-7xl" style={{ animation: 'sp-reaction-float 1.5s ease-out forwards' }}>
+              {reactionSentEmoji}
+            </div>
+          </div>
+        )}
+        <style>{`
+          @keyframes sp-reaction-float {
+            0% { transform: scale(0.5); opacity: 0; }
+            30% { transform: scale(1.3); opacity: 1; }
+            60% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5) translateY(-50px); opacity: 0; }
+          }
+        `}</style>
+
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/30 pointer-events-none z-10" />
 
         <div
@@ -466,15 +666,67 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         />
 
         {currentStory.caption && (
-          <div className="absolute bottom-16 left-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className="absolute bottom-36 left-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
             <p className="text-white text-sm" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
               {currentStory.caption}
             </p>
           </div>
         )}
 
-        <div className="absolute bottom-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <span className="text-white/80 text-xs font-mono tabular-nums" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+        <div className="absolute bottom-0 left-0 right-0 z-30 p-3 space-y-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-center gap-3">
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReaction(emoji);
+                }}
+                disabled={reactionMutation.isPending}
+                className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 hover:bg-white/25 border border-white/10"
+              >
+                <span className="text-lg">{emoji}</span>
+              </button>
+            ))}
+          </div>
+
+          {!isOwnStory && (
+            <div className="flex items-center gap-2">
+              <Input
+                type="text"
+                placeholder="Reply..."
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={handleReplyKeyDown}
+                onFocus={handleReplyFocus}
+                onBlur={handleReplyBlur}
+                className="flex-1 bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/50 rounded-full h-9 text-sm"
+              />
+              <Button
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReply();
+                }}
+                disabled={!replyText.trim() || replyMutation.isPending}
+                className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 h-9 w-9 flex-shrink-0"
+              >
+                {replyMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="absolute bottom-1 right-3 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <span className="text-white/60 text-[10px] font-mono tabular-nums" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
             {formatDuration(Math.ceil(remainingTime))}
           </span>
         </div>

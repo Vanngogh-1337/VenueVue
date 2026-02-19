@@ -2905,6 +2905,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to like user' });
     }
   });
+
+  app.get('/api/dating/matches/count', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ count: 0 });
+      }
+      const userId = req.user.id;
+      const matches = await storage.getMatchesByUser(userId);
+      const activeMatches = matches.filter(m => m.status === 'matched');
+      res.json({ count: activeMatches.length });
+    } catch (error) {
+      console.error('Error fetching match count:', error);
+      res.json({ count: 0 });
+    }
+  });
   
   app.get('/api/dating/matches', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -2915,7 +2930,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const matches = await storage.getMatchesByUser(userId);
       
-      res.json(matches);
+      // Enrich with user data
+      const enriched = await Promise.all(matches.map(async (match) => {
+        const otherUserId = match.userId1 === userId ? match.userId2 : match.userId1;
+        const otherUser = await storage.getUser(otherUserId);
+        return {
+          ...match,
+          otherUser: otherUser ? {
+            id: otherUser.id,
+            username: otherUser.username,
+            displayName: otherUser.displayName || otherUser.username,
+            profilePictureUrl: otherUser.profilePictureUrl,
+            bio: otherUser.bio,
+          } : null,
+        };
+      }));
+      
+      res.json(enriched);
     } catch (error) {
       console.error('Error fetching matches:', error);
       res.status(500).json({ message: 'Failed to fetch matches' });
