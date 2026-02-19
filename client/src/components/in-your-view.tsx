@@ -126,7 +126,7 @@ interface InYourViewProps {
 }
 
 export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
-  const { enabled, mode, radiusMeters, latitude, longitude } = useBeaconStore();
+  const { enabled, mode, radiusMeters, latitude, longitude, venueId } = useBeaconStore();
   const { seed } = getDebugParams();
   const railRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -159,18 +159,21 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   });
 
   const presenceQuery = useQuery({
-    queryKey: ['/api/presence/nearby', mode, radiusMeters, currentPlace?.placeId],
+    queryKey: ['/api/presence/nearby', mode, radiusMeters, currentPlace?.placeId, venueId],
     queryFn: async () => {
       let loc = getDeviceLocation();
       if (!loc.lat || !loc.lng) {
         if (latitude && longitude) {
           loc = { lat: latitude, lng: longitude, accuracy: null, timestamp: null };
-        } else {
+        } else if (!venueId && !(effectiveShadowVenues && currentPlace?.placeId)) {
           throw new Error('LOCATION_UNAVAILABLE');
+        } else {
+          loc = { lat: 0, lng: 0, accuracy: null, timestamp: null };
         }
       }
       const placeId = effectiveShadowVenues ? currentPlace?.placeId : undefined;
-      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat!, loc.lng!, radiusMeters, placeId);
+      const contextVenueId = venueId ?? undefined;
+      const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat!, loc.lng!, radiusMeters, placeId, contextVenueId);
       return { candidates: presenceToCandidates(nearby) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,

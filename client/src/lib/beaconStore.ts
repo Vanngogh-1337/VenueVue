@@ -209,6 +209,17 @@ export const useBeaconStore = create<BeaconState>()(
 
       setPlaceId: (placeId: string | null) => {
         set({ placeId });
+
+        const current = get();
+        if (featureFlags.enablePresenceBackendV1 && current.enabled && current.userId) {
+          updateHeartbeatParams(
+            normalizeBeaconMode(current.mode),
+            normalizePresenceState(current.presence),
+            current.venueId,
+            current.boostActive,
+            placeId
+          );
+        }
       },
 
       setVenueId: (venueId) => {
@@ -234,7 +245,7 @@ export const useBeaconStore = create<BeaconState>()(
       },
 
       setRadiusMeters: (radius) => {
-        set({ radiusMeters: Math.min(radius, 2400) });
+        set({ radiusMeters: Math.min(Math.max(radius, 100), 60000) });
       },
 
       syncWithServer: async (enabled: boolean, mode: BeaconMode) => {

@@ -3,6 +3,49 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // =====================================================================
+// DATABASE NAMING CONVENTION GUIDE
+// =====================================================================
+// Canonical naming rules for all tables in VenueVue:
+//
+// 1. TABLE NAMES: snake_case, plural nouns (e.g., users, venues, stories)
+// 2. COLUMN NAMES: snake_case (e.g., user_id, created_at, beacon_mode)
+// 3. DOMAIN PREFIXES: Group related tables by domain prefix:
+//    - user_*        : User-owned data (user_media, user_badges, user_badge_case)
+//    - venue_*       : Venue-owned data (venue_events, venue_media, venue_members)
+//    - venue_ops_*   : Venue operations V1 (venue_ops_configs, venue_ops_reservations)
+//    - ops_*         : Venue operations V2 (ops_reservations, ops_tables, ops_service_requests)
+//    - store_*       : Storefront/commerce (store_products)
+//    - wallet_*      : Wallet/payments (wallets, wallet_ledger)
+//    - admin_*       : Admin/moderation (admin_audit_log, admin_settings)
+//    - moderation_*  : Content moderation (moderation_items, moderation_audit)
+//    - badge_*       : Badge system catalogs (badge_catalog)
+//    - rollup_*      : Analytics rollups (rollup_daily_revenue, rollup_daily_usage)
+//    - message_*     : Messaging (messages, message_requests, message_reactions)
+//    - story_*       : Story content (stories, story_reactions, story_replies)
+//    - gifts_*       : Gift system (gifts_catalog, gifts_transactions)
+//    - analytics_*   : Raw analytics (analytics_events)
+//    - remote_*      : Feature flags (remote_flags)
+//    - guardian_*    : Youth safety (guardian_consents)
+//    - chip_*        : Profile chips (chip_catalog)
+//    - purchase_*    : Entitlement caps (purchase_caps)
+//    - vibe_*        : Venue vibes (vibe_timeseries)
+//
+// 4. FOREIGN KEYS: Reference parent table with _id suffix (user_id, venue_id)
+// 5. TIMESTAMPS: Use created_at, updated_at (defaultNow). Use specific names
+//    for domain timestamps (earned_at, responded_at, started_at).
+// 6. STATUS COLUMNS: Use text type with documented enum values in comments.
+// 7. JSON COLUMNS: Use text type with "JSON" noted in comment, or jsonb for
+//    structured queryable data.
+// 8. VERSIONED TABLES: Append _v2 suffix when replacing a table (admin_audit_log_v2).
+//    Keep V1 tables until migration is complete.
+//
+// LEGACY NOTES (do not rename — would require data migration):
+// - venue_ops_* (V1) and ops_* (V2) coexist; V2 is canonical for new features
+// - wallet_ledger is singular (canonical going forward: plural nouns)
+// - events table is generic; venue_events and ops_venue_events are domain-specific
+// =====================================================================
+
+// =====================================================================
 // ADMIN RBAC SYSTEM
 // =====================================================================
 // Role hierarchy: SUPER_ADMIN > ORG_ADMIN > MODERATOR > SUPPORT > USER
@@ -1936,7 +1979,7 @@ export type InsertMessageReaction = z.infer<typeof insertMessageReactionSchema>;
 export type MessageReaction = typeof messageReactions.$inferSelect;
 
 export const BEACON_CONSTANTS = {
-  MAX_RADIUS_METERS: 2400,
+  MAX_RADIUS_METERS: 60000,
   DEFAULT_RADIUS_METERS: 1600,
   VUE_RADIUS_METERS: 60000,
   STALENESS_TTL_MINUTES: 15,

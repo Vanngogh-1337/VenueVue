@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { seedDefaultProducts } from './seedStoreProducts';
@@ -2038,17 +2038,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const lng = parseFloat(req.query.lng as string);
     const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_METERS;
 
-    if (isNaN(lat) || isNaN(lng)) {
-      return res.json({ candidates: [], rawCount: 0, error: 'Missing lat/lng' });
-    }
-
     const placeIdQuery = req.query.place_id as string | undefined;
+    const venueIdQuery = req.query.venue_id as string | undefined;
     const ttlSeconds = 90;
+    const hasGeo = !isNaN(lat) && !isNaN(lng);
+    const isContextMatch = !!(placeIdQuery || venueIdQuery);
+
+    if (!hasGeo && !isContextMatch) {
+      return res.json({ candidates: [], rawCount: 0, error: 'Missing lat/lng and no place/venue context' });
+    }
 
     let rows: any[];
     let error: string | undefined;
 
-    if (placeIdQuery) {
+    if (venueIdQuery) {
+      const result = await getPresenceByVenueId({
+        venueId: venueIdQuery,
+        mode,
+        excludeUserId: String(userId),
+        ttlSeconds,
+      });
+      rows = result.rows;
+      error = result.error;
+    } else if (placeIdQuery) {
       const result = await getPresenceByPlaceId({
         placeId: placeIdQuery,
         mode,
@@ -2075,6 +2087,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const rawCount = rows.length;
 
     const filtered = rows.filter(row => {
+      if (isContextMatch) {
+        return true;
+      }
       if (!row.lat || !row.lng) {
         exclusionReasons.NO_LOCATION++;
         return false;
@@ -2087,10 +2102,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return true;
     });
 
-    const withDistance = filtered.map(row => ({
-      ...row,
-      distance_m: haversineDistance(lat, lng, row.lat!, row.lng!),
-    }));
+    const withDistance = filtered.map(row => {
+      if (hasGeo && row.lat && row.lng) {
+        return { ...row, distance_m: haversineDistance(lat, lng, row.lat, row.lng) };
+      }
+      return { ...row, distance_m: 0 };
+    });
 
     withDistance.sort((a, b) => {
       if (a.boost_active && !b.boost_active) return -1;

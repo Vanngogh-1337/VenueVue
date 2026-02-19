@@ -339,6 +339,7 @@ export function updateHeartbeatParams(mode: string, presence: string, venueId: n
   _debugState.beaconMode = mode;
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
+  _debugState.placeId = placeId;
 
   if (_heartbeatTimer && _debugState.userId) {
     stopHeartbeat();
@@ -357,17 +358,19 @@ export function stopHeartbeat() {
   _consecutiveFailures = 0;
 }
 
-export async function fetchNearbyPresence(mode: string, lat: number, lng: number, radiusMeters: number, placeId?: string | null): Promise<NearbyCandidate[]> {
+export async function fetchNearbyPresence(mode: string, lat: number, lng: number, radiusMeters: number, placeId?: string | null, venueId?: number | null): Promise<NearbyCandidate[]> {
   if (!featureFlags.enablePresenceBackendV1) return [];
 
   try {
-    const params = new URLSearchParams({
-      mode,
-      lat: String(lat),
-      lng: String(lng),
-      radius: String(radiusMeters),
-    });
-    if (placeId) {
+    const params = new URLSearchParams({ mode });
+    if (!isNaN(lat) && !isNaN(lng)) {
+      params.set('lat', String(lat));
+      params.set('lng', String(lng));
+    }
+    params.set('radius', String(radiusMeters));
+    if (venueId) {
+      params.set('venue_id', String(venueId));
+    } else if (placeId) {
       params.set('place_id', placeId);
     }
 

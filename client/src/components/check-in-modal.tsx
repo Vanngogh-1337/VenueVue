@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { checkIn } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useBeaconStore } from "@/lib/beaconStore";
 
 const modeOptions = [
   { value: 'party', label: 'Party', emoji: '🎉', color: 'bg-pink-500' },
@@ -21,6 +22,7 @@ interface CheckInModalProps {
   onClose: () => void;
   venueId: number;
   venueName: string;
+  placeId?: string | null;
   onSuccess: () => void;
 }
 
@@ -29,6 +31,7 @@ export default function CheckInModal({
   onClose, 
   venueId, 
   venueName, 
+  placeId,
   onSuccess 
 }: CheckInModalProps) {
   const { toast } = useToast();
@@ -62,6 +65,12 @@ export default function CheckInModal({
         mode: formData.mode,
         venueId,
       });
+
+      const beaconState = useBeaconStore.getState();
+      beaconState.setVenueId(venueId);
+      if (placeId) {
+        beaconState.setPlaceId(placeId);
+      }
       
       onSuccess();
       // Reset form

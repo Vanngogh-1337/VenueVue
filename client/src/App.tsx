@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { UIAuditOverlay } from "@/components/ui-audit-overlay";
 import { VVThemeProvider } from "@/theme/VVThemeProvider";
 import { UIAuditOverlay as VVUIAuditOverlay } from "@/theme/UIAuditOverlay";
+import PlaceBeaconBridge from "@/components/PlaceBeaconBridge";
 import { AppBackground } from "@/components/app-background";
 import { useRemoteFlagsStore } from "@/lib/remoteFlags";
 import { initGraphicsQuality } from "@/lib/graphicsQuality";
@@ -346,6 +347,7 @@ function App() {
               <Router />
             </MainLayout>
             <Toaster />
+            <PlaceBeaconBridge />
             <UIAuditOverlay />
             <VVUIAuditOverlay />
           </TooltipProvider>

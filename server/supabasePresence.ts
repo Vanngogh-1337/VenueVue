@@ -279,6 +279,31 @@ export async function getPresenceByPlaceId(params: {
   return { rows: (data || []) as PresenceRow[] };
 }
 
+export async function getPresenceByVenueId(params: {
+  venueId: string;
+  mode: string;
+  excludeUserId: string;
+  ttlSeconds?: number;
+}): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: 'No client' };
+  
+  const { venueId, mode, excludeUserId, ttlSeconds = 90 } = params;
+  const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
+  
+  const { data, error } = await client
+    .from('presence_sessions')
+    .select('*')
+    .eq('venue_id', venueId)
+    .eq('mode', mode)
+    .eq('beacon_on', true)
+    .neq('user_id', excludeUserId)
+    .gte('updated_at', cutoff);
+  
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data || []) as PresenceRow[] };
+}
+
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
