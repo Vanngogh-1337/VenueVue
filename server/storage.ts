@@ -4930,14 +4930,34 @@ export class DatabaseStorage implements IStorage {
 
 export const storage = new DatabaseStorage();
 
-storage.seedDefaultFeatureFlags().catch(err => {
-  console.error('Failed to seed default feature flags:', err);
-});
+import("./seedEssentialData").then(m => m.seedEssentialData()).then(() => {
+  storage.seedDefaultFeatureFlags().catch(err => {
+    console.error('Failed to seed default feature flags:', err);
+  });
 
-storage.seedDefaultVenueEvents().catch(err => {
-  console.error('Failed to seed default venue events:', err);
-});
+  storage.seedDefaultVenueEvents().catch(err => {
+    console.error('Failed to seed default venue events:', err);
+  });
 
-import("./seedBoostPackages").then(m => m.seedBoostPackages()).catch(err => {
-  console.error('Failed to seed boost packages:', err);
+  import("./seedBoostPackages").then(m => m.seedBoostPackages()).catch(err => {
+    console.error('Failed to seed boost packages:', err);
+  });
+
+  import("./seedStoreProducts").then(m => m.seedDefaultProducts()).catch(err => {
+    console.error('Failed to seed store products:', err);
+  });
+
+  import("./seedBadgeCatalog").then(m => m.seedBadgeCatalog()).catch(err => {
+    console.error('Failed to seed badge catalog:', err);
+  });
+
+  import("./seedChipCatalog").then(m => m.seedChipCatalog()).catch(err => {
+    console.error('Failed to seed chip catalog:', err);
+  });
+
+  import("./seedGiftsCatalog").then(m => m.seedGiftsCatalog()).catch(err => {
+    console.error('Failed to seed gifts catalog:', err);
+  });
+}).catch(err => {
+  console.error('Failed to seed essential data:', err);
 });
