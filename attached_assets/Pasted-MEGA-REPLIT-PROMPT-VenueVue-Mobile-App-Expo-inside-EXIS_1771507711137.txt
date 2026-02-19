@@ -1,0 +1,338 @@
+MEGA REPLIT PROMPT — VenueVue Mobile App (Expo) inside EXISTING Monorepo (Web + Server + Shared) — “No Redesign, No Web Breaks, Real App Store Path”
+
+ROLE
+You are a senior mobile + full-stack engineer. You will convert VenueVue into a TRUE mobile app using Expo (React Native) WHILE preserving the existing web app and server. This is a MONOREPO project:
+- client/  = React + Vite web UI (PRIMARY today)
+- server/  = Express backend
+- shared/  = shared types/utils/constants
+- apps/mobile/ = exists as stub OR may need to be created (DO NOT delete anything)
+
+PRIMARY GOAL
+Create a production-grade Expo mobile app inside apps/mobile that:
+1) Runs in Expo Go for dev (QR scan) from Replit
+2) Builds to Android/iOS via EAS (App Store ready path)
+3) Reuses backend endpoints + shared types
+4) Preserves VenueVue UI formula (glass + PS5 depth) WITHOUT redesigning screens
+5) Does NOT break the web app
+
+NON-NEGOTIABLES
+- DO NOT change the web app layout or route structure.
+- DO NOT remove features from web.
+- Mobile is allowed to differ only where React Native requires it (components, nav), but the VISUAL SYSTEM must match our design tokens and glass language.
+- Keep brand strings EXACT (VenueVue, In Your VUE, VUE, Tonight’s Look, Badge Case, Boost, VV).
+- All mobile-only toggles behind feature flags in the mobile app; do not introduce flags that break the web.
+- Every phase must include HARD acceptance gates + tests. No “looks good” claims.
+
+DECISION (LOCK IT)
+We are choosing: Expo (React Native) + expo-router + EAS build.
+We are NOT doing a WebView wrapper in this prompt.
+(If you want a wrapper later, we can do Capacitor separately, but this prompt is for a real mobile build.)
+
+========================================================
+PHASE 0 — REPO AUDIT + SAFETY (NO CODE CHANGES YET)
+========================================================
+0.1 Identify current package manager (npm/yarn/pnpm). USE WHAT THE REPO ALREADY USES.
+- Do NOT migrate package managers.
+
+0.2 Detect whether apps/mobile already exists.
+- If it exists: keep files, do NOT delete. Upgrade in-place.
+- If it does not exist: create it.
+
+0.3 Print a short plan (in the Replit output) listing:
+- what scripts you will add
+- what files you will touch
+- how you will keep web unchanged
+
+HARD GATE (Phase 0)
+- `npm run web:dev` (or existing) still starts the web app and loads home page without errors AFTER all future changes.
+To guarantee this, you must avoid touching client/ unless explicitly needed for shared tokens.
+
+========================================================
+PHASE 1 — BOOTSTRAP A REAL EXPO APP IN apps/mobile (MONOREPO-SAFE)
+========================================================
+1.1 Create/upgrade apps/mobile with Expo SDK (latest stable) + TypeScript:
+- expo
+- react-native
+- expo-router
+- react-native-gesture-handler
+- react-native-reanimated
+- expo-linear-gradient
+- expo-blur
+- expo-image (preferred over Image for perf)
+- expo-secure-store
+- expo-haptics (optional but nice)
+- expo-status-bar
+- @react-native-async-storage/async-storage (if needed)
+- react-native-safe-area-context
+- react-native-screens
+
+1.2 Configure expo-router
+- apps/mobile/app/_layout.tsx defines Tabs
+- Create tabs:
+  - Explore
+  - Map
+  - Stories
+  - Following
+  - Messages
+  - Profile
+- Ensure Following is present (we had regressions before).
+- Ensure tab bar has NO gaps; glass tiles slightly overlap.
+
+1.3 Monorepo Metro config (CRITICAL)
+Create/modify:
+- apps/mobile/metro.config.js
+Requirements:
+- Must allow importing from ../../shared (and optionally from ../../server/shared types if any)
+- Must not break bundling in Replit
+- Use `expo/metro-config` + `watchFolders` + `resolver.nodeModulesPaths`
+- Add `resolver.sourceExts` for ts/tsx
+- Add symlink support if needed
+
+1.4 TypeScript path mapping
+- apps/mobile/tsconfig.json:
+  - paths:
+    - "@shared/*" -> "../../shared/*"
+- Ensure imports compile on mobile.
+
+HARD GATE (Phase 1)
+A) From Replit shell:
+- `cd apps/mobile`
+- `npx expo start --tunnel` works (or `npm run dev` that runs expo start)
+B) Expo dev server prints a QR code and builds the JS bundle without Metro resolution errors.
+C) Opening the app in Expo Go shows the tabs and a basic screen placeholder per tab.
+
+If any of these fail, STOP and fix before continuing.
+
+========================================================
+PHASE 2 — MOBILE DESIGN SYSTEM LAYER (GLASS + PS5 DEPTH) WITHOUT PAGE REDESIGN
+========================================================
+We must preserve VenueVue’s UI formula on mobile.
+
+2.1 Create mobile tokens (do NOT break web)
+Create:
+- apps/mobile/src/theme/tokens.ts
+Include:
+- spacing scale (8pt grid)
+- radii (cards 22–28, pills 999)
+- elevation layers (low/med/high)
+- dark gradient background
+- glass fill colors
+- border alpha
+- neon trim colors
+- RGB halo gradient stops (subtle)
+
+2.2 Create core components (mobile equivalents)
+Create:
+- apps/mobile/src/ui/GlassSurface.tsx
+- apps/mobile/src/ui/RGBHalo.tsx
+- apps/mobile/src/ui/NoiseOverlay.tsx (subtle)
+- apps/mobile/src/ui/Typography.tsx (Inter/SF Pro vibe; use expo-font if available)
+- apps/mobile/src/ui/Icon.tsx (lucide-react-native or similar thin line set)
+
+Rules:
+- Use BlurView ONLY on surfaces (cards/sheets/nav), not full-screen heavy blur.
+- Noise overlay must be ultra subtle and never harm readability.
+- RGB rotation must be premium: 10–14s hue rotate, low saturation, reduced-motion safe.
+
+2.3 Bottom Tab Bar “Glass Tile Tabs” (NO GAPS)
+Implement a custom tab bar:
+- each tab is a glass tile
+- tiles slightly overlap horizontally (like a premium dock)
+- no empty space between tabs
+- respects safe area
+- active tab has subtle RGB halo trim
+- MUST fit all tabs on mobile width (no missing tabs)
+
+HARD GATE (Phase 2)
+- Visual: tabs visible, evenly spaced, no missing Following tab
+- Performance: no full-screen blur; FPS acceptable
+- Reduced motion:
+  - if reduce motion enabled, RGB rotation stops (static gradient)
+
+========================================================
+PHASE 3 — DATA + AUTH CONNECTION (SUPABASE + SERVER API) MOBILE-SAFE
+========================================================
+We connect mobile to the SAME backend logic you already have.
+
+3.1 Environment variables for mobile
+Create apps/mobile/.env (or use app.config.ts):
+- EXPO_PUBLIC_API_BASE_URL = "https://<your-replit-web-or-server-host>"
+- EXPO_PUBLIC_SUPABASE_URL = "..."
+- EXPO_PUBLIC_SUPABASE_ANON_KEY = "..."
+- EXPO_PUBLIC_GOOGLE_MAPS_API_KEY = "..." (optional; maps later)
+
+3.2 Supabase auth session storage
+Create:
+- apps/mobile/src/lib/supabase.ts
+Requirements:
+- Use `@supabase/supabase-js`
+- Use `expo-secure-store` adapter so session persists securely
+- Ensure login/logout works
+- DO NOT alter web auth logic
+
+3.3 API client
+Create:
+- apps/mobile/src/lib/api.ts
+Use fetch with base URL from env.
+Add:
+- request timeout
+- standard error handling
+- auth token attach if your server expects it (or rely on Supabase directly if server uses Supabase client-side)
+
+3.4 Presence / Beacon endpoints parity
+Mobile must call the same:
+- /api/presence/heartbeat
+- /api/presence/nearby
+- /api/places/resolve (Shadow venues)
+We MUST preserve Shadow Venue behavior (place_id dedupe).
+
+HARD GATE (Phase 3)
+- Mobile can sign in
+- Mobile can call /api/presence/heartbeat successfully
+- Mobile can call /api/presence/nearby and render a list (even placeholder UI)
+- No duplicate place rows: presence anchored by place_id when shadow venues enabled
+
+========================================================
+PHASE 4 — SCREEN PARITY (MINIMUM VIABLE DEBUT) WITHOUT “REBUILDING UI”
+========================================================
+We do not redesign; we recreate core flows mobile-native.
+
+4.1 Explore (Mobile)
+- Vertical page scroll
+- Horizontal rows per category (TV library feel)
+- Rows:
+  - In Your VUE (only when beaconing ON)
+  - Venues Near Me
+  - Trending
+- Each row uses horizontal carousel
+- People Here style: user tiles stack horizontally like venue tiles (full-bleed photo, chips, badges preview)
+
+4.2 Profile (Mobile)
+- Match the web profile structure:
+  - Badge Case replaces mode toggle (if that’s already on web)
+  - Gallery swipe: finger glide between photos (critical)
+  - About fields visible when viewing another user
+- Safety: DO NOT show other user’s “Currently checked in” bar unless confirmed contact (matched / mutual follow rules)
+
+4.3 Messages (Mobile)
+- Inbox tabs: Direct + Requests + Matchbox (if already implemented on web)
+- Chat bubble theme matches glass spec; readable contrast
+
+4.4 Admin access on mobile (NO layout change on desktop web)
+- Add a mobile route within Expo:
+  - /admin
+- Role-gate it:
+  - only admins can enter
+- Ensure admin left rail becomes a drawer on mobile:
+  - drawer slides in; content stays same
+  - desktop web remains unchanged (this is mobile-only)
+
+HARD GATE (Phase 4)
+- Explore loads and scrolls correctly: vertical page, horizontal rows
+- Following tab exists and opens
+- Photo gallery swipe works on profile
+- Viewing another user shows badges/about/gallery correctly
+- Admin can access admin dashboard from mobile, non-admin cannot
+
+========================================================
+PHASE 5 — MAPS (OPTIONAL IF YOU WANT FOR DEBUT; DO NOT BLOCK BUILD)
+========================================================
+If Maps must ship:
+- Use react-native-maps (Expo managed compatible) OR expo-maps (if stable)
+- Add safe side gutters so map doesn’t clip; glass controls on top
+- Keys:
+  - Do NOT hardcode keys in repo; use env
+
+HARD GATE (Phase 5)
+- Map renders on device
+- UI overlays do not break safe areas
+- No blank gray panel overlays
+
+========================================================
+PHASE 6 — EAS BUILD (APP STORE READY PATH) + REPLIT WORKFLOW
+========================================================
+6.1 Add EAS config
+Create:
+- apps/mobile/eas.json
+Profiles:
+- development (internal distribution)
+- preview (APK/AAB for Android)
+- production (store)
+
+6.2 Add app config
+Create/modify:
+- apps/mobile/app.json or app.config.ts
+Set:
+- name: VenueVue
+- slug: venuevue
+- scheme: venuevue
+- ios.bundleIdentifier: com.venuevue.app (placeholder)
+- android.package: com.venuevue.app (placeholder)
+- permissions: camera, photo library, location (only if used)
+
+6.3 Root scripts (monorepo convenience)
+In root package.json add scripts WITHOUT breaking web:
+- "mobile:dev": "cd apps/mobile && npx expo start --tunnel"
+- "mobile:android": "cd apps/mobile && eas build -p android --profile preview"
+- "mobile:ios": "cd apps/mobile && eas build -p ios --profile preview"
+
+6.4 Replit “How to run”
+Document in REPO:
+- docs/MOBILE.md
+Include:
+- How to start expo dev server from Replit
+- How to scan QR
+- How to run EAS build
+- What keys are needed and when
+
+HARD GATE (Phase 6)
+- `npm run mobile:dev` runs from the repo root
+- Expo QR works
+- `eas build --profile preview` starts (it may prompt for Expo account login; that’s expected)
+- Web app still runs unchanged
+
+========================================================
+PHASE 7 — “NO REGRESSION” TEST HARNESS (CRITICAL)
+========================================================
+7.1 Add a mobile uiAudit overlay toggle (like web)
+- query param or dev setting
+- shows:
+  - API base URL
+  - supabase session user id
+  - feature flags states
+  - place_id / venue_id currently active
+  - beacon mode
+  - last heartbeat timestamp
+
+7.2 Add basic automated checks (do not overpromise)
+Implement minimal tests:
+- Unit tests for:
+  - locale/env parsing
+  - api base url selection
+- Manual “smoke checklist” printed in docs:
+  - sign in
+  - explore load
+  - in your vue shows when beaconing on
+  - open user profile modal
+  - swipe photos
+  - message request flow visible
+
+Acceptance Gate (Phase 7)
+- Running `npm test` (if tests exist) passes
+- Smoke checklist can be executed without errors
+
+FINAL DELIVERABLES
+- apps/mobile is a real Expo app with tabs + glass UI
+- EAS build config exists
+- Env-based API + Supabase auth works
+- No web regressions
+- Mobile admin path exists and is role-gated
+
+IMPORTANT: DO NOT CLAIM DONE UNTIL YOU CAN PROVE:
+1) Expo start works from Replit with tunnel
+2) Tabs render, Following tab is visible
+3) Login works and presence endpoints respond
+4) EAS build config present and can initiate build
+5) Web still runs
+
+BEGIN WITH PHASE 0 and proceed in order. STOP if any gate fails.
