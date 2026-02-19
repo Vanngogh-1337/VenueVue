@@ -5287,10 +5287,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const fullUser = await storage.getUser(req.user.id);
       const isVenueUser = fullUser?.userType === 'venue';
       
-      if (!checkIn && !isVenueUser) {
-        return res.status(400).json({ message: 'You must be checked in to post a story' });
-      }
-      
       let resolvedVenueId = venueId ? parseInt(venueId) : (checkIn ? checkIn.venueId : null);
       if (isVenueUser && !resolvedVenueId) {
         const venues = await storage.getVenues();
