@@ -76,9 +76,14 @@ export default function Venues() {
   const isOutAndAbout = usePlaceStore((s) => s.isOutAndAbout);
   const isResolving = usePlaceStore((s) => s.isResolving);
   const resolvePlace = usePlaceStore((s) => s.resolvePlace);
+  const clearPlace = usePlaceStore((s) => s.clearPlace);
 
   const handleMapVenuesClick = () => {
     if (isResolving) return;
+    if (currentPlace || isOutAndAbout) {
+      clearPlace();
+      return;
+    }
     const device = getDeviceLocation();
     if (device.lat && device.lng) {
       resolvePlace(device.lat, device.lng);
@@ -362,7 +367,7 @@ export default function Venues() {
             ) : (
               <MapPin className="h-4 w-4" />
             )}
-            <span>{isResolving ? 'Locating...' : 'Map Venues'}</span>
+            <span>{isResolving ? 'Locating...' : (currentPlace || isOutAndAbout) ? 'Disable Map' : 'Map Venues'}</span>
           </button>
           {currentPlace && (
             <button

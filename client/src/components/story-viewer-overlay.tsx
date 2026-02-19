@@ -433,11 +433,20 @@ export default function StoryViewerOverlay({
           </button>
         </div>
 
-        <img
-          src={currentStory.imageUrl}
-          alt="Story"
-          className="w-full h-full object-cover"
-        />
+        {(currentStory as any).mediaType === 'video' ? (
+          <video
+            src={currentStory.imageUrl}
+            autoPlay
+            playsInline
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <img
+            src={currentStory.imageUrl}
+            alt="Story"
+            className="w-full h-full object-cover"
+          />
+        )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
 
@@ -494,7 +503,7 @@ export default function StoryViewerOverlay({
           </div>
         )}
 
-        <div className="absolute bottom-0 left-0 right-0 z-20 p-4 space-y-3">
+        <div className="absolute bottom-4 left-0 right-0 z-20 p-4 space-y-3" style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
           <div className="flex items-center justify-center gap-3">
             {REACTION_EMOJIS.map((emoji) => (
               <button

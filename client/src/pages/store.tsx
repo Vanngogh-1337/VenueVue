@@ -549,38 +549,28 @@ export default function StorePage() {
                             <p className="text-[9px] text-red-400 mt-1 text-center">Insufficient balance</p>
                           )}
                         </>
-                      ) : isCoinPack ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full text-xs"
-                          disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) || stripeCheckoutMutation.isPending || !product.stripePriceId}
-                          onClick={() => {
-                            if (product.stripePriceId) {
-                              stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
-                            }
-                          }}
-                        >
-                          {stripeCheckoutMutation.isPending 
-                            ? 'Redirecting...'
-                            : paymentStatus?.providers.some(p => p.name === 'stripe' && p.available) 
-                              ? `Buy $${((product.usdPrice || 0) / 100).toFixed(2)}` 
-                              : 'Requires Stripe Setup'}
-                        </Button>
-                      ) : product.stripePriceId ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full text-xs"
-                          disabled={stripeCheckoutMutation.isPending}
-                          onClick={() => {
-                            if (product.stripePriceId) {
-                              stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
-                            }
-                          }}
-                        >
-                          {stripeCheckoutMutation.isPending ? 'Redirecting...' : `Buy $${((product.usdPrice || 0) / 100).toFixed(2)}`}
-                        </Button>
+                      ) : product.usdPrice ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full text-xs"
+                            disabled={!product.stripePriceId || stripeCheckoutMutation.isPending}
+                            onClick={() => {
+                              if (product.stripePriceId) {
+                                stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
+                              }
+                            }}
+                          >
+                            <CreditCard className="w-3 h-3 mr-1" />
+                            {stripeCheckoutMutation.isPending
+                              ? 'Redirecting...'
+                              : `$${(product.usdPrice / 100).toFixed(2)}`}
+                          </Button>
+                          {!product.stripePriceId && (
+                            <p className="text-[9px] text-muted-foreground mt-1 text-center">Coming soon</p>
+                          )}
+                        </>
                       ) : (
                         <Button
                           size="sm"
@@ -588,7 +578,7 @@ export default function StorePage() {
                           className="w-full text-xs opacity-60"
                           disabled
                         >
-                          Requires payment setup
+                          Price TBD
                         </Button>
                       )}
                     </div>

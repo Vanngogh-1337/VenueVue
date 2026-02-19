@@ -37,7 +37,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [remainingTime, setRemainingTime] = useState(0);
   const [showPaused, setShowPaused] = useState(false);
   const [translateY, setTranslateY] = useState(0);
@@ -466,14 +466,14 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         />
 
         {currentStory.caption && (
-          <div className="absolute bottom-16 left-4 right-4 z-30">
+          <div className="absolute bottom-16 left-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
             <p className="text-white text-sm" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
               {currentStory.caption}
             </p>
           </div>
         )}
 
-        <div className="absolute bottom-4 right-4 z-30">
+        <div className="absolute bottom-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <span className="text-white/80 text-xs font-mono tabular-nums" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
             {formatDuration(Math.ceil(remainingTime))}
           </span>

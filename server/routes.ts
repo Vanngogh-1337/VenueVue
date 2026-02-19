@@ -11155,6 +11155,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!badge) {
         return res.json({ success: true, alreadyEarned: true });
       }
+      try {
+        await storage.createNotification({
+          userId,
+          type: 'badge_earned',
+          title: 'Trophy Earned',
+          message: `🏆 You earned the "${badgeKey}" trophy!`,
+        });
+      } catch (e) {
+        console.error('[Badge] Notification creation failed:', e);
+      }
       res.json({ success: true, badge, alreadyEarned: false });
     } catch (error) {
       console.error('Error awarding badge:', error);

@@ -16,6 +16,7 @@ import { TINT_HUE_MAP, DEFAULT_THEME } from "@/theme/themes";
 import type { ThemeConfig } from "@/theme/themes";
 import { saveTheme } from "@/theme/themeStore";
 import { UserMenuPopover } from "@/components/UserMenuPopover";
+import { registerBadgeToast } from "@/badges/badgeService";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -26,6 +27,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [location] = useLocation();
   const { toast } = useToast();
   const { user, isAuthenticated, logout } = useAuth();
+
+  useEffect(() => {
+    registerBadgeToast(toast);
+  }, [toast]);
   const { theme, toggleTheme } = useTheme();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userAvatarRef = useRef<HTMLButtonElement>(null);

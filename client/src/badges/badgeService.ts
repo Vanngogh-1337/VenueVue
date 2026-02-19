@@ -1,5 +1,12 @@
 import { apiRequest } from '@/lib/queryClient';
 import { queryClient } from '@/lib/queryClient';
+import { BADGE_REGISTRY } from './badgeRegistry';
+
+let toastFn: ((opts: { title: string; description?: string }) => void) | null = null;
+
+export function registerBadgeToast(fn: (opts: { title: string; description?: string }) => void) {
+  toastFn = fn;
+}
 
 export async function tryAwardBadge(badgeKey: string, metadata?: Record<string, any>): Promise<boolean> {
   try {
@@ -10,6 +17,14 @@ export async function tryAwardBadge(badgeKey: string, metadata?: Record<string, 
     const data = await res.json();
     if (data.success && !data.alreadyEarned) {
       queryClient.invalidateQueries({ queryKey: ['/api/badges'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      const badge = BADGE_REGISTRY.find(b => b.key === badgeKey);
+      if (toastFn) {
+        toastFn({
+          title: `🏆 Trophy Earned: ${badge?.name || badgeKey}`,
+          description: badge?.description || 'You unlocked a new trophy!',
+        });
+      }
       return true;
     }
     return false;
