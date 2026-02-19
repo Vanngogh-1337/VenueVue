@@ -1,0 +1,369 @@
+Questions to ask Replit to ensure the mobile app is finished (validation checklist)
+Ask Replit to prove completion with hard, testable acceptance gates. Copy/paste these as your validation requirements.
+1) “Define the mobile target”
+
+
+Are we shipping:
+(A) PWA “Add to Home Screen”, (B) WebView wrapper, or (C) True native Expo/React Native app?
+
+
+If C, confirm:
+
+
+Where is the mobile app located? (apps/mobile/)
+
+
+What navigation library is used (React Navigation)?
+
+
+What is the build method (EAS Build)?
+
+
+What environments exist (dev/staging/prod)?
+
+
+
+
+2) “Show me it runs on a real device”
+
+
+Provide:
+
+
+Expo Go QR that launches successfully
+
+
+A video of: login → explore → open venue → people here → open profile → follow → messages
+
+
+
+
+Confirm:
+
+
+No console errors
+
+
+No blank screens after background/foreground
+
+
+Works on at least 2 devices/sizes
+
+
+
+
+3) “API & env correctness”
+
+
+What are the exact env vars used on mobile?
+
+
+EXPO_PUBLIC_API_URL
+
+
+EXPO_PUBLIC_SUPABASE_URL
+
+
+EXPO_PUBLIC_SUPABASE_ANON_KEY
+
+
+EXPO_PUBLIC_GOOGLE_MAPS_KEY (if used)
+
+
+
+
+Ask them to prove:
+
+
+Mobile points to dev backend in dev mode and prod backend in release builds
+
+
+No secrets are embedded in client other than anon/public keys
+
+
+API calls succeed on mobile data + wifi
+
+
+
+
+4) “Auth parity”
+
+
+Does auth work on mobile exactly like web?
+
+
+Sign up, login, logout
+
+
+Session persistence after app restart
+
+
+Token refresh behavior
+
+
+
+
+Ask for test evidence:
+
+
+Restart phone → app still logged in
+
+
+Logout clears storage and returns to auth screen
+
+
+
+
+5) “Navigation & Safe Area”
+
+
+Confirm:
+
+
+Bottom nav shows all tabs (no spacing bug)
+
+
+SafeArea respected (notch devices)
+
+
+Back behavior correct (Android back button)
+
+
+
+
+Ask for proof:
+
+
+Screen recording showing every tab accessible
+
+
+No hidden/unclickable icons
+
+
+
+
+6) “Media upload + stories constraints”
+
+
+Confirm:
+
+
+Upload photo/video from device
+
+
+Video duration detection is correct (your error shows “Infinity”)
+
+
+Enforce <= 60s for stories using real duration from metadata
+
+
+
+
+Ask Replit:
+
+
+“What library are you using to read video duration on web vs mobile?”
+
+
+“Show a test where a 75s video is rejected and a 30s video is accepted.”
+
+
+
+
+7) “People Here / Beaconing stability”
+
+
+Confirm:
+
+
+People Here is a horizontal carousel
+
+
+Heartbeat refresh updates presence without reshuffling UI
+
+
+“Seen Xm / Active now” works
+
+
+
+
+Ask for acceptance gates:
+
+
+Two devices checked into same place_id → both appear within X seconds
+
+
+No reorder unless sort criteria changes
+
+
+Leaving venue removes user within X seconds
+
+
+
+
+8) “Follow/request/messaging state machine”
+Replit must implement the states without logic gaps:
+
+
+Not following
+
+
+Requested (pending)
+
+
+Following
+
+
+Mutual/Confirmed contact
+
+
+Blocked
+
+
+Unfollowed
+
+
+Ask them to show:
+
+
+Follow changes button immediately → Requested/Following
+
+
+Notifications created for follow requests
+
+
+“Accept request” appears for the receiver
+
+
+Permissions:
+
+
+Only confirmed contact can message (if that’s your rule)
+
+
+View Profile routing is stable
+
+
+Profile mini-card differs by context (Following vs Beacon vs Dating overlay)
+
+
+
+
+9) “HUD behavior on mobile”
+Since your HUD is “working perfectly” and only needs add-ons:
+
+
+Ask: “Do not alter layout—only add: tap bell toggles open/close; swipe down/up closes; add scrollbar if overflow.”
+
+
+Acceptance gate:
+
+
+30 notifications → panel scrolls, does not cover full screen permanently, closes reliably
+
+
+
+
+10) “Admin usability on mobile”
+Without changing desktop layout:
+
+
+Confirm mobile has a way to access admin (route guard)
+
+
+Side nav collapses into:
+
+
+hamburger menu or bottom sheet
+
+
+
+
+Acceptance gate:
+
+
+Admin nav usable on mobile width
+
+
+Key actions work (reset password, delete user, audit logs)
+
+
+
+
+11) “Build + store readiness”
+Ask Replit to deliver:
+
+
+EAS config: eas.json
+
+
+App identifiers:
+
+
+Android package name
+
+
+iOS bundle id
+
+
+
+
+Build outputs:
+
+
+Android .aab for Play Console
+
+
+iOS build for TestFlight
+
+
+
+
+Store compliance checklist:
+
+
+Privacy policy URL
+
+
+Permissions justifications
+
+
+Age rating and under-18 restrictions
+
+
+
+
+12) “Regression prevention”
+You specifically need: “when new changes happen, admin and waving shouldn’t break.”
+Ask Replit for:
+
+
+Playwright E2E tests (web)
+
+
+Mobile smoke tests (Detox optional, or at least scripted manual runbook)
+
+
+A CI check that fails if core flows fail
+
+
+
+The 5 best “make-or-break” questions (quick)
+
+
+What exact “app type” are we shipping: PWA vs wrapper vs real Expo native?
+
+
+Show me Expo Go running today (QR + video) with login → explore → venue → profile.
+
+
+How are env vars and API URLs handled for mobile dev vs prod builds?
+
+
+How are you validating video duration so it never becomes Infinity and stories enforce 60s correctly?
+
+
+What automated tests exist to prevent follower/admin/beacon regressions?
+
+
+If you tell me which route you want (PWA vs wrapper vs true Expo native), I’ll give you a single copy-paste Replit “validation enforcement prompt” with acceptance gates for that exact option.
