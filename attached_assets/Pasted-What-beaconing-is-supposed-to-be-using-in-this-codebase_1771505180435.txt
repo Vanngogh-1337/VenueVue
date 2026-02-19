@@ -1,0 +1,136 @@
+What beaconing is supposed to be using (in this codebase)
+1) “In Your VUE” is powered by the Presence backend (not the legacy beacon API)
+
+Client heartbeat + discovery:
+
+client/src/lib/beaconStore.ts starts a heartbeat if featureFlags.enablePresenceBackendV1
+
+client/src/lib/presenceService.ts sends:
+
+POST /api/presence/heartbeat
+
+GET /api/presence/nearby
+
+Server logic:
+
+server/routes.ts implements /api/presence/heartbeat + /api/presence/nearby
+
+DB layer:
+
+server/supabasePresence.ts stores “presence sessions” in a Supabase table
+
+So “In Your VUE” ≈ Presence sessions, not “users table coordinates” and not the old /api/beacon/discover.
+
+The #1 reason beaconing fails in your ZIP (most likely your current live bug)
+Shadow venues (place_id) are enabled… but presence heartbeats never set a place_id
+
+You specifically want this behavior:
+
+“If two people are sitting in Starbucks and Starbucks isn’t registered, they should still match at that spot.”
+
+That requires place_id-based matching (Shadow Venues). Your code already does that:
+
+client/src/components/in-your-view.tsx calls fetchNearbyPresence({ placeId }) when enablePlaceShadowVenues is ON.
+
+Server /api/presence/nearby will then call getPresenceByPlaceId(place_id, mode, …).
+
+✅ Great… except:
+
+Your heartbeat payload is usually sending placeId: null
+
+Because in the repo you uploaded:
+
+beaconStore.ts has setPlaceId(placeId) and setVenueId(venueId)…
+
+…but those setters are not called anywhere in the client.
+
+client/src/components/check-in-modal.tsx calls api.checkIn(...) but does not update beaconStore.setVenueId(...)
+
+client/src/lib/placeStore.ts resolves the current Google Place (place_id) but does not push it into beaconStore
+
+So the app does this right now:
+
+UI discovers “current place_id” (from placeStore)
+
+“In Your VUE” query filters by that place_id
+
+BUT the presence table rows for users were written with place_id = null
+
+→ result: you and your partner won’t see each other even if you’re sitting at the same Starbucks
+
+That’s the cleanest, most direct explanation that matches your real-world test case.
+
+The #2 reason it can still fail even if place_id is correct
+Server filters out anyone missing lat/lng (even when place_id matches)
+
+In server/routes.ts /api/presence/nearby, after fetching rows (even by place_id), it does:
+
+if request has no lat/lng → returns empty
+
+if a row has no lat/lng → that row is excluded (it can’t compute distance)
+
+So if either device didn’t grant geolocation (common on mobile webviews / iOS / browser privacy settings), they won’t show up.
+
+This is why you can be physically together and still not match.
+
+The #3 reason beaconing can “look enabled” but still not locate people
+Your app has TWO beacon systems in parallel (risk of drift)
+
+Your server still includes legacy routes:
+
+/api/beacon/location
+
+/api/beacon/discover
+
+Those routes use different storage/logic (users table coords / different filtering) than Presence.
+
+If any UI still hits the old endpoints while “In Your VUE” uses Presence, you get:
+
+beacon toggle looks on
+
+some parts update
+
+“In Your VUE” doesn’t match correctly
+
+A smaller bug that can bite later: radius cap mismatch
+
+In client/src/lib/beaconStore.ts:
+
+radiusMeters default is 60000
+
+but setRadiusMeters() clamps to 2400 max
+
+So if your UI slider ever calls setRadiusMeters, you silently shrink the radius to 2.4km.
+
+(Not the main reason you can’t see someone in the same venue, but it will cause confusing “why can’t I see people” behavior later.)
+
+How to confirm the exact failure in 2 minutes (no guessing)
+On each device/account, check Network calls:
+
+Heartbeat is succeeding
+
+Look for: POST /api/presence/heartbeat
+
+Confirm response { ok: true }
+
+Heartbeat is sending placeId
+
+Inspect request payload
+
+If you see "placeId": null while shadow venues are ON → that’s the smoking gun
+
+Nearby query is filtering by placeId
+
+Look for: GET /api/presence/nearby?...&placeId=<something>
+
+If query includes placeId but heartbeat rows have null placeId → you get empty results every time
+
+My opinionated conclusion (based on the ZIP, not theory)
+
+Beaconing is failing right now primarily because:
+
+Shadow-venue discovery filters by place_id, but your presence heartbeat is not writing place_id (and likely not writing venue_id either) because the client never connects placeStore/check-in state → beaconStore → heartbeat payload.
+
+Secondary cause:
+
+Even with correct place_id, your server still excludes users with missing lat/lng, so any device that didn’t grant geolocation becomes invisible.

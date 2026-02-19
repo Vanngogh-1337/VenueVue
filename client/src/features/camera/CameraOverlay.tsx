@@ -187,14 +187,16 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   }, [captureFrame, stopCamera, selectedFilter]);
 
   const processRecordedVideo = useCallback(async (blob: Blob, duration: number) => {
-    const mimeType = blob.type || 'video/webm';
-    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-    const file = new File([blob], `story-video.${ext}`, { type: mimeType });
+    const rawMime = blob.type || 'video/webm';
+    const baseMime = rawMime.split(';')[0].trim();
+    const ext = baseMime.includes('mp4') ? 'mp4' : 'webm';
+    const file = new File([blob], `story-video.${ext}`, { type: baseMime });
 
     if (featureFlags.enableMediaStackV1) {
       const validation = await validateMedia(file, 'story');
       if (!validation.valid) {
         showToast({ title: "Invalid Video", description: validation.error || "Video validation failed", variant: "destructive" });
+        startCamera();
         return;
       }
     }
@@ -206,7 +208,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setCapturedImage(url);
     setMode('preview');
     stopCamera();
-  }, [stopCamera, showToast]);
+  }, [stopCamera, startCamera, showToast]);
 
   const handleRecordStop = useCallback(async () => {
     const result = await stopRecording();

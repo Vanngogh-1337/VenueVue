@@ -21,11 +21,13 @@ export interface MediaValidationResult {
 }
 
 export function isVideoFile(file: File): boolean {
-  return MEDIA_LIMITS.SUPPORTED_VIDEO_TYPES.includes(file.type);
+  const baseType = file.type.split(';')[0].trim().toLowerCase();
+  return MEDIA_LIMITS.SUPPORTED_VIDEO_TYPES.includes(baseType);
 }
 
 export function isImageFile(file: File): boolean {
-  return MEDIA_LIMITS.SUPPORTED_IMAGE_TYPES.includes(file.type);
+  const baseType = file.type.split(';')[0].trim().toLowerCase();
+  return MEDIA_LIMITS.SUPPORTED_IMAGE_TYPES.includes(baseType);
 }
 
 export function isSupportedMediaFile(file: File): boolean {
