@@ -1,0 +1,131 @@
+You already flagged stalking risk: venue check-in must be protected.
+
+Rule: Venue tagged stories are safe because they are explicit.
+If someone posts a story tagged to Starbucks, they consent to being associated with Starbucks in that story.
+
+But: the “current check-in bar” is NOT the same as story tagging.
+The check-in bar is real-time location and must be hidden from strangers.
+
+So:
+
+Story visibility
+
+Everyone who can view the user’s story can see the story tag “at X”
+
+Because that tag was chosen at post time
+
+Real-time check-in visibility (top bar)
+
+Only visible to:
+
+the user themselves
+
+or “confirmed contact” (mutual follow / accepted contact)
+
+never visible to random viewers on profile
+
+Interactions Rules (Who can react / message)
+
+Stories can allow:
+
+reactions (safe reactions)
+
+replies (DM)
+
+comments (optional)
+
+Permissions depend on relationship status:
+
+If mutual follow / accepted contact → allow story replies and reactions
+
+If not following → allow only safe reaction OR wave prompt (depending on your rules)
+
+If requested → allow nothing except cancel request
+
+This prevents harassment while still letting people engage.
+
+De-duplication Across Shadow Venues
+
+You already want: place_id must not create duplicate venues.
+
+This applies to stories too:
+
+We do not create new venue rows for every story.
+
+The story references place_id only.
+
+Venue pages for shadow venues are built dynamically using place_id.
+
+This is exactly how you get:
+“Two people in Starbucks can see the same venue story reel even if Starbucks is not registered.”
+
+What Replit Needs to Implement (Explicit)
+Must-haves
+
+One story table (no duplication between user/venue)
+
+A story can optionally have venue_id and/or place_id
+
+Venue page pulls stories by venue_id OR place_id
+
+User profile pulls stories by user_id
+
+Stories expire by expires_at
+
+Upload validation: max 60s, robust duration detection (server-side truth)
+
+Safety: “current check-in bar” hidden from non-confirmed users
+
+Must NOT do
+
+Do not create separate “venue story objects”
+
+Do not copy media for venue vs profile
+
+Do not show someone’s real-time check-in to strangers
+
+Example Scenarios (So Replit can’t misinterpret)
+Scenario 1: Shadow Venue, two users
+
+Ava and Tim are at Starbucks (place_id=abc123)
+
+Starbucks is not registered
+
+Ava posts a story and tags venue (place_id saved)
+✅ Result:
+
+Ava’s story shows on her profile
+
+Starbucks venue page shows Ava’s story in Venue Stories
+
+Tim can see it because it’s venue-tagged, not real-time check-in info
+
+Scenario 2: Registered Venue
+
+Blue Lounge registered as venue_id=v789 and mapped to place_id=abc999
+
+Remmy posts a story while checked in
+✅ Save:
+
+venue_id=v789 and place_id=abc999
+✅ Result:
+
+shows on Remmy profile
+
+shows on Blue Lounge venue story reel
+
+Scenario 3: Personal story with no venue
+
+Asmaa posts a story from home with no tag
+✅ Save: venue_id=null, place_id=null
+✅ Result:
+
+only on Asmaa profile and global Stories tab
+
+not in any venue story reel
+
+Scenario 4: Stalker safety
+
+Random user visits Ava’s profile
+❌ Must NOT see “currently checked in at Starbucks” bar
+✅ Can still see Ava’s story tagged “at Starbucks” only if Ava posted that story with the tag.
