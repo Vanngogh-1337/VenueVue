@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
 import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket } from "lucide-react";
 import { HudBar } from "@/components/hud/HudBar";
@@ -21,6 +22,7 @@ interface MainLayoutProps {
 }
 
 export default function MainLayout({ children }: MainLayoutProps) {
+  const { t } = useTranslation();
   const [location] = useLocation();
   const { toast } = useToast();
   const { user, isAuthenticated, logout } = useAuth();
@@ -180,19 +182,19 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const showNavigation = isAuthenticated && location !== '/';
 
   const primaryNavItems = [
-    { id: 'explore', href: '/venues', icon: Compass, label: 'Explore' },
-    { id: 'map', href: '/map', icon: Map, label: 'Map' },
-    { id: 'stories', href: '/stories', icon: Camera, label: 'Stories' },
-    { id: 'following', href: '/following', icon: UserCheck, label: 'Following' },
-    { id: 'messages', href: '/inbox', icon: Inbox, label: 'Messages', badge: totalInboxBadge },
-    { id: 'profile', href: '/profile', icon: User, label: 'Profile' },
+    { id: 'explore', href: '/venues', icon: Compass, label: t('nav.explore') },
+    { id: 'map', href: '/map', icon: Map, label: t('nav.map') },
+    { id: 'stories', href: '/stories', icon: Camera, label: t('nav.stories') },
+    { id: 'following', href: '/following', icon: UserCheck, label: t('nav.following') },
+    { id: 'messages', href: '/inbox', icon: Inbox, label: t('nav.inbox'), badge: totalInboxBadge },
+    { id: 'profile', href: '/profile', icon: User, label: t('nav.profile') },
   ];
 
   const conditionalNavItems = [
-    { id: 'store', href: '/store', icon: ShoppingBag, label: 'Store' },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: 'Matches' }] : []),
-    ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: 'Venue Ops' }] : []),
-    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: 'Admin' }] : []),
+    { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
+    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches') }] : []),
+    ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];
 
   const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];

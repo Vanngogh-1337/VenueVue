@@ -1,0 +1,212 @@
+SECONDARY REPLIT PROMPT — VenueVue i18n V1.1 (Formatting + Plurals + Time + Currency) — “Intl Everywhere, Brand Nowhere”
+
+ROLE / CONTEXT
+You are extending the EXISTING WEB-ONLY VenueVue i18nV1 implementation (i18next/react-i18next + brand.ts).
+This prompt focuses ONLY on “localized formatting” and natural language correctness:
+- Relative time (“40m ago”, “1h 20m left”)
+- Dates/times (calendar, reservations, timestamps)
+- Plurals (“1 match” vs “2 matches”)
+- Numbers (1,000 vs 1.000 vs 1 000)
+- Currency formatting in Store / Admin revenue charts
+
+ABSOLUTE GUARDRAILS
+- DO NOT redesign UI or move layout. No route changes.
+- DO NOT translate brand-locked terms (VenueVue / In Your VUE / VUE / Tonight’s Look / Boost / Badge Case / VV).
+- Use Intl APIs for formatting; do not hardcode locale-specific separators.
+- Support RTL (Arabic) without breaking layout (use logical properties; avoid flipping card grids).
+
+SUPPORTED LOCALES (V1.1)
+Use the same languages from i18nV1:
+en, de, es, fr, ar
+
+PRINCIPLE: “Intl for values, i18n for strings”
+- All dynamic values (time, dates, numbers, currency) must be formatted by Intl.
+- All static copy remains in i18next JSON (except brand locks).
+
+========================================================
+PHASE 1 — CREATE A LOCALE UTIL LAYER (SINGLE SOURCE OF TRUTH)
+========================================================
+1) Create a locale resolver
+File: client/src/i18n/locale.ts
+Exports:
+- getActiveLocale(): string  // returns “en-US”, “de-DE”, “es-ES”, “fr-FR”, “ar”
+  Rules:
+  - If user selected manual language “de”, return “de-DE”
+  - If “System (Auto)”, derive from navigator.language (fallback map)
+  - If unsupported, fallback “en-US”
+
+- getActiveLang(): "en"|"de"|"es"|"fr"|"ar"
+
+2) Create Intl formatters with caching
+File: client/src/i18n/intl.ts
+Provide functions:
+- formatNumber(value, opts?)
+- formatCompactNumber(value)  // e.g. 1.2K
+- formatCurrency(value, currency="USD"|"EUR", opts?)
+- formatDate(date, style="short"|"medium"|"long")
+- formatTime(date, style="short"|"medium")
+- formatDateTime(date, style="short"|"medium")
+All should:
+- use Intl.NumberFormat / Intl.DateTimeFormat
+- cache formatters by (locale + options) in a Map for performance
+- NEVER return empty string; fallback safely
+
+Acceptance Gate 1:
+- A debug panel (uiAudit=1) prints current locale and shows sample outputs for:
+  number 12345.67, currency 9.99 EUR, date now, time now.
+
+========================================================
+PHASE 2 — RELATIVE TIME (“40m ago”, “1h 20m left”)
+========================================================
+1) Use Intl.RelativeTimeFormat where possible
+File: client/src/i18n/relativeTime.ts
+Implement:
+- formatTimeAgo(msAgo): string
+  Rules:
+  - < 60s => “just now” (localized string)
+  - < 60m => “{n} min ago”
+  - < 24h => “{n} h ago”
+  - else => “{n} d ago” OR use date for long intervals
+
+- formatTimeRemaining(msRemaining): string
+  Rules:
+  - If <= 0 => “ended” (localized)
+  - If < 60m => “{n} min left”
+  - If >= 60m => “{h} h {m} min left” (localized ordering)
+  - In Arabic RTL, ensure digits still render nicely (Intl handles it)
+
+Important:
+- Keep the UI labels brand-safe:
+  - “Currently at” card: keep “VenueVue” and “Cafe Milano” unchanged; only format the time strings.
+
+2) Wire to “Currently at” and boost HUD countdown
+Wherever you show:
+- “Checked in 40m ago”
+- “1h 20m left”
+- Boost countdown (“23m left”)
+Replace with:
+- formatTimeAgo()
+- formatTimeRemaining()
+
+Acceptance Gate 2:
+- Change language -> relative time strings change correctly.
+- Arabic displays correctly (RTL direction, readable numbers).
+
+========================================================
+PHASE 3 — PLURALS & COUNTS (MATCHES, LIKES, CHECK-INS, REACTIONS)
+========================================================
+Use i18next plural rules instead of manual “s”.
+Translation keys example (en.json):
+- "count.matches_one": "{{count}} match"
+- "count.matches_other": "{{count}} matches"
+Do similarly for:
+- likes, checkins, reactions, messages, requests, notifications, venues, people
+
+Files:
+- client/src/i18n/locales/*.json
+
+Then update UI components:
+- Stats row in profile
+- Inbox tabs counts
+- Notifications counts
+
+Acceptance Gate 3:
+- In every supported language, counts render grammatically correct for 0/1/2/5.
+
+========================================================
+PHASE 4 — STORE & ADMIN: CURRENCY + PRICE DISPLAY
+========================================================
+1) Currency policy
+- Default currency based on locale:
+  - de/fr/es -> EUR
+  - en -> USD (or keep USD if your store is USD-based)
+  - ar -> choose USD unless your business requires local currency mapping
+- BUT: Keep SKU price values exact and consistent (9.99, 1.99, etc.) — only formatting changes.
+
+2) Implement price formatting
+Wherever you render store items, packs, coins:
+- formatCurrency(price, currency)
+
+3) Admin finance widgets
+Any revenue/ARPU charts:
+- formatCurrency totals
+- formatNumber for counts
+
+Acceptance Gate 4:
+- Store prices show correct symbols and separators per language/locale.
+- No rounding errors.
+- No layout drift: if currency strings get longer, use ellipsis + tooltip or wrap within existing bounds without resizing card containers.
+
+========================================================
+PHASE 5 — TEXT OVERFLOW & SAFE TRUNCATION (NO UI BREAKS)
+========================================================
+Internationalization creates longer strings (German especially).
+Add a utility:
+File: client/src/ui/TextClamp.tsx (or CSS helper)
+- supports:
+  - single-line ellipsis
+  - 2-line clamp
+Use it on:
+- Buttons with dynamic copy
+- Tab labels with counts
+- Card subtitles
+
+Rules:
+- Do NOT shrink fonts globally.
+- Do NOT resize cards.
+- Use truncation + on-hover title for desktop; on long-press tooltip for mobile web if feasible.
+
+Acceptance Gate 5:
+- Switch language to German and verify:
+  - no glass bubble overflow
+  - no horizontal scrollbars appear unexpectedly
+  - “In Your VUE” header still intact and never translated
+
+========================================================
+PHASE 6 — RTL POLISH (ARABIC) WITHOUT LAYOUT FLIP REGRESSIONS
+========================================================
+1) Ensure root `dir` is set to rtl on Arabic and ltr otherwise (from i18nV1).
+2) Ensure “In Your VUE” stays LTR (brand locked):
+- Wrap brand locked labels in <span dir="ltr">In Your VUE</span> when in rtl mode
+- Same for “VenueVue”, “VV”, and any mixed Latin content
+
+3) Directional icons:
+- Only flip chevrons/arrows used for “back/next”.
+- Do NOT flip map pin, bell, user icons.
+
+Acceptance Gate 6:
+- Arabic UI is readable, brand strings remain exact and do not become visually reversed.
+
+========================================================
+HARD TESTS (MUST ADD; NO FALSE PASS)
+========================================================
+Add uiAudit=1 overlay additions:
+- shows:
+  - lang + locale
+  - currency selected
+  - sample format outputs
+  - brand lock check status
+  - overflow check results count
+
+Add a minimal Playwright (or DOM) test suite:
+- i18n_formatting.spec:
+  - sets language to de, checks:
+    - number formatting uses “.” for thousands? (de uses “.” thousands and “,” decimals)
+    - currency includes “€” and formats “9,99 €” (or locale correct)
+  - sets language to en, checks:
+    - currency “$9.99”
+- brand_lock.spec:
+  - verifies exact string “In Your VUE” exists
+  - verifies “VenueVue” exists
+  - ensures these do not change across language toggles
+
+DELIVERABLES
+- client/src/i18n/locale.ts
+- client/src/i18n/intl.ts
+- client/src/i18n/relativeTime.ts
+- JSON updates for pluralization keys
+- Updated components to use formatters
+- uiAudit overlay enhancements + tests
+
+START NOW:
+Implement Phase 1 then Phase 2… do not skip acceptance gates.

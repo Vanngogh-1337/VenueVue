@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import "./i18n";
 import App from "./App";
 import "./index.css";
 import "./styles/ui-fixpack-v3.css";

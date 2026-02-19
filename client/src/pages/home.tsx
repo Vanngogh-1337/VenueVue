@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,10 +13,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { tryAwardWelcomeBadge } from '@/badges/badgeService';
+import { BRAND_APP_NAME } from '@/brand/brand';
 
 type RegistrationType = 'selection' | 'user' | 'venue';
 
 export default function Home() {
+  const { t } = useTranslation();
   const [_, setLocation] = useLocation();
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [registrationType, setRegistrationType] = useState<RegistrationType>('selection');
@@ -89,8 +92,8 @@ export default function Home() {
   const detectLocation = async () => {
     if (!("geolocation" in navigator)) {
       toast({
-        title: "Geolocation not supported",
-        description: "Please enter your city manually",
+        title: t('home.geoNotSupported'),
+        description: t('home.enterCityManually'),
         variant: "destructive",
       });
       return;
@@ -119,14 +122,14 @@ export default function Home() {
           }));
           
           toast({
-            title: "Location detected",
-            description: city ? `City: ${city}` : "Approximate address filled",
+            title: t('home.locationDetected'),
+            description: city ? t('home.cityDetected', { city }) : t('home.approxAddressFilled'),
           });
         } catch (error) {
           console.error('Geocoding error:', error);
           toast({
-            title: "Could not determine city",
-            description: "Please enter your city manually",
+            title: t('home.couldNotDetermineCity'),
+            description: t('home.enterCityManually'),
             variant: "destructive",
           });
         } finally {
@@ -137,8 +140,8 @@ export default function Home() {
         console.error('Geolocation error:', error);
         setIsDetectingLocation(false);
         toast({
-          title: "Location access denied",
-          description: "Please enter your city manually",
+          title: t('home.locationAccessDenied'),
+          description: t('home.enterCityManually'),
           variant: "destructive",
         });
       },
@@ -181,8 +184,8 @@ export default function Home() {
       setLoginError(true);
       setTimeout(() => setLoginError(false), 500);
       toast({
-        title: "Missing Username",
-        description: "Please enter your username",
+        title: t('home.missingUsername'),
+        description: t('home.pleaseEnterUsername'),
         variant: "destructive",
       });
       return;
@@ -192,8 +195,8 @@ export default function Home() {
       setLoginError(true);
       setTimeout(() => setLoginError(false), 500);
       toast({
-        title: "Missing Password",
-        description: "Please enter your password",
+        title: t('home.missingPassword'),
+        description: t('home.pleaseEnterPassword'),
         variant: "destructive",
       });
       return;
@@ -224,28 +227,28 @@ export default function Home() {
     
     const sanitizedUsername = registerForm.username.trim();
     if (!sanitizedUsername) {
-      errors.username = "Username is required";
+      errors.username = t('home.usernameRequired');
     }
     
     // Validate email
     const sanitizedEmail = registerForm.email.trim();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!sanitizedEmail) {
-      errors.email = "Email is required";
+      errors.email = t('home.emailRequired');
     } else if (!emailRegex.test(sanitizedEmail)) {
-      errors.email = "Invalid email format";
+      errors.email = t('home.invalidEmail');
     }
     
     // Validate password length (min 8 characters)
     if (!registerForm.password) {
-      errors.password = "Password is required";
+      errors.password = t('home.passwordRequired');
     } else if (registerForm.password.length < 8) {
-      errors.password = "Password must be at least 8 characters";
+      errors.password = t('home.passwordMinLength8');
     }
     
     // Validate password match
     if (registerForm.password !== registerForm.confirmPassword) {
-      errors.password = "Passwords don't match";
+      errors.password = t('home.passwordsDontMatch');
     }
     
     if (Object.keys(errors).length > 0) {
@@ -266,8 +269,8 @@ export default function Home() {
       
       if (isDemoUser) {
         toast({
-          title: "Demo Account",
-          description: `This is a demo account. Use password: 13qeadzc@#WESDXC`,
+          title: t('home.demoAccount'),
+          description: t('home.demoAccountDescription'),
           variant: "destructive",
         });
         setIsRegisterLoading(false);
@@ -296,8 +299,8 @@ export default function Home() {
       
       // Success! Show a message and reset the form
       toast({
-        title: "Account Created",
-        description: "Your account has been created successfully. You can now log in.",
+        title: t('home.accountCreated'),
+        description: t('home.accountCreatedDesc'),
         variant: "default",
       });
       
@@ -309,7 +312,7 @@ export default function Home() {
         const m = today.getMonth() - dobDate.getMonth();
         if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
         if (age < 18) {
-          toast({ title: "Account Created", description: "Guardian approval is needed. Please provide your guardian's email in Settings." });
+          toast({ title: t('home.accountCreated'), description: t('home.guardianApproval') });
         }
       }
       
@@ -328,8 +331,8 @@ export default function Home() {
     } catch (error) {
       console.error('Registration error:', error);
       toast({
-        title: "Registration Failed",
-        description: error instanceof Error ? error.message : "Failed to create account",
+        title: t('home.registrationFailed'),
+        description: error instanceof Error ? error.message : t('home.failedToCreateAccount'),
         variant: "destructive",
       });
     } finally {
@@ -354,27 +357,27 @@ export default function Home() {
 
     // Validate username
     if (!sanitizedUsername) {
-      errors.username = "Username is required";
+      errors.username = t('home.usernameRequired');
     }
     
     // Validate email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!sanitizedEmail) {
-      errors.email = "Email is required";
+      errors.email = t('home.emailRequired');
     } else if (!emailRegex.test(sanitizedEmail)) {
-      errors.email = "Invalid email format";
+      errors.email = t('home.invalidEmail');
     }
     
     // Validate password length (min 8 characters)
     if (!venueRegisterForm.password) {
-      errors.password = "Password is required";
+      errors.password = t('home.passwordRequired');
     } else if (venueRegisterForm.password.length < 8) {
-      errors.password = "Password must be at least 8 characters";
+      errors.password = t('home.passwordMinLength8');
     }
     
     // Validate password match
     if (venueRegisterForm.password !== venueRegisterForm.confirmPassword) {
-      errors.password = "Passwords don't match";
+      errors.password = t('home.passwordsDontMatch');
     }
     
     if (Object.keys(errors).length > 0) {
@@ -387,8 +390,8 @@ export default function Home() {
         !venueRegisterForm.venueType || !sanitizedVenueAddress || 
         !sanitizedVenueCity) {
       toast({
-        title: "Missing Fields",
-        description: "Please fill in all venue information",
+        title: t('home.missingFields'),
+        description: t('home.fillAllVenueInfo'),
         variant: "destructive",
       });
       return;
@@ -433,8 +436,8 @@ export default function Home() {
       
       // Success! Show a message
       toast({
-        title: "Venue Account Created",
-        description: "Your venue account has been created successfully.",
+        title: t('home.venueAccountCreated'),
+        description: t('home.venueAccountCreatedDesc'),
         variant: "default",
       });
       
@@ -461,8 +464,8 @@ export default function Home() {
     } catch (error) {
       console.error('Venue registration error:', error);
       toast({
-        title: "Registration Failed",
-        description: error instanceof Error ? error.message : "Failed to create venue account",
+        title: t('home.registrationFailed'),
+        description: error instanceof Error ? error.message : t('home.failedToCreateVenueAccount'),
         variant: "destructive",
       });
     } finally {

@@ -53,6 +53,7 @@ export const featureFlags = {
   storyTimerV2: true,
   followFixV1: true,
   boostDropdownV1: true,
+  i18nV1: true,
 };
 
 if (import.meta.env.DEV) {
