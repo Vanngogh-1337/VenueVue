@@ -3706,6 +3706,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.post('/api/admin/create-stripe-products', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { createStripeProducts } = await import('./createStripeProducts');
+      const result = await createStripeProducts();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('Error creating Stripe products:', error);
+      res.status(500).json({ success: false, message: error.message || 'Failed to create Stripe products' });
+    }
+  });
+
   // Get all check-ins for admin
   app.get('/api/admin/checkins', requireAuth, requireAdmin, async (req, res) => {
     try {
