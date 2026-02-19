@@ -13,7 +13,8 @@ export type MediaContext = 'story' | 'profile';
 export interface MediaValidationResult {
   valid: boolean;
   error?: string;
-  duration?: number;
+  warning?: string;
+  duration?: number | null;
   width?: number;
   height?: number;
   fileSize: number;
@@ -34,42 +35,77 @@ export function isSupportedMediaFile(file: File): boolean {
   return isVideoFile(file) || isImageFile(file);
 }
 
-export async function getVideoDuration(file: File): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement('video');
-    video.preload = 'metadata';
-    const url = URL.createObjectURL(file);
-    video.src = url;
-    video.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(video.duration);
+function isValidDuration(d: number): boolean {
+  return typeof d === 'number' && isFinite(d) && !isNaN(d) && d > 0;
+}
+
+async function seekTrickDuration(video: HTMLVideoElement): Promise<number | null> {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => resolve(null), 4000);
+    const handler = () => {
+      clearTimeout(timeout);
+      video.removeEventListener('timeupdate', handler);
+      video.removeEventListener('durationchange', handler);
+      const d = video.duration;
+      video.currentTime = 0;
+      resolve(isValidDuration(d) ? d : null);
     };
-    video.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Failed to load video metadata'));
-    };
+    video.addEventListener('timeupdate', handler, { once: true });
+    video.addEventListener('durationchange', handler, { once: true });
+    video.currentTime = 1e101;
   });
 }
 
-export async function getVideoMetadata(file: File): Promise<{ duration: number; width: number; height: number }> {
-  return new Promise((resolve, reject) => {
+export async function getVideoDuration(file: File): Promise<number | null> {
+  const url = URL.createObjectURL(file);
+  try {
     const video = document.createElement('video');
     video.preload = 'metadata';
-    const url = URL.createObjectURL(file);
     video.src = url;
-    video.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve({
-        duration: video.duration,
-        width: video.videoWidth,
-        height: video.videoHeight,
-      });
+
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Metadata load timeout')), 6000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('Failed to load video metadata')); };
+    });
+
+    if (isValidDuration(video.duration)) {
+      return video.duration;
+    }
+
+    const seeked = await seekTrickDuration(video);
+    return seeked;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function getVideoMetadata(file: File): Promise<{ duration: number | null; width: number; height: number }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.src = url;
+
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Metadata load timeout')), 6000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('Failed to load video metadata')); };
+    });
+
+    let duration: number | null = video.duration;
+    if (!isValidDuration(duration)) {
+      duration = await seekTrickDuration(video);
+    }
+
+    return {
+      duration,
+      width: video.videoWidth,
+      height: video.videoHeight,
     };
-    video.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Failed to load video metadata'));
-    };
-  });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export async function generateVideoPoster(file: File, seekTime: number = 1): Promise<Blob> {
@@ -135,11 +171,19 @@ export async function validateMedia(file: File, context: MediaContext): Promise<
       const { duration, width, height } = await getVideoMetadata(file);
       const maxDuration = context === 'story' ? MEDIA_LIMITS.STORY_MAX_DURATION_S : MEDIA_LIMITS.PROFILE_MAX_DURATION_S;
 
-      if (duration > maxDuration) {
+      if (duration !== null && duration > maxDuration) {
         return {
           valid: false,
           error: `Video is ${Math.ceil(duration)}s. Maximum ${maxDuration}s allowed for ${context}.`,
           duration, width, height, fileSize, isVideo
+        };
+      }
+
+      if (duration === null) {
+        return {
+          valid: true,
+          warning: "We'll validate video length after upload. If >60s it will be rejected.",
+          duration: null, width, height, fileSize, isVideo
         };
       }
 

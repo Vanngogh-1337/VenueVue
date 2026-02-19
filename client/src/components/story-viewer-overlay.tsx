@@ -61,6 +61,7 @@ export default function StoryViewerOverlay({
       authorProfilePictureUrl: s.authorProfilePictureUrl || s.userProfilePicture,
       expiresAt: s.expiresAt,
       venueId: s.venueId ?? undefined,
+      status: (s as any).status || 'READY',
     }));
     return <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} />;
   }

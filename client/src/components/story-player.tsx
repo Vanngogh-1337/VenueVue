@@ -18,6 +18,7 @@ export interface StoryItem {
   expiresAt?: Date | string;
   venueId?: number;
   filterCss?: string;
+  status?: 'PROCESSING' | 'READY' | 'REJECTED';
 }
 
 interface StoryPlayerProps {
@@ -128,6 +129,10 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
 
     stopAnimation();
 
+    if (currentStory?.status === 'PROCESSING') {
+      return stopAnimation;
+    }
+
     if (currentStory?.type === 'video' && videoRef.current) {
       videoRef.current.currentTime = 0;
       videoRef.current.play().catch(() => {});
@@ -137,6 +142,44 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
 
     return stopAnimation;
   }, [currentIndex]);
+
+  useEffect(() => {
+    if (currentStory?.status === 'REJECTED') {
+      const timer = setTimeout(() => {
+        advance();
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [currentIndex, currentStory?.status, advance]);
+
+  useEffect(() => {
+    const nextStory = stories[currentIndex + 1];
+    if (!nextStory) return;
+
+    const links: HTMLLinkElement[] = [];
+
+    const mediaLink = document.createElement('link');
+    mediaLink.rel = 'preload';
+    mediaLink.as = nextStory.type === 'video' ? 'video' : 'image';
+    mediaLink.href = nextStory.url;
+    document.head.appendChild(mediaLink);
+    links.push(mediaLink);
+
+    if (nextStory.posterUrl) {
+      const posterLink = document.createElement('link');
+      posterLink.rel = 'preload';
+      posterLink.as = 'image';
+      posterLink.href = nextStory.posterUrl;
+      document.head.appendChild(posterLink);
+      links.push(posterLink);
+    }
+
+    return () => {
+      links.forEach(link => {
+        if (link.parentNode) link.parentNode.removeChild(link);
+      });
+    };
+  }, [currentIndex, stories]);
 
   const handleHoldStart = useCallback(() => {
     if (isPausedRef.current) return;
@@ -361,7 +404,17 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         </div>
 
         <div className="absolute inset-0 flex items-center justify-center bg-black">
-          {currentStory.type === 'video' ? (
+          {currentStory.status === 'PROCESSING' ? (
+            <div className="flex flex-col items-center gap-3">
+              <Loader2 className="h-12 w-12 text-white/70 animate-spin" />
+              <span className="text-white/70 text-sm font-medium">Processing...</span>
+            </div>
+          ) : currentStory.status === 'REJECTED' ? (
+            <div className="flex flex-col items-center gap-3">
+              <X className="h-12 w-12 text-red-400" />
+              <span className="text-white/70 text-sm font-medium">Story failed to process</span>
+            </div>
+          ) : currentStory.type === 'video' ? (
             <video
               ref={videoRef}
               key={currentStory.id}
@@ -387,13 +440,13 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
           )}
         </div>
 
-        {isBuffering && (
+        {isBuffering && !currentStory.status && (
           <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
             <Loader2 className="h-10 w-10 text-white/70 animate-spin" />
           </div>
         )}
 
-        {showPaused && !isBuffering && (
+        {showPaused && !isBuffering && !currentStory.status && (
           <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
             <div className="px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-sm">
               <span className="text-white/50 text-xs font-semibold tracking-wider uppercase">Paused</span>

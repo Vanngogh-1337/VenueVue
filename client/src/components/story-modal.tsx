@@ -69,7 +69,14 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
             });
             return;
           }
-          setVideoDuration(result.duration || null);
+          if (result.warning) {
+            toast({
+              title: "Heads up",
+              description: result.warning,
+              variant: "default",
+            });
+          }
+          setVideoDuration(result.duration ?? null);
         } else {
           const valid = await validateStoryMedia(file);
           if (!valid) return;
@@ -169,8 +176,8 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       }
 
       toast({
-        title: "Story Posted!",
-        description: isVideo ? "Your video story is now live for 24 hours" : "Your Tonight's Look is now live for 24 hours",
+        title: isVideo ? "Story Uploading" : "Story Posted!",
+        description: isVideo ? "Your video story is being processed. It will appear shortly." : "Your Tonight's Look is now live for 24 hours",
         variant: "default",
       });
 

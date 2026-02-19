@@ -25,6 +25,7 @@ import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { CAP_LIMITS } from '@shared/schema';
 import { mobileAuthMiddleware, signToken } from './mobileAuth';
+import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, type VideoProbeResult } from './videoProcessing';
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -5215,6 +5216,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Story routes (Tonight's Look) - Supports both file upload and imageUrl
   app.post('/api/stories', requireAuth, mediaUpload.single('media'), async (req: AuthRequest, res) => {
+    let videoTempFiles: string[] = [];
     try {
       if (!req.user) {
         return res.status(401).json({ message: 'Authentication required' });
@@ -5227,10 +5229,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const reqMediaType = req.body.mediaType || 'image';
-      const reqVideoDuration = req.body.videoDuration ? parseInt(req.body.videoDuration) : null;
-      if (reqMediaType === 'video' && reqVideoDuration && reqVideoDuration > 60) {
-        return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
-      }
       
       let imageUrl = req.body.imageUrl;
       const { caption, venueId, storyType } = req.body;
@@ -5246,6 +5244,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!imageUrl) {
         return res.status(400).json({ message: 'Media is required (upload a file or provide imageUrl)' });
+      }
+      
+      let serverVideoDuration: number | null = null;
+      const finalMediaType = req.body.mediaType || reqMediaType || 'image';
+      
+      if (req.file && finalMediaType === 'video') {
+        const filePath = req.file.path;
+        try {
+          const probe = await probeVideo(filePath);
+          if (probe.duration_s > 60) {
+            return res.status(400).json({ message: "Story videos must be 60 seconds or less.", duration_s: probe.duration_s });
+          }
+          const processResult = await processVideo(filePath, probe);
+          videoTempFiles.push(processResult.processedPath);
+          if (processResult.posterPath) videoTempFiles.push(processResult.posterPath);
+          try {
+            fs.copyFileSync(processResult.processedPath, filePath);
+          } catch (copyErr) {
+            console.error('[Stories] Failed to copy processed video:', copyErr);
+          }
+          serverVideoDuration = Math.min(processResult.duration_s, 60);
+        } catch (videoErr) {
+          console.error('[Stories] Video processing failed, using raw file:', videoErr);
+        }
       }
       
       const sessionId = req.user.id.toString();
@@ -5268,8 +5290,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       
-      const finalMediaType = req.body.mediaType || reqMediaType || 'image';
-      
       const story = await storage.createStory({
         userId: req.user.id,
         venueId: resolvedVenueId,
@@ -5277,7 +5297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         caption: requiredField(sanitizedCaption) ? sanitizedCaption : null,
         storyType: storyType || 'user',
         mediaType: finalMediaType,
-        videoDuration: finalMediaType === 'video' ? reqVideoDuration : null,
+        videoDuration: finalMediaType === 'video' ? (serverVideoDuration ?? null) : null,
         expiresAt,
       });
       
@@ -5285,6 +5305,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating story:', error);
       res.status(500).json({ message: 'Failed to create story' });
+    } finally {
+      cleanupFiles(...videoTempFiles);
     }
   });
   
@@ -5521,6 +5543,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/media/upload/story', requireAuth, mediaUpload.single('media'), async (req: AuthRequest, res) => {
+    const tempFiles: string[] = [];
     try {
       if (!isMediaStorageAvailable()) {
         return res.status(503).json({ message: 'Media storage is not available' });
@@ -5532,91 +5555,205 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No media file uploaded' });
       }
 
-      const { caption, venueId, mediaType, durationSeconds, posterData } = req.body;
+      const { caption, venueId, mediaType, posterData } = req.body;
       const userId = req.user.id;
-
-      if (mediaType === 'video') {
-        const duration = parseInt(durationSeconds);
-        if (duration && duration > 60) {
-          try { fs.unlinkSync(req.file.path); } catch {}
-          return res.status(400).json({ message: 'Video duration cannot exceed 60 seconds' });
-        }
-      }
-
-      const fileBuffer = fs.readFileSync(req.file.path);
-      const timestamp = Date.now();
-      const objectPath = `stories/${userId}/${timestamp}-${req.file.filename}`;
       const provider = getMediaStorageProvider();
-
-      const uploadResult = await provider.uploadFile({
-        objectPath,
-        data: fileBuffer,
-        contentType: req.file.mimetype,
-        cacheControl: '3600',
-      });
-
-      let posterUrl: string | null = null;
-      let posterObjectPath: string | null = null;
-      if (mediaType === 'video' && posterData) {
-        try {
-          const posterBuffer = Buffer.from(posterData, 'base64');
-          posterObjectPath = `thumbs/${userId}/${timestamp}-poster.jpg`;
-          const posterResult = await provider.uploadFile({
-            objectPath: posterObjectPath,
-            data: posterBuffer,
-            contentType: 'image/jpeg',
-            cacheControl: '3600',
-          });
-          posterUrl = posterResult.publicUrl;
-        } catch (posterErr) {
-          console.error('[Media] Poster upload failed:', posterErr);
-        }
-      }
-
-      try { fs.unlinkSync(req.file.path); } catch {}
-
       const supabase = getSupabaseClientForMedia();
       if (!supabase) {
+        try { fs.unlinkSync(req.file.path); } catch {}
         return res.status(503).json({ message: 'Supabase client unavailable' });
       }
 
-      const { data: inserted, error: insertError } = await supabase
-        .from('story_media')
-        .insert({
-          user_id: String(userId),
-          type: mediaType || 'image',
-          storage_provider: 'supabase',
-          object_path: objectPath,
-          public_url: uploadResult.publicUrl,
-          poster_object_path: posterObjectPath,
-          poster_url: posterUrl,
-          duration_s: mediaType === 'video' ? parseInt(durationSeconds) || null : null,
-          bytes: uploadResult.bytes,
-          caption: caption ? sanitizeInput(caption) : null,
-          venue_tag: venueId || null,
-        })
-        .select()
-        .single();
+      const fileBuffer = fs.readFileSync(req.file.path);
+      const fileUuid = crypto.randomUUID();
 
-      if (insertError) {
-        console.error('[Media] story_media insert error:', insertError);
-        return res.status(500).json({ message: 'Failed to save media metadata' });
+      if (mediaType === 'video') {
+        const tempPath = await writeBufferToTemp(fileBuffer, '.mp4');
+        tempFiles.push(tempPath);
+
+        let probe: VideoProbeResult;
+        try {
+          probe = await probeVideo(tempPath);
+        } catch (probeErr: any) {
+          console.error('[Media] Video probe failed:', probeErr);
+          await supabase.from('story_media').insert({
+            user_id: String(userId),
+            type: 'video',
+            storage_provider: 'supabase',
+            object_path: '',
+            public_url: '',
+            bytes: fileBuffer.length,
+            caption: caption ? sanitizeInput(caption) : null,
+            venue_tag: venueId || null,
+            status: 'REJECTED',
+            error_reason: `Probe failed: ${probeErr.message || probeErr}`,
+          });
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(500).json({ error: 'Video probe failed', message: probeErr.message || 'Could not analyze video' });
+        }
+
+        if (probe.duration_s > 60) {
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(400).json({ error: "Story videos must be 60 seconds or less.", duration_s: probe.duration_s });
+        }
+
+        let processResult;
+        try {
+          processResult = await processVideo(tempPath, probe);
+          tempFiles.push(processResult.processedPath);
+          if (processResult.posterPath) tempFiles.push(processResult.posterPath);
+        } catch (processErr: any) {
+          console.error('[Media] Video processing failed:', processErr);
+          await supabase.from('story_media').insert({
+            user_id: String(userId),
+            type: 'video',
+            storage_provider: 'supabase',
+            object_path: '',
+            public_url: '',
+            bytes: fileBuffer.length,
+            caption: caption ? sanitizeInput(caption) : null,
+            venue_tag: venueId || null,
+            status: 'REJECTED',
+            error_reason: `Processing failed: ${processErr.message || processErr}`,
+          });
+          try { fs.unlinkSync(req.file.path); } catch {}
+          return res.status(500).json({ error: 'Video processing failed', message: processErr.message || 'Could not process video' });
+        }
+
+        const processedBuffer = fs.readFileSync(processResult.processedPath);
+        const objectPath = `story/processed/${userId}/${fileUuid}.mp4`;
+
+        const uploadResult = await provider.uploadFile({
+          objectPath,
+          data: processedBuffer,
+          contentType: 'video/mp4',
+          cacheControl: '3600',
+        });
+
+        let posterUrl: string | null = null;
+        let posterObjectPath: string | null = null;
+
+        if (processResult.posterPath && fs.existsSync(processResult.posterPath)) {
+          try {
+            const serverPosterBuffer = fs.readFileSync(processResult.posterPath);
+            posterObjectPath = `story/poster/${userId}/${fileUuid}.jpg`;
+            const posterResult = await provider.uploadFile({
+              objectPath: posterObjectPath,
+              data: serverPosterBuffer,
+              contentType: 'image/jpeg',
+              cacheControl: '3600',
+            });
+            posterUrl = posterResult.publicUrl;
+          } catch (posterErr) {
+            console.error('[Media] Server poster upload failed:', posterErr);
+          }
+        }
+
+        if (!posterUrl && posterData) {
+          try {
+            const posterBuffer = Buffer.from(posterData, 'base64');
+            posterObjectPath = `story/poster/${userId}/${fileUuid}-client.jpg`;
+            const posterResult = await provider.uploadFile({
+              objectPath: posterObjectPath,
+              data: posterBuffer,
+              contentType: 'image/jpeg',
+              cacheControl: '3600',
+            });
+            posterUrl = posterResult.publicUrl;
+          } catch (posterErr) {
+            console.error('[Media] Client poster upload failed:', posterErr);
+          }
+        }
+
+        try { fs.unlinkSync(req.file.path); } catch {}
+
+        const { data: inserted, error: insertError } = await supabase
+          .from('story_media')
+          .insert({
+            user_id: String(userId),
+            type: 'video',
+            storage_provider: 'supabase',
+            object_path: objectPath,
+            public_url: uploadResult.publicUrl,
+            poster_object_path: posterObjectPath,
+            poster_url: posterUrl,
+            duration_s: processResult.duration_s,
+            bytes: uploadResult.bytes,
+            caption: caption ? sanitizeInput(caption) : null,
+            venue_tag: venueId || null,
+            status: 'READY',
+            width: processResult.width || null,
+            height: processResult.height || null,
+          })
+          .select()
+          .single();
+
+        if (insertError) {
+          console.error('[Media] story_media insert error:', insertError);
+          return res.status(500).json({ message: 'Failed to save media metadata' });
+        }
+
+        res.json({
+          success: true,
+          media: {
+            id: inserted.id,
+            publicUrl: inserted.public_url,
+            posterUrl: inserted.poster_url,
+            type: inserted.type,
+            durationSeconds: inserted.duration_s,
+          },
+        });
+      } else {
+        const timestamp = Date.now();
+        const objectPath = `stories/${userId}/${timestamp}-${req.file.filename}`;
+
+        const uploadResult = await provider.uploadFile({
+          objectPath,
+          data: fileBuffer,
+          contentType: req.file.mimetype,
+          cacheControl: '3600',
+        });
+
+        try { fs.unlinkSync(req.file.path); } catch {}
+
+        const { data: inserted, error: insertError } = await supabase
+          .from('story_media')
+          .insert({
+            user_id: String(userId),
+            type: mediaType || 'image',
+            storage_provider: 'supabase',
+            object_path: objectPath,
+            public_url: uploadResult.publicUrl,
+            bytes: uploadResult.bytes,
+            caption: caption ? sanitizeInput(caption) : null,
+            venue_tag: venueId || null,
+            status: 'READY',
+          })
+          .select()
+          .single();
+
+        if (insertError) {
+          console.error('[Media] story_media insert error:', insertError);
+          return res.status(500).json({ message: 'Failed to save media metadata' });
+        }
+
+        res.json({
+          success: true,
+          media: {
+            id: inserted.id,
+            publicUrl: inserted.public_url,
+            posterUrl: inserted.poster_url,
+            type: inserted.type,
+            durationSeconds: inserted.duration_s,
+          },
+        });
       }
-
-      res.json({
-        success: true,
-        media: {
-          id: inserted.id,
-          publicUrl: inserted.public_url,
-          posterUrl: inserted.poster_url,
-          type: inserted.type,
-          durationSeconds: inserted.duration_s,
-        },
-      });
     } catch (error) {
       console.error('[Media] Story upload error:', error);
       if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
       res.status(500).json({ message: 'Failed to upload story media' });
+    } finally {
+      cleanupFiles(...tempFiles);
     }
   });
 

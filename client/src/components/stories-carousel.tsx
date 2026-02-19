@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { X, ChevronLeft, ChevronRight, MapPin, Clock, Plus, Sparkles } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, MapPin, Clock, Plus, Sparkles, Loader2 } from "lucide-react";
 import type { Story, User, Venue } from "@shared/schema";
 import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining } from '@/i18n/relativeTime';
 
@@ -33,7 +33,9 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
 
   const activeStories = stories.filter(story => {
     const expiresAt = new Date(story.expiresAt);
-    return expiresAt > new Date();
+    if (expiresAt <= new Date()) return false;
+    if ((story as any).status === 'REJECTED') return false;
+    return true;
   });
 
   const userStoriesMap = activeStories.reduce((acc, story) => {
@@ -150,6 +152,11 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                     )}
                   </div>
                 </div>
+                {userStories.some(s => (s as any).status === 'PROCESSING') && (
+                  <div className="absolute inset-0 rounded-full flex items-center justify-center bg-black/30">
+                    <Loader2 className="h-4 w-4 text-white animate-spin" />
+                  </div>
+                )}
                 {userStories.length > 1 && (
                   <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
                     {userStories.length}
