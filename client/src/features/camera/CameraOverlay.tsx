@@ -67,6 +67,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [isVideo, setIsVideo] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [adjustments, setAdjustments] = useState<FilterAdjustments>({ ...DEFAULT_ADJUSTMENTS });
   const [showAdjustments, setShowAdjustments] = useState(false);
   const [videoThumbnail, setVideoThumbnail] = useState<string | null>(null);
@@ -172,6 +173,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setIsVideo(false);
     setVideoDuration(null);
     setVideoFile(null);
+    setImageFile(null);
     setVideoThumbnail(null);
     setThumbnailTime(0.5);
   };
@@ -359,6 +361,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       return;
     }
     
+    setImageFile(file);
     const reader = new FileReader();
     reader.onloadend = () => {
       stopCamera();
@@ -378,6 +381,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setIsVideo(false);
     setVideoDuration(null);
     setVideoFile(null);
+    setImageFile(null);
     startCamera();
   };
 
@@ -418,15 +422,60 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     }
 
     try {
-      await createStoryMutation.mutateAsync({
-        imageUrl: capturedImage,
-        caption: caption || undefined,
-        venueId: venueId ? parseInt(venueId) : undefined,
-        privacy,
-        expiresInHours: parseInt(expiration),
-        filterMeta
+      const formData = new FormData();
+
+      if (isVideo && videoFile) {
+        formData.append('media', videoFile);
+        formData.append('mediaType', 'video');
+      } else if (imageFile) {
+        formData.append('media', imageFile);
+        formData.append('mediaType', 'image');
+      } else if (capturedImage.startsWith('data:')) {
+        const response = await fetch(capturedImage);
+        const blob = await response.blob();
+        const file = new File([blob], 'story-photo.jpg', { type: blob.type || 'image/jpeg' });
+        formData.append('media', file);
+        formData.append('mediaType', 'image');
+      } else {
+        await createStoryMutation.mutateAsync({
+          imageUrl: capturedImage,
+          caption: caption || undefined,
+          venueId: venueId ? parseInt(venueId) : undefined,
+          privacy,
+          expiresInHours: parseInt(expiration),
+          filterMeta
+        });
+        return;
+      }
+
+      if (caption) formData.append('caption', caption);
+      if (venueId) formData.append('venueId', venueId);
+      if (filterMeta) formData.append('filterMeta', filterMeta);
+      if (privacy) formData.append('privacy', privacy);
+      formData.append('expiresInHours', expiration);
+
+      const res = await fetch('/api/stories', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
       });
-    } catch {}
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to create story');
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+      tryAwardStoryBadge(isVideo);
+      onStoryCreated?.();
+      handleClose();
+    } catch (error: any) {
+      showToast({
+        title: "Couldn't Post Story",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleFilterSelect = (filter: FilterPreset) => {

@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useTranslation } from 'react-i18next';
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
@@ -34,6 +34,7 @@ import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTi
 interface EnrichedStory extends Story {
   username?: string;
   userProfilePicture?: string;
+  mediaType: string;
 }
 
 function formatCountdown(expiryTime: Date): string {
@@ -634,12 +635,36 @@ function TonightsLookCard({
                   onTouchEnd={handleStoryLongPressEnd}
                   onClick={() => handleStoryClick(index)}
                 >
-                  <img 
-                    src={story.imageUrl} 
-                    alt="Story" 
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                  />
+                  {story.mediaType === 'video' || story.imageUrl?.match(/\.(mp4|webm|mov)$/i) ? (
+                    <video
+                      src={story.imageUrl}
+                      className="w-full h-full object-cover"
+                      muted
+                      playsInline
+                      preload="metadata"
+                      onLoadedData={(e) => {
+                        const vid = e.currentTarget;
+                        vid.currentTime = 0.5;
+                      }}
+                    />
+                  ) : (
+                    <img 
+                      src={story.imageUrl} 
+                      alt="Story" 
+                      className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        target.onerror = null;
+                        target.src = `https://api.dicebear.com/7.x/shapes/svg?seed=story${story.id}`;
+                      }}
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  {story.mediaType === 'video' && (
+                    <div className="absolute top-1 right-1">
+                      <Film className="h-3 w-3 text-white/80" />
+                    </div>
+                  )}
                   <div className="absolute bottom-1.5 left-1 right-1 text-center">
                     <span className="text-[9px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded-full flex items-center justify-center gap-0.5">
                       <Clock className="h-2.5 w-2.5" /> {formatCountdown(new Date(story.expiresAt))}
