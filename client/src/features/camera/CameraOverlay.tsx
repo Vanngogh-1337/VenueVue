@@ -353,14 +353,16 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         });
         
         if (mediaResult.success && mediaResult.media) {
-          await createStoryMutation.mutateAsync({
-            imageUrl: mediaResult.media.publicUrl,
-            caption: caption || undefined,
-            venueId: venueId ? parseInt(venueId) : undefined,
-            privacy,
-            expiresInHours: parseInt(expiration),
-            filterMeta
-          });
+          try {
+            await createStoryMutation.mutateAsync({
+              imageUrl: mediaResult.media.publicUrl,
+              caption: caption || undefined,
+              venueId: venueId ? parseInt(venueId) : undefined,
+              privacy,
+              expiresInHours: parseInt(expiration),
+              filterMeta
+            });
+          } catch {}
           return;
         }
       } catch (error) {
@@ -368,14 +370,16 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       }
     }
 
-    await createStoryMutation.mutateAsync({
-      imageUrl: capturedImage,
-      caption: caption || undefined,
-      venueId: venueId ? parseInt(venueId) : undefined,
-      privacy,
-      expiresInHours: parseInt(expiration),
-      filterMeta
-    });
+    try {
+      await createStoryMutation.mutateAsync({
+        imageUrl: capturedImage,
+        caption: caption || undefined,
+        venueId: venueId ? parseInt(venueId) : undefined,
+        privacy,
+        expiresInHours: parseInt(expiration),
+        filterMeta
+      });
+    } catch {}
   };
 
   const handleFilterSelect = (filter: FilterPreset) => {
