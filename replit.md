@@ -51,6 +51,8 @@ Core architectural decisions and features include:
 -   **Safe In-Chat Reactions V1**: Positive-only message reactions (❤️🔥😂🙌😊💯) for DMs with optimistic UI, rate limiting, and engagement prompts.
 -   **Graphics Quality Tiers V1**: Runtime graphics quality system (low/balanced/high) controlling blur, halo, noise, and shadow intensity, persisted to localStorage.
 -   **UI Enhancement Patch (2026-02-13)**: Includes a horizontal "People Here" rail, Boost HUD countdown pill, desktop notification ticker, accent color HSL picker, chat bubble readability improvements, mutual follower badges, and an updated boost dropdown.
+-   **i18n V1 (2026-02-19)**: Full internationalization with 5 languages (English, German, Spanish, French, Arabic). Uses i18next + react-i18next. Translation files at `client/src/i18n/locales/{en,de,es,fr,ar}.json`. Intl formatting layer (`client/src/i18n/intl.ts`) for numbers, currency, dates. Relative time formatters (`client/src/i18n/relativeTime.ts`). RTL support for Arabic via CSS logical properties and `brand-ltr` class. Brand terms (VenueVue, VUE, Boost, Badge Case, DevCoins) remain untranslated. Language selector in Settings/Appearance. Debug overlay at `?uiAudit`. TextClamp utility component.
+-   **Expo Mobile App V1 (2026-02-19)**: React Native + Expo mobile app scaffold at `apps/mobile/`. Auth flow (Login/Register) with JWT Bearer token auth. Real API-connected screens: Explore (venues), Profile (user data), Messages (conversations), Stories (media). Backend JWT middleware at `server/mobileAuth.ts`. EAS build config at `apps/mobile/eas.json`. Mobile API client with SecureStore token persistence at `apps/mobile/src/api/index.ts`.
 
 ## External Dependencies
 -   **Frontend Framework**: React
