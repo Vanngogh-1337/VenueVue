@@ -5315,6 +5315,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         videoDuration: finalMediaType === 'video' ? (serverVideoDuration ?? null) : null,
         expiresAt,
       });
+
+      try {
+        const venue = resolvedVenueId ? await storage.getVenue(resolvedVenueId) : null;
+        const locationLabel = venue ? venue.name : 'your current location';
+        await storage.createNotification({
+          userId: req.user.id,
+          type: 'story_posted',
+          title: 'Story Posted!',
+          message: finalMediaType === 'video'
+            ? `Your video story at ${locationLabel} is being processed and will appear shortly.`
+            : `Your story at ${locationLabel} is now live for 24 hours.`,
+          payload: JSON.stringify({ storyId: story.id, venueId: resolvedVenueId }),
+        });
+      } catch (notifErr) {
+        console.error('[Stories] Notification creation failed:', notifErr);
+      }
       
       res.json({ success: true, story });
     } catch (error) {
