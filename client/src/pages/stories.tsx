@@ -515,11 +515,12 @@ export default function Stories() {
                     <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                       {story.mediaType === 'video' ? (
                         <video
-                          src={story.imageUrl}
+                          src={story.imageUrl + '#t=0.5'}
                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
                           muted
                           playsInline
                           preload="metadata"
+                          poster={story.posterUrl || undefined}
                         />
                       ) : (
                         <img

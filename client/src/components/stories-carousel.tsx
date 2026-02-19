@@ -94,12 +94,10 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
   if (isLoading) {
     return (
       <div className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
-        {isCheckedIn && (
-          <div className="flex-shrink-0 flex flex-col items-center gap-1">
-            <div className="w-16 h-16 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
-            <span className="text-xs text-gray-500">Add</span>
-          </div>
-        )}
+        <div className="flex-shrink-0 flex flex-col items-center gap-1">
+          <div className="w-16 h-16 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
+          <span className="text-xs text-gray-500">Add</span>
+        </div>
         {[...Array(4)].map((_, i) => (
           <div key={i} className="flex-shrink-0 flex flex-col items-center gap-1">
             <div className="w-16 h-16 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
@@ -113,19 +111,17 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
   return (
     <>
       <div className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
-        {isCheckedIn && (
-          <button
-            onClick={onAddStory}
-            className="flex-shrink-0 flex flex-col items-center gap-1 group"
-          >
-            <div className="relative w-16 h-16">
-              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center border-2 border-dashed border-gray-300 dark:border-gray-500 group-hover:border-primary transition-colors">
-                <Plus className="h-6 w-6 text-gray-500 dark:text-gray-400 group-hover:text-primary transition-colors" />
-              </div>
+        <button
+          onClick={onAddStory}
+          className="flex-shrink-0 flex flex-col items-center gap-1 group"
+        >
+          <div className="relative w-16 h-16">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 flex items-center justify-center border-2 border-dashed border-gray-300 dark:border-gray-500 group-hover:border-primary transition-colors">
+              <Plus className="h-6 w-6 text-gray-500 dark:text-gray-400 group-hover:text-primary transition-colors" />
             </div>
-            <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">Your Look</span>
-          </button>
-        )}
+          </div>
+          <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">Your Look</span>
+        </button>
 
         {usersWithStories.map(({ userId, stories: userStories, user, latestStory }) => {
           const displayName = latestStory?.authorDisplayName || user?.displayName || user?.username || 'User';
@@ -170,10 +166,10 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
           );
         })}
 
-        {usersWithStories.length === 0 && !isCheckedIn && (
+        {usersWithStories.length === 0 && (
           <div className="flex items-center justify-center w-full py-4 text-gray-500 dark:text-gray-400">
             <Sparkles className="h-4 w-4 mr-2" />
-            <span className="text-sm">No stories yet. Check in to share your look!</span>
+            <span className="text-sm">No stories yet. Share your look!</span>
           </div>
         )}
       </div>

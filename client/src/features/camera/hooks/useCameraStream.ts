@@ -40,7 +40,7 @@ interface UseCameraStreamReturn {
   quality: CameraQuality;
   isRecording: boolean;
   recordingDuration: number;
-  startCamera: (facing?: CameraFacing, withAudio?: boolean) => Promise<void>;
+  startCamera: (facing?: CameraFacing, withAudio?: boolean, keepActive?: boolean) => Promise<void>;
   stopCamera: () => void;
   switchCamera: () => Promise<void>;
   setQuality: (quality: CameraQuality) => void;
@@ -93,8 +93,19 @@ export function useCameraStream(): UseCameraStreamReturn {
     setIsActive(false);
   }, []);
 
-  const startCamera = useCallback(async (facing: CameraFacing = 'user', withAudio: boolean = false) => {
-    stopCamera();
+  const startCamera = useCallback(async (facing: CameraFacing = 'user', withAudio: boolean = false, keepActive: boolean = false) => {
+    if (keepActive) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+        mediaRecorderRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+    } else {
+      stopCamera();
+    }
     setError(null);
     setPermissionDenied(false);
 
@@ -138,7 +149,7 @@ export function useCameraStream(): UseCameraStreamReturn {
   }, [stopCamera, quality]);
 
   const startCameraWithAudio = useCallback(async () => {
-    await startCamera(currentFacing, true);
+    await startCamera(currentFacing, true, true);
   }, [startCamera, currentFacing]);
 
   const switchCamera = useCallback(async () => {

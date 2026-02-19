@@ -69,9 +69,12 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [adjustments, setAdjustments] = useState<FilterAdjustments>({ ...DEFAULT_ADJUSTMENTS });
   const [showAdjustments, setShowAdjustments] = useState(false);
+  const [videoThumbnail, setVideoThumbnail] = useState<string | null>(null);
+  const [thumbnailTime, setThumbnailTime] = useState(0.5);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailVideoRef = useRef<HTMLVideoElement | null>(null);
   
   const { toast: showToast } = useToast();
   
@@ -169,7 +172,47 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setIsVideo(false);
     setVideoDuration(null);
     setVideoFile(null);
+    setVideoThumbnail(null);
+    setThumbnailTime(0.5);
   };
+
+  const generateVideoThumbnail = useCallback((videoUrl: string, seekTime: number = 0.5): Promise<string | null> => {
+    return new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+
+      video.onloadedmetadata = () => {
+        const clampedTime = Math.min(seekTime, video.duration - 0.1);
+        video.currentTime = Math.max(0, clampedTime);
+      };
+
+      video.onseeked = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 720;
+          canvas.height = video.videoHeight || 1280;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            resolve(dataUrl);
+          } else {
+            resolve(null);
+          }
+        } catch {
+          resolve(null);
+        }
+        video.src = '';
+        video.load();
+      };
+
+      video.onerror = () => resolve(null);
+      video.src = videoUrl;
+    });
+  }, []);
 
   const handleClose = () => {
     stopCamera();
@@ -213,9 +256,11 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setVideoDuration(duration);
     const url = URL.createObjectURL(blob);
     setCapturedImage(url);
+    const thumb = await generateVideoThumbnail(url);
+    if (thumb) setVideoThumbnail(thumb);
     setMode('preview');
     stopCamera();
-  }, [stopCamera, startCamera, showToast]);
+  }, [stopCamera, startCamera, showToast, generateVideoThumbnail]);
 
   const handleRecordStop = useCallback(async () => {
     const result = await stopRecording();
@@ -308,6 +353,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       const url = URL.createObjectURL(file);
       stopCamera();
       setCapturedImage(url);
+      const thumb = await generateVideoThumbnail(url);
+      if (thumb) setVideoThumbnail(thumb);
       setMode('preview');
       return;
     }
@@ -651,6 +698,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               src={capturedImage}
               className="w-full h-full object-cover"
               style={{ filter: buildFilterString(selectedFilter, adjustments) }}
+              poster={videoThumbnail || undefined}
               muted
               playsInline
               autoPlay
@@ -712,6 +760,32 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         )}
       </div>
 
+      {isVideo && capturedImage && videoDuration && (
+        <div className="px-4 py-2">
+          <label className="text-xs text-white/70 mb-1 block">Cover Frame</label>
+          <div className="flex items-center gap-3">
+            {videoThumbnail && (
+              <img src={videoThumbnail} alt="Cover" className="w-16 h-20 object-cover rounded-lg border border-cyan-500/30" />
+            )}
+            <input
+              type="range"
+              min={0}
+              max={Math.max(videoDuration - 0.1, 0)}
+              step={0.1}
+              value={thumbnailTime}
+              onChange={async (e) => {
+                const t = parseFloat(e.target.value);
+                setThumbnailTime(t);
+                const thumb = await generateVideoThumbnail(capturedImage, t);
+                if (thumb) setVideoThumbnail(thumb);
+              }}
+              className="flex-1 h-1 bg-white/10 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-cyan-400 [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(0,255,255,0.6)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-cyan-400 [&::-moz-range-thumb]:shadow-[0_0_8px_rgba(0,255,255,0.6)] [&::-moz-range-thumb]:border-0"
+            />
+            <span className="text-xs text-cyan-400 w-8 text-right">{thumbnailTime.toFixed(1)}s</span>
+          </div>
+        </div>
+      )}
+
       {showAdjustments && renderAdjustmentsPanel()}
 
       <div className="flex items-center gap-3 p-4">
@@ -759,6 +833,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             <video
               src={capturedImage}
               className="w-full h-full object-cover"
+              poster={videoThumbnail || undefined}
               muted
               playsInline
               autoPlay
