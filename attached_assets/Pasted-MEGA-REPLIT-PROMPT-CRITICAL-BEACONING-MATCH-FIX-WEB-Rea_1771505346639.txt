@@ -1,0 +1,239 @@
+MEGA REPLIT PROMPT — CRITICAL BEACONING MATCH FIX (WEB: React+Vite + Express) — DO NOT BREAK SHADOW VENUES
+
+ROLE / MISSION
+You are working inside an EXISTING WEB-ONLY monorepo:
+- client/ (React + Vite)
+- server/ (Express routes.ts)
+- shared/ (types/constants)
+There is NO Expo/React Native work in this prompt.
+
+Goal: Beaconing “works” (heartbeat runs) but matching in “In Your VUE” is failing / empty / inconsistent, especially when the UI filters by placeId (Shadow Venues). Fix the end-to-end beaconing match pipeline so two users in the same real-world location (same venue or same Google place_id) and same beacon mode ALWAYS see each other, without breaking Shadow Venues or causing UI reshuffle jitter.
+
+ABSOLUTE GUARDRAILS
+- Do NOT remove/rename existing feature flags. Do NOT break Shadow Venues.
+- Do NOT remove existing HUD behavior. Only ADD the requested behavior if needed (but this prompt is focused on beacon matching + stability).
+- Do NOT change routes unrelated to presence/places/beaconing unless required for correctness.
+- No “simulation-only” fixes. This must work with real geolocation and real browser sessions.
+- Keep the existing “In Your VUE” UI layout; improve the data + stability feeding it.
+
+KNOWN ROOT-CAUSES TO FIX (READ THESE FILES FIRST)
+1) client/src/lib/beaconStore.ts
+   - setPlaceId() exists but DOES NOT call presenceService.updateHeartbeatParams(...)
+   - setVenueId() DOES call updateHeartbeatParams(...)
+   => Result: placeId stays NULL in heartbeat even when the app is querying by placeId.
+
+2) client/src/components/check-in-modal.tsx
+   - check-in calls the API but DOES NOT update beaconStore venueId/placeId after success.
+   => Result: user thinks they are “checked in” but presence heartbeats don’t carry the venue context.
+
+3) client/src/components/in-your-view.tsx
+   - When Shadow Venues is enabled and currentPlace exists, the nearby query includes placeId.
+   - If other users’ heartbeats didn’t include the same placeId, they will NEVER appear.
+
+4) server/routes.ts (/api/presence/nearby)
+   - current logic filters out rows missing lat/lng even if placeId matches.
+   => If either user has geo permission issues or missing lat/lng, place matches can disappear.
+
+5) shared/schema.ts
+   - MAX_RADIUS_METERS is currently 2400 but product requirement is 60km (60000m).
+   => Cap is silently choking radius expectations and/or UI.
+
+PHASE 0 — INSTRUMENTATION / DEBUG (NO BEHAVIOR CHANGES YET)
+Add a minimal “Presence Debug Panel” (behind uiAudit=1 or a safe admin/dev route) that shows:
+- Your current beaconStore state: { mode, enabled, radiusMeters, venueId, placeId, lat, lng }
+- Your current placeStore state: { currentPlace?.placeId, name, resolvedAt }
+- The last /api/presence/own response (your server-side presence row)
+- The last /api/presence/nearby response count + first 5 IDs
+
+Acceptance Gate 0:
+- With two browsers (Account A / Account B), each can open debug and see their own (a) beaconStore, (b) placeStore, (c) presence row.
+
+PHASE 1 — FIX CLIENT STATE PROPAGATION (PLACE/VENUE -> HEARTBEAT)
+A) Fix beaconStore.setPlaceId to behave like setVenueId:
+File: client/src/lib/beaconStore.ts
+- In setPlaceId(placeId):
+  - set state.placeId = placeId
+  - call presenceService.updateHeartbeatParams({ placeId })
+  - update any debug state (if present) so the debug panel matches reality
+
+Also fix: presenceService.updateHeartbeatParams should update its internal debug state consistently:
+File: client/src/lib/presenceService.ts
+- ensure updateHeartbeatParams merges venueId/placeId/lat/lng/radius/mode into debug fields that the debug panel reads (so you can see if placeId is truly being sent)
+
+Acceptance Gate 1A:
+- Toggle a placeId in the store (via placeStore resolution) and confirm /api/presence/own shows place_id updated within 1 heartbeat interval.
+
+B) After successful check-in, update beaconStore + heartbeat immediately:
+Files:
+- client/src/components/check-in-modal.tsx
+- (and any other check-in entry points)
+After API success:
+- call useBeaconStore.getState().setVenueId(venueId)
+- if you know the placeId for that venue, also setPlaceId(placeId)
+- set presenceState appropriately (“checked_in” vs “out_and_about”)
+- ensure the next heartbeat includes venueId and/or placeId
+
+Important:
+- If the venue is a claimed VenueVue venue (has internal venueId), venueId should be authoritative.
+- If it’s an unclaimed “Shadow Venue”, venueId is null but placeId must be set.
+
+Acceptance Gate 1B:
+- Check-in to a venue and immediately refresh debug:
+  - beaconStore.venueId is non-null for claimed venues
+  - beaconStore.placeId is non-null for shadow venues (or for claimed venues if you store placeId)
+  - /api/presence/own reflects those fields
+
+C) Create a small bridge so Shadow Venue resolution automatically updates beacon context:
+Add a “PlaceBeaconBridge” component mounted near App root (client/src/App.tsx or top router layout):
+- Subscribes to placeStore.currentPlace changes
+- If enablePlaceShadowVenues is ON:
+  - sets beaconStore.placeId = currentPlace.placeId
+  - calls presenceService.updateHeartbeatParams({ placeId })
+- Must be throttled to avoid spamming:
+  - only update if placeId actually changed
+  - never call /api/places/resolve more often than needed (placeStore already does upsert caching server-side; still throttle client-side)
+
+Acceptance Gate 1C:
+- Without manually touching check-in, simply being in the same real-world spot (same place) yields the same currentPlace.placeId for both accounts (assuming geo works) and both /api/presence/own rows show same place_id.
+
+PHASE 2 — FIX SERVER MATCH LOGIC WITHOUT BREAKING SHADOW VENUES
+Goal: /api/presence/nearby must support:
+- Place match (same place_id) even if lat/lng missing
+- Geo-radius match (lat/lng distance)
+- Optional: venue match (same venue_id) if you implement it cleanly
+
+File: server/routes.ts — /api/presence/nearby
+Implement logic precedence:
+1) If req.query.venueId is present:
+   - return users whose presence.venue_id == venueId
+   - do NOT require lat/lng to include them
+   - still apply beacon_mode filter
+2) else if req.query.placeId is present:
+   - return users whose presence.place_id == placeId
+   - do NOT require lat/lng to include them
+   - still apply beacon_mode filter
+3) else:
+   - do geo-radius matching; requires lat/lng for distance
+
+IMPORTANT:
+- You must continue to exclude the requesting user (self)
+- You must continue to exclude stale rows (heartbeat timeout)
+- You must continue to enforce beacon_mode matching (dating/business/social/academic)
+- You must preserve any existing boosted sorting behavior, but do NOT force UI reshuffle (handled in client)
+
+Also fix the current “filter-out rows missing lat/lng” bug:
+- If placeId (or venueId) query is present, DO NOT drop candidates because lat/lng is null.
+- If you want distance_m for place/venue matches, set it to null or 0 and sort them consistently.
+
+Acceptance Gate 2:
+- Two accounts with the same placeId BUT missing lat/lng (simulate by blocking geo in one browser) still match under placeId query.
+
+PHASE 3 — FIX RADIUS CAP TO 60KM END-TO-END
+Requirement: radius = 60km = 60000m.
+Files:
+- shared/schema.ts constants (currently MAX_RADIUS_METERS = 2400)
+- client/src/lib/beaconStore.ts setRadiusMeters() currently clamps to MAX_RADIUS_METERS
+
+Change:
+- Set MAX_RADIUS_METERS >= 60000 (recommend 60000 or 80000 if you want headroom)
+- Keep default VUE_RADIUS_METERS = 60000 if that’s the product baseline
+- Ensure any UI slider or settings uses these constants consistently
+
+Acceptance Gate 3:
+- Debug panel shows radiusMeters can be set to 60000 and stays there (no silent clamp back to 2400).
+- /api/presence/nearby receives radiusMeters=60000 and respects it in geo mode.
+
+PHASE 4 — ENSURE “IN YOUR VUE” QUERIES THE RIGHT CONTEXT (VENUE vs PLACE vs GEO)
+File: client/src/components/in-your-view.tsx (and anywhere else querying nearby)
+Define a single “presenceContext” selector:
+- If user is checked into a claimed venue:
+  - query by venueId (preferred) OR by placeId if venue has placeId stored
+- Else if Shadow Venues enabled AND currentPlace exists:
+  - query by placeId
+- Else:
+  - query by geo radius (lat/lng + radius)
+
+Make sure this is consistent between:
+- what you SEND in heartbeat (venueId/placeId)
+- what you USE to query nearby (venueId/placeId)
+If the query uses placeId but heartbeat placeId is null, you will always get empty results. That is the core failure.
+
+Acceptance Gate 4:
+- With two accounts checked into the same context (same venueId OR same placeId), “In Your VUE: <Mode>” shows at least 1 person (each other).
+
+PHASE 5 — STOP HEARTBEAT FROM “TRASHING” THE UI (NO RE-SHUFFLE; BOOST REORDER ONLY WHEN INTENTIONAL)
+Problem reported: frequent refresh makes the screen feel like it’s “rebuilding” even when users haven’t changed.
+
+You already have a stable list hook:
+File: client/src/hooks/useStableRealtimeList.ts
+But it currently:
+- appends new IDs
+- removes leaving IDs
+- DOES NOT support “boosted moved to front” transitions when boost_active changes
+- Does not define a stable “boost segment” ordering
+
+Upgrade the stable list algorithm:
+- Maintain two segments: boostedIds and normalIds, both stable order.
+- Rules:
+  1) Existing users keep their position across refresh ticks (no distance jitter reshuffle).
+  2) New boosted users insert at end of boosted segment (or at top if product wants “boost wins”).
+  3) New normal users insert at end of normal segment.
+  4) If an existing user changes boost_active from false -> true:
+     - move that user into boosted segment (do not reshuffle other existing users)
+  5) If boost_active true -> false:
+     - move to the end of normal segment (or keep relative position; choose 1 consistent rule)
+- The UI should visually indicate new joiners/leavers via subtle animation, not reorder storms.
+
+Acceptance Gate 5:
+- When heartbeat ticks, the visible ordering does NOT reshuffle for users who remain in range.
+- When a user activates Boost, they move into the boosted segment in a single, predictable motion.
+
+PHASE 6 — HARD, NON-NEGOTIABLE END-TO-END TEST CASES (REPLIT MUST NOT “CLAIM DONE” WITHOUT THESE)
+Implement a “Manual E2E Checklist” in code comments + (where feasible) lightweight automated checks.
+
+TEST CASE A — Same Place (Shadow Venue), Same Mode
+1) Account A and B enable beaconing mode = Dating, radius=60000
+2) Both allow geolocation
+3) Both resolve same placeId (Starbucks) via Shadow Venues
+Expected:
+- Debug A shows placeId=X, /api/presence/own place_id=X
+- Debug B shows placeId=X, /api/presence/own place_id=X
+- A’s /api/presence/nearby?placeId=X&mode=dating returns B
+- B’s /api/presence/nearby?placeId=X&mode=dating returns A
+- “In Your VUE: Dating” shows each other
+
+TEST CASE B — Same Place, One User Denies Geo
+1) A allows geo, B denies geo
+2) Shadow placeId still resolves (if your resolve requires geo, then you must fallback to last known or manual “Use current place” selection)
+Expected:
+- placeId matching still returns both, even if B has lat/lng null
+
+TEST CASE C — Same Claimed Venue Check-in
+1) A and B check into the same claimed VenueVue venue (venueId)
+Expected:
+- Both heartbeats include venueId
+- nearby query in venue context returns both
+
+TEST CASE D — Stability Under Heartbeat
+1) A and B remain in range for 60 seconds
+Expected:
+- the on-screen list does not reorder every tick
+- entries remain stable unless someone enters/leaves or boost toggles
+
+FAIL CONDITIONS (DO NOT SHIP IF ANY FAIL)
+- /api/presence/own shows place_id null while currentPlace exists
+- /api/presence/nearby uses placeId filter but returns 0 while two users share same placeId
+- MAX_RADIUS_METERS clamp prevents 60000
+- UI reorders users every tick while nobody changed context
+- Shadow venues create duplicate DB rows for same place_id (must remain unique)
+
+IMPLEMENTATION NOTES (DO NOT SKIP)
+- Keep Shadow Venues DB behavior: server /api/places/resolve should continue upserting by placeId (no duplicates).
+- Prefer adding venueId query support to /api/presence/nearby rather than overloading placeId semantics.
+- Keep performance sane: do not call /api/places/resolve on every heartbeat. Throttle place resolution (e.g., once per 60–120s, or only when location changes > ~50m).
+- Ensure “In Your VUE” label remains spelled VUE.
+
+DELIVERABLE
+- Commit the exact code changes in the referenced files.
+- Provide a short “What changed / Where to look” summary in comments inside the code (not as chat).
+- Ensure all acceptance gates pass.
