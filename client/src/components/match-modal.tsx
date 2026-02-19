@@ -4,6 +4,7 @@ import { Heart, MessageCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { useTranslation } from 'react-i18next';
 
 interface MatchUser {
   id: number;
@@ -80,6 +81,7 @@ export function MatchModal({
   onSendMessage,
   onKeepSwiping
 }: MatchModalProps) {
+  const { t } = useTranslation();
   const getProfileImage = (user: MatchUser | null) => {
     if (!user) return "";
     return user.profilePictureUrl || 
@@ -98,7 +100,7 @@ export function MatchModal({
         aria-describedby={undefined}
       >
         <VisuallyHidden>
-          <DialogTitle>It's a Match!</DialogTitle>
+          <DialogTitle>{t('beacon.match')}</DialogTitle>
         </VisuallyHidden>
         <Confetti />
         
@@ -131,7 +133,7 @@ export function MatchModal({
               WebkitTextFillColor: "transparent"
             }}
           >
-            It's a Match!
+            {t('beacon.match')}
           </motion.h2>
           
           <motion.p
@@ -201,7 +203,7 @@ export function MatchModal({
               }}
             >
               <MessageCircle className="h-5 w-5 mr-2" />
-              Send a Message
+              {t('beacon.sendMessage')}
             </Button>
             
             <Button
@@ -213,7 +215,7 @@ export function MatchModal({
                 color: "var(--text-2)"
               }}
             >
-              Keep Swiping
+              {t('beacon.keepExploring')}
             </Button>
           </motion.div>
         </div>

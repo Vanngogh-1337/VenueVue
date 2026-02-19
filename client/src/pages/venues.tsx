@@ -33,6 +33,7 @@ import { usePlaceStore } from '@/lib/placeStore';
 import { getDeviceLocation } from '@/lib/presenceService';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
+import { useTranslation } from 'react-i18next';
 
 interface EnrichedVenueEvent extends VenueEvent {
   venue: {
@@ -54,6 +55,7 @@ const VENUE_TYPES = [
 ];
 
 export default function Venues() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [venueTypeFilter, setVenueTypeFilter] = useState("all");
@@ -207,7 +209,7 @@ export default function Venues() {
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-display mb-2">Explore Venues</h2>
+            <h2 className="text-display mb-2">{t('venues.nearMe')}</h2>
             <p className="text-caption">Discover what's happening around you</p>
           </div>
           {isAuthenticated && (
@@ -411,7 +413,7 @@ export default function Venues() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-orange-500" />
-              <h3 className="text-lg font-semibold text-foreground">Trending Now</h3>
+              <h3 className="text-lg font-semibold text-foreground">{t('venues.trending')}</h3>
               <Badge variant="secondary" className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300">
                 10+ people
               </Badge>
@@ -439,7 +441,7 @@ export default function Venues() {
                   <div className="absolute -top-2 -right-2 z-10">
                     <div className="trending-badge vv-trending-badge vv-badge-neon vv-neon-glow" data-testid="trending-badge" data-glass="true">
                       <Flame className="h-3 w-3" />
-                      Trending
+                      {t('venues.trending')}
                     </div>
                   </div>
                   <VenueCard venue={venue} showActiveCount userCheckedInVenueId={currentUser?.venueId} />
@@ -483,7 +485,7 @@ export default function Venues() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold text-foreground">Events Near Me</h3>
+            <h3 className="text-lg font-semibold text-foreground">{t('venues.events')}</h3>
             <Badge variant="secondary" className="bg-primary/10 text-primary">
               Weekly
             </Badge>
@@ -627,7 +629,7 @@ export default function Venues() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold text-foreground">Venues Near You</h3>
+            <h3 className="text-lg font-semibold text-foreground">{t('venues.nearMe')}</h3>
             {filteredVenues && (
               <Badge variant="secondary">
                 {filteredVenues.length} venue{filteredVenues.length !== 1 ? 's' : ''}

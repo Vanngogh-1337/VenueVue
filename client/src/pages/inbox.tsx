@@ -57,6 +57,7 @@ import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import type { Notification, DirectMessage, User as UserType } from "@shared/schema";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { tryAwardDMBadge } from '@/badges/badgeService';
+import { useTranslation } from 'react-i18next';
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 
 interface Conversation {
@@ -84,6 +85,7 @@ const notificationIcons: Record<string, React.ReactNode> = {
 };
 
 export default function InboxPage() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
@@ -402,7 +404,7 @@ export default function InboxPage() {
                   <InboxIcon className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-foreground">Messages</h1>
+                  <h1 className="text-lg font-bold text-foreground">{t('inbox.title')}</h1>
                   <p className="text-xs text-muted-foreground">
                     {unreadMessageCount > 0 ? `${unreadMessageCount} unread` : 'All caught up'}
                   </p>
@@ -427,11 +429,11 @@ export default function InboxPage() {
               {/* Filter Pills */}
               <div className="flex gap-2">
                 {[
-                  { id: "all" as FilterType, label: "All", count: conversations?.length || 0, testId: "inbox-filter-chip-all" },
-                  { id: "unread" as FilterType, label: "Unread", count: unreadMessageCount, testId: "inbox-filter-chip-unread" },
-                  { id: "requests" as FilterType, label: "Requests", count: pendingRequestsCount, testId: "inbox-filter-chip-requests" },
-                  { id: "sent" as FilterType, label: "Sent", count: sentRequests?.filter(r => r.status === 'pending').length || 0, testId: "inbox-filter-chip-sent" },
-                  ...(featureFlags.enableMatchEngineV1 ? [{ id: "matchbox" as FilterType, label: "Matchbox", count: matchThreadsData?.threads?.length || 0, testId: "inbox-filter-chip-matchbox" }] : []),
+                  { id: "all" as FilterType, label: t('inbox.all'), count: conversations?.length || 0, testId: "inbox-filter-chip-all" },
+                  { id: "unread" as FilterType, label: t('inbox.unread'), count: unreadMessageCount, testId: "inbox-filter-chip-unread" },
+                  { id: "requests" as FilterType, label: t('inbox.requests'), count: pendingRequestsCount, testId: "inbox-filter-chip-requests" },
+                  { id: "sent" as FilterType, label: t('inbox.sent'), count: sentRequests?.filter(r => r.status === 'pending').length || 0, testId: "inbox-filter-chip-sent" },
+                  ...(featureFlags.enableMatchEngineV1 ? [{ id: "matchbox" as FilterType, label: t('inbox.matchbox'), count: matchThreadsData?.threads?.length || 0, testId: "inbox-filter-chip-matchbox" }] : []),
                 ].map((filter) => (
                   <button
                     key={filter.id}
@@ -898,7 +900,7 @@ export default function InboxPage() {
                       <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
                         <MessageCircle className="h-10 w-10 text-muted-foreground" />
                       </div>
-                      <h3 className="text-lg font-medium text-foreground mb-1">No messages yet</h3>
+                      <h3 className="text-lg font-medium text-foreground mb-1">{t('inbox.noMessages')}</h3>
                       <p className="text-sm text-muted-foreground">Send the first message to start the conversation!</p>
                     </div>
                   ) : (

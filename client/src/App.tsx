@@ -55,6 +55,7 @@ import AdminVenueBoosts from "@/pages/admin/venue-boosts";
 import AdminBadges from "@/pages/admin/badges";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
+import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
 
 function Router() {
   return (
@@ -350,6 +351,7 @@ function App() {
             <PlaceBeaconBridge />
             <UIAuditOverlay />
             <VVUIAuditOverlay />
+            <I18nDebugOverlay />
           </TooltipProvider>
         </VVThemeProvider>
       </ThemeProvider>

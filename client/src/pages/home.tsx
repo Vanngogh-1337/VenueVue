@@ -494,14 +494,14 @@ export default function Home() {
               alt="VenueVue" 
               className="h-48 w-auto mx-auto mb-2 object-contain pointer-events-none"
             />
-            <h2 className="text-display text-2xl font-semibold text-foreground">Welcome to VenueVue</h2>
-            <p className="text-caption mt-1 text-muted-foreground">Connect with people at real places</p>
+            <h2 className="text-display text-2xl font-semibold text-foreground">{t('home.welcomeTo')}</h2>
+            <p className="text-caption mt-1 text-muted-foreground">{t('home.connectTagline')}</p>
           </div>
           <div className="px-6 pb-2 relative z-10">
           <Tabs defaultValue="login" className="w-full">
             <TabsList className="grid w-full grid-cols-2 bg-muted border border-border rounded-full">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="register">Register</TabsTrigger>
+              <TabsTrigger value="login">{t('home.login')}</TabsTrigger>
+              <TabsTrigger value="register">{t('home.register')}</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
               <form 
@@ -511,12 +511,12 @@ export default function Home() {
                 data-testid="login-form"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="username" className="text-foreground">Username</Label>
+                  <Label htmlFor="username" className="text-foreground">{t('home.username')}</Label>
                   <input
                     id="username"
                     name="username"
                     type="text"
-                    placeholder="Enter your username (e.g., timmy)"
+                    placeholder={t('home.enterUsername')}
                     value={loginForm.username}
                     onChange={handleChange}
                     className={`vv-glass-input ${loginError && !loginForm.username.trim() ? 'auth-input-error' : ''}`}
@@ -525,12 +525,12 @@ export default function Home() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password" className="text-foreground">Password</Label>
+                  <Label htmlFor="password" className="text-foreground">{t('home.password')}</Label>
                   <input
                     id="password"
                     name="password"
                     type="password"
-                    placeholder="Enter your password"
+                    placeholder={t('home.enterPassword')}
                     value={loginForm.password}
                     onChange={handleChange}
                     className={`vv-glass-input ${loginError && !loginForm.password ? 'auth-input-error' : ''}`}
@@ -546,43 +546,43 @@ export default function Home() {
                 >
                   {isLoading ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Logging in...
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('home.loggingInShort')}
                     </>
                   ) : (
                     <>
-                      <LogIn className="h-4 w-4 mr-2" /> Log In
+                      <LogIn className="h-4 w-4 mr-2" /> {t('home.logIn')}
                     </>
                   )}
                 </button>
                 <div className="text-center mt-3">
                   <a href="/forgot-password" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
-                    Forgot password?
+                    {t('home.forgotPassword')}
                   </a>
                 </div>
               </form>
               <div className="mt-4">
                 <p className="text-sm text-muted-foreground text-center">
-                  <b>Demo Accounts:</b> Use "timmy" or "jimmy" with the password "13qeadzc@#WESDXC"
+                  <b>{t('home.demoAccounts')}</b> {t('home.demoAccountsDesc')}
                 </p>
               </div>
             </TabsContent>
             <TabsContent value="register">
               {registrationType === 'selection' && (
                 <div className="space-y-4 mt-4">
-                  <p className="text-center text-muted-foreground">Choose your account type</p>
+                  <p className="text-center text-muted-foreground">{t('home.chooseAccountType')}</p>
                   <button 
                     className="flex items-center justify-center vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('user')}
                   >
                     <UserPlus className="h-5 w-5 mr-3" />
-                    Register as User
+                    {t('home.registerAsUser')}
                   </button>
                   <button 
                     className="flex items-center justify-center vv-btn-outline press-scale w-full h-16"
                     onClick={() => setRegistrationType('venue')}
                   >
                     <Building className="h-5 w-5 mr-3" />
-                    Register as Venue
+                    {t('home.registerAsVenue')}
                   </button>
                 </div>
               )}
@@ -594,16 +594,16 @@ export default function Home() {
                     onClick={() => setRegistrationType('selection')}
                     className="flex items-center vv-btn-outline press-scale mb-2 text-sm"
                   >
-                    <ArrowLeft className="h-4 w-4 mr-1" /> Back
+                    <ArrowLeft className="h-4 w-4 mr-1" /> {t('home.back')}
                   </button>
                   <div className="space-y-2">
-                    <Label htmlFor="register-username">Username</Label>
+                    <Label htmlFor="register-username">{t('home.username')}</Label>
                     <input
                       id="register-username"
                       name="username"
                       type="text"
                       required
-                      placeholder="Choose a username"
+                      placeholder={t('home.chooseUsername')}
                       value={registerForm.username}
                       onChange={handleRegisterChange}
                       className="vv-glass-input"
@@ -614,13 +614,13 @@ export default function Home() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="register-email">Email</Label>
+                    <Label htmlFor="register-email">{t('home.email')}</Label>
                     <input
                       id="register-email"
                       name="email"
                       type="email"
                       required
-                      placeholder="Enter your email"
+                      placeholder={t('home.enterEmail')}
                       value={registerForm.email}
                       onChange={handleRegisterChange}
                       className="vv-glass-input"
@@ -631,13 +631,13 @@ export default function Home() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="register-password">Password</Label>
+                    <Label htmlFor="register-password">{t('home.password')}</Label>
                     <input
                       id="register-password"
                       name="password"
                       type="password"
                       required
-                      placeholder="Choose a password (min 8 characters)"
+                      placeholder={t('home.choosePassword')}
                       value={registerForm.password}
                       onChange={handleRegisterChange}
                       className="vv-glass-input"
@@ -648,20 +648,20 @@ export default function Home() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="confirm-password">Confirm Password</Label>
+                    <Label htmlFor="confirm-password">{t('home.confirmPassword')}</Label>
                     <input
                       id="confirm-password"
                       name="confirmPassword"
                       type="password"
                       required
-                      placeholder="Confirm your password"
+                      placeholder={t('home.confirmYourPassword')}
                       value={registerForm.confirmPassword}
                       onChange={handleRegisterChange}
                       className="vv-glass-input"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="reg-dob" className="text-sm text-gray-300">Date of Birth *</Label>
+                    <Label htmlFor="reg-dob" className="text-sm text-gray-300">{t('home.dateOfBirth')} *</Label>
                     <input
                       id="reg-dob"
                       type="date"
@@ -678,7 +678,7 @@ export default function Home() {
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >
-                    {isRegisterLoading ? "Creating Account..." : "Create User Account"}
+                    {isRegisterLoading ? t('home.creatingAccount') : t('home.createUserAccount')}
                   </button>
                 </form>
               )}
@@ -690,21 +690,21 @@ export default function Home() {
                     onClick={() => setRegistrationType('selection')}
                     className="flex items-center vv-btn-outline press-scale mb-2 text-sm"
                   >
-                    <ArrowLeft className="h-4 w-4 mr-1" /> Back
+                    <ArrowLeft className="h-4 w-4 mr-1" /> {t('home.back')}
                   </button>
                   
                   <div className="pb-3 mb-3 border-b border-border">
-                    <h3 className="font-semibold text-sm text-cyan-400">Venue Information</h3>
+                    <h3 className="font-semibold text-sm text-cyan-400">{t('home.venueInformation')}</h3>
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-name">Venue Name</Label>
+                    <Label htmlFor="venue-name">{t('home.venueName')}</Label>
                     <input
                       id="venue-name"
                       name="venueName"
                       type="text"
                       required
-                      placeholder="Enter your venue name"
+                      placeholder={t('home.enterVenueName')}
                       value={venueRegisterForm.venueName}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -712,12 +712,12 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-description">Description</Label>
+                    <Label htmlFor="venue-description">{t('home.venueDescription')}</Label>
                     <textarea
                       id="venue-description"
                       name="venueDescription"
                       required
-                      placeholder="Describe your venue"
+                      placeholder={t('home.describeVenue')}
                       value={venueRegisterForm.venueDescription}
                       onChange={handleVenueRegisterChange}
                       rows={3}
@@ -726,10 +726,10 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-type">Venue Type</Label>
+                    <Label htmlFor="venue-type">{t('home.venueType')}</Label>
                     <Select value={venueRegisterForm.venueType} onValueChange={handleVenueTypeChange}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select venue type" />
+                        <SelectValue placeholder={t('home.selectVenueType')} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="bar">Bar</SelectItem>
@@ -742,13 +742,13 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-address">Address</Label>
+                    <Label htmlFor="venue-address">{t('home.venueAddress')}</Label>
                     <input
                       id="venue-address"
                       name="venueAddress"
                       type="text"
                       required
-                      placeholder="Street address"
+                      placeholder={t('home.streetAddress')}
                       value={venueRegisterForm.venueAddress}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -757,7 +757,7 @@ export default function Home() {
                   
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="venue-city">City</Label>
+                      <Label htmlFor="venue-city">{t('home.venueCity')}</Label>
                       <button
                         type="button"
                         onClick={detectLocation}
@@ -769,7 +769,7 @@ export default function Home() {
                         ) : (
                           <Navigation className="h-3 w-3" />
                         )}
-                        Detect Location
+                        {t('home.detectLocation')}
                       </button>
                     </div>
                     <input
@@ -777,7 +777,7 @@ export default function Home() {
                       name="venueCity"
                       type="text"
                       required
-                      placeholder="City"
+                      placeholder={t('home.venueCity')}
                       value={venueRegisterForm.venueCity}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -785,7 +785,7 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-image">Interior Photo (optional)</Label>
+                    <Label htmlFor="venue-image">{t('home.interiorPhoto')}</Label>
                     <div className="space-y-3">
                       {venueImagePreview && (
                         <div className="relative w-full h-32 rounded-lg overflow-hidden">
@@ -817,17 +817,17 @@ export default function Home() {
                   </div>
                   
                   <div className="pb-3 mb-3 mt-6 border-b border-border">
-                    <h3 className="font-semibold text-sm text-cyan-400">Account Credentials</h3>
+                    <h3 className="font-semibold text-sm text-cyan-400">{t('home.accountCredentials')}</h3>
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-username">Username</Label>
+                    <Label htmlFor="venue-username">{t('home.username')}</Label>
                     <input
                       id="venue-username"
                       name="username"
                       type="text"
                       required
-                      placeholder="Choose a username"
+                      placeholder={t('home.chooseUsername')}
                       value={venueRegisterForm.username}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -839,13 +839,13 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-email">Email</Label>
+                    <Label htmlFor="venue-email">{t('home.email')}</Label>
                     <input
                       id="venue-email"
                       name="email"
                       type="email"
                       required
-                      placeholder="Enter your email"
+                      placeholder={t('home.enterEmail')}
                       value={venueRegisterForm.email}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -857,13 +857,13 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-password">Password</Label>
+                    <Label htmlFor="venue-password">{t('home.password')}</Label>
                     <input
                       id="venue-password"
                       name="password"
                       type="password"
                       required
-                      placeholder="Choose a password (min 8 characters)"
+                      placeholder={t('home.choosePassword')}
                       value={venueRegisterForm.password}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -875,13 +875,13 @@ export default function Home() {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="venue-confirm-password">Confirm Password</Label>
+                    <Label htmlFor="venue-confirm-password">{t('home.confirmPassword')}</Label>
                     <input
                       id="venue-confirm-password"
                       name="confirmPassword"
                       type="password"
                       required
-                      placeholder="Confirm your password"
+                      placeholder={t('home.confirmYourPassword')}
                       value={venueRegisterForm.confirmPassword}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
@@ -894,7 +894,7 @@ export default function Home() {
                     disabled={isRegisterLoading}
                     data-testid="register-submit"
                   >
-                    {isRegisterLoading ? "Creating Account..." : "Create Venue Account"}
+                    {isRegisterLoading ? t('home.creatingAccount') : t('home.createVenueAccount')}
                   </button>
                 </form>
               )}
@@ -903,19 +903,19 @@ export default function Home() {
           </div>
           <div className="px-6 pb-6 pt-2 relative z-10">
             <div className="space-y-2 w-full">
-              <p className="text-sm text-center font-medium text-muted-foreground">VenueView Features</p>
+              <p className="text-sm text-center font-medium text-muted-foreground">{t('home.venueViewFeatures')}</p>
               <div className="grid grid-cols-1 gap-2 text-sm text-muted-foreground">
                 <div className="flex items-center">
                   <MapPin className="h-4 w-4 mr-2 text-cyan-400" />
-                  <span>Check in at venues and see who's there</span>
+                  <span>{t('home.featureCheckIn')}</span>
                 </div>
                 <div className="flex items-center">
                   <Users className="h-4 w-4 mr-2 text-cyan-400" />
-                  <span>Connect with others at the same location</span>
+                  <span>{t('home.featureConnect')}</span>
                 </div>
                 <div className="flex items-center">
                   <Zap className="h-4 w-4 mr-2 text-cyan-400" />
-                  <span>Boost your profile to stand out in the crowd</span>
+                  <span>{t('home.featureBoost')}</span>
                 </div>
               </div>
             </div>

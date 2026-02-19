@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save, RotateCcw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Palette, Sun, Moon, Monitor, Sparkles, Square, Eye, Droplets, Zap, Wind, Save, RotateCcw, Globe, Check } from "lucide-react";
+import { SUPPORTED_LANGUAGES, saveLanguage, clearLanguageOverride, type SupportedLang } from "@/i18n";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -16,24 +18,25 @@ import SettingsLayout from "@/components/layouts/settings-layout";
 type ThemeOption = "dark" | "light" | "system";
 
 const HALO_INTENSITIES = [
-  { value: 'low', label: 'Low' },
-  { value: 'med', label: 'Med' },
-  { value: 'high', label: 'High' },
+  { value: 'low', labelKey: 'settings.low' },
+  { value: 'med', labelKey: 'settings.med' },
+  { value: 'high', labelKey: 'settings.high' },
 ];
 
 const BUBBLE_SPEEDS = [
-  { value: 'slow', label: 'Slow' },
-  { value: 'standard', label: 'Standard' },
+  { value: 'slow', labelKey: 'settings.slow' },
+  { value: 'standard', labelKey: 'settings.standard' },
 ];
 
 const BLOOM_STYLES = [
-  { value: 'none', label: 'None' },
-  { value: 'subtle', label: 'Subtle' },
-  { value: 'glow', label: 'Glow' },
-  { value: 'aurora', label: 'Aurora' },
+  { value: 'none', labelKey: 'settings.none' },
+  { value: 'subtle', labelKey: 'settings.subtle' },
+  { value: 'glow', labelKey: 'settings.glow' },
+  { value: 'aurora', labelKey: 'settings.aurora' },
 ];
 
 export default function AppearanceSettings() {
+  const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -44,8 +47,8 @@ export default function AppearanceSettings() {
     setTheme(newTheme);
     setPartial({ mode: newTheme });
     toast({
-      title: "Theme Updated",
-      description: `Theme set to ${newTheme === "system" ? "system preference" : newTheme} mode.`,
+      title: t('settings.themeUpdated'),
+      description: t('settings.themeUpdatedDesc', { mode: newTheme === "system" ? t('settings.systemPreference') : newTheme }),
     });
   };
 
@@ -63,9 +66,9 @@ export default function AppearanceSettings() {
       await apiRequest('PUT', '/api/user/profile', { uiTheme: JSON.stringify(dbPayload) });
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
-      toast({ title: "Theme Saved", description: "Your preferences have been saved." });
+      toast({ title: t('settings.themeSaved'), description: t('settings.themeSavedDesc') });
     } catch {
-      toast({ title: "Error", description: "Failed to save theme.", variant: "destructive" });
+      toast({ title: t('settings.saveError'), description: t('settings.saveErrorDesc'), variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -74,23 +77,95 @@ export default function AppearanceSettings() {
   const handleReset = () => {
     reset();
     setTheme("dark");
-    toast({ title: "Defaults Restored", description: "All appearance settings reset." });
+    toast({ title: t('settings.defaultsRestored'), description: t('settings.defaultsRestoredDesc') });
   };
 
   const themeOptions: { value: ThemeOption; label: string; icon: typeof Sun }[] = [
-    { value: "dark", label: "Dark", icon: Moon },
-    { value: "light", label: "Light", icon: Sun },
-    { value: "system", label: "System", icon: Monitor },
+    { value: "dark", label: t('settings.dark'), icon: Moon },
+    { value: "light", label: t('settings.light'), icon: Sun },
+    { value: "system", label: t('settings.system'), icon: Monitor },
   ];
+
+  const handleLanguageChange = (langCode: string) => {
+    if (langCode === 'auto') {
+      clearLanguageOverride();
+      const browserLang = navigator.language.substring(0, 2);
+      const supported = SUPPORTED_LANGUAGES.find(l => l.code === browserLang);
+      i18n.changeLanguage(supported ? supported.code : 'en');
+      toast({
+        title: t('settings.languageSaved'),
+        description: t('settings.languageSavedDesc', { language: t('settings.systemAuto') }),
+      });
+    } else {
+      saveLanguage(langCode);
+      i18n.changeLanguage(langCode);
+      const langLabel = SUPPORTED_LANGUAGES.find(l => l.code === langCode)?.label || langCode;
+      toast({
+        title: t('settings.languageSaved'),
+        description: t('settings.languageSavedDesc', { language: langLabel }),
+      });
+    }
+  };
+
+  const currentLang = i18n.language?.substring(0, 2) || 'en';
+  const isAutoMode = !localStorage.getItem('vv:lang');
+  const browserLangLabel = (() => {
+    const bl = navigator.language.substring(0, 2);
+    return SUPPORTED_LANGUAGES.find(l => l.code === bl)?.label || navigator.language;
+  })();
 
   return (
     <SettingsLayout>
       <div className="space-y-6">
+        {/* Language Selector */}
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
+            <Globe className="h-5 w-5 text-[var(--neon-cyan)]" />
+            {t('settings.language')}
+          </h2>
+          <p className="text-xs text-[var(--text-3)] mb-5">{t('settings.languageDescription')}</p>
+          <div className="space-y-2">
+            <button
+              onClick={() => handleLanguageChange('auto')}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
+                isAutoMode
+                  ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
+                  : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+              }`}
+            >
+              <div className="flex flex-col items-start">
+                <span>{t('settings.systemAuto')}</span>
+                <span className="text-xs opacity-70 mt-0.5">
+                  {t('settings.systemAutoDescription', { language: browserLangLabel })}
+                </span>
+              </div>
+              {isAutoMode && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
+            </button>
+            {SUPPORTED_LANGUAGES.map((lang) => {
+              const isActive = !isAutoMode && currentLang === lang.code;
+              return (
+                <button
+                  key={lang.code}
+                  onClick={() => handleLanguageChange(lang.code)}
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] shadow-accent-sm"
+                      : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
+                  }`}
+                >
+                  <span dir={lang.dir}>{lang.label}</span>
+                  {isActive && <Check className="h-4 w-4 text-[var(--neon-cyan)] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Theme Mode */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Palette className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Theme
+            {t('settings.theme')}
           </h2>
           <div className="grid grid-cols-3 gap-3">
             {themeOptions.map((option) => {
@@ -119,14 +194,14 @@ export default function AppearanceSettings() {
           </div>
           <div className="mt-4 p-3 rounded-lg bg-[var(--surface-2)]">
             <p className="text-xs text-[var(--text-3)]">
-              {theme === "system" ? "Theme matches your device settings." : `Currently using ${theme} mode.`}
+              {theme === "system" ? t('settings.themeMatchesDevice') : t('settings.currentlyUsing', { mode: theme })}
             </p>
           </div>
         </div>
 
         {/* Accent Color — uses ColorTunePanel */}
         <ColorTunePanel
-          title="Accent Color"
+          title={t('settings.accentColor')}
           icon={<Palette className="h-5 w-5 text-[var(--neon-cyan)]" />}
           presets={COLOR_PRESETS}
           currentHue={config.accentHue}
@@ -135,7 +210,7 @@ export default function AppearanceSettings() {
 
         {/* Glass Tint — uses same ColorTunePanel */}
         <ColorTunePanel
-          title="Glass Tint"
+          title={t('settings.glassTint')}
           icon={<Droplets className="h-5 w-5 text-[var(--neon-cyan)]" />}
           presets={COLOR_PRESETS}
           currentHue={config.glassTintHue}
@@ -149,7 +224,7 @@ export default function AppearanceSettings() {
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Sparkles className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Halo Intensity
+            {t('settings.haloIntensity')}
           </h2>
           <div className="grid grid-cols-3 gap-3">
             {HALO_INTENSITIES.map((intensity) => {
@@ -164,7 +239,7 @@ export default function AppearanceSettings() {
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
-                  {intensity.label}
+                  {t(intensity.labelKey)}
                 </button>
               );
             })}
@@ -175,7 +250,7 @@ export default function AppearanceSettings() {
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Zap className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Bubble RGB Speed
+            {t('settings.bubbleRgbSpeed')}
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {BUBBLE_SPEEDS.map((speed) => {
@@ -190,19 +265,19 @@ export default function AppearanceSettings() {
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
-                  {speed.label}
+                  {t(speed.labelKey)}
                 </button>
               );
             })}
           </div>
-          <p className="text-xs text-[var(--text-3)] mt-3">Controls RGB color rotation speed on bubbles and halos.</p>
+          <p className="text-xs text-[var(--text-3)] mt-3">{t('settings.rgbSpeedDesc')}</p>
         </div>
 
         {/* Bloom Style */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Wind className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Bloom Style
+            {t('settings.bloomStyle')}
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {BLOOM_STYLES.map((bloom) => {
@@ -217,25 +292,25 @@ export default function AppearanceSettings() {
                       : "border-[var(--border-soft)] bg-[var(--surface-2)] text-[var(--text-2)] hover:border-[var(--neon-cyan)]/50"
                   }`}
                 >
-                  {bloom.label}
+                  {t(bloom.labelKey)}
                 </button>
               );
             })}
           </div>
-          <p className="text-xs text-[var(--text-3)] mt-3">Background bloom/glow effect behind glass surfaces.</p>
+          <p className="text-xs text-[var(--text-3)] mt-3">{t('settings.bloomStyleDesc')}</p>
         </div>
 
         {/* Accent Intensity */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Sparkles className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Accent Intensity
+            {t('settings.accentIntensity')}
           </h2>
           <div className="space-y-4">
             <div className="flex justify-between text-sm text-[var(--text-2)]">
-              <span>Subtle</span>
+              <span>{t('settings.subtle')}</span>
               <span className="font-mono text-[var(--neon-cyan)]">{config.accentIntensity}%</span>
-              <span>Vivid</span>
+              <span>{t('settings.high')}</span>
             </div>
             <Slider
               value={[config.accentIntensity]}
@@ -255,7 +330,7 @@ export default function AppearanceSettings() {
                 boxShadow: `0 0 ${config.accentIntensity / 5}px hsla(${config.accentHue}, 92%, 55%, ${config.accentIntensity / 100})`,
               }}
             />
-            <p className="text-xs text-[var(--text-3)]">Controls neon glow intensity throughout the app.</p>
+            <p className="text-xs text-[var(--text-3)]">{t('settings.accentIntensityDesc')}</p>
           </div>
         </div>
 
@@ -263,13 +338,13 @@ export default function AppearanceSettings() {
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Square className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Glass Intensity
+            {t('settings.glassIntensity')}
           </h2>
           <div className="space-y-4">
             <div className="flex justify-between text-sm text-[var(--text-2)]">
-              <span>Light</span>
+              <span>{t('settings.light')}</span>
               <span className="font-mono text-[var(--neon-cyan)]">{config.glassIntensity}%</span>
-              <span>Heavy</span>
+              <span>{t('settings.high')}</span>
             </div>
             <Slider
               value={[config.glassIntensity]}
@@ -287,10 +362,10 @@ export default function AppearanceSettings() {
                 WebkitBackdropFilter: `blur(${config.glassIntensity / 5}px)`,
               }}
             >
-              <p className="text-sm text-white font-medium">Glass Preview</p>
-              <p className="text-xs text-[var(--text-3)] mt-1">Current glass appearance.</p>
+              <p className="text-sm text-white font-medium">{t('settings.glassPreview')}</p>
+              <p className="text-xs text-[var(--text-3)] mt-1">{t('settings.currentGlassAppearance')}</p>
             </div>
-            <p className="text-xs text-[var(--text-3)]">Adjusts blur intensity on glass surfaces.</p>
+            <p className="text-xs text-[var(--text-3)]">{t('settings.glassIntensityDesc')}</p>
           </div>
         </div>
 
@@ -298,13 +373,13 @@ export default function AppearanceSettings() {
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Eye className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Motion Preferences
+            {t('settings.motionPreferences')}
           </h2>
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-2)]">
               <div className="space-y-1">
-                <Label htmlFor="reduce-motion" className="text-sm font-medium text-white">Reduce Motion</Label>
-                <p className="text-xs text-[var(--text-3)]">Disables RGB animations and visual motion effects.</p>
+                <Label htmlFor="reduce-motion" className="text-sm font-medium text-white">{t('settings.reduceMotion')}</Label>
+                <p className="text-xs text-[var(--text-3)]">{t('settings.reduceMotionDesc')}</p>
               </div>
               <Switch
                 id="reduce-motion"
@@ -314,7 +389,7 @@ export default function AppearanceSettings() {
             </div>
             <div className="p-3 rounded-lg bg-[var(--surface-2)] border border-[var(--border-soft)]">
               <p className="text-xs text-[var(--text-3)]">
-                <strong className="text-[var(--text-2)]">Accessibility Note:</strong> Reduces motion for users sensitive to animations.
+                <strong className="text-[var(--text-2)]">{t('settings.accessibilityNote')}</strong> {t('settings.accessibilityMotionDesc')}
               </p>
             </div>
           </div>
@@ -329,7 +404,7 @@ export default function AppearanceSettings() {
           className="vv-btn-glass-outline rounded-full px-5 py-2"
         >
           <RotateCcw className="h-4 w-4 mr-2" />
-          Reset
+          {t('settings.reset')}
         </Button>
         <Button
           onClick={handleSave}
@@ -337,7 +412,7 @@ export default function AppearanceSettings() {
           className="bg-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/80 text-black font-semibold px-6 py-2 rounded-full shadow-accent transition-all"
         >
           <Save className="h-4 w-4 mr-2" />
-          {isSaving ? 'Saving...' : 'Save Theme'}
+          {isSaving ? t('settings.saving') : t('settings.saveTheme')}
         </Button>
       </div>
     </SettingsLayout>

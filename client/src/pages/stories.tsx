@@ -21,8 +21,10 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from 'react-i18next';
 import type { Story, User, Venue } from "@shared/schema";
 import { featureFlags } from '@/lib/featureFlags';
+import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
 import StoryPlayer from '@/components/story-player';
 import type { StoryItem } from '@/components/story-player';
 
@@ -38,6 +40,7 @@ interface EnrichedStory extends Story {
 type CategoryFilter = "all" | "users" | "venues" | "hot";
 
 export default function Stories() {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [venueFilter, setVenueFilter] = useState<string | null>(null);
   const [userFilter, setUserFilter] = useState<string | null>(null);
@@ -162,24 +165,13 @@ export default function Stories() {
   };
 
   const formatTimeAgo = (date: Date) => {
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor(diff / (1000 * 60));
-    
-    if (hours > 0) {
-      return `${hours}h ago`;
-    }
-    return `${minutes}m ago`;
+    const diff = Date.now() - date.getTime();
+    return i18nFormatTimeAgo(Math.max(0, diff));
   };
 
   const formatTimeRemaining = (expiresAt: Date | string): string => {
     const timeLeft = Math.max(0, new Date(expiresAt).getTime() - Date.now());
-    if (timeLeft <= 0) return "Expired";
-    const hours = Math.floor(timeLeft / (1000 * 60 * 60));
-    const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
-    if (hours > 0) return `${hours}h ${minutes}m left`;
-    return `${minutes}m left`;
+    return i18nFormatTimeRemaining(timeLeft);
   };
 
   const handleStoryClick = (index: number) => {
@@ -248,7 +240,7 @@ export default function Stories() {
   return (
     <div className="animate-fade-in vv-page-root">
       <div className="mb-8">
-        <h2 className="text-headline mb-2">Stories</h2>
+        <h2 className="text-headline mb-2">{t('stories.title')}</h2>
         <p className="text-caption mb-6">Discover what everyone's wearing tonight</p>
         
         <div className="space-y-4">
@@ -484,7 +476,7 @@ export default function Stories() {
                   </div>
                   <div className="text-center">
                     <p className="text-lg font-semibold text-foreground group-hover:text-cyan-400 transition-colors">
-                      Post Story
+                      {t('stories.addStory')}
                     </p>
                     <p className="text-sm text-muted-foreground mt-1">
                       Share your look
@@ -695,7 +687,7 @@ export default function Stories() {
                             className="text-red-500 focus:text-red-500 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
-                            Delete Story
+                            {t('stories.deleteStory')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

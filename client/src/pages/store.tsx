@@ -3,6 +3,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getDebugParams, useFeatureFlag } from "@/lib/featureFlags";
+import { formatCurrency } from "@/i18n/intl";
 import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2, Upload, Shield, Trash2, Eye, EyeOff, ImageIcon, Award, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
+import { useTranslation } from 'react-i18next';
 import { CREDIT_PACKS } from "@shared/schema";
 
 interface Wallet {
@@ -90,6 +92,7 @@ const categoryColors: Record<string, string> = {
 };
 
 export default function StorePage() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const { user, isAuthenticated } = useAuth();
   const { uiAudit } = getDebugParams();
@@ -356,7 +359,7 @@ export default function StorePage() {
       <div className="vv-glass-card p-6 rounded-2xl">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-muted-foreground">Your Balance</p>
+            <p className="text-sm text-muted-foreground">{t('store.balance')}</p>
             <div className="flex items-center gap-2 mt-1">
               <Coins className="w-8 h-8 text-amber-400" />
               <span className="text-4xl font-bold text-foreground">
@@ -426,7 +429,7 @@ export default function StorePage() {
                 : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
             }`}
           >
-            For You
+            {t('store.forYou')}
           </button>
           <button
             onClick={() => setStoreTab('venues')}
@@ -436,7 +439,7 @@ export default function StorePage() {
                 : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
             }`}
           >
-            For Venues
+            {t('store.forVenues')}
           </button>
         </div>
       )}
@@ -561,14 +564,14 @@ export default function StorePage() {
           <div className="vv-glass-card p-4 rounded-xl">
             <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
               <Coins className="w-4 h-4 text-amber-400" />
-              VV Credits
+              {t('store.credits')}
             </h3>
             <div className="space-y-2">
               {CREDIT_PACKS.map((pack) => (
                 <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-foreground/5 border border-border">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
-                    <span className="text-xs text-muted-foreground">credits</span>
+                    <span className="text-xs text-muted-foreground">{t('store.credits').toLowerCase()}</span>
                     {(pack as any).bestValue && (
                       <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
                     )}
@@ -579,7 +582,7 @@ export default function StorePage() {
                     className="text-xs"
                     disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
                   >
-                    €{pack.priceEur.toFixed(2)}
+                    {formatCurrency(pack.priceEur, 'EUR')}
                   </Button>
                 </div>
               ))}
@@ -606,7 +609,7 @@ export default function StorePage() {
                 Professional Badges
               </h3>
               <p className="text-[10px] text-muted-foreground mb-4">
-                Import career certifications to showcase on your Business profile. $1.99 / 199 coins each.
+                Import career certifications to showcase on your Business profile. {formatCurrency(1.99, 'USD')} / 199 coins each.
               </p>
               <p className="text-[8px] text-muted-foreground/60 mb-3 italic">
                 Imported badge. Not verified unless marked Verified by admin.
@@ -687,7 +690,7 @@ export default function StorePage() {
                       <span>{(pkg.maxImpressions / 1000).toFixed(0)}k impressions</span>
                     </div>
                     <div className="flex items-center justify-between mt-3">
-                      <span className="text-lg font-bold text-foreground">${(pkg.priceCents / 100).toFixed(2)}</span>
+                      <span className="text-lg font-bold text-foreground">{formatCurrency(pkg.priceCents / 100, 'USD')}</span>
                       <Button
                         size="sm"
                         className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400"
@@ -737,7 +740,7 @@ export default function StorePage() {
                             disabled={purchaseMutation.isPending}
                             onClick={() => purchaseMutation.mutate(product.slug)}
                           >
-                            ${(product.usdPrice / 100).toFixed(2)}
+                            {formatCurrency(product.usdPrice / 100, 'USD')}
                           </Button>
                         ) : (
                           <Button size="sm" variant="outline" className="w-full text-xs opacity-60" disabled>
@@ -760,7 +763,7 @@ export default function StorePage() {
                   Collectible Venue Badges
                 </h3>
                 <p className="text-[10px] text-muted-foreground mb-4">
-                  Collect unique badges from your favorite venues. Each badge costs $9.99 and appears in your Badge Case.
+                  Collect unique badges from your favorite venues. Each badge costs {formatCurrency(9.99, 'USD')} and appears in your Badge Case.
                 </p>
                 
                 {venueBadgesLoading ? (
@@ -819,7 +822,7 @@ export default function StorePage() {
                 ) : (
                   <div className="space-y-3 mt-2">
                     <div className="flex items-center justify-between">
-                      <p className="text-[10px] text-muted-foreground">Create a collectible badge for your venue. Fixed price: $9.99</p>
+                      <p className="text-[10px] text-muted-foreground">Create a collectible badge for your venue. Fixed price: {formatCurrency(9.99, 'USD')}</p>
                       <Dialog open={showCreateBadge} onOpenChange={setShowCreateBadge}>
                         <DialogTrigger asChild>
                           <Button size="sm" className="text-xs" data-testid="venue-badge-create">
@@ -883,7 +886,7 @@ export default function StorePage() {
                               </label>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border">
-                              <span className="text-sm font-semibold text-foreground">Price: $9.99</span>
+                              <span className="text-sm font-semibold text-foreground">Price: {formatCurrency(9.99, 'USD')}</span>
                               <Button
                                 onClick={handleCreateBadgeSubmit}
                                 disabled={!badgeTitle.trim() || !badgeImageFile || !imageConsent || createVenueBadgeMutation.isPending}

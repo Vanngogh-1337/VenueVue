@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { X, ChevronLeft, ChevronRight, MapPin, Clock, Plus, Sparkles } from "lucide-react";
 import type { Story, User, Venue } from "@shared/schema";
+import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
 
 interface EnrichedStory extends Story {
   user?: User & { displayName?: string };
@@ -91,15 +92,8 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
   };
 
   const formatTimeAgo = (date: Date) => {
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor(diff / (1000 * 60));
-    
-    if (hours > 0) {
-      return `${hours}h ago`;
-    }
-    return `${minutes}m ago`;
+    const diff = Date.now() - date.getTime();
+    return i18nFormatTimeAgo(Math.max(0, diff));
   };
 
   const selectedStory = selectedStoryIndex !== null ? allStoriesFlat[selectedStoryIndex] : null;

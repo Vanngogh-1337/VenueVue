@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { X, Volume2, VolumeX, Loader2 } from 'lucide-react';
 import { getDebugParams } from '@/lib/featureFlags';
 import { formatDuration } from '@/lib/mediaUtils';
+import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
 
 export interface StoryItem {
   id: number;
@@ -434,11 +435,6 @@ function formatTimeAgo(expiresAt: Date | string): string {
   const hoursTotal = 24;
   const postedMs = expiresMs - hoursTotal * 60 * 60 * 1000;
   const agoMs = Date.now() - postedMs;
-  if (agoMs < 0) return 'just now';
-  const mins = Math.floor(agoMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+  if (agoMs < 0) return i18nFormatTimeAgo(0);
+  return i18nFormatTimeAgo(agoMs);
 }

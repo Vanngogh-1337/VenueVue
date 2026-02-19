@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "wouter";
+import { useTranslation } from 'react-i18next';
 import { getPublicProfile, blockUser, unblockUser, reportUser, type PublicProfile } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +34,7 @@ function formatCountdown(expiryTime: Date): string {
 }
 
 export default function UserProfile() {
+  const { t } = useTranslation();
   const params = useParams<{ id: string }>();
   const userId = parseInt(params?.id || "0", 10);
   const [_, setLocation] = useLocation();
@@ -242,13 +244,13 @@ export default function UserProfile() {
             className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
           >
             <ArrowLeft className="h-5 w-5" />
-            <span className="text-sm font-medium">Back</span>
+            <span className="text-sm font-medium">{t('common.back')}</span>
           </button>
           <div className="vv-glass vv-glass-v3 vv-glass-card p-6" data-glass="true">
             <div className="text-center py-12">
-              <h3 className="text-lg font-medium text-foreground mb-2">User not found</h3>
+              <h3 className="text-lg font-medium text-foreground mb-2">{t('profile.userNotFound')}</h3>
               <p className="text-muted-foreground">
-                This user may have deleted their account.
+                {t('profile.userNotFoundDesc')}
               </p>
             </div>
           </div>
@@ -263,17 +265,17 @@ export default function UserProfile() {
   const canMessage = relationship === 'following' || isMutual;
 
   const aboutFields = [
-    { label: 'Occupation', value: user.occupation ? `${user.occupation}${user.company ? ` at ${user.company}` : ''}` : null },
-    { label: 'Relationship', value: isDatingMode ? user.relationshipStatus?.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : null },
-    { label: 'Education', value: user.education },
-    { label: 'Languages', value: user.languages?.join(', ') },
-    { label: 'Music Taste', value: user.favoriteMusic },
-    { label: 'Interests', value: user.interests?.join(', ') },
-    { label: 'Looking for', value: user.lookingFor?.join(', ') },
-    { label: 'Here for', value: user.profileModes && user.profileModes.length > 0 ? user.profileModes.join(', ') : null },
-    { label: 'Cities visited', value: user.citiesTraveled?.join(', ') },
-    { label: 'Likes', value: user.funFact },
-    { label: 'Dislikes', value: user.dislikes },
+    { label: t('profile.occupation'), value: user.occupation ? `${user.occupation}${user.company ? ` at ${user.company}` : ''}` : null },
+    { label: t('profile.relationship'), value: isDatingMode ? user.relationshipStatus?.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : null },
+    { label: t('profile.education'), value: user.education },
+    { label: t('profile.languages'), value: user.languages?.join(', ') },
+    { label: t('profile.musicTaste'), value: user.favoriteMusic },
+    { label: t('profile.interests'), value: user.interests?.join(', ') },
+    { label: t('profile.lookingFor'), value: user.lookingFor?.join(', ') },
+    { label: t('profile.hereFor'), value: user.profileModes && user.profileModes.length > 0 ? user.profileModes.join(', ') : null },
+    { label: t('profile.citiesVisited'), value: user.citiesTraveled?.join(', ') },
+    { label: t('profile.likes'), value: user.funFact },
+    { label: t('profile.dislikes'), value: user.dislikes },
   ].filter(f => f.value);
 
   return (
@@ -285,7 +287,7 @@ export default function UserProfile() {
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
-          <span className="text-sm font-medium">Back</span>
+          <span className="text-sm font-medium">{t('common.back')}</span>
         </button>
       </div>
 
@@ -336,14 +338,14 @@ export default function UserProfile() {
                         className="cursor-pointer"
                       >
                         <Ban className="h-4 w-4 mr-2" />
-                        {isUserBlocked ? 'Unblock User' : 'Block User'}
+                        {isUserBlocked ? t('profile.unblockUser') : t('profile.blockUser')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => setShowReportDialog(true)}
                         className="text-destructive cursor-pointer"
                       >
                         <Flag className="h-4 w-4 mr-2" />
-                        Report User
+                        {t('profile.reportUser')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -367,15 +369,15 @@ export default function UserProfile() {
             <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
               <div>
                 <p className="text-lg font-bold text-foreground">{user.followerCount ?? followerCount ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Followers</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.followers')}</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-foreground">{user.followingCount ?? followingCount ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Following</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.following')}</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-foreground">0</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Venues</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.venues')}</p>
               </div>
             </div>
 
@@ -387,7 +389,7 @@ export default function UserProfile() {
                   className="vv-btn-outline flex-1 text-sm py-2 flex items-center justify-center gap-1.5"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  <span>Message</span>
+                  <span>{t('profile.message')}</span>
                 </button>
               )}
             </div>
@@ -397,7 +399,7 @@ export default function UserProfile() {
             className="vv-glass vv-glass-v3 vv-glass-card p-5"
             data-glass="true"
           >
-            <h3 className="font-semibold text-foreground text-sm mb-4">About Me</h3>
+            <h3 className="font-semibold text-foreground text-sm mb-4">{t('profile.aboutMe')}</h3>
             <div className="space-y-2.5">
               {aboutFields.map((field, i) => (
                 <div key={i} className="flex items-start gap-3 text-sm">
@@ -407,7 +409,7 @@ export default function UserProfile() {
               ))}
 
               {aboutFields.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">No details shared yet.</p>
+                <p className="text-sm text-muted-foreground text-center py-4">{t('profile.noDetailsShared')}</p>
               )}
             </div>
 
@@ -430,7 +432,7 @@ export default function UserProfile() {
             <div className="vv-glass vv-glass-v3 vv-glass-card p-5" data-glass="true">
               <div className="flex items-center gap-2 mb-4">
                 <Briefcase className="h-5 w-5 text-blue-400" />
-                <h3 className="font-semibold text-foreground">Professional Badges</h3>
+                <h3 className="font-semibold text-foreground">{t('profile.professionalBadges')}</h3>
                 <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
                   {proBadgesData.length}
                 </Badge>
@@ -466,8 +468,8 @@ export default function UserProfile() {
               data-glass="true"
             >
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-foreground text-sm">Badge Case</h3>
-                <span className="text-muted-foreground text-xs">{earnedBadges.length} earned</span>
+                <h3 className="font-semibold text-foreground text-sm">{t('profile.badgeCase')}</h3>
+                <span className="text-muted-foreground text-xs">{t('profile.earnedCount', { count: earnedBadges.length })}</span>
               </div>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                 {featuredDefs.map(def => {
@@ -510,11 +512,11 @@ export default function UserProfile() {
             >
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-foreground">Tonight's Look</h3>
+                  <h3 className="font-semibold text-foreground">{t('profile.tonightsLook')}</h3>
                   <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
                 </div>
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Clock className="h-3 w-3" /> {activeStories.length} active
+                  <Clock className="h-3 w-3" /> {t('profile.activeCount', { count: activeStories.length })}
                 </span>
               </div>
               <ScrollArea className="w-full">
@@ -549,7 +551,7 @@ export default function UserProfile() {
           >
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-semibold text-foreground text-sm flex items-center gap-1.5">
-                <ImageIcon className="h-4 w-4" /> Photos
+                <ImageIcon className="h-4 w-4" /> {t('profile.photos')}
               </h3>
               {gallery.length > 0 && (
                 <span className="text-muted-foreground text-xs">{gallery.length} photo{gallery.length !== 1 ? 's' : ''}</span>
@@ -572,7 +574,7 @@ export default function UserProfile() {
             ) : (
               <div className="text-center py-8">
                 <ImageIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">No photos yet</p>
+                <p className="text-sm text-muted-foreground">{t('profile.noPhotos')}</p>
               </div>
             )}
           </div>
@@ -583,23 +585,23 @@ export default function UserProfile() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {isUserBlocked ? 'Unblock User' : 'Block User'}
+              {isUserBlocked ? t('profile.unblockUser') : t('profile.blockUser')}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {isUserBlocked
-                ? `Are you sure you want to unblock ${displayName}? You'll be able to see their profile again.`
-                : `Are you sure you want to block ${displayName}? You won't see their profile or interactions.`
+                ? t('profile.confirmUnblock', { name: displayName })
+                : t('profile.confirmBlock', { name: displayName })
               }
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleBlock}
               disabled={isBlockingUser}
               className={isUserBlocked ? '' : 'bg-red-600 hover:bg-red-700 text-white'}
             >
-              {isBlockingUser ? 'Loading...' : (isUserBlocked ? 'Unblock' : 'Block')}
+              {isBlockingUser ? t('common.loading') : (isUserBlocked ? t('profile.unblock') : t('profile.block'))}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -608,27 +610,27 @@ export default function UserProfile() {
       <AlertDialog open={showReportDialog} onOpenChange={setShowReportDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Report User</AlertDialogTitle>
+            <AlertDialogTitle>{t('profile.reportUser')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Please tell us why you're reporting {displayName}. We take safety seriously.
+              {t('profile.reportDescription', { name: displayName })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
             <Textarea
-              placeholder="Please describe the issue..."
+              placeholder={t('profile.reportPlaceholder')}
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               className="w-full"
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setReportReason("")}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => setReportReason("")}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleReport}
               disabled={isReporting || !reportReason.trim()}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              {isReporting ? 'Submitting...' : 'Report'}
+              {isReporting ? t('profile.submitting') : t('profile.report')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -18,6 +18,7 @@ import { tryAwardDMBadge } from '@/badges/badgeService';
 import { featureFlags } from '@/lib/featureFlags';
 import { ReactionPicker } from '@/ui/chat/ReactionPicker';
 import { ReactionRow } from '@/ui/chat/ReactionRow';
+import { useTranslation } from 'react-i18next';
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 
 const VENUEVUE_SYSTEM_USER_ID = 20;
@@ -32,6 +33,7 @@ interface AggregatedReaction {
 const REACTION_RATE_LIMIT = { maxPerMsg: 2, windowMs: 5000, maxPerThread: 20, threadWindowMs: 60000 };
 
 export default function Chat() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
   const [match, params] = useRoute("/chat/:userId");
@@ -338,7 +340,7 @@ export default function Chat() {
             ) : !messages || messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                 <MessageCircle className="h-12 w-12 mb-3 opacity-30" />
-                <p className="text-lg">No messages yet</p>
+                <p className="text-lg">{t('inbox.noMessages')}</p>
                 <p className="text-sm">Send the first message!</p>
               </div>
             ) : (
@@ -429,7 +431,7 @@ export default function Chat() {
             </Popover>
             <Input
               ref={inputRef}
-              placeholder="Type a message..."
+              placeholder={t('chat.typeMessage')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyPress={handleKeyPress}

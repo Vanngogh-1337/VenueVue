@@ -8,6 +8,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useTranslation } from 'react-i18next';
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
 import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
@@ -28,6 +29,7 @@ import { Trash2 } from "lucide-react";
 import { featureFlags, useFeatureFlag } from '@/lib/featureFlags';
 import BadgeCase from '@/ui/BadgeCase/BadgeCase';
 import { isVideoFile, validateMedia } from '@/lib/mediaUtils';
+import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -35,33 +37,19 @@ interface EnrichedStory extends Story {
 }
 
 function formatCountdown(expiryTime: Date): string {
-  const now = new Date();
-  const diff = expiryTime.getTime() - now.getTime();
-  if (diff <= 0) return "Expired";
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h left`;
-  return `${minutes}m left`;
+  const diff = expiryTime.getTime() - Date.now();
+  return i18nFormatTimeRemaining(diff);
 }
 
 function formatTimeAgo(date: Date): string {
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  const minutes = Math.floor(diff / (1000 * 60));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
+  const diff = Date.now() - date.getTime();
+  return i18nFormatTimeAgo(Math.max(0, diff));
 }
 
 function formatExpiryTime(checkInTime: Date): string {
   const expiryTime = new Date(checkInTime.getTime() + 2 * 60 * 60 * 1000);
-  const now = new Date();
-  const diff = expiryTime.getTime() - now.getTime();
-  if (diff <= 0) return "Expired";
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  return `${hours}h ${minutes}m left`;
+  const diff = expiryTime.getTime() - Date.now();
+  return i18nFormatTimeRemaining(diff);
 }
 
 const PROFILE_MODES = [
@@ -72,6 +60,7 @@ const PROFILE_MODES = [
 ];
 
 export default function Profile() {
+  const { t } = useTranslation();
   const [_, setLocation] = useLocation();
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
@@ -302,7 +291,7 @@ export default function Profile() {
           <div className="flex items-center gap-3 text-white text-sm min-w-0">
             <MapPin className="h-4 w-4 flex-shrink-0" />
             <div className="min-w-0">
-              <span className="font-medium">Currently at </span>
+              <span className="font-medium">{t('profile.currentlyAt')} </span>
               <strong className="truncate">{currentVenue.name}</strong>
             </div>
             <span className="opacity-60 hidden sm:inline">•</span>
@@ -314,7 +303,7 @@ export default function Profile() {
             onClick={() => setLocation(`/venue/${currentVenue.id}`)}
             className="flex items-center gap-1.5 text-white font-medium text-sm hover:underline flex-shrink-0 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full transition-colors"
           >
-            View <ExternalLink className="h-3.5 w-3.5" />
+            {t('profile.view')} <ExternalLink className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
@@ -382,15 +371,15 @@ export default function Profile() {
             <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
               <div data-testid="profile-metrics-followers">
                 <p className="text-lg font-bold text-foreground">{followCounts?.followers ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Followers</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.followers')}</p>
               </div>
               <div data-testid="profile-metrics-following">
                 <p className="text-lg font-bold text-foreground">{followCounts?.following ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Following</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.following')}</p>
               </div>
               <div data-testid="profile-metrics-venues">
                 <p className="text-lg font-bold text-foreground">0</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Venues</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.venues')}</p>
               </div>
             </div>
             
@@ -400,13 +389,13 @@ export default function Profile() {
                 onClick={() => setShowEditModal(true)} 
                 className="vv-btn-outline flex-1 text-sm py-2"
               >
-                Edit Profile
+                {t('profile.edit')}
               </button>
               <button 
                 onClick={() => setLocation('/settings')}
                 className="vv-btn-outline flex-1 text-sm py-2"
               >
-                Customize
+                {t('profile.customize')}
               </button>
               <button 
                 onClick={() => setLocation('/inbox')}
@@ -433,16 +422,16 @@ export default function Profile() {
             {badgeCaseEnabled ? (
               <>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-foreground text-sm">Badge Case</h3>
-                  <span className="text-muted-foreground text-xs">Collection</span>
+                  <h3 className="font-semibold text-foreground text-sm">{t('profile.badgeCase')}</h3>
+                  <span className="text-muted-foreground text-xs">{t('profile.collection')}</span>
                 </div>
                 <BadgeCase />
               </>
             ) : (
               <>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-foreground text-sm">Mode Toggle</h3>
-                  <span className="text-muted-foreground text-xs">Bubble</span>
+                  <h3 className="font-semibold text-foreground text-sm">{t('profile.modeToggle')}</h3>
+                  <span className="text-muted-foreground text-xs">{t('profile.bubble')}</span>
                 </div>
                 <div className="flex gap-2 justify-center flex-wrap">
                   {PROFILE_MODES.map((mode) => {
@@ -589,10 +578,11 @@ function TonightsLookCard({
   handleStoryClick: (index: number) => void;
   toast: any;
 }) {
+  const { t } = useTranslation();
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
   
   const handleStoryCreated = () => {
-    toast({ title: "Story uploaded!", description: "Your Tonight's Look is now live" });
+    toast({ title: t('profile.storyUploaded'), description: t('profile.storyUploadedDesc') });
   };
   
   return (
@@ -609,11 +599,11 @@ function TonightsLookCard({
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-foreground">Tonight's Look</h3>
+            <h3 className="font-semibold text-foreground">{t('profile.tonightsLook')}</h3>
             <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
           </div>
           <span className="text-xs text-muted-foreground flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Long-press for preview
+            <Clock className="h-3 w-3" /> {t('profile.longPressPreview')}
           </span>
         </div>
         
@@ -625,7 +615,7 @@ function TonightsLookCard({
               className="flex-shrink-0 w-20 h-28 rounded-xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-500/70 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
             >
               <Plus className="h-5 w-5 text-cyan-400" />
-              <span className="text-[10px] text-cyan-300">Upload</span>
+              <span className="text-[10px] text-cyan-300">{t('common.upload')}</span>
             </button>
           
           {enrichedStories.map((story, index) => (
@@ -655,7 +645,7 @@ function TonightsLookCard({
           
           {enrichedStories.length === 0 && (
             <div className="flex-shrink-0 w-20 h-28 rounded-xl bg-muted flex items-center justify-center">
-              <p className="text-[10px] text-muted-foreground text-center px-1">No stories</p>
+              <p className="text-[10px] text-muted-foreground text-center px-1">{t('profile.noStories')}</p>
             </div>
           )}
         </div>
@@ -681,6 +671,7 @@ function PhotoGalleryCard({
   onPhotoClick: (photo: string, allPhotos: string[]) => void;
   toast: any;
 }) {
+  const { t } = useTranslation();
   const galleryUploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [deleteMediaId, setDeleteMediaId] = useState<number | null>(null);
@@ -707,11 +698,11 @@ function PhotoGalleryCard({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-      toast({ title: "Photo deleted", description: "The photo has been removed from your gallery" });
+      toast({ title: t('profile.photoDeleted'), description: t('profile.photoDeletedDesc') });
     },
     onError: (_, mediaId) => {
       setOptimisticallyDeleted(prev => prev.filter(id => id !== mediaId));
-      toast({ title: "Delete failed", description: "Please try again", variant: "destructive" });
+      toast({ title: t('profile.deleteFailed'), description: t('profile.deleteFailedDesc'), variant: "destructive" });
     },
     onSettled: () => {
       setDeleteMediaId(null);
@@ -727,7 +718,7 @@ function PhotoGalleryCard({
         if (isVideoFile(file)) {
           const result = await validateMedia(file, 'profile');
           if (!result.valid) {
-            toast({ title: "Invalid video", description: result.error || "Video validation failed", variant: "destructive" });
+            toast({ title: t('profile.invalidVideo'), description: result.error || t('profile.invalidVideo'), variant: "destructive" });
             if (galleryUploadRef.current) galleryUploadRef.current.value = '';
             return;
           }
@@ -749,12 +740,12 @@ function PhotoGalleryCard({
       if (res.ok) {
         queryClient.invalidateQueries({ queryKey: ['/api/users/me/media'] });
         queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-        toast({ title: featureFlags.enableMediaStackV1 ? "Media uploaded!" : "Photos uploaded!", description: "Your gallery has been updated" });
+        toast({ title: featureFlags.enableMediaStackV1 ? t('profile.mediaUploaded') : t('profile.photosUploaded'), description: t('profile.galleryUpdated') });
       } else {
-        toast({ title: "Upload failed", description: "Upload failed. Please try again.", variant: "destructive" });
+        toast({ title: t('profile.uploadFailed'), description: t('profile.uploadFailedDesc'), variant: "destructive" });
       }
     } catch (error) {
-      toast({ title: "Upload failed", description: "Upload failed. Please try again.", variant: "destructive" });
+      toast({ title: t('profile.uploadFailed'), description: t('profile.uploadFailedDesc'), variant: "destructive" });
     }
     if (galleryUploadRef.current) galleryUploadRef.current.value = '';
     if (cameraRef.current) cameraRef.current.value = '';
@@ -777,22 +768,22 @@ function PhotoGalleryCard({
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-white">{featureFlags.enableMediaStackV1 ? "Media Gallery" : "Photo Gallery"}</h3>
-          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">Gallery</Badge>
+          <h3 className="font-semibold text-white">{featureFlags.enableMediaStackV1 ? t('profile.mediaGallery') : t('profile.photoGallery')}</h3>
+          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">{t('profile.gallery')}</Badge>
         </div>
         <button 
           onClick={() => galleryUploadRef.current?.click()}
           className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
         >
-          <Plus className="h-3 w-3" /> Upload
+          <Plus className="h-3 w-3" /> {t('common.upload')}
         </button>
       </div>
       
       <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
         <TabsList className="grid grid-cols-3 mb-4 bg-white/5 p-1 rounded-lg">
-          <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Photos</TabsTrigger>
-          <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Tagged</TabsTrigger>
-          <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">Favorites</TabsTrigger>
+          <TabsTrigger value="photos" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">{t('profile.photos')}</TabsTrigger>
+          <TabsTrigger value="tagged" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">{t('profile.tagged')}</TabsTrigger>
+          <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-cyan-500/20 data-[state=active]:text-cyan-300 rounded">{t('profile.favorites')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="photos">
@@ -863,7 +854,7 @@ function PhotoGalleryCard({
                         className="text-red-400 focus:text-red-300 focus:bg-red-900/20"
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
-                        Delete
+                        {t('common.delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -891,7 +882,7 @@ function PhotoGalleryCard({
               className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
             >
               <Plus className="h-5 w-5 text-cyan-400" />
-              <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? "Add" : "Upload"}</span>
+              <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? t('common.add') : t('common.upload')}</span>
             </button>
             <input
               ref={galleryUploadRef}
@@ -907,13 +898,13 @@ function PhotoGalleryCard({
         
         <TabsContent value="tagged">
           <div className="text-center py-8 text-gray-500 text-sm">
-            No tagged photos yet
+            {t('profile.noTaggedPhotos')}
           </div>
         </TabsContent>
         
         <TabsContent value="favorites">
           <div className="text-center py-8 text-gray-500 text-sm">
-            No favorites yet
+            {t('profile.noFavorites')}
           </div>
         </TabsContent>
       </Tabs>
@@ -921,18 +912,18 @@ function PhotoGalleryCard({
       <AlertDialog open={deleteMediaId !== null} onOpenChange={(open) => !open && setDeleteMediaId(null)}>
         <AlertDialogContent data-testid="user-media-confirm-delete">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">Delete Photo</AlertDialogTitle>
+            <AlertDialogTitle className="text-white">{t('profile.deletePhoto')}</AlertDialogTitle>
             <AlertDialogDescription className="text-gray-400">
-              Are you sure you want to delete this photo? This action cannot be undone.
+              {t('profile.deletePhotoConfirm')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-white/10 text-white border-white/10 hover:bg-white/20">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="bg-white/10 text-white border-white/10 hover:bg-white/20">{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleConfirmDelete}
               className="bg-red-600 text-white hover:bg-red-700"
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -948,17 +939,18 @@ function AboutMeCard({
   userProfile: UserType | undefined; 
   profileModes: string[];
 }) {
+  const { t } = useTranslation();
   const fields = [
-    { label: 'Occupation', value: userProfile?.occupation },
-    { label: 'Relationship', value: userProfile?.relationshipStatus },
-    { label: 'Languages', value: userProfile?.languages?.join(', ') },
-    { label: 'Music Taste', value: userProfile?.favoriteMusic },
-    { label: 'Interests', value: userProfile?.interests?.join(', ') },
-    { label: 'Looking for', value: userProfile?.lookingFor?.join(', ') },
-    { label: 'Here for', value: profileModes.length > 0 ? profileModes.join(', ') : null },
-    { label: 'Cities visited', value: userProfile?.citiesTraveled?.join(', ') },
-    { label: 'Likes', value: userProfile?.funFact },
-    { label: 'Dislikes', value: userProfile?.dislikes },
+    { label: t('profile.occupation'), value: userProfile?.occupation },
+    { label: t('profile.relationship'), value: userProfile?.relationshipStatus },
+    { label: t('profile.languages'), value: userProfile?.languages?.join(', ') },
+    { label: t('profile.musicTaste'), value: userProfile?.favoriteMusic },
+    { label: t('profile.interests'), value: userProfile?.interests?.join(', ') },
+    { label: t('profile.lookingFor'), value: userProfile?.lookingFor?.join(', ') },
+    { label: t('profile.hereFor'), value: profileModes.length > 0 ? profileModes.join(', ') : null },
+    { label: t('profile.citiesVisited'), value: userProfile?.citiesTraveled?.join(', ') },
+    { label: t('profile.likes'), value: userProfile?.funFact },
+    { label: t('profile.dislikes'), value: userProfile?.dislikes },
   ].filter(f => f.value);
   
   const chips = ['Cocktails', 'Photography', 'Festivals', 'Networking', 'Vibes'];
@@ -968,7 +960,7 @@ function AboutMeCard({
       data-testid="profile-about-me"
       className="vv-glass vv-card vv-card-glow p-4"
     >
-      <h3 className="font-semibold text-white mb-4">About Me</h3>
+      <h3 className="font-semibold text-white mb-4">{t('profile.aboutMe')}</h3>
       
       <div className="space-y-2.5">
         {fields.map((field, i) => (
@@ -1007,6 +999,7 @@ function AboutMeCard({
 }
 
 function ProfessionalBadgesCard({ userId }: { userId: number }) {
+  const { t } = useTranslation();
   const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
   const { toast } = useToast();
 
@@ -1027,10 +1020,10 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/pro-badges/mine'] });
-      toast({ title: "Badge Removed" });
+      toast({ title: t('profile.badgeRemoved') });
     },
     onError: () => {
-      toast({ title: "Failed", description: "Could not remove badge", variant: "destructive" });
+      toast({ title: t('common.error'), description: t('profile.badgeRemoveFailed'), variant: "destructive" });
     },
   });
 
@@ -1042,7 +1035,7 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
     <div data-testid="profile-professional-badges" className="vv-glass vv-card vv-card-glow p-4">
       <div className="flex items-center gap-2 mb-4">
         <Briefcase className="h-5 w-5 text-blue-400" />
-        <h3 className="font-semibold text-foreground">Professional Badges</h3>
+        <h3 className="font-semibold text-foreground">{t('profile.professionalBadges')}</h3>
         {myProBadges && myProBadges.length > 0 && (
           <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
             {myProBadges.length}
@@ -1056,7 +1049,7 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
         </div>
       ) : !myProBadges || myProBadges.length === 0 ? (
         <p className="text-xs text-muted-foreground text-center py-4">
-          No professional badges yet. Visit the Store to import certifications.
+          {t('profile.noProfessionalBadges')}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -1077,7 +1070,7 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
                 <Briefcase className="w-3 h-3" />
                 <span className="font-medium">{catalog?.shortName || `Badge #${badge.badgeId}`}</span>
                 {isVerified && <Check className="w-3 h-3 text-amber-400" />}
-                {isSubmitted && <span className="text-[8px] text-cyan-400 ml-1">In review</span>}
+                {isSubmitted && <span className="text-[8px] text-cyan-400 ml-1">{t('profile.inReview')}</span>}
                 <button
                   onClick={() => deleteMutation.mutate(badge.id)}
                   className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400"
@@ -1095,6 +1088,7 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
 }
 
 function LikedVenuesCard() {
+  const { t } = useTranslation();
   const [_, setLocation] = useLocation();
   
   const { data: likedVenuesData, isLoading } = useQuery<{ success: boolean; venues: any[] }>({
@@ -1108,7 +1102,7 @@ function LikedVenuesCard() {
       <div data-testid="profile-liked-venues" className="vv-glass vv-card vv-card-glow p-4">
         <div className="flex items-center gap-2 mb-4">
           <Heart className="h-5 w-5 text-red-500" />
-          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+          <h3 className="font-semibold text-foreground">{t('profile.likedVenues')}</h3>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[1, 2, 3].map((i) => (
@@ -1124,10 +1118,10 @@ function LikedVenuesCard() {
       <div data-testid="profile-liked-venues" className="vv-glass vv-card vv-card-glow p-4">
         <div className="flex items-center gap-2 mb-4">
           <Heart className="h-5 w-5 text-red-500" />
-          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+          <h3 className="font-semibold text-foreground">{t('profile.likedVenues')}</h3>
         </div>
         <p className="text-sm text-muted-foreground text-center py-6">
-          No liked venues yet. Tap the heart on venue cards to save your favorites!
+          {t('profile.noLikedVenues')}
         </p>
       </div>
     );
@@ -1138,7 +1132,7 @@ function LikedVenuesCard() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Heart className="h-5 w-5 text-red-500 fill-red-500" />
-          <h3 className="font-semibold text-foreground">Liked Venues</h3>
+          <h3 className="font-semibold text-foreground">{t('profile.likedVenues')}</h3>
           <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">
             {likedVenues.length}
           </Badge>

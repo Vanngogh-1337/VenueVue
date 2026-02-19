@@ -16,32 +16,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MapPin, Briefcase, Calendar, Clock, ExternalLink, MessageCircle, User as UserIcon, GraduationCap, Globe, Music, Zap } from "lucide-react";
 import type { User, CheckIn, Venue } from "@shared/schema";
 import { FollowActionButton } from "@/components/FollowActionButton";
+import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
 
 function formatCountdown(expiryTime: Date): string {
-  const now = new Date();
-  const diff = expiryTime.getTime() - now.getTime();
-  
-  if (diff <= 0) return "Expired";
-  
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  
-  if (hours > 0) {
-    return `${hours}h ${minutes}m left`;
-  }
-  return `${minutes}m left`;
+  const diff = expiryTime.getTime() - Date.now();
+  return i18nFormatTimeRemaining(diff);
 }
 
 function formatTimeAgo(date: Date): string {
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  const minutes = Math.floor(diff / (1000 * 60));
-  
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
+  const diff = Date.now() - date.getTime();
+  return i18nFormatTimeAgo(Math.max(0, diff));
 }
 
 interface UserProfileModalProps {

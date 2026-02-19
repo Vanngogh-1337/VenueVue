@@ -13,6 +13,7 @@ import ReservationModal from "@/components/reservation-modal";
 import QRCodeModal from "@/components/qr-code-modal";
 import StoriesCarousel from "@/components/stories-carousel";
 import StoryModal from "@/components/story-modal";
+import { formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { boostProfile } from "@/lib/api";
@@ -187,20 +188,13 @@ export default function CheckIn() {
       const remaining = expiresAt - now;
 
       if (remaining <= 0) {
-        setTimeRemaining("Expired");
+        setTimeRemaining(i18nFormatTimeRemaining(0));
         refetchCurrentUser();
         refetchUsers();
         return;
       }
 
-      const hours = Math.floor(remaining / (60 * 60 * 1000));
-      const minutes = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000));
-      
-      if (hours > 0) {
-        setTimeRemaining(`${hours}h ${minutes}m left`);
-      } else {
-        setTimeRemaining(`${minutes}m left`);
-      }
+      setTimeRemaining(i18nFormatTimeRemaining(remaining));
     };
 
     updateTimer();

@@ -14,8 +14,10 @@ import { DatingCard } from "@/components/dating-card";
 import { MatchModal } from "@/components/match-modal";
 import type { Match } from "@shared/schema";
 import { tryAwardMatchBadge, tryAwardLikeBadge } from '@/badges/badgeService';
+import { useTranslation } from 'react-i18next';
 
 export default function Matches() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
   const [_, setLocation] = useLocation();
@@ -114,7 +116,7 @@ export default function Matches() {
               className="flex items-center gap-2 data-[state=active]:text-pink-400"
             >
               <Users className="h-4 w-4" />
-              Matches
+              {t('nav.matches')}
               {confirmedMatches.length > 0 && (
                 <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-pink-500 text-white">
                   {confirmedMatches.length}

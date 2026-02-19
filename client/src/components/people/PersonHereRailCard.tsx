@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
 
 interface PersonHereRailCardProps {
   user: {
@@ -55,22 +56,12 @@ function calculateFreshness(lastSeenIso: string | null | undefined): string {
   }
 
   const lastSeenDate = new Date(lastSeenIso);
-  const now = new Date();
-  const diffMs = now.getTime() - lastSeenDate.getTime();
-  const diffSecs = Math.floor(diffMs / 1000);
-  const diffMins = Math.floor(diffSecs / 60);
-  const diffHours = Math.floor(diffMins / 60);
-  const diffDays = Math.floor(diffHours / 24);
+  const diffMs = Date.now() - lastSeenDate.getTime();
 
-  if (diffSecs < 60) {
+  if (diffMs < 60_000) {
     return 'active now';
-  } else if (diffMins < 60) {
-    return `seen ${diffMins}m ago`;
-  } else if (diffHours < 24) {
-    return `seen ${diffHours}h ago`;
-  } else {
-    return `seen ${diffDays}d ago`;
   }
+  return `seen ${i18nFormatTimeAgo(diffMs)}`;
 }
 
 function isFreshPresence(lastSeenIso: string | null | undefined): boolean {
