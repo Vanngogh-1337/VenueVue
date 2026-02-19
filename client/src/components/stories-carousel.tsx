@@ -5,7 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { X, ChevronLeft, ChevronRight, MapPin, Clock, Plus, Sparkles } from "lucide-react";
 import type { Story, User, Venue } from "@shared/schema";
-import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
+import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining } from '@/i18n/relativeTime';
 
 interface EnrichedStory extends Story {
   user?: User & { displayName?: string };
@@ -13,15 +13,6 @@ interface EnrichedStory extends Story {
   authorDisplayName?: string;
   authorUsername?: string;
   authorProfilePictureUrl?: string | null;
-}
-
-function formatTimeLeft(expiresAt: Date | string): string {
-  const timeLeft = Math.max(0, new Date(expiresAt).getTime() - Date.now());
-  if (timeLeft <= 0) return "Expired";
-  const hours = Math.floor(timeLeft / (1000 * 60 * 60));
-  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h ${minutes}m left`;
-  return `${minutes}m left`;
 }
 
 interface StoriesCarouselProps {
@@ -206,7 +197,7 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                       </p>
                       <div className="flex items-center gap-2 text-white/70 text-xs">
                         <Clock className="h-3 w-3" />
-                        <span data-testid="story-timer">{formatTimeLeft(selectedStory.expiresAt)}</span>
+                        <span data-testid="story-timer">{formatTimeRemaining(Math.max(0, new Date(selectedStory.expiresAt).getTime() - Date.now()))}</span>
                         {selectedStory.venue && (
                           <>
                             <span>•</span>

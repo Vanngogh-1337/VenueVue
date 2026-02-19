@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTranslation } from 'react-i18next';
 import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
 
 interface PersonHereRailCardProps {
@@ -50,16 +51,16 @@ const badgeEmoji: Record<string, string> = {
   first_follow: '👥',
 };
 
-function calculateFreshness(lastSeenIso: string | null | undefined): string {
+function calculateFreshness(lastSeenIso: string | null | undefined, t: any): string {
   if (!lastSeenIso) {
-    return 'active now';
+    return t('time.justNow');
   }
 
   const lastSeenDate = new Date(lastSeenIso);
   const diffMs = Date.now() - lastSeenDate.getTime();
 
   if (diffMs < 60_000) {
-    return 'active now';
+    return t('time.justNow');
   }
   return `seen ${i18nFormatTimeAgo(diffMs)}`;
 }
@@ -75,6 +76,7 @@ function isFreshPresence(lastSeenIso: string | null | undefined): boolean {
 }
 
 export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
+  const { t } = useTranslation();
   const userId = parseInt(user.sessionId);
 
   const handleClick = () => {
@@ -86,7 +88,7 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
   const displayInterests = (user.interests || []).slice(0, 3);
   const displayBadges = (user.badges || []).slice(0, 3);
   const bioSnippet = user.bio ? (user.bio.length > 40 ? user.bio.slice(0, 40) + '…' : user.bio) : null;
-  const freshness = calculateFreshness(user.lastSeen);
+  const freshness = calculateFreshness(user.lastSeen, t);
   const isFresh = isFreshPresence(user.lastSeen);
 
   return (
