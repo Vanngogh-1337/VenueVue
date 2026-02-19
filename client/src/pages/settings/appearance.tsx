@@ -132,7 +132,7 @@ export default function AppearanceSettings() {
     <SettingsLayout>
       <div className="space-y-6">
         {/* Language Selector — Single Dropdown */}
-        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+        <div className="vv-glass p-6 rounded-2xl relative z-20" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
             <Globe className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.language')}
