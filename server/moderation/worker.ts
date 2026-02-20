@@ -6,6 +6,13 @@ import { makeDecision } from './decision';
 import type { ModerationResult } from './types';
 import { SupabaseStorageProvider } from '../mediaStorage';
 
+function resolveMediaUrl(url: string): string {
+  if (url.startsWith('/uploads/')) {
+    return `http://localhost:5000${url}`;
+  }
+  return url;
+}
+
 const CONCURRENCY = 2;
 const POLL_INTERVAL_MS = 5000;
 const MAX_ATTEMPTS = 3;
@@ -151,7 +158,7 @@ async function processStory(job: typeof moderationJobs.$inferSelect, provider: a
   if (story.mediaType === 'video' || story.mediaType === 'image') {
     const url = story.imageUrl;
     let signedUrl = url;
-    if (url.includes('supabase') || url.includes('/storage/')) {
+    if (url.includes('supabase.co') || url.includes('/storage/v1/')) {
       try {
         const storageProvider = new SupabaseStorageProvider();
         const objectPath = extractObjectPath(url);
@@ -159,6 +166,8 @@ async function processStory(job: typeof moderationJobs.$inferSelect, provider: a
           signedUrl = await storageProvider.getSignedUrl(objectPath, 120);
         }
       } catch {}
+    } else {
+      signedUrl = resolveMediaUrl(signedUrl);
     }
 
     const imageResult = await provider.moderateImage({ url: signedUrl, mime: story.mediaType === 'video' ? 'video/mp4' : 'image/jpeg' });
@@ -182,7 +191,7 @@ async function processUserMedia(job: typeof moderationJobs.$inferSelect, provide
   if (!media) throw new Error(`User media not found: ${job.targetId}`);
 
   let scanUrl = media.url;
-  if (scanUrl.includes('supabase') || scanUrl.includes('/storage/')) {
+  if (scanUrl.includes('supabase.co') || scanUrl.includes('/storage/v1/')) {
     try {
       const storageProvider = new SupabaseStorageProvider();
       const objectPath = extractObjectPath(scanUrl);
@@ -190,6 +199,8 @@ async function processUserMedia(job: typeof moderationJobs.$inferSelect, provide
         scanUrl = await storageProvider.getSignedUrl(objectPath, 120);
       }
     } catch {}
+  } else {
+    scanUrl = resolveMediaUrl(scanUrl);
   }
 
   return provider.moderateImage({ url: scanUrl, mime: media.type === 'video' ? 'video/mp4' : 'image/jpeg' });
@@ -200,7 +211,7 @@ async function processVenueMedia(job: typeof moderationJobs.$inferSelect, provid
   if (!media) throw new Error(`Venue media not found: ${job.targetId}`);
 
   let scanUrl = media.url;
-  if (scanUrl.includes('supabase') || scanUrl.includes('/storage/')) {
+  if (scanUrl.includes('supabase.co') || scanUrl.includes('/storage/v1/')) {
     try {
       const storageProvider = new SupabaseStorageProvider();
       const objectPath = extractObjectPath(scanUrl);
@@ -208,6 +219,8 @@ async function processVenueMedia(job: typeof moderationJobs.$inferSelect, provid
         scanUrl = await storageProvider.getSignedUrl(objectPath, 120);
       }
     } catch {}
+  } else {
+    scanUrl = resolveMediaUrl(scanUrl);
   }
 
   return provider.moderateImage({ url: scanUrl, mime: 'image/jpeg' });
@@ -368,9 +381,17 @@ async function setTargetState(
 }
 
 function extractObjectPath(url: string): string | null {
-  const match = url.match(/\/storage\/v1\/object\/(?:public|sign)\/[^/]+\/(.+)/);
-  if (match) return match[1];
-  const match2 = url.match(/\/object\/(?:public|sign)\/[^/]+\/(.+)/);
-  if (match2) return match2[1];
+  // Handle Supabase public URLs: .../object/public/BUCKET/path/to/file
+  const publicMatch = url.match(/\/object\/public\/[^/]+\/(.+)$/);
+  if (publicMatch) return publicMatch[1];
+  
+  // Handle Supabase signed URLs: .../object/sign/BUCKET/path/to/file
+  const signMatch = url.match(/\/object\/sign\/[^/]+\/(.+?)(\?|$)/);
+  if (signMatch) return signMatch[1];
+  
+  // Handle just storage paths
+  const storageMatch = url.match(/\/storage\/v1\/object\/(?:public|sign)\/[^/]+\/(.+?)(\?|$)/);
+  if (storageMatch) return storageMatch[1];
+  
   return null;
 }

@@ -27,6 +27,28 @@ import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { CAP_LIMITS } from '@shared/schema';
 import { mobileAuthMiddleware, signToken } from './mobileAuth';
 import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, type VideoProbeResult } from './videoProcessing';
+import path from "path";
+
+async function uploadToSupabase(file: Express.Multer.File, folder: string): Promise<{ url: string; objectPath: string } | null> {
+  if (!isMediaStorageAvailable()) return null;
+  try {
+    const provider = getMediaStorageProvider();
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+    const fileBuffer = fs.readFileSync(file.path);
+    const result = await provider.uploadFile({
+      objectPath,
+      data: fileBuffer,
+      contentType: file.mimetype,
+      cacheControl: '3600',
+    });
+    try { fs.unlinkSync(file.path); } catch {}
+    return { url: result.publicUrl, objectPath };
+  } catch (err) {
+    console.error('[MediaStorage] Supabase upload failed, using local fallback:', err);
+    return null;
+  }
+}
 
 // Auth middleware
 interface AuthRequest extends Request {
@@ -2524,7 +2546,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No photos uploaded' });
       }
       
-      const photoUrls = files.map(file => `/uploads/${file.filename}`);
+      const photoUrls: string[] = [];
+      for (const file of files) {
+        const supaResult = await uploadToSupabase(file, 'user-photos');
+        photoUrls.push(supaResult ? supaResult.url : `/uploads/${file.filename}`);
+      }
       
       const currentUser = await storage.getUser(req.user.id);
       if (!currentUser) {
@@ -2589,11 +2615,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const createdMedia = [];
       for (const file of files) {
-        const url = `/uploads/${file.filename}`;
+        const supaResult = await uploadToSupabase(file, 'user-media');
+        const url = supaResult ? supaResult.url : `/uploads/${file.filename}`;
+        const storageKey = supaResult ? supaResult.objectPath : file.filename;
         const mediaType = (req.body.type as string) || 'gallery';
         const media = await storage.createUserMedia({
           userId: req.user.id,
           url,
+          storageKey,
           type: mediaType
         });
         createdMedia.push(media);
@@ -4658,7 +4687,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!req.file) {
         return res.status(400).json({ message: 'No file uploaded' });
       }
-      const imageUrl = `/uploads/${req.file.filename}`;
+      const supaResult = await uploadToSupabase(req.file, 'profile-pictures');
+      const imageUrl = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
       await db.update(users).set({ profilePictureUrl: imageUrl }).where(eq(users.id, userId));
       
       await storage.createAuditLog({
@@ -5215,13 +5245,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Image upload route
-  app.post('/api/upload/image', requireAuth, upload.single('image'), (req: AuthRequest, res) => {
+  app.post('/api/upload/image', requireAuth, upload.single('image'), async (req: AuthRequest, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ success: false, message: 'No image file provided' });
       }
       
-      const imageUrl = `/uploads/${req.file.filename}`;
+      const supaResult = await uploadToSupabase(req.file, 'general-uploads');
+      const imageUrl = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
       res.json({ success: true, url: imageUrl });
     } catch (error) {
       console.error('Error uploading image:', error);
@@ -5258,7 +5289,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const isVideo = file.mimetype.startsWith('video/');
       const mediaType = isVideo ? 'video' : 'image';
-      const fileUrl = `/uploads/${file.filename}`;
+      const supaResult = await uploadToSupabase(file, `media/${context}`);
+      const fileUrl = supaResult ? supaResult.url : `/uploads/${file.filename}`;
 
       res.json({
         success: true,
@@ -9461,11 +9493,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No file uploaded' });
       }
 
-      const url = `/uploads/${req.file.filename}`;
+      const supaResult = await uploadToSupabase(req.file, 'user-media');
+      const url = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
+      const storageKey = supaResult ? supaResult.objectPath : req.file.filename;
       const media = await storage.createUserMedia({
         userId,
         url,
-        storageKey: req.file.filename,
+        storageKey,
         type: 'image',
         createdByRole: 'admin',
         moderationStatus: 'clean',
@@ -9638,13 +9672,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No file uploaded' });
       }
 
-      const url = `/uploads/${req.file.filename}`;
+      const supaResult = await uploadToSupabase(req.file, 'venue-media');
+      const url = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
+      const storageKeyVal = supaResult ? supaResult.objectPath : req.file.filename;
       const mediaType = req.body.type || 'gallery';
       
       const media = await storage.createVenueMedia({
         venueId,
         url,
-        storageKey: req.file.filename,
+        storageKey: storageKeyVal,
         type: mediaType,
         createdByUserId: userId,
         createdByRole: isAdmin ? 'admin' : 'venue_owner',
