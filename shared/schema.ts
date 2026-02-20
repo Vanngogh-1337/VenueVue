@@ -2436,3 +2436,56 @@ export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
 });
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type MenuItem = typeof menuItems.$inferSelect;
+
+// ── Platform Contact Configuration ──────────────────────────────────
+export const PLATFORM_EMAILS = {
+  support: 'support@venuevue.social',
+  operations: 'operations@venuevue.social',
+} as const;
+
+// ── Support Mailbox ─────────────────────────────────────────────────
+export const supportTickets = pgTable("support_tickets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  category: text("category").notNull(), // 'report' | 'complaint' | 'inquiry' | 'feedback' | 'bug' | 'feature_request' | 'account' | 'billing' | 'other'
+  subject: text("subject").notNull(),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("open"), // 'open' | 'in_progress' | 'resolved' | 'closed'
+  priority: text("priority").notNull().default("normal"), // 'low' | 'normal' | 'high' | 'urgent'
+  assignedTo: integer("assigned_to"),
+  adminNotes: text("admin_notes"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit({
+  id: true,
+  status: true,
+  priority: true,
+  assignedTo: true,
+  adminNotes: true,
+  resolvedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSupportTicket = z.infer<typeof insertSupportTicketSchema>;
+export type SupportTicket = typeof supportTickets.$inferSelect;
+
+export const supportTicketReplies = pgTable("support_ticket_replies", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull(),
+  userId: integer("user_id"),
+  isStaff: boolean("is_staff").default(false),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSupportTicketReplySchema = createInsertSchema(supportTicketReplies).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSupportTicketReply = z.infer<typeof insertSupportTicketReplySchema>;
+export type SupportTicketReply = typeof supportTicketReplies.$inferSelect;

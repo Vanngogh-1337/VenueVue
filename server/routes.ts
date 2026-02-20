@@ -12817,6 +12817,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ── Support Mailbox Routes ──────────────────────────────────────────
+
+  app.post('/api/support/tickets', async (req, res) => {
+    try {
+      const { name, email, category, subject, message } = req.body;
+      if (!name || !email || !category || !subject || !message) {
+        return res.status(400).json({ error: 'All fields are required' });
+      }
+      const validCategories = ['report', 'complaint', 'inquiry', 'feedback', 'bug', 'feature_request', 'account', 'billing', 'other'];
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({ error: 'Invalid category' });
+      }
+      const userId = (req as any).session?.userId || null;
+      const ticket = await storage.createSupportTicket({ name, email, category, subject, message, userId });
+      res.json({ success: true, ticket });
+    } catch (error) {
+      console.error('Error creating support ticket:', error);
+      res.status(500).json({ error: 'Failed to submit support request' });
+    }
+  });
+
+  app.get('/api/support/my-tickets', async (req: any, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+      const tickets = await storage.getSupportTickets({ userId: req.session.userId });
+      res.json(tickets);
+    } catch (error) {
+      console.error('Error fetching user tickets:', error);
+      res.status(500).json({ error: 'Failed to fetch tickets' });
+    }
+  });
+
+  app.get('/api/support/tickets/:id/replies', async (req: any, res) => {
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getSupportTicketById(ticketId);
+      if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+      const user = req.session?.userId ? await storage.getUser(req.session.userId) : null;
+      if (!user?.isAdmin && ticket.userId !== req.session?.userId) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      const replies = await storage.getSupportTicketReplies(ticketId);
+      res.json(replies);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch replies' });
+    }
+  });
+
+  app.get('/api/admin/support/tickets', async (req: any, res) => {
+    try {
+      const user = req.session?.userId ? await storage.getUser(req.session.userId) : null;
+      if (!user?.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      const { status, category } = req.query;
+      const tickets = await storage.getSupportTickets({
+        status: status as string | undefined,
+        category: category as string | undefined,
+      });
+      res.json(tickets);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch tickets' });
+    }
+  });
+
+  app.get('/api/admin/support/tickets/:id', async (req: any, res) => {
+    try {
+      const user = req.session?.userId ? await storage.getUser(req.session.userId) : null;
+      if (!user?.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      const ticket = await storage.getSupportTicketById(parseInt(req.params.id));
+      if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+      res.json(ticket);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch ticket' });
+    }
+  });
+
+  app.patch('/api/admin/support/tickets/:id', async (req: any, res) => {
+    try {
+      const user = req.session?.userId ? await storage.getUser(req.session.userId) : null;
+      if (!user?.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      const { status, priority, assignedTo, adminNotes } = req.body;
+      const updates: any = { updatedAt: new Date() };
+      if (status) updates.status = status;
+      if (priority) updates.priority = priority;
+      if (assignedTo !== undefined) updates.assignedTo = assignedTo;
+      if (adminNotes !== undefined) updates.adminNotes = adminNotes;
+      if (status === 'resolved' || status === 'closed') updates.resolvedAt = new Date();
+      const ticket = await storage.updateSupportTicket(parseInt(req.params.id), updates);
+      if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+      res.json({ success: true, ticket });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to update ticket' });
+    }
+  });
+
+  app.post('/api/admin/support/tickets/:id/replies', async (req: any, res) => {
+    try {
+      const user = req.session?.userId ? await storage.getUser(req.session.userId) : null;
+      if (!user?.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      const { message } = req.body;
+      if (!message) return res.status(400).json({ error: 'Message is required' });
+      const reply = await storage.createSupportTicketReply({
+        ticketId: parseInt(req.params.id),
+        userId: user.id,
+        isStaff: true,
+        message,
+      });
+      res.json({ success: true, reply });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to create reply' });
+    }
+  });
+
+  app.get('/api/platform/contact', (_req, res) => {
+    res.json({
+      support: 'support@venuevue.social',
+      operations: 'operations@venuevue.social',
+    });
+  });
+
   // Internal trigger endpoint (for external schedulers)
   app.post('/api/internal/cronops/trigger/:jobKey', async (req, res) => {
     const secret = req.headers['x-cronops-secret'];

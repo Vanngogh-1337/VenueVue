@@ -60,6 +60,8 @@ import {
   menuVersions, type MenuVersion, type InsertMenuVersion,
   menuSections, type MenuSection, type InsertMenuSection,
   menuItems, type MenuItem, type InsertMenuItem,
+  supportTickets, type SupportTicket, type InsertSupportTicket,
+  supportTicketReplies, type SupportTicketReply, type InsertSupportTicketReply,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -512,6 +514,14 @@ export interface IStorage {
   createMenuItem(data: InsertMenuItem): Promise<MenuItem>;
   updateMenuItem(id: number, data: Partial<MenuItem>): Promise<MenuItem | undefined>;
   deleteMenuItem(id: number): Promise<boolean>;
+
+  // Support Mailbox
+  createSupportTicket(data: InsertSupportTicket): Promise<SupportTicket>;
+  getSupportTickets(filters?: { status?: string; category?: string; userId?: number }): Promise<SupportTicket[]>;
+  getSupportTicketById(id: number): Promise<SupportTicket | undefined>;
+  updateSupportTicket(id: number, data: Partial<SupportTicket>): Promise<SupportTicket | undefined>;
+  createSupportTicketReply(data: InsertSupportTicketReply): Promise<SupportTicketReply>;
+  getSupportTicketReplies(ticketId: number): Promise<SupportTicketReply[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -2438,6 +2448,12 @@ export class MemStorage implements IStorage {
   async createMenuItem(data: InsertMenuItem): Promise<MenuItem> { throw new Error('Not implemented'); }
   async updateMenuItem(): Promise<MenuItem | undefined> { return undefined; }
   async deleteMenuItem(): Promise<boolean> { return false; }
+  async createSupportTicket(data: InsertSupportTicket): Promise<SupportTicket> { throw new Error('Not implemented'); }
+  async getSupportTickets(): Promise<SupportTicket[]> { return []; }
+  async getSupportTicketById(): Promise<SupportTicket | undefined> { return undefined; }
+  async updateSupportTicket(): Promise<SupportTicket | undefined> { return undefined; }
+  async createSupportTicketReply(data: InsertSupportTicketReply): Promise<SupportTicketReply> { throw new Error('Not implemented'); }
+  async getSupportTicketReplies(): Promise<SupportTicketReply[]> { return []; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5158,6 +5174,41 @@ export class DatabaseStorage implements IStorage {
   async deleteMenuItem(id: number): Promise<boolean> {
     await db.delete(menuItems).where(eq(menuItems.id, id));
     return true;
+  }
+
+  async createSupportTicket(data: InsertSupportTicket): Promise<SupportTicket> {
+    const [ticket] = await db.insert(supportTickets).values(data).returning();
+    return ticket;
+  }
+
+  async getSupportTickets(filters?: { status?: string; category?: string; userId?: number }): Promise<SupportTicket[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(supportTickets.status, filters.status));
+    if (filters?.category) conditions.push(eq(supportTickets.category, filters.category));
+    if (filters?.userId) conditions.push(eq(supportTickets.userId, filters.userId));
+    if (conditions.length > 0) {
+      return await db.select().from(supportTickets).where(and(...conditions)).orderBy(desc(supportTickets.createdAt));
+    }
+    return await db.select().from(supportTickets).orderBy(desc(supportTickets.createdAt));
+  }
+
+  async getSupportTicketById(id: number): Promise<SupportTicket | undefined> {
+    const [ticket] = await db.select().from(supportTickets).where(eq(supportTickets.id, id));
+    return ticket;
+  }
+
+  async updateSupportTicket(id: number, data: Partial<SupportTicket>): Promise<SupportTicket | undefined> {
+    const [ticket] = await db.update(supportTickets).set(data).where(eq(supportTickets.id, id)).returning();
+    return ticket;
+  }
+
+  async createSupportTicketReply(data: InsertSupportTicketReply): Promise<SupportTicketReply> {
+    const [reply] = await db.insert(supportTicketReplies).values(data).returning();
+    return reply;
+  }
+
+  async getSupportTicketReplies(ticketId: number): Promise<SupportTicketReply[]> {
+    return await db.select().from(supportTicketReplies).where(eq(supportTicketReplies.ticketId, ticketId)).orderBy(asc(supportTicketReplies.createdAt));
   }
 }
 
