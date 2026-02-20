@@ -581,7 +581,10 @@ function TonightsLookCard({
 }) {
   const { t } = useTranslation();
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
-  const MAX_STORIES_PER_NIGHT = 5;
+  const { data: storySlots } = useQuery<{ maxSlots: number; usedSlots: number; baseSlots: number }>({
+    queryKey: ['/api/stories/slots'],
+  });
+  const maxStories = storySlots?.maxSlots ?? 5;
   
   const handleStoryCreated = () => {
     toast({ title: t('profile.storyUploaded'), description: t('profile.storyUploadedDesc') });
@@ -603,7 +606,7 @@ function TonightsLookCard({
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-foreground">{t('profile.tonightsLook')}</h3>
             <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
-            <span className="text-[10px] text-white/50">{enrichedStories.length}/{MAX_STORIES_PER_NIGHT}</span>
+            <span className="text-[10px] text-white/50">{enrichedStories.length}/{maxStories}</span>
           </div>
           <span className="text-xs text-muted-foreground flex items-center gap-1">
             <Clock className="h-3 w-3" /> {t('profile.longPressPreview')}
@@ -611,7 +614,7 @@ function TonightsLookCard({
         </div>
         
         <div className="flex gap-3 pb-2">
-          {enrichedStories.length < MAX_STORIES_PER_NIGHT && (
+          {enrichedStories.length < maxStories && (
             <button
               onClick={() => setShowCameraOverlay(true)}
               data-testid="camera-overlay-trigger"

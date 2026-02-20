@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
+import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -158,6 +158,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Mobile auth: Bearer token support alongside sessions
   app.use(mobileAuthMiddleware);
+
+  async function getUserMaxStories(userId: number): Promise<number> {
+    const BASE_STORIES = 5;
+    
+    const purchases = await db.select({
+      referenceId: walletLedger.referenceId,
+    }).from(walletLedger).where(
+      and(
+        eq(walletLedger.userId, userId),
+        or(
+          eq(walletLedger.itemType, 'story_pack'),
+          eq(walletLedger.reason, 'story_pack')
+        )
+      )
+    );
+    
+    if (purchases.length === 0) return BASE_STORIES;
+    
+    const storyPackProducts = await db.select({
+      id: storeProducts.id,
+      slug: storeProducts.slug,
+      metadata: storeProducts.metadata,
+    }).from(storeProducts).where(eq(storeProducts.category, 'story_pack'));
+    
+    const productMap = new Map<string, number>();
+    for (const p of storyPackProducts) {
+      try {
+        const meta = JSON.parse(p.metadata || '{}');
+        const count = meta.story_count || 0;
+        productMap.set(p.slug, count);
+        productMap.set(String(p.id), count);
+      } catch {}
+    }
+    
+    let extraSlots = 0;
+    for (const purchase of purchases) {
+      const ref = purchase.referenceId || '';
+      if (productMap.has(ref)) {
+        extraSlots += productMap.get(ref)!;
+      } else {
+        const entries = Array.from(productMap.entries());
+        for (const [key, count] of entries) {
+          if (ref.includes(key)) {
+            extraSlots += count;
+            break;
+          }
+        }
+      }
+    }
+    
+    return BASE_STORIES + extraSlots;
+  }
 
   // User creation route
   app.post('/api/users', async (req, res) => {
@@ -5285,12 +5337,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: storyCheck.reason });
       }
       
-      // Check story limit (max 5 per night)
-      const MAX_STORIES_PER_NIGHT = 5;
+      const maxStories = await getUserMaxStories(req.user.id);
       const userStories = await storage.getStoriesByUser(req.user.id);
       const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
-      if (activeStories.length >= MAX_STORIES_PER_NIGHT) {
-        return res.status(429).json({ message: 'Maximum 5 active stories allowed. Delete an existing story or wait for one to expire.' });
+      if (activeStories.length >= maxStories) {
+        return res.status(429).json({ message: `Maximum ${maxStories} active stories allowed. ${maxStories > 5 ? 'You have bonus slots from story packs.' : 'Purchase a Story Pack for extra slots, or'} delete an existing story or wait for one to expire.`, maxStories });
       }
       
       const reqMediaType = req.body.mediaType || 'image';
@@ -5432,6 +5483,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching stories:', error);
       res.status(500).json({ message: 'Failed to fetch stories' });
+    }
+  });
+
+  app.get('/api/stories/slots', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const maxStories = await getUserMaxStories(userId);
+      const userStories = await storage.getStoriesByUser(userId);
+      const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
+      res.json({ maxSlots: maxStories, usedSlots: activeStories.length, baseSlots: 5 });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to get story slots' });
     }
   });
   
@@ -5645,13 +5708,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'No media file uploaded' });
       }
 
-      // Check story limit (max 5 per night)
-      const MAX_STORIES_PER_NIGHT = 5;
+      const maxStories = await getUserMaxStories(req.user.id);
       const userStories = await storage.getStoriesByUser(req.user.id);
       const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
-      if (activeStories.length >= MAX_STORIES_PER_NIGHT) {
+      if (activeStories.length >= maxStories) {
         if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
-        return res.status(429).json({ message: 'Maximum 5 active stories allowed. Delete an existing story or wait for one to expire.' });
+        return res.status(429).json({ message: `Maximum ${maxStories} active stories allowed. ${maxStories > 5 ? 'You have bonus slots from story packs.' : 'Purchase a Story Pack for extra slots, or'} delete an existing story or wait for one to expire.`, maxStories });
       }
 
       const { caption, venueId, mediaType, posterData } = req.body;

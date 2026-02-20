@@ -30,7 +30,9 @@ import {
   Grid3X3,
   FlipHorizontal,
   Sliders,
-  Video
+  Video,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
 import { FILTER_PRESETS, applyFilterPreset, getFilterById, buildFilterString, serializeFilterMeta, DEFAULT_ADJUSTMENTS, type FilterPreset, type FilterAdjustments } from './utils/filters';
@@ -71,6 +73,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [adjustments, setAdjustments] = useState<FilterAdjustments>({ ...DEFAULT_ADJUSTMENTS });
   const [showAdjustments, setShowAdjustments] = useState(false);
   const [videoThumbnail, setVideoThumbnail] = useState<string | null>(null);
+  const [audioEnabled, setAudioEnabled] = useState(true);
   const [thumbnailTime, setThumbnailTime] = useState(0.5);
   
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -371,6 +374,24 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     reader.readAsDataURL(file);
   };
 
+  const toggleAudio = useCallback(() => {
+    if (stream) {
+      const audioTracks = stream.getAudioTracks();
+      const newEnabled = !audioEnabled;
+      audioTracks.forEach(track => { track.enabled = newEnabled; });
+      setAudioEnabled(newEnabled);
+    }
+  }, [stream, audioEnabled]);
+
+  useEffect(() => {
+    if (stream) {
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length > 0) {
+        setAudioEnabled(audioTracks[0].enabled);
+      }
+    }
+  }, [stream]);
+
   const handleRetake = () => {
     if (isVideo && capturedImage) {
       URL.revokeObjectURL(capturedImage);
@@ -595,6 +616,25 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             }`} />
           </button>
         </div>
+
+        <div className="flex items-center justify-between py-2 border-t border-white/10">
+          <div className="flex items-center gap-2">
+            {audioEnabled ? <Mic className="w-4 h-4 text-cyan-400" /> : <MicOff className="w-4 h-4 text-white/70" />}
+            <span className="text-xs text-white/70">Microphone</span>
+          </div>
+          <button
+            onClick={toggleAudio}
+            className={`w-10 h-6 rounded-full transition-all ${
+              audioEnabled 
+                ? 'bg-cyan-500/50 shadow-[0_0_10px_rgba(0,255,255,0.3)]' 
+                : 'bg-white/10'
+            }`}
+          >
+            <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+              audioEnabled ? 'translate-x-5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -690,6 +730,22 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           <Sparkles className="w-6 h-6" />
         </button>
       </div>
+
+      {isRecording && (
+        <div className="flex justify-center pb-2">
+          <button
+            onClick={toggleAudio}
+            className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all ${
+              audioEnabled
+                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-[0_0_10px_rgba(0,255,255,0.15)]'
+                : 'bg-red-500/20 text-red-300 border border-red-500/40 shadow-[0_0_10px_rgba(255,50,50,0.15)]'
+            }`}
+          >
+            {audioEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+            {audioEnabled ? 'Mic On' : 'Mic Off'}
+          </button>
+        </div>
+      )}
     </>
   );
 
