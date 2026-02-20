@@ -29,6 +29,28 @@ import { mobileAuthMiddleware, signToken } from './mobileAuth';
 import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, type VideoProbeResult } from './videoProcessing';
 import path from "path";
 
+async function enrichUserForMatch(userId: number): Promise<{
+  id: number;
+  username: string;
+  displayName: string;
+  profilePictureUrl: string | null;
+  bio: string | null;
+  age: number | null;
+  city: string | null;
+} | null> {
+  const user = await storage.getUser(userId);
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName || user.username,
+    profilePictureUrl: user.profilePictureUrl,
+    bio: user.bio ?? null,
+    age: user.age ?? null,
+    city: user.city ?? null,
+  };
+}
+
 async function uploadToSupabase(file: Express.Multer.File, folder: string): Promise<{ url: string; objectPath: string } | null> {
   if (!isMediaStorageAvailable()) return null;
   try {
@@ -1931,26 +1953,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/beacon/matches', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.id;
-      const matches = await storage.getMatchesByUser(userId);
-      const mutualMatches = matches.filter(m => m.status === 'matched');
+      const modeFilter = req.query.mode as string | undefined;
+      const allMatches = modeFilter
+        ? await storage.getMatchesByUserAndMode(userId, modeFilter)
+        : await storage.getMatchesByUser(userId);
+      const mutualMatches = allMatches.filter(m => m.status === 'matched');
       
       const enriched = await Promise.all(mutualMatches.map(async (match) => {
         const otherUserId = match.userId1 === userId ? match.userId2 : match.userId1;
-        const otherUser = await storage.getUser(otherUserId);
-        if (!otherUser) return null;
+        const enrichedUser = await enrichUserForMatch(otherUserId);
+        if (!enrichedUser) return null;
         
         return {
           matchId: match.id,
           matchedAt: match.createdAt,
           user: {
-            id: otherUser.id,
-            username: otherUser.username,
-            displayName: otherUser.displayName,
-            profilePictureUrl: otherUser.profilePictureUrl,
-            bio: otherUser.bio,
-            age: otherUser.age,
-            city: otherUser.city,
-            beaconEnabled: otherUser.beaconEnabled,
+            ...enrichedUser,
+            beaconEnabled: (await storage.getUser(otherUserId))?.beaconEnabled ?? false,
           },
         };
       }));
@@ -1972,14 +1991,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const threads = await storage.getMatchThreadsByUser(userId);
       const enriched = await Promise.all(threads.map(async (thread) => {
         const otherUserId = thread.userA === userId ? thread.userB : thread.userA;
-        const otherUser = await storage.getUser(otherUserId);
+        const enrichedUser = await enrichUserForMatch(otherUserId);
         return {
           id: thread.id,
           matchId: thread.matchId,
           mode: thread.mode,
           otherUserId,
-          otherUsername: otherUser?.displayName || otherUser?.username || `User #${otherUserId}`,
-          otherProfilePicture: otherUser?.profilePictureUrl || null,
+          otherUser: enrichedUser,
+          otherUsername: enrichedUser?.displayName || `User #${otherUserId}`,
+          otherProfilePicture: enrichedUser?.profilePictureUrl || null,
           lastMessageAt: thread.lastMessageAt,
           createdAt: thread.createdAt,
         };
@@ -3035,18 +3055,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       if (type === 'pass') {
-        const existingMatch = await storage.getMatchByUsers(currentUserId, targetUserId);
+        const existingMatch = await storage.getMatchByUsersAndMode(currentUserId, targetUserId, 'dating');
         if (!existingMatch) {
           await storage.createMatch({
             userId1: currentUserId,
             userId2: targetUserId,
+            mode: 'dating',
             status: 'rejected'
           });
         }
         return res.json({ success: true, isMatch: false });
       }
       
-      const existingMatch = await storage.getMatchByUsers(currentUserId, targetUserId);
+      const existingMatch = await storage.getMatchByUsersAndMode(currentUserId, targetUserId, 'dating');
       
       if (existingMatch) {
         if (existingMatch.userId1 === targetUserId && existingMatch.status === 'pending') {
@@ -3075,6 +3096,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newMatch = await storage.createMatch({
         userId1: currentUserId,
         userId2: targetUserId,
+        mode: 'dating',
         status: type === 'superlike' ? 'superliked' : 'pending'
       });
       
@@ -3091,7 +3113,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ count: 0 });
       }
       const userId = req.user.id;
-      const matches = await storage.getMatchesByUser(userId);
+      const matches = await storage.getMatchesByUserAndMode(userId, 'dating');
       const activeMatches = matches.filter(m => m.status === 'matched');
       res.json({ count: activeMatches.length });
     } catch (error) {
@@ -3107,21 +3129,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const userId = req.user.id;
-      const matches = await storage.getMatchesByUser(userId);
+      const matches = await storage.getMatchesByUserAndMode(userId, 'dating');
       
-      // Enrich with user data
       const enriched = await Promise.all(matches.map(async (match) => {
         const otherUserId = match.userId1 === userId ? match.userId2 : match.userId1;
-        const otherUser = await storage.getUser(otherUserId);
+        const enrichedUser = await enrichUserForMatch(otherUserId);
         return {
           ...match,
-          otherUser: otherUser ? {
-            id: otherUser.id,
-            username: otherUser.username,
-            displayName: otherUser.displayName || otherUser.username,
-            profilePictureUrl: otherUser.profilePictureUrl,
-            bio: otherUser.bio,
-          } : null,
+          otherUser: enrichedUser,
         };
       }));
       

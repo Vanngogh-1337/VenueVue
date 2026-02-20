@@ -23,6 +23,8 @@ interface EnrichedMatch extends Match {
     displayName: string;
     profilePictureUrl: string | null;
     bio: string | null;
+    age: number | null;
+    city: string | null;
   } | null;
 }
 
