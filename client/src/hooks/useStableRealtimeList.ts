@@ -30,6 +30,7 @@ export function useStableRealtimeList<T extends StableListItem>(
     leaving: new Set(),
   });
   const prevContextKey = useRef(contextKey);
+  const prevIncomingRef = useRef<string>('');
   const [, forceUpdate] = useState(0);
   const metaRef = useRef<StableListMeta>({
     addedIds: [],
@@ -40,7 +41,13 @@ export function useStableRealtimeList<T extends StableListItem>(
     contextKey,
   });
 
+  const incomingJson = JSON.stringify(incoming);
+  const incomingChanged = incomingJson !== prevIncomingRef.current;
+
   useEffect(() => {
+    if (!incomingChanged && prevContextKey.current === contextKey) return;
+    prevIncomingRef.current = incomingJson;
+
     if (prevContextKey.current !== contextKey) {
       stateRef.current = { order: [], byId: new Map(), leaving: new Set() };
       prevContextKey.current = contextKey;
@@ -105,7 +112,7 @@ export function useStableRealtimeList<T extends StableListItem>(
     };
 
     forceUpdate(c => c + 1);
-  }, [incoming, contextKey]);
+  });
 
   const state = stateRef.current;
 

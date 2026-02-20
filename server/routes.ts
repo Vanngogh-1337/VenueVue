@@ -1533,6 +1533,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check username availability (must be before /api/user/:id)
+  app.get('/api/user/check-username', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { username } = req.query;
+      
+      if (!username || typeof username !== 'string') {
+        return res.status(400).json({ message: 'Username is required', available: false });
+      }
+      
+      if (username.length < 3) {
+        return res.json({ available: false, reason: 'too_short' });
+      }
+      
+      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+        return res.json({ available: false, reason: 'invalid_characters' });
+      }
+      
+      const existingUser = await storage.getUserByUsername(username);
+      
+      if (existingUser && existingUser.id !== req.user?.id) {
+        return res.json({ available: false, reason: 'taken' });
+      }
+      
+      res.json({ available: true });
+    } catch (error) {
+      console.error('Error checking username:', error);
+      res.status(500).json({ message: 'Failed to check username', available: false });
+    }
+  });
+
+  // Get managed venues for current user (must be before /api/user/:id)
+  app.get('/api/user/managed-venues', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      
+      const userId = req.user.id;
+      const allVenues = await storage.getVenues();
+      
+      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
+      
+      const venueMembers = await storage.getVenueMembersByUserId(userId);
+      const managedVenueIds = venueMembers
+        .filter(m => m.role === 'manager' || m.role === 'owner')
+        .map(m => m.venueId);
+      
+      const managedVenues = allVenues.filter(v => 
+        v.ownerId === userId || managedVenueIds.includes(v.id)
+      );
+      
+      const uniqueVenues = Array.from(new Map(managedVenues.map(v => [v.id, v])).values());
+      
+      res.json({ venues: uniqueVenues });
+    } catch (error) {
+      console.error('Error fetching managed venues:', error);
+      res.status(500).json({ message: 'Failed to fetch managed venues', venues: [] });
+    }
+  });
+
   app.get('/api/user/:id', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = parseInt(req.params.id);
@@ -2517,69 +2577,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, place });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });
-    }
-  });
-
-  // Check username availability
-  app.get('/api/user/check-username', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      const { username } = req.query;
-      
-      if (!username || typeof username !== 'string') {
-        return res.status(400).json({ message: 'Username is required', available: false });
-      }
-      
-      if (username.length < 3) {
-        return res.json({ available: false, reason: 'too_short' });
-      }
-      
-      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-        return res.json({ available: false, reason: 'invalid_characters' });
-      }
-      
-      const existingUser = await storage.getUserByUsername(username);
-      
-      if (existingUser && existingUser.id !== req.user?.id) {
-        return res.json({ available: false, reason: 'taken' });
-      }
-      
-      res.json({ available: true });
-    } catch (error) {
-      console.error('Error checking username:', error);
-      res.status(500).json({ message: 'Failed to check username', available: false });
-    }
-  });
-
-  // Get managed venues for current user
-  app.get('/api/user/managed-venues', requireAuth, async (req: AuthRequest, res) => {
-    try {
-      if (!req.user || !req.user.id) {
-        return res.status(401).json({ message: 'Authentication required' });
-      }
-      
-      const userId = req.user.id;
-      const allVenues = await storage.getVenues();
-      
-      // Filter venues where user is owner
-      const ownedVenues = allVenues.filter(v => v.ownerId === userId);
-      
-      // Also check venue staff/members for managed venues
-      const venueMembers = await storage.getVenueMembersByUserId(userId);
-      const managedVenueIds = venueMembers
-        .filter(m => m.role === 'manager' || m.role === 'owner')
-        .map(m => m.venueId);
-      
-      const managedVenues = allVenues.filter(v => 
-        v.ownerId === userId || managedVenueIds.includes(v.id)
-      );
-      
-      // Remove duplicates
-      const uniqueVenues = Array.from(new Map(managedVenues.map(v => [v.id, v])).values());
-      
-      res.json({ venues: uniqueVenues });
-    } catch (error) {
-      console.error('Error fetching managed venues:', error);
-      res.status(500).json({ message: 'Failed to fetch managed venues', venues: [] });
     }
   });
 
