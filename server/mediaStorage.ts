@@ -244,8 +244,8 @@ export async function checkMediaTables(): Promise<{ ok: boolean; error?: string 
     const { error } = await client.from('profile_media').select('id').limit(1);
 
     if (error) {
-      console.warn('[MediaStorage] Media tables not found. Run this SQL in Supabase SQL Editor:\n' + MEDIA_STACK_SQL);
-      return { ok: false, error: `Tables missing: ${error.message}. See console for CREATE SQL.` };
+      console.warn('[MediaStorage] Media tables not found in Supabase. Please create them in your Supabase SQL Editor:\n' + MEDIA_STACK_SQL);
+      return { ok: false, error: `Tables missing: ${error.message}. Run the SQL shown in server logs in your Supabase SQL Editor.` };
     }
 
     console.log('[MediaStorage] Media tables verified OK');
@@ -253,4 +253,8 @@ export async function checkMediaTables(): Promise<{ ok: boolean; error?: string 
   } catch (e: any) {
     return { ok: false, error: e.message };
   }
+}
+
+export function getMediaStackSql(): string {
+  return MEDIA_STACK_SQL;
 }
