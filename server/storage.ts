@@ -57,6 +57,9 @@ import {
   moderationAudit, type ModerationAudit, type InsertModerationAudit,
   messageReactions, type MessageReaction, type InsertMessageReaction, SAFE_REACTION_EMOJIS,
   regionalBulletins, type RegionalBulletin, type InsertRegionalBulletin,
+  menuVersions, type MenuVersion, type InsertMenuVersion,
+  menuSections, type MenuSection, type InsertMenuSection,
+  menuItems, type MenuItem, type InsertMenuItem,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -490,6 +493,25 @@ export interface IStorage {
   createBulletin(data: InsertRegionalBulletin): Promise<RegionalBulletin>;
   updateBulletin(id: number, data: Partial<RegionalBulletin>): Promise<RegionalBulletin | undefined>;
   deleteBulletin(id: number): Promise<boolean>;
+
+  // Menu operations
+  getMenuVersionsByVenue(venueId: number): Promise<MenuVersion[]>;
+  getPublishedMenuByVenue(venueId: number): Promise<MenuVersion | undefined>;
+  getMenuVersion(id: number): Promise<MenuVersion | undefined>;
+  createMenuVersion(data: InsertMenuVersion): Promise<MenuVersion>;
+  updateMenuVersion(id: number, data: Partial<MenuVersion>): Promise<MenuVersion | undefined>;
+  deleteMenuVersion(id: number): Promise<boolean>;
+  publishMenuVersion(id: number): Promise<MenuVersion | undefined>;
+  unpublishMenuVersion(id: number): Promise<MenuVersion | undefined>;
+  getMenuSections(menuVersionId: number): Promise<MenuSection[]>;
+  createMenuSection(data: InsertMenuSection): Promise<MenuSection>;
+  updateMenuSection(id: number, data: Partial<MenuSection>): Promise<MenuSection | undefined>;
+  deleteMenuSection(id: number): Promise<boolean>;
+  getMenuItems(menuSectionId: number): Promise<MenuItem[]>;
+  getMenuItemsByVersion(menuVersionId: number): Promise<MenuItem[]>;
+  createMenuItem(data: InsertMenuItem): Promise<MenuItem>;
+  updateMenuItem(id: number, data: Partial<MenuItem>): Promise<MenuItem | undefined>;
+  deleteMenuItem(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -2399,6 +2421,23 @@ export class MemStorage implements IStorage {
   async createBulletin(data: InsertRegionalBulletin): Promise<RegionalBulletin> { throw new Error('Not implemented'); }
   async updateBulletin(): Promise<RegionalBulletin | undefined> { return undefined; }
   async deleteBulletin(): Promise<boolean> { return false; }
+  async getMenuVersionsByVenue(): Promise<MenuVersion[]> { return []; }
+  async getPublishedMenuByVenue(): Promise<MenuVersion | undefined> { return undefined; }
+  async getMenuVersion(): Promise<MenuVersion | undefined> { return undefined; }
+  async createMenuVersion(data: InsertMenuVersion): Promise<MenuVersion> { throw new Error('Not implemented'); }
+  async updateMenuVersion(): Promise<MenuVersion | undefined> { return undefined; }
+  async deleteMenuVersion(): Promise<boolean> { return false; }
+  async publishMenuVersion(): Promise<MenuVersion | undefined> { return undefined; }
+  async unpublishMenuVersion(): Promise<MenuVersion | undefined> { return undefined; }
+  async getMenuSections(): Promise<MenuSection[]> { return []; }
+  async createMenuSection(data: InsertMenuSection): Promise<MenuSection> { throw new Error('Not implemented'); }
+  async updateMenuSection(): Promise<MenuSection | undefined> { return undefined; }
+  async deleteMenuSection(): Promise<boolean> { return false; }
+  async getMenuItems(): Promise<MenuItem[]> { return []; }
+  async getMenuItemsByVersion(): Promise<MenuItem[]> { return []; }
+  async createMenuItem(data: InsertMenuItem): Promise<MenuItem> { throw new Error('Not implemented'); }
+  async updateMenuItem(): Promise<MenuItem | undefined> { return undefined; }
+  async deleteMenuItem(): Promise<boolean> { return false; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5005,6 +5044,119 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBulletin(id: number): Promise<boolean> {
     const result = await db.delete(regionalBulletins).where(eq(regionalBulletins.id, id));
+    return true;
+  }
+
+  async getMenuVersionsByVenue(venueId: number): Promise<MenuVersion[]> {
+    return await db.select().from(menuVersions)
+      .where(eq(menuVersions.venueId, venueId))
+      .orderBy(desc(menuVersions.createdAt));
+  }
+
+  async getPublishedMenuByVenue(venueId: number): Promise<MenuVersion | undefined> {
+    const [menu] = await db.select().from(menuVersions)
+      .where(and(eq(menuVersions.venueId, venueId), eq(menuVersions.isPublished, true)))
+      .orderBy(desc(menuVersions.publishedAt))
+      .limit(1);
+    return menu;
+  }
+
+  async getMenuVersion(id: number): Promise<MenuVersion | undefined> {
+    const [menu] = await db.select().from(menuVersions).where(eq(menuVersions.id, id));
+    return menu;
+  }
+
+  async createMenuVersion(data: InsertMenuVersion): Promise<MenuVersion> {
+    const [menu] = await db.insert(menuVersions).values(data).returning();
+    return menu;
+  }
+
+  async updateMenuVersion(id: number, data: Partial<MenuVersion>): Promise<MenuVersion | undefined> {
+    const [menu] = await db.update(menuVersions).set({...data, updatedAt: new Date()}).where(eq(menuVersions.id, id)).returning();
+    return menu;
+  }
+
+  async deleteMenuVersion(id: number): Promise<boolean> {
+    const sections = await db.select().from(menuSections).where(eq(menuSections.menuVersionId, id));
+    for (const section of sections) {
+      await db.delete(menuItems).where(eq(menuItems.menuSectionId, section.id));
+    }
+    await db.delete(menuSections).where(eq(menuSections.menuVersionId, id));
+    await db.delete(menuVersions).where(eq(menuVersions.id, id));
+    return true;
+  }
+
+  async publishMenuVersion(id: number): Promise<MenuVersion | undefined> {
+    const [version] = await db.select().from(menuVersions).where(eq(menuVersions.id, id));
+    if (!version) return undefined;
+    await db.update(menuVersions)
+      .set({ isPublished: false, status: 'draft' })
+      .where(and(eq(menuVersions.venueId, version.venueId), eq(menuVersions.isPublished, true)));
+    const [published] = await db.update(menuVersions)
+      .set({ isPublished: true, status: 'published', publishedAt: new Date(), updatedAt: new Date() })
+      .where(eq(menuVersions.id, id))
+      .returning();
+    return published;
+  }
+
+  async unpublishMenuVersion(id: number): Promise<MenuVersion | undefined> {
+    const [menu] = await db.update(menuVersions)
+      .set({ isPublished: false, status: 'draft', updatedAt: new Date() })
+      .where(eq(menuVersions.id, id))
+      .returning();
+    return menu;
+  }
+
+  async getMenuSections(menuVersionId: number): Promise<MenuSection[]> {
+    return await db.select().from(menuSections)
+      .where(eq(menuSections.menuVersionId, menuVersionId))
+      .orderBy(asc(menuSections.sortOrder));
+  }
+
+  async createMenuSection(data: InsertMenuSection): Promise<MenuSection> {
+    const [section] = await db.insert(menuSections).values(data).returning();
+    return section;
+  }
+
+  async updateMenuSection(id: number, data: Partial<MenuSection>): Promise<MenuSection | undefined> {
+    const [section] = await db.update(menuSections).set(data).where(eq(menuSections.id, id)).returning();
+    return section;
+  }
+
+  async deleteMenuSection(id: number): Promise<boolean> {
+    await db.delete(menuItems).where(eq(menuItems.menuSectionId, id));
+    await db.delete(menuSections).where(eq(menuSections.id, id));
+    return true;
+  }
+
+  async getMenuItems(menuSectionId: number): Promise<MenuItem[]> {
+    return await db.select().from(menuItems)
+      .where(eq(menuItems.menuSectionId, menuSectionId))
+      .orderBy(asc(menuItems.sortOrder));
+  }
+
+  async getMenuItemsByVersion(menuVersionId: number): Promise<MenuItem[]> {
+    const sections = await db.select().from(menuSections)
+      .where(eq(menuSections.menuVersionId, menuVersionId));
+    if (sections.length === 0) return [];
+    const sectionIds = sections.map(s => s.id);
+    return await db.select().from(menuItems)
+      .where(inArray(menuItems.menuSectionId, sectionIds))
+      .orderBy(asc(menuItems.sortOrder));
+  }
+
+  async createMenuItem(data: InsertMenuItem): Promise<MenuItem> {
+    const [item] = await db.insert(menuItems).values(data).returning();
+    return item;
+  }
+
+  async updateMenuItem(id: number, data: Partial<MenuItem>): Promise<MenuItem | undefined> {
+    const [item] = await db.update(menuItems).set(data).where(eq(menuItems.id, id)).returning();
+    return item;
+  }
+
+  async deleteMenuItem(id: number): Promise<boolean> {
+    await db.delete(menuItems).where(eq(menuItems.id, id));
     return true;
   }
 }

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -8524,6 +8524,203 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // ========== MENU V1 API ==========
+  
+  // Public: Get published menu for a venue
+  app.get("/api/venues/:venueId/menu", async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const publishedMenu = await storage.getPublishedMenuByVenue(venueId);
+      if (!publishedMenu) {
+        return res.json({ menu: null, sections: [], items: [] });
+      }
+      const sections = await storage.getMenuSections(publishedMenu.id);
+      const items = await storage.getMenuItemsByVersion(publishedMenu.id);
+      res.json({ menu: publishedMenu, sections, items });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Venue management: Get all menu versions for a venue
+  app.get("/api/venues/:venueId/menu-versions", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const versions = await storage.getMenuVersionsByVenue(venueId);
+      res.json(versions);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Create a new menu version
+  app.post("/api/venues/:venueId/menu-versions", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const user = req.user!;
+      // Check if user is admin or venue owner
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ error: "Venue not found" });
+      if (!user.isAdmin && venue.ownerId !== user.id) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      const version = await storage.createMenuVersion({
+        venueId,
+        name: req.body.name || "Main Menu",
+        status: "draft",
+        isPublished: false,
+      });
+      res.status(201).json(version);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Update a menu version
+  app.patch("/api/menu-versions/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateMenuVersion(id, req.body);
+      if (!updated) return res.status(404).json({ error: "Menu version not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Delete a menu version
+  app.delete("/api/menu-versions/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMenuVersion(id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Publish a menu version
+  app.post("/api/menu-versions/:id/publish", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const published = await storage.publishMenuVersion(id);
+      if (!published) return res.status(404).json({ error: "Menu version not found" });
+      res.json(published);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Unpublish a menu version
+  app.post("/api/menu-versions/:id/unpublish", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const unpublished = await storage.unpublishMenuVersion(id);
+      if (!unpublished) return res.status(404).json({ error: "Menu version not found" });
+      res.json(unpublished);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Menu sections CRUD
+  app.get("/api/menu-versions/:menuVersionId/sections", async (req, res) => {
+    try {
+      const menuVersionId = parseInt(req.params.menuVersionId);
+      const sections = await storage.getMenuSections(menuVersionId);
+      res.json(sections);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/menu-versions/:menuVersionId/sections", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const menuVersionId = parseInt(req.params.menuVersionId);
+      const section = await storage.createMenuSection({
+        menuVersionId,
+        name: req.body.name,
+        sortOrder: req.body.sortOrder || 0,
+      });
+      res.status(201).json(section);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.patch("/api/menu-sections/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateMenuSection(id, req.body);
+      if (!updated) return res.status(404).json({ error: "Section not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete("/api/menu-sections/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMenuSection(id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Menu items CRUD
+  app.get("/api/menu-sections/:sectionId/items", async (req, res) => {
+    try {
+      const sectionId = parseInt(req.params.sectionId);
+      const items = await storage.getMenuItems(sectionId);
+      res.json(items);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/menu-sections/:sectionId/items", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const sectionId = parseInt(req.params.sectionId);
+      const item = await storage.createMenuItem({
+        menuSectionId: sectionId,
+        name: req.body.name,
+        description: req.body.description || null,
+        priceCents: req.body.priceCents,
+        currency: req.body.currency || "EUR",
+        tags: req.body.tags || null,
+        imageUrl: req.body.imageUrl || null,
+        isAvailable: req.body.isAvailable !== false,
+        sortOrder: req.body.sortOrder || 0,
+      });
+      res.status(201).json(item);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.patch("/api/menu-items/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateMenuItem(id, req.body);
+      if (!updated) return res.status(404).json({ error: "Item not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete("/api/menu-items/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMenuItem(id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
     }
   });
 
