@@ -916,15 +916,6 @@ function PhotoGalleryCard({
               </button>
             ))}
             
-            {totalPhotos < MAX_GALLERY_PHOTOS && (
-              <button
-                onClick={() => galleryUploadRef.current?.click()}
-                className="aspect-square rounded-lg border-2 border-dashed border-cyan-500/30 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
-              >
-                <Plus className="h-5 w-5 text-cyan-400" />
-                <span className="text-[10px] text-cyan-300">{featureFlags.enableMediaStackV1 ? t('common.add') : t('common.upload')}</span>
-              </button>
-            )}
             <input
               ref={galleryUploadRef}
               type="file"

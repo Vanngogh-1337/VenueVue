@@ -465,7 +465,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     : {};
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center">
+    <div className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center">
       <div
         className="relative w-full h-full max-w-md max-h-[100dvh] mx-auto overflow-hidden select-none"
         style={containerStyle}

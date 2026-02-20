@@ -273,7 +273,7 @@ export default function StoryViewerOverlay({
   return (
     <div 
       data-testid="story-viewer"
-      className="fixed inset-0 z-50 flex items-center justify-center"
+      className="fixed inset-0 z-[200] flex items-center justify-center"
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
@@ -593,7 +593,7 @@ export function StoryPeekPreview({ story, position }: PeekPreviewProps) {
   return (
     <div
       data-testid="story-preview-overlay"
-      className="fixed z-[60] pointer-events-none"
+      className="fixed z-[210] pointer-events-none"
       style={{
         left: position.x - 100,
         top: position.y - 180,
