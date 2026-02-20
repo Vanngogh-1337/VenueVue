@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { X, Volume2, VolumeX, Loader2, Send, UserPlus, UserCheck, MoreVertical, Trash2 } from 'lucide-react';
+import { X, Volume2, VolumeX, Loader2, Send, UserPlus, UserCheck, MoreVertical, Trash2, Music } from 'lucide-react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { followUser, unfollowUser, getFollowStatus } from '@/lib/api';
@@ -54,6 +54,20 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [isDismissing, setIsDismissing] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [reactionSentEmoji, setReactionSentEmoji] = useState<string | null>(null);
+  const [volume, setVolume] = useState(100);
+  const [showSongPicker, setShowSongPicker] = useState(false);
+  const [selectedSong, setSelectedSong] = useState<{id: string; title: string; artist: string} | null>(null);
+
+  const STUB_SONGS = [
+    { id: 'stub:track1', title: 'Neon Nights', artist: 'DJ Pulse' },
+    { id: 'stub:track2', title: 'City Lights', artist: 'Luna Wave' },
+    { id: 'stub:track3', title: 'Summer Breeze', artist: 'Chill Factor' },
+    { id: 'stub:track4', title: 'Midnight Drive', artist: 'Synthwave Co' },
+    { id: 'stub:track5', title: 'Golden Hour', artist: 'Sunset Club' },
+    { id: 'stub:track6', title: 'Electric Dreams', artist: 'Neon Arcade' },
+    { id: 'stub:track7', title: 'Ocean Waves', artist: 'Coastal Vibes' },
+    { id: 'stub:track8', title: 'Starlight', artist: 'Celestial' },
+  ];
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const rafRef = useRef<number>(0);
@@ -383,6 +397,12 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   }, [translateY, onClose, stopAnimation, handleHoldEnd]);
 
   useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = volume / 100;
+    }
+  }, [volume, currentIndex]);
+
+  useEffect(() => {
     if (externalPaused === undefined) return;
     if (externalPaused) {
       handleHoldStart();
@@ -465,7 +485,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     : {};
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center">
       <div
         className="relative w-full h-full max-w-md max-h-[100dvh] mx-auto overflow-hidden select-none"
         style={containerStyle}
@@ -576,6 +596,36 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
                 ) : (
                   <Volume2 className="h-4 w-4 text-white" />
                 )}
+              </button>
+            )}
+            {currentStory.type === 'video' && !isMuted && (
+              <div className="flex items-center gap-2 bg-black/40 rounded-full px-3 py-1">
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={volume}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    const v = parseInt(e.target.value);
+                    setVolume(v);
+                    if (videoRef.current) {
+                      videoRef.current.volume = v / 100;
+                    }
+                  }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className="w-20 h-1 accent-white cursor-pointer"
+                />
+                <span className="text-white text-xs w-7 text-right">{volume}</span>
+              </div>
+            )}
+            {currentStory.type === 'video' && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowSongPicker(!showSongPicker); }}
+                className="w-8 h-8 rounded-full bg-black/30 flex items-center justify-center"
+              >
+                <Music className="h-4 w-4 text-white" />
               </button>
             )}
             <button
@@ -730,6 +780,47 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
             {formatDuration(Math.ceil(remainingTime))}
           </span>
         </div>
+
+        {showSongPicker && (
+          <div 
+            className="absolute bottom-20 left-4 right-4 z-40 bg-black/80 backdrop-blur-lg rounded-2xl p-4 max-h-64 overflow-y-auto"
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-white text-sm font-semibold">Add Song</h3>
+              <button onClick={(e) => { e.stopPropagation(); setShowSongPicker(false); }} className="text-white/60 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {selectedSong && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedSong(null); }}
+                className="w-full mb-2 px-3 py-2 rounded-lg bg-red-500/20 text-red-300 text-xs text-left"
+              >
+                Remove: {selectedSong.title} - {selectedSong.artist}
+              </button>
+            )}
+            <div className="space-y-1">
+              {STUB_SONGS.map((song) => (
+                <button
+                  key={song.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedSong(song);
+                    setShowSongPicker(false);
+                  }}
+                  className={`w-full px-3 py-2 rounded-lg text-left text-sm transition-colors ${
+                    selectedSong?.id === song.id ? 'bg-cyan-500/30 text-white' : 'bg-white/5 text-white/80 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="font-medium">{song.title}</div>
+                  <div className="text-xs text-white/50">{song.artist}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

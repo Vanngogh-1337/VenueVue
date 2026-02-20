@@ -15,6 +15,8 @@ export interface MediaStorageProvider {
 
 let _supabaseClient: SupabaseClient | null = null;
 let _supabaseInitError: string | null = null;
+let _supabaseServiceClient: SupabaseClient | null = null;
+let _supabaseServiceInitError: string | null = null;
 
 function getSupabaseClient(): SupabaseClient | null {
   if (_supabaseClient) return _supabaseClient;
@@ -37,6 +39,29 @@ function getSupabaseClient(): SupabaseClient | null {
   return _supabaseClient;
 }
 
+function getSupabaseServiceClient(): SupabaseClient | null {
+  if (_supabaseServiceClient) return _supabaseServiceClient;
+
+  const url = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+
+  if (!url || !serviceKey) {
+    _supabaseServiceInitError = 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY/SUPABASE_ANON_KEY env vars';
+    return null;
+  }
+
+  try {
+    _supabaseServiceClient = createClient(url, serviceKey);
+    _supabaseServiceInitError = null;
+    const keyType = process.env.SUPABASE_SERVICE_ROLE_KEY ? 'service_role' : 'anon (fallback)';
+    console.log(`[MediaStorage] Service client initialized with ${keyType} key`);
+  } catch (e: any) {
+    _supabaseServiceInitError = e.message || 'Failed to create Supabase service client';
+  }
+
+  return _supabaseServiceClient;
+}
+
 export class SupabaseStorageProvider implements MediaStorageProvider {
   name = 'supabase';
   private bucket: string;
@@ -46,8 +71,8 @@ export class SupabaseStorageProvider implements MediaStorageProvider {
   }
 
   async uploadFile(params: { objectPath: string; data: Buffer; contentType: string; cacheControl?: string }): Promise<MediaUploadResult> {
-    const client = getSupabaseClient();
-    if (!client) throw new Error(_supabaseInitError || 'No Supabase client available');
+    const client = getSupabaseServiceClient();
+    if (!client) throw new Error(_supabaseServiceInitError || 'No Supabase service client available');
 
     const { data, error } = await client.storage
       .from(this.bucket)
@@ -57,7 +82,10 @@ export class SupabaseStorageProvider implements MediaStorageProvider {
         upsert: true,
       });
 
-    if (error) throw new Error(`Supabase upload failed: ${error.message}`);
+    if (error) {
+      console.error(`[MediaStorage] Upload failed — bucket: ${this.bucket}, path: ${params.objectPath}, contentType: ${params.contentType}, error: ${error.message}`);
+      throw new Error(`Supabase upload failed: ${error.message}`);
+    }
 
     const publicUrl = this.getPublicUrl({ objectPath: params.objectPath });
 
@@ -69,14 +97,26 @@ export class SupabaseStorageProvider implements MediaStorageProvider {
   }
 
   async deleteFile(params: { objectPath: string }): Promise<void> {
-    const client = getSupabaseClient();
-    if (!client) throw new Error(_supabaseInitError || 'No Supabase client available');
+    const client = getSupabaseServiceClient();
+    if (!client) throw new Error(_supabaseServiceInitError || 'No Supabase service client available');
 
     const { error } = await client.storage
       .from(this.bucket)
       .remove([params.objectPath]);
 
     if (error) throw new Error(`Supabase delete failed: ${error.message}`);
+  }
+
+  async deleteFiles(objectPaths: string[]): Promise<void> {
+    if (objectPaths.length === 0) return;
+    const client = getSupabaseServiceClient();
+    if (!client) throw new Error(_supabaseServiceInitError || 'No Supabase service client available');
+
+    const { error } = await client.storage
+      .from(this.bucket)
+      .remove(objectPaths);
+
+    if (error) throw new Error(`Supabase batch delete failed: ${error.message}`);
   }
 
   getPublicUrl(params: { objectPath: string }): string {
@@ -88,6 +128,18 @@ export class SupabaseStorageProvider implements MediaStorageProvider {
       .getPublicUrl(params.objectPath);
 
     return data.publicUrl;
+  }
+
+  async getSignedUrl(objectPath: string, expiresIn: number = 60): Promise<string> {
+    const client = getSupabaseServiceClient();
+    if (!client) throw new Error(_supabaseServiceInitError || 'No Supabase service client available');
+
+    const { data, error } = await client.storage
+      .from(this.bucket)
+      .createSignedUrl(objectPath, expiresIn);
+
+    if (error) throw new Error(`Supabase signed URL failed: ${error.message}`);
+    return data.signedUrl;
   }
 }
 

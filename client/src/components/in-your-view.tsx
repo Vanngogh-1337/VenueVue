@@ -86,7 +86,7 @@ function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: stri
 }
 
 function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
-  return nearby
+  const candidates = nearby
     .filter(n => n.profile)
     .map(n => ({
       id: n.profile!.id,
@@ -117,7 +117,16 @@ function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
       longitude: n.lng ?? null,
       lastSeenAt: n.updated_at ?? null,
       place_id: (n as any).place_id || null,
+      boost_active: n.boost_active ?? false,
     } as any));
+
+  candidates.sort((a: any, b: any) => {
+    if (a.boost_active && !b.boost_active) return -1;
+    if (!a.boost_active && b.boost_active) return 1;
+    return a.id - b.id;
+  });
+
+  return candidates;
 }
 
 interface InYourViewProps {

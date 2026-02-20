@@ -185,6 +185,7 @@ export interface IStorage {
   
   // Story operations
   createStory(story: InsertStory): Promise<Story>;
+  updateStory(id: number, updates: Partial<Story>): Promise<Story | undefined>;
   getStoriesByVenue(venueId: number): Promise<Story[]>;
   getStoriesByPlaceId(placeId: string): Promise<Story[]>;
   getStoriesByUser(userId: number): Promise<Story[]>;
@@ -1889,12 +1890,25 @@ export class MemStorage implements IStorage {
       storyType: insertStory.storyType || 'user',
       mediaType: insertStory.mediaType || 'image',
       videoDuration: insertStory.videoDuration || null,
+      privacy: insertStory.privacy || 'public',
+      audioMode: insertStory.audioMode || 'original',
+      audioVolume: insertStory.audioVolume ?? 100,
+      songId: insertStory.songId || null,
+      songStartSec: insertStory.songStartSec ?? 0,
       createdAt: now,
       expiresAt: insertStory.expiresAt,
     };
     
     this.storiesMap.set(id, story);
     return story;
+  }
+
+  async updateStory(id: number, updates: Partial<Story>): Promise<Story | undefined> {
+    const story = this.storiesMap.get(id);
+    if (!story) return undefined;
+    const updated = { ...story, ...updates };
+    this.storiesMap.set(id, updated);
+    return updated;
   }
   
   async getStoriesByVenue(venueId: number): Promise<Story[]> {
@@ -3349,6 +3363,11 @@ export class DatabaseStorage implements IStorage {
   async createStory(insertStory: InsertStory): Promise<Story> {
     const [story] = await db.insert(stories).values(insertStory).returning();
     return story;
+  }
+
+  async updateStory(id: number, updates: Partial<Story>): Promise<Story | undefined> {
+    const [updated] = await db.update(stories).set(updates).where(eq(stories.id, id)).returning();
+    return updated;
   }
 
   async getStoriesByVenue(venueId: number): Promise<Story[]> {

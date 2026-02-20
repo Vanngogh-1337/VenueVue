@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send, Volume2, VolumeX } from "lucide-react";
@@ -47,6 +48,18 @@ export default function StoryViewerOverlay({
   onClose,
   onReaction
 }: StoryViewerOverlayProps) {
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    const appRoot = document.getElementById('root');
+    if (appRoot) appRoot.setAttribute('aria-hidden', 'true');
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+      if (appRoot) appRoot.removeAttribute('aria-hidden');
+    };
+  }, []);
+
   if (featureFlags.enableMediaStackV1) {
     const storyItems: StoryItem[] = stories.map(s => ({
       id: s.id,
@@ -63,9 +76,14 @@ export default function StoryViewerOverlay({
       venueId: s.venueId ?? undefined,
       status: (s as any).status || 'READY',
     }));
-    return <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} onDelete={(storyId) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
-    }} />;
+    return createPortal(
+      <div className="story-viewer-portal" style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
+        <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} onDelete={(storyId) => {
+          queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+        }} />
+      </div>,
+      document.body
+    );
   }
 
   const { toast } = useToast();

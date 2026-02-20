@@ -5347,7 +5347,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
-      const { caption, venueId, storyType, placeId } = req.body;
+      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec } = req.body;
       
       if (req.file) {
         imageUrl = `/uploads/${req.file.filename}`;
@@ -5413,6 +5413,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         storyType: storyType || 'user',
         mediaType: finalMediaType,
         videoDuration: finalMediaType === 'video' ? (serverVideoDuration ?? null) : null,
+        privacy: privacy || 'public',
+        audioMode: audioMode || 'original',
+        audioVolume: audioVolume != null ? parseInt(audioVolume) : 100,
+        songId: songId || null,
+        songStartSec: songStartSec != null ? parseInt(songStartSec) : 0,
         expiresAt,
       });
 
@@ -5456,8 +5461,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         stories = await storage.getActiveStories();
       }
       
-      // Enrich stories with user info
-      const enrichedStories = await Promise.all(stories.map(async (story) => {
+      const requesterId = req.user!.id;
+      const filteredStories = [];
+      for (const story of stories) {
+        if (story.privacy === 'private' && story.userId !== requesterId) continue;
+        if (story.privacy === 'followers' && story.userId !== requesterId) {
+          const isFollower = await storage.isFollowing(requesterId, story.userId);
+          if (!isFollower) continue;
+        }
+        filteredStories.push(story);
+      }
+
+      const enrichedStories = await Promise.all(filteredStories.map(async (story) => {
         const user = await storage.getUser(story.userId);
         const venue = story.venueId ? await storage.getVenue(story.venueId) : null;
         let place = null;
@@ -5540,6 +5555,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting story:', error);
       res.status(500).json({ message: 'Failed to delete story' });
+    }
+  });
+
+  app.patch('/api/stories/:id/privacy', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) return res.status(401).json({ message: 'Authentication required' });
+
+      const storyId = parseInt(req.params.id);
+      if (isNaN(storyId)) return res.status(400).json({ message: 'Invalid story ID' });
+
+      const schema = z.object({ privacy: z.enum(['public', 'followers', 'private']) });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: 'Invalid privacy value', errors: parsed.error.errors });
+
+      const story = await storage.getStory(storyId);
+      if (!story) return res.status(404).json({ message: 'Story not found' });
+
+      const isOwner = story.userId === req.user.id;
+      const isAdmin = req.user.isAdmin === true;
+      if (!isOwner && !isAdmin) return res.status(403).json({ message: 'Not authorized to update this story' });
+
+      const updated = await storage.updateStory(storyId, { privacy: parsed.data.privacy });
+      res.json({ success: true, story: updated });
+    } catch (error) {
+      console.error('Error updating story privacy:', error);
+      res.status(500).json({ message: 'Failed to update story privacy' });
+    }
+  });
+
+  app.patch('/api/stories/:id/audio', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) return res.status(401).json({ message: 'Authentication required' });
+
+      const storyId = parseInt(req.params.id);
+      if (isNaN(storyId)) return res.status(400).json({ message: 'Invalid story ID' });
+
+      const schema = z.object({
+        audioMode: z.string().optional(),
+        audioVolume: z.number().min(0).max(100).optional(),
+        songId: z.string().optional(),
+        songStartSec: z.number().min(0).optional(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: 'Invalid audio settings', errors: parsed.error.errors });
+
+      const story = await storage.getStory(storyId);
+      if (!story) return res.status(404).json({ message: 'Story not found' });
+
+      if (story.userId !== req.user.id) return res.status(403).json({ message: 'Not authorized to update this story' });
+
+      const updates: Partial<typeof story> = {};
+      if (parsed.data.audioMode !== undefined) updates.audioMode = parsed.data.audioMode;
+      if (parsed.data.audioVolume !== undefined) updates.audioVolume = parsed.data.audioVolume;
+      if (parsed.data.songId !== undefined) updates.songId = parsed.data.songId;
+      if (parsed.data.songStartSec !== undefined) updates.songStartSec = parsed.data.songStartSec;
+
+      const updated = await storage.updateStory(storyId, updates);
+      res.json({ success: true, story: updated });
+    } catch (error) {
+      console.error('Error updating story audio:', error);
+      res.status(500).json({ message: 'Failed to update story audio settings' });
     }
   });
 
@@ -6144,6 +6220,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('[Media] Delete error:', error);
       res.status(500).json({ message: 'Failed to delete media' });
+    }
+  });
+
+  app.get('/api/media/signed', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+
+      const path = req.query.path as string;
+      if (!path || typeof path !== 'string' || path.trim().length === 0) {
+        return res.status(400).json({ message: 'Missing or invalid "path" query parameter' });
+      }
+
+      const provider = getMediaStorageProvider();
+      if (provider.name !== 'supabase' || !('getSignedUrl' in provider)) {
+        return res.status(501).json({ message: 'Signed URLs not supported by current storage provider' });
+      }
+
+      const url = await (provider as any).getSignedUrl(path.trim(), 60);
+      res.json({ url });
+    } catch (error: any) {
+      console.error('[Media] Signed URL error:', error);
+      const msg = (error.message || '').toLowerCase();
+      if (msg.includes('not found') || msg.includes('does not exist')) {
+        return res.status(404).json({ message: 'Object not found' });
+      }
+      res.status(500).json({ message: error.message || 'Failed to generate signed URL' });
     }
   });
 

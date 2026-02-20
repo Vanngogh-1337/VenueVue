@@ -54,6 +54,9 @@ export const featureFlags = {
   followFixV1: true,
   boostDropdownV1: true,
   i18nV1: true,
+  storiesV2: true,
+  mapVenueSelectV1: true,
+  presenceGroupingV2: true,
 };
 
 if (import.meta.env.DEV) {

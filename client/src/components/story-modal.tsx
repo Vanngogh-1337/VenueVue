@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Camera, Upload, X, Sparkles, ImagePlus, Pencil, Film, Loader2 } from "lucide-react";
+import { Camera, Upload, X, Sparkles, ImagePlus, Pencil, Film, Loader2, Volume2 } from "lucide-react";
 import { createStory } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
@@ -25,6 +25,9 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const [isVideo, setIsVideo] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [showEditor, setShowEditor] = useState(false);
+  const [audioMode, setAudioMode] = useState<'original' | 'muted' | 'song'>('original');
+  const [audioVolume, setAudioVolume] = useState(100);
+  const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -120,6 +123,9 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
     setImagePreview(null);
     setIsVideo(false);
     setVideoDuration(null);
+    setAudioMode('original');
+    setAudioVolume(100);
+    setSelectedSongId(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -158,6 +164,10 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       if (isVideo && videoDuration !== null) {
         formData.append("videoDuration", String(Math.ceil(videoDuration)));
       }
+      formData.append("privacy", "public");
+      formData.append("audioMode", audioMode);
+      formData.append("audioVolume", String(audioVolume));
+      if (selectedSongId) formData.append("songId", selectedSongId);
 
       const uploadRes = await fetch("/api/stories", {
         method: "POST",
@@ -208,6 +218,9 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       setIsVideo(false);
       setVideoDuration(null);
       setCaption("");
+      setAudioMode('original');
+      setAudioVolume(100);
+      setSelectedSongId(null);
       onClose();
     }
   };
@@ -330,6 +343,41 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
                   {featureFlags.enableMediaStackV1 ? "Choose Media" : "Choose Photo"}
                 </Button>
               </div>
+            </div>
+          )}
+
+          {isVideo && imagePreview && (
+            <div className="space-y-3 p-3 rounded-xl bg-muted/30">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-foreground">Audio</span>
+                <div className="flex gap-1">
+                  {(['original', 'muted'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      onClick={() => setAudioMode(mode)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                        audioMode === mode ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {mode === 'original' ? 'Original' : 'Muted'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {audioMode === 'original' && (
+                <div className="flex items-center gap-3">
+                  <Volume2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={audioVolume}
+                    onChange={(e) => setAudioVolume(parseInt(e.target.value))}
+                    className="flex-1 h-1 accent-primary cursor-pointer"
+                  />
+                  <span className="text-xs text-muted-foreground w-8 text-right">{audioVolume}%</span>
+                </div>
+              )}
             </div>
           )}
 

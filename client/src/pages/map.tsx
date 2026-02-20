@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { GoogleMap, useLoadScript, Marker, Autocomplete } from "@react-google-maps/api";
 import { Link } from "wouter";
 import { getMapVenues } from "@/lib/api";
+import { useBeaconStore } from '@/lib/beaconStore';
+import { featureFlags } from '@/lib/featureFlags';
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -217,8 +219,10 @@ export default function MapPage() {
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [searchLocation, setSearchLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [selectedPlace, setSelectedPlace] = useState<{placeId: string; name: string; lat: number; lng: number} | null>(null);
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { setPlaceId, setVenueId, setLocation, enabled: beaconEnabled } = useBeaconStore();
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -326,6 +330,23 @@ export default function MapPage() {
           map.panTo(newLocation);
           map.setZoom(15);
         }
+
+        if (featureFlags.mapVenueSelectV1 && place.place_id) {
+          const placeInfo = {
+            placeId: place.place_id,
+            name: place.name || 'Selected Place',
+            lat: newLocation.lat,
+            lng: newLocation.lng,
+          };
+          setSelectedPlace(placeInfo);
+          setPlaceId(place.place_id);
+          setVenueId(null);
+          setLocation(newLocation.lat, newLocation.lng);
+
+          fetch(`/api/places/resolve?lat=${newLocation.lat}&lng=${newLocation.lng}&place_id=${place.place_id}&name=${encodeURIComponent(place.name || '')}&address=${encodeURIComponent(place.formatted_address || '')}`, {
+            credentials: 'include',
+          }).catch(console.error);
+        }
       }
     }
   };
@@ -419,7 +440,7 @@ export default function MapPage() {
                 onPlaceChanged={onPlaceChanged}
                 options={{
                   types: ['establishment', 'geocode'],
-                  fields: ['geometry', 'name', 'formatted_address'],
+                  fields: ['geometry', 'name', 'formatted_address', 'place_id'],
                 }}
               >
                 <div className="relative">
@@ -434,6 +455,32 @@ export default function MapPage() {
                 </div>
               </Autocomplete>
             </div>
+            {selectedPlace && featureFlags.mapVenueSelectV1 && (
+              <div className="absolute top-16 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
+                <div className="vv-glass-v3 vv-glass-card rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MapPin className="h-4 w-4 text-primary flex-shrink-0" />
+                    <span className="text-sm font-medium text-foreground truncate">{selectedPlace.name}</span>
+                    {beaconEnabled && (
+                      <Badge variant="outline" className="text-xs text-green-400 border-green-400/30 flex-shrink-0">
+                        Broadcasting
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedPlace(null);
+                      setPlaceId(null);
+                    }}
+                    className="h-6 w-6 p-0 flex-shrink-0"
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            )}
             <GoogleMap
               mapContainerStyle={mapContainerStyle}
               center={mapCenter}

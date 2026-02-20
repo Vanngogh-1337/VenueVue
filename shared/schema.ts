@@ -666,6 +666,11 @@ export const stories = pgTable("stories", {
   storyType: text("story_type").notNull().default("user"),
   mediaType: text("media_type").notNull().default("image"),
   videoDuration: integer("video_duration"),
+  privacy: text("privacy").notNull().default("public"),
+  audioMode: text("audio_mode").notNull().default("original"),
+  audioVolume: integer("audio_volume").notNull().default(100),
+  songId: text("song_id"),
+  songStartSec: integer("song_start_sec").default(0),
   createdAt: timestamp("created_at").defaultNow(),
   expiresAt: timestamp("expires_at").notNull(),
 });
