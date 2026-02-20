@@ -10,7 +10,7 @@ I prefer iterative development with a focus on delivering core functionalities f
 VenueVue adopts a mobile-first design with a dark theme, featuring a fixed bottom navigation, sticky gradient headers with glassmorphism, and UI elements inspired by PS5 Activity Cards, including neon glow effects and story pulse animations, all under the `Glass Tablet OS v3.0` theme.
 
 Core architectural decisions and features include:
--   **Authentication & User Management**: Session-based authentication, customizable profiles, privacy controls, and youth safety features including age-based blocking and guardian consent.
+-   **Authentication & User Management**: Session-based authentication with PostgreSQL-backed sessions (connect-pg-simple) for persistence across deploys, customizable profiles, privacy controls, and youth safety features including age-based blocking and guardian consent. Session table: `session` (sid, sess, expire).
 -   **Venue Interaction**: Manual and QR-based check-ins with status messages and social tags, supporting various "modes." Includes a Live Vibe Meter for venue activity.
 -   **Real-time Social Features**: Guest feeds, reactions, in-venue messaging, "Profile Boost," mutual matching, follow systems, and "Recently Met" tracking.
 -   **Content Sharing**: 24-hour expiring "Tonight's Look Stories" with advanced video processing, and a photo gallery.
