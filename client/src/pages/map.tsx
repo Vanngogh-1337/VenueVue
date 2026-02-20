@@ -434,7 +434,7 @@ export default function MapPage() {
           </div>
         ) : (
           <div data-testid="map-google-container" className="w-full h-full relative rounded-xl overflow-hidden">
-            <div className="absolute top-4 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20 vv-glass vv-glass-v3 vv-glass-card rounded-lg" data-glass="true">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] md:w-96 md:left-4 md:translate-x-0 z-20 vv-glass vv-glass-v3 vv-glass-card rounded-lg" data-glass="true">
               <Autocomplete
                 onLoad={onAutocompleteLoad}
                 onPlaceChanged={onPlaceChanged}
@@ -456,7 +456,7 @@ export default function MapPage() {
               </Autocomplete>
             </div>
             {selectedPlace && featureFlags.mapVenueSelectV1 && (
-              <div className="absolute top-16 left-4 right-4 md:left-4 md:right-auto md:w-96 z-20">
+              <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] md:w-96 md:left-4 md:translate-x-0 z-20">
                 <div className="vv-glass-v3 vv-glass-card rounded-lg px-3 py-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <MapPin className="h-4 w-4 text-primary flex-shrink-0" />
