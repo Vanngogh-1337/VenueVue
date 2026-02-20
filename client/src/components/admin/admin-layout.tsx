@@ -60,6 +60,7 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   ShieldCheck,
@@ -155,9 +156,11 @@ function useSwipeLeftToClose(
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const { user, isLoading } = useAuth();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sectionDropdownOpen, setSectionDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
   useSwipeLeftToClose(drawerRef, () => setMobileMenuOpen(false));
@@ -170,6 +173,17 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!sectionDropdownOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setSectionDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [sectionDropdownOpen]);
 
   const userRole = getUserRole(user);
   const hasAccess = isAdminRole(userRole);
@@ -357,9 +371,44 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col lg:pt-0 pt-14 min-h-0 relative z-10" data-testid="admin-main-panel">
         <header className="rounded-none px-6 py-4 border-b border-[var(--vv-border)]">
-          <h1 className="text-xl font-bold text-white relative z-10" data-testid="admin-page-title">
+          {/* Desktop: static title */}
+          <h1 className="hidden lg:block text-xl font-bold text-white relative z-10" data-testid="admin-page-title">
             {pageTitle}
           </h1>
+          {/* Mobile: dropdown section selector */}
+          <div className="lg:hidden relative" ref={dropdownRef}>
+            <button
+              onClick={() => setSectionDropdownOpen(!sectionDropdownOpen)}
+              className="flex items-center gap-2 text-xl font-bold text-white relative z-10 w-full"
+              data-testid="admin-section-dropdown-trigger"
+            >
+              {navItems.find((item) => isActive(item.path))?.icon}
+              <span>{pageTitle}</span>
+              <ChevronDown className={cn("h-5 w-5 text-[var(--neon-cyan)] transition-transform", sectionDropdownOpen && "rotate-180")} />
+            </button>
+            {sectionDropdownOpen && (
+              <div className="absolute top-full left-0 right-0 mt-2 vv-panel-glass-rgb rounded-xl border border-[var(--vv-border)] shadow-2xl overflow-hidden z-[80] max-h-[60vh] overflow-y-auto" data-testid="admin-section-dropdown-menu">
+                {navItems.map((item) => (
+                  <button
+                    key={item.path}
+                    data-testid={`admin-section-item-${getNavItemKey(item)}`}
+                    onClick={() => {
+                      setLocation(item.path);
+                      setSectionDropdownOpen(false);
+                    }}
+                    className={cn(
+                      "w-full flex items-center gap-3 px-4 py-3 transition-all text-left",
+                      "hover:bg-white/10 text-[var(--vv-text-dim)] hover:text-white",
+                      isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-l-2 border-[var(--neon-cyan)]"
+                    )}
+                  >
+                    {item.icon}
+                    <span className="text-sm font-medium">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </header>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-4" data-testid="admin-main-scroll">{children}</div>
