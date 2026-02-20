@@ -3,7 +3,8 @@ import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationCount } from "@/lib/api";
-import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket } from "lucide-react";
+import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket, MoreHorizontal } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HudBar } from "@/components/hud/HudBar";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ interface MainLayoutProps {
 
 export default function MainLayout({ children }: MainLayoutProps) {
   const { t } = useTranslation();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const { user, isAuthenticated, logout } = useAuth();
 
@@ -33,6 +34,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   }, [toast]);
   const { theme, toggleTheme } = useTheme();
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showMoreSheet, setShowMoreSheet] = useState(false);
   const userAvatarRef = useRef<HTMLButtonElement>(null);
   const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
@@ -211,9 +213,20 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];
 
-  const mobileNavItems = [
-    ...primaryNavItems,
-    ...conditionalNavItems,
+  const mobilePrimaryItems = [
+    { id: 'explore', href: '/venues', icon: Compass, label: t('nav.explore') },
+    { id: 'map', href: '/map', icon: Map, label: t('nav.map') },
+    { id: 'stories', href: '/stories', icon: Camera, label: t('nav.stories') },
+    { id: 'messages', href: '/inbox', icon: Inbox, label: t('nav.inbox'), badge: totalInboxBadge },
+    { id: 'profile', href: '/profile', icon: User, label: t('nav.profile') },
+  ];
+
+  const mobileOverflowItems = [
+    { id: 'following', href: '/following', icon: UserCheck, label: t('nav.following') },
+    { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
+    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
+    ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];
 
   const isActiveRoute = (item: { href: string; matchPrefix?: string }) => {
@@ -223,8 +236,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
     return location === item.href;
   };
 
+  const hasOverflowBadge = mobileOverflowItems.some(item => 'badge' in item && (item.badge as number) > 0);
+  const isOverflowActive = mobileOverflowItems.some(item => isActiveRoute(item));
+
   return (
-    <div className={`vv-page-root ps5-background min-h-screen flex flex-col ${glassTabletUIEnabled ? `glass-tablet-ui${glassTabletV3Enabled ? ' glass-tablet-v3' : ''}` : ''}`}>
+    <div className={`vv-page-root ps5-background flex flex-col ${glassTabletUIEnabled ? `glass-tablet-ui${glassTabletV3Enabled ? ' glass-tablet-v3' : ''}` : ''}`} style={{ minHeight: '100dvh' }}>
       {/* PS5 Header */}
       <header className="ps5-header">
         <div className="ps5-header-content">
@@ -240,12 +256,12 @@ export default function MainLayout({ children }: MainLayoutProps) {
           {isAuthenticated && <HudBar />}
           
           {isAuthenticated && (
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink min-w-0">
 
               {boostStatus?.active && boostTimeLeft && (
                 <div
                   data-testid="boost-hud-pill"
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/20 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-sm font-medium whitespace-nowrap"
+                  className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-amber-500/20 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-sm font-medium whitespace-nowrap flex-shrink-0"
                 >
                   <Rocket className="h-3.5 w-3.5 text-amber-400 animate-pulse" />
                   <span className="font-mono tabular-nums text-xs">{boostTimeLeft}</span>
@@ -255,7 +271,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
               {currentUser && currentUser.venueId && checkinTimeLeft && (
                 <div
                   data-testid="checkin-timer-bubble"
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 backdrop-blur-sm border border-emerald-400/40 text-emerald-300 text-sm font-medium whitespace-nowrap"
+                  className="hidden sm:flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-emerald-500/20 backdrop-blur-sm border border-emerald-400/40 text-emerald-300 text-sm font-medium whitespace-nowrap flex-shrink-0"
                 >
                   <span className="text-xs">⏳</span>
                   <span className="font-mono tabular-nums text-xs">{checkinTimeLeft}</span>
@@ -266,7 +282,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <Link
                   href={`/venue/${currentUser.venueId}`}
                   data-testid="checked-in-bubble"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-all hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap"
+                  className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-all hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap flex-shrink-0"
                 >
                   <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
                   <span className="hidden sm:inline">{t('userMenu.checkedIn')}</span>
@@ -362,7 +378,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {showNavigation && (
         <nav className="md:hidden ps5-bottom-nav" style={{ overflow: 'visible' }}>
           <div className="ps5-nav-container vv-nav-capsule" style={{ overflow: 'visible' }}>
-            {mobileNavItems.map((item) => {
+            {mobilePrimaryItems.map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
               const badge = 'badge' in item ? (item.badge as number) : 0;
@@ -383,9 +399,64 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 </Link>
               );
             })}
+            <button
+              onClick={() => setShowMoreSheet(true)}
+              className={`ps5-nav-item ${isOverflowActive ? 'vv-neon-bubble' : ''}`}
+              data-nav-item="more"
+              aria-label="More options"
+            >
+              <MoreHorizontal className="ps5-nav-icon" />
+              <span className="ps5-nav-label">{t('nav.more', 'More')}</span>
+              {hasOverflowBadge && (
+                <span className="ps5-nav-badge vv-badge-neon">
+                  <span>!</span>
+                </span>
+              )}
+            </button>
           </div>
         </nav>
       )}
+
+      {/* More menu sheet for mobile overflow nav items */}
+      <Sheet open={showMoreSheet} onOpenChange={setShowMoreSheet}>
+        <SheetContent side="bottom" className="rounded-t-2xl pb-safe-bottom">
+          <SheetHeader>
+            <SheetTitle>{t('nav.more', 'More')}</SheetTitle>
+          </SheetHeader>
+          <nav className="grid grid-cols-3 gap-3 py-4">
+            {mobileOverflowItems.map((item) => {
+              const isActive = isActiveRoute(item);
+              const Icon = item.icon;
+              const badge = 'badge' in item ? (item.badge as number) : 0;
+              return (
+                <button
+                  key={item.id}
+                  data-nav-item={item.id}
+                  onClick={() => {
+                    setShowMoreSheet(false);
+                    setLocation(item.href);
+                  }}
+                  className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-cyan-500/20 border border-cyan-400/40 text-cyan-300'
+                      : 'bg-white/5 border border-white/10 text-white/70 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="relative">
+                    <Icon className="h-6 w-6" />
+                    {badge > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center text-[10px] font-bold rounded-full bg-red-500 text-white">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs font-medium">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

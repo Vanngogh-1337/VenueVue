@@ -818,6 +818,15 @@
 
 .ps5-header-content {
   @apply w-full px-2 sm:px-4 py-2 flex items-center justify-between;
+  overflow: hidden;
+  gap: 0.25rem;
+}
+
+@media (max-width: 374px) {
+  .ps5-header-content {
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+  }
 }
 
 /* ============================================
@@ -1772,6 +1781,10 @@
 
 /* Safe area for notched devices */
 .safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+}
+
+.pb-safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 16px);
 }
 

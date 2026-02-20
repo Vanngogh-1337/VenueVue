@@ -1457,9 +1457,9 @@
 
 .vv-page-root {
   position: relative;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   isolation: isolate;
-  /* Never use opacity for readability */
 }
 
 .vv-page-root > .vv-page-bg {
