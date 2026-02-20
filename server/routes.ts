@@ -8423,6 +8423,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.get('/api/stripe/checkout/:sessionId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { sessionId } = req.params;
+      if (!sessionId) {
+        return res.status(400).json({ message: 'Session ID is required' });
+      }
+
+      const stripeClient = await (await import('./stripeClient')).getUncachableStripeClient();
+      const session = await stripeClient.checkout.sessions.retrieve(sessionId, {
+        expand: ['line_items', 'line_items.data.price.product']
+      });
+
+      const userId = req.user!.id.toString();
+      if (session.metadata?.userId !== userId) {
+        return res.status(403).json({ message: 'Session does not belong to this user' });
+      }
+
+      const lineItems = session.line_items?.data || [];
+      const items = lineItems.map((item: any) => ({
+        name: item.description || (item.price?.product as any)?.name || 'Unknown Item',
+        quantity: item.quantity || 1,
+        amount: item.amount_total ? item.amount_total / 100 : 0,
+        currency: (item.currency || session.currency || 'usd').toUpperCase(),
+      }));
+
+      res.json({
+        id: session.id,
+        status: session.payment_status,
+        amountTotal: session.amount_total ? session.amount_total / 100 : 0,
+        currency: (session.currency || 'usd').toUpperCase(),
+        items,
+        productType: session.metadata?.productType || 'general',
+      });
+    } catch (error: any) {
+      console.error('Error retrieving checkout session:', error);
+      res.status(500).json({ message: 'Failed to retrieve checkout session' });
+    }
+  });
+
   app.post('/api/stripe/portal', requireAuth, async (req: AuthRequest, res) => {
     try {
       const { customerId } = req.body;

@@ -571,6 +571,9 @@ export default function StorePage() {
                           {!product.stripePriceId && (
                             <p className="text-[9px] text-muted-foreground mt-1 text-center">Coming soon</p>
                           )}
+                          {getLocalCurrency() !== 'USD' && product.stripePriceId && (
+                            <p className="text-[9px] text-muted-foreground mt-1 text-center">Charged in USD</p>
+                          )}
                         </>
                       ) : (
                         <Button

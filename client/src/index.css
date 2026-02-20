@@ -652,6 +652,31 @@
   overflow: visible;
 }
 
+/* Scrollable mobile nav - all tabs visible */
+.ps5-nav-scrollable {
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: visible;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.ps5-nav-scrollable::-webkit-scrollbar {
+  display: none;
+}
+
+.ps5-nav-scrollable .ps5-nav-item {
+  flex: 0 0 auto;
+  min-width: 56px;
+  max-width: 72px;
+  scroll-snap-align: start;
+}
+
 /* Individual folder tab with neon trim */
 .ps5-nav-item {
   @apply relative flex flex-col items-center justify-center transition-all duration-300;

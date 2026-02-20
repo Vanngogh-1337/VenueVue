@@ -36,6 +36,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const userAvatarRef = useRef<HTMLButtonElement>(null);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
   const glassTabletV3Enabled = useFeatureFlag('enableGlassTabletV3');
   const glassTabletUIEnabled = glassTabletV3Enabled || useFeatureFlag('enableGlassTabletUI');
   const { setPartial: setThemePartial } = useVVTheme();
@@ -239,6 +240,15 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const hasOverflowBadge = mobileOverflowItems.some(item => 'badge' in item && (item.badge as number) > 0);
   const isOverflowActive = mobileOverflowItems.some(item => isActiveRoute(item));
 
+  useEffect(() => {
+    if (mobileNavRef.current) {
+      const activeItem = mobileNavRef.current.querySelector('[data-nav-item].vv-neon-bubble') as HTMLElement;
+      if (activeItem) {
+        activeItem.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+  }, [location]);
+
   return (
     <div className={`vv-page-root ps5-background flex flex-col ${glassTabletUIEnabled ? `glass-tablet-ui${glassTabletV3Enabled ? ' glass-tablet-v3' : ''}` : ''}`} style={{ minHeight: '100dvh' }}>
       {/* PS5 Header */}
@@ -374,11 +384,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation - Glass Tablet OS Style */}
+      {/* Mobile Bottom Navigation - Horizontally scrollable, all tabs visible */}
       {showNavigation && (
         <nav className="md:hidden ps5-bottom-nav" style={{ overflow: 'visible' }}>
-          <div className="ps5-nav-container vv-nav-capsule" style={{ overflow: 'visible' }}>
-            {mobilePrimaryItems.map((item) => {
+          <div ref={mobileNavRef} className="ps5-nav-container ps5-nav-scrollable vv-nav-capsule" style={{ overflow: 'visible' }}>
+            {[...mobilePrimaryItems, ...mobileOverflowItems].map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
               const badge = 'badge' in item ? (item.badge as number) : 0;
@@ -399,64 +409,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 </Link>
               );
             })}
-            <button
-              onClick={() => setShowMoreSheet(true)}
-              className={`ps5-nav-item ${isOverflowActive ? 'vv-neon-bubble' : ''}`}
-              data-nav-item="more"
-              aria-label="More options"
-            >
-              <MoreHorizontal className="ps5-nav-icon" />
-              <span className="ps5-nav-label">{t('nav.more', 'More')}</span>
-              {hasOverflowBadge && (
-                <span className="ps5-nav-badge vv-badge-neon">
-                  <span>!</span>
-                </span>
-              )}
-            </button>
           </div>
         </nav>
       )}
-
-      {/* More menu sheet for mobile overflow nav items */}
-      <Sheet open={showMoreSheet} onOpenChange={setShowMoreSheet}>
-        <SheetContent side="bottom" className="rounded-t-2xl pb-safe-bottom">
-          <SheetHeader>
-            <SheetTitle>{t('nav.more', 'More')}</SheetTitle>
-          </SheetHeader>
-          <nav className="grid grid-cols-3 gap-3 py-4">
-            {mobileOverflowItems.map((item) => {
-              const isActive = isActiveRoute(item);
-              const Icon = item.icon;
-              const badge = 'badge' in item ? (item.badge as number) : 0;
-              return (
-                <button
-                  key={item.id}
-                  data-nav-item={item.id}
-                  onClick={() => {
-                    setShowMoreSheet(false);
-                    setLocation(item.href);
-                  }}
-                  className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-all ${
-                    isActive
-                      ? 'bg-cyan-500/20 border border-cyan-400/40 text-cyan-300'
-                      : 'bg-white/5 border border-white/10 text-white/70 hover:bg-white/10'
-                  }`}
-                >
-                  <div className="relative">
-                    <Icon className="h-6 w-6" />
-                    {badge > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center text-[10px] font-bold rounded-full bg-red-500 text-white">
-                        {badge > 99 ? '99+' : badge}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs font-medium">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
