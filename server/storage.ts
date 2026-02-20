@@ -5227,8 +5227,14 @@ import("./seedEssentialData").then(m => m.seedEssentialData()).then(() => {
     console.error('Failed to seed boost packages:', err);
   });
 
-  import("./seedStoreProducts").then(m => m.seedDefaultProducts()).catch(err => {
-    console.error('Failed to seed store products:', err);
+  import("./seedStoreProducts").then(m => m.seedDefaultProducts()).then(() => {
+    return import("./createStripeProducts").then(m => m.createStripeProducts());
+  }).then(result => {
+    if (result) {
+      console.log(`[StripeProducts] Startup sync complete: created=${result.created.length}, updated=${result.updated.length}, skipped=${result.skipped.length}, errors=${result.errors.length}`);
+    }
+  }).catch(err => {
+    console.error('Failed to seed store products or sync Stripe:', err);
   });
 
   import("./seedBadgeCatalog").then(m => m.seedBadgeCatalog()).catch(err => {

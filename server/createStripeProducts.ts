@@ -105,11 +105,14 @@ export async function createStripeProducts(): Promise<{ created: string[]; skipp
   try {
     console.log('[StripeProducts] Syncing Stripe data to local DB...');
     const sync = await getStripeSync();
-    await sync.syncAll();
+    if (typeof sync.sync === 'function') {
+      await sync.sync();
+    } else if (typeof sync.syncAll === 'function') {
+      await sync.syncAll();
+    }
     console.log('[StripeProducts] Sync complete');
   } catch (err: any) {
-    console.error('[StripeProducts] Sync error:', err.message);
-    errors.push(`sync: ${err.message}`);
+    console.warn('[StripeProducts] Stripe sync skipped:', err.message);
   }
 
   for (const item of STRIPE_PRODUCTS) {
@@ -137,7 +140,7 @@ export async function createStripeProducts(): Promise<{ created: string[]; skipp
           description: item.description,
           category: item.category,
           coinPrice: null,
-          usdPriceCents: item.unitAmountCents,
+          usdPrice: item.unitAmountCents,
           stripePriceId: priceId,
           purchaser: 'both',
           metadata: JSON.stringify({ coin_amount: (item as any).coinAmount || 0 }),
@@ -148,7 +151,7 @@ export async function createStripeProducts(): Promise<{ created: string[]; skipp
         updated.push(item.slug);
       } else if (existingRow.length > 0) {
         await db.update(storeProducts)
-          .set({ stripePriceId: priceId, usdPriceCents: item.unitAmountCents })
+          .set({ stripePriceId: priceId, usdPrice: item.unitAmountCents })
           .where(eq(storeProducts.slug, item.slug));
         console.log(`[StripeProducts] Updated store_products slug="${item.slug}" → stripePriceId="${priceId}"`);
         updated.push(item.slug);
