@@ -1,0 +1,292 @@
+VENUEVUE — DATA INTEGRITY + ECOSYSTEM CONTINUITY MEGA PROMPT (WEB NOW, MOBILE LATER, PROD/TEST ALWAYS)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. IMPLEMENT EXACTLY.
+
+PRIMARY GOAL
+Create continuity in logic and database expansion across the entire VenueVue ecosystem so features behave identically in:
+(1) Web (React+Vite),
+(2) Mobile (future Expo/RN build, but implement compatibility NOW),
+(3) Published Live environments (test/staging/prod).
+Implement a rigorous “Data Integrity Layer” that prevents duplicates, enforces invariants, reduces storage waste,
+and makes scaling seamless. Must NOT break existing beaconing/presence, shadow venues, store, admin, or UI layouts.
+
+====================================================================
+0) HARD CONSTRAINTS / NON-NEGOTIABLES
+====================================================================
+- DO NOT redesign UI or change route structure. This is DATA + LOGIC hardening only.
+- DO NOT break “Shadow Venues” (Google Places place_id) or beaconing/presence endpoints.
+- DO NOT change business meaning of existing fields; only add columns/tables/functions where needed.
+- MUST support 3 realms:
+  A) web client,
+  B) mobile future client,
+  C) live published environment (test + prod).
+- Create “Single Source of Truth” logic in shared/ and server/ (NOT duplicated across clients).
+- All writes server-side validated; client never writes critical tables directly.
+- Every mutation must be idempotent, deduped, and auditable.
+- Add hard acceptance gates (tests + invariant checks) that cannot false-pass.
+
+====================================================================
+1) PRINCIPLES: “THE 10 LAWS OF VENUEVUE DATA”
+====================================================================
+1) ONE IDENTITY: Every domain object has ONE canonical identifier and ONE canonical storage row.
+2) DEDUPE FIRST: Use deterministic uniqueness keys (place_id, user_id+sku_id, etc.) to prevent duplicates.
+3) IDEMPOTENT WRITES: Every create endpoint accepts an idempotency key; repeats must not duplicate rows.
+4) APPEND-ONLY LEDGER FOR MONEY/INVENTORY: no silent edits; always record deltas with reason+refId.
+5) RLS + SERVICE ROLE: reads RLS-protected, writes via server/service role only.
+6) SEPARATE DEFINITION vs INSTANCE: SKU definitions separate from per-user inventory; media separate from posts.
+7) EVENTUAL CONSISTENCY WITH STABLE UI: realtime refresh updates data, but UI does not reshuffle stable lists.
+8) SCHEMA EVOLUTION = MIGRATIONS: changes through migrations with versioning & rollback safety.
+9) OBSERVABILITY IS A FEATURE: audit logs for every critical action; health checks for invariants.
+10) CONTRACTS ARE SHARED: shared/types + shared/validators define canonical shapes used by all clients.
+
+====================================================================
+2) ENVIRONMENT REALMS: TEST / STAGING / PROD (NO CONFUSION)
+====================================================================
+2.1 Environment model:
+- VV_ENV = local | test | staging | prod
+- Each environment has its own Supabase project OR schema separation (preferred: separate projects).
+- NEVER point test client at prod DB. Add runtime sanity checks:
+  - server boots and prints VV_ENV and Supabase URL hash.
+  - client shows subtle “ENV badge” only when ?uiAudit=1.
+
+2.2 Config structure:
+- shared/config/env.ts
+- server reads process.env.VV_ENV, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+- client reads VITE_VV_ENV, VITE_SUPABASE_URL, etc.
+- Add envGuard:
+  - If VV_ENV=prod, block using test keys (regex/known host patterns).
+  - If mismatch detected, server refuses to start.
+
+====================================================================
+3) DOMAIN MODEL: CANONICAL TABLES + UNIQUENESS KEYS (NO DUPLICATES)
+====================================================================
+
+3.1 USERS
+- canonical is auth.users (supabase)
+- app profile table public.user_profiles (1:1 with auth.users)
+UNIQUE: user_id
+
+3.2 VENUES (REGISTERED + SHADOW)
+Prevent duplicate venues for same Google Places entry:
+- public.venue_entities
+  - id uuid pk
+  - kind registered|shadow
+  - venue_id uuid null
+  - place_id text null
+  - display_name text
+  - lat/lng numeric
+UNIQUE:
+- UNIQUE(place_id) WHERE place_id IS NOT NULL
+- UNIQUE(venue_id) WHERE venue_id IS NOT NULL
+RULE: place_id is primary natural key for shadow venues. NEVER create multiple rows for same place_id.
+
+3.3 PRESENCE / BEACONING
+Presence anchored to:
+- user_id
+- place_id OR venue_id
+- last_seen
+Natural key:
+- UNIQUE(user_id) for current presence row (one current row per user)
+Or sessions:
+- presence_sessions + presence_current(user_id unique -> session_id)
+RULE: heartbeat updates current row, never creates duplicates.
+
+3.4 MEDIA
+Separate media objects from posts:
+- media_objects: id, owner_user_id, storage_bucket, path, mime, bytes, width/height, duration, hash
+Natural key:
+- optional UNIQUE(owner_user_id, hash) (best effort dedupe).
+Posts:
+- stories: story_id, owner_user_id, venue_entity_id nullable, media_object_id, created_at, expires_at
+- profile_media: owner_user_id, media_object_id, order_index, pinned boolean
+RULE: media stored once; referenced multiple times.
+
+3.5 STORE / INVENTORY / EXCHANGE
+- store_skus (unique code)
+- user_inventory UNIQUE(user_id, sku_id)
+- ledger append-only
+- exchanges/exchange_lines with strict states + RPC atomic completion
+
+3.6 FOLLOWS / MATCHES / REQUESTS
+Unify relationship state machines:
+- follows UNIQUE(follower_type, follower_id, followee_type, followee_id)
+- status: requested|following|blocked
+- matches UNIQUE(user_a,user_b,mode='dating') with canonical ordering (min,max) to dedupe
+RULE: transitions server-side; client only requests transitions.
+
+====================================================================
+4) DATA INTEGRITY LAYER: VALIDATORS + INVARIANTS (SHARED + SERVER)
+====================================================================
+4.1 Shared Types (shared/):
+- shared/types/domain.ts (UserProfile, VenueEntity, PresenceRow, Story, Inventory, Exchange, Follow, Match)
+- shared/types/api.ts (API request/response types)
+
+4.2 Shared Validators:
+- shared/validate/zod.ts (or valibot)
+- Validate all inbound server requests.
+- Validate outbound responses in dev (runtime contract checking).
+
+4.3 Invariants (must always hold):
+A) Venue: For any place_id, exactly one venue_entities row exists.
+B) Inventory: qty>=0, locked_qty>=0, locked_qty<=qty
+C) Presence: each user has at most one current presence row
+   - If place_id matches, DO NOT require lat/lng to match results. Never filter out missing lat/lng rows when place_id matches.
+D) Media: story duration<=60s; profile video<=120s (server-enforced)
+E) Relationships: follow unique; status transitions correct; messaging permissions only after match (dating)
+
+4.4 DB-level constraints:
+- CHECK constraints on qty/locked_qty/durations
+- UNIQUE indexes described above
+- Foreign keys where safe
+
+4.5 DB invariant check function:
+- public.vv_invariant_check() returns table of failures
+Run:
+- on deploy
+- nightly
+- admin dashboard “System Health” calls it
+
+====================================================================
+5) IDEMPOTENCY + DEDUPE: API CONTRACTS THAT SCALE
+====================================================================
+5.1 idempotency_keys table:
+- id uuid
+- key text unique
+- user_id uuid
+- route text
+- request_hash text
+- response_json jsonb
+- created_at
+Server middleware:
+- critical routes require header: Idempotency-Key
+- same key again => return stored response
+- same key with different request_hash => reject
+
+5.2 Deterministic “Natural Key Upserts”
+For:
+- place_id -> venue_entities upsert
+- user_id -> presence_current upsert
+- user_id+sku_id -> inventory upsert
+
+====================================================================
+6) STORAGE CONSUMPTION CONTROL: MEDIA + CLEANUP
+====================================================================
+6.1 Supabase Storage buckets (logical separation; avoid duplicates):
+- vv-media-public (thumbs)
+- vv-media-private (originals)
+- vv-venue-media (venue stories)
+- vv-profile-media (profile)
+- vv-story-media (stories)
+But store-once via media_objects and reference.
+
+6.2 Thumbnail pipeline:
+- generate thumbnail (server or client) and upload once
+- viewer uses thumbnail, loads full on open
+
+6.3 TTL + cleanup:
+- Stories expire at 24h; cleanup marks expired and optionally deletes unreferenced media_objects
+- detect unreferenced media older than X days and delete
+
+6.4 No duplicate place storage:
+- never store duplicate venues for same place_id
+- presence references venue_entities.id
+
+====================================================================
+7) CROSS-REALM CONSISTENCY (WEB/MOBILE/PUBLISHED)
+====================================================================
+7.1 Shared package usage:
+- Web and Mobile import shared/ types + validators
+- Server responses must match shared/api types
+
+7.2 Feature flags:
+- centralized flags; mirror gating server-side
+- new tables/state machines: add flag, keep OFF in prod until invariants pass
+
+7.3 Contract Tests:
+- validate API response payloads against shared schemas
+- prevents drift when mobile arrives
+
+====================================================================
+8) PRESENCE/BEACONING “STABLE LIST” RULE (NO RESHUFFLE)
+====================================================================
+Heartbeat refresh must not reshuffle UI:
+- Server returns stable sort keys:
+  1) boosted desc
+  2) first_seen_in_view asc (sticky)
+  3) distance asc
+- Client list stabilizer:
+  - map userId -> stableIndex for session
+  - update fields without reordering unless added/removed
+- Return diff-friendly payload:
+  - revision number
+  - added[], removed[], updated[]
+No reorder for updated entries.
+
+====================================================================
+9) ADMIN “DATA INTEGRITY TOOLING” (GOD MODE WITHOUT BREAKING UI)
+====================================================================
+Add admin utilities (no layout changes):
+- Data Health panel: invariants, dedupe blocks, orphaned media count
+- Dedupe tools: merge duplicates (should be near-zero)
+- Audit Log Explorer: filter by user, venue(place_id), action, time
+
+====================================================================
+10) IMPLEMENTATION TASKS (ORDERED, NO SKIP)
+====================================================================
+PHASE 1: DB Hardening (Migrations)
+1) Add/verify UNIQUE constraints (place_id, inventory keys, follows keys)
+2) Add CHECK constraints (durations, qty)
+3) Add idempotency_keys table
+4) Add vv_invariant_check() SQL function
+HARD GATE:
+- migrations pass
+- invariant_check returns zero on fresh seed
+- inserting duplicate place_id fails
+
+PHASE 2: Server Middleware
+1) Idempotency middleware for critical routes
+2) Upsert-only for place_id, presence, inventory
+3) Fix presence/nearby filters:
+   - if place_id matches, DO NOT require lat/lng
+HARD GATE:
+- repeated POST with same Idempotency-Key does not duplicate rows
+- presence works even if lat/lng missing but place_id matches
+
+PHASE 3: Shared Contracts
+1) shared types + validators
+2) server validates requests/responses in dev
+HARD GATE:
+- contract tests pass
+- build passes
+
+PHASE 4: Client Stabilization + Admin Health
+1) stable ordering for beacon lists
+2) admin invariant viewer
+HARD GATE:
+- heartbeat updates no longer reshuffle active users
+- admin shows invariants
+
+====================================================================
+11) HARD ACCEPTANCE TESTS (MUST ADD)
+====================================================================
+Add Playwright + server tests:
+A) place_id dedupe:
+- resolve same place_id twice => only one venue_entity row exists
+B) presence idempotency:
+- heartbeat 100x => still 1 current presence row
+C) inventory:
+- purchase -> gift -> cancel => qty/locked_qty valid
+D) stable list:
+- 2 users in radius; heartbeat refresh => order unchanged
+E) env guard:
+- prod refuses to start with test URL
+
+====================================================================
+12) DELIVERABLES
+====================================================================
+- SQL migrations + constraints
+- Server middleware + route changes
+- shared/types + shared/validate
+- Tests (Playwright + server integration)
+- Admin “System Health” uses vv_invariant_check()
+
+START NOW WITH PHASE 1 ONLY. DO NOT PROCEED TO PHASE 2 UNTIL PHASE 1 GATES PASS.

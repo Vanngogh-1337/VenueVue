@@ -1989,3 +1989,169 @@ export const BEACON_CONSTANTS = {
   MAX_VIDEO_SECONDS: 60,
   MAX_VIDEO_BYTES: 100 * 1024 * 1024,
 } as const;
+
+export const venueEntities = pgTable("venue_entities", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  venueId: integer("venue_id"),
+  placeId: text("place_id"),
+  displayName: text("display_name").notNull(),
+  city: text("city"),
+  country: text("country"),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("venue_entities_place_id_idx").on(table.placeId),
+  uniqueIndex("venue_entities_venue_id_idx").on(table.venueId),
+]);
+
+export const insertVenueEntitySchema = createInsertSchema(venueEntities).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertVenueEntity = z.infer<typeof insertVenueEntitySchema>;
+export type VenueEntity = typeof venueEntities.$inferSelect;
+
+export const storeSkus = pgTable("store_skus", {
+  id: serial("id").primaryKey(),
+  type: text("type").notNull(),
+  code: text("code").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  priceCents: integer("price_cents").notNull(),
+  currency: text("currency").default("USD"),
+  iconUrl: text("icon_url"),
+  isActive: boolean("is_active").default(true),
+  isTransferable: boolean("is_transferable").default(false),
+  transferRules: text("transfer_rules"),
+  metadata: text("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertStoreSkuSchema = createInsertSchema(storeSkus).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertStoreSku = z.infer<typeof insertStoreSkuSchema>;
+export type StoreSku = typeof storeSkus.$inferSelect;
+
+export const userInventory = pgTable("user_inventory", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  skuId: integer("sku_id").notNull(),
+  qty: integer("qty").notNull().default(0),
+  lockedQty: integer("locked_qty").notNull().default(0),
+  acquiredVia: text("acquired_via"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("user_inventory_user_sku_idx").on(table.userId, table.skuId),
+]);
+
+export const insertUserInventorySchema = createInsertSchema(userInventory).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertUserInventory = z.infer<typeof insertUserInventorySchema>;
+export type UserInventory = typeof userInventory.$inferSelect;
+
+export const userInventoryLedger = pgTable("user_inventory_ledger", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  skuId: integer("sku_id").notNull(),
+  deltaQty: integer("delta_qty").notNull(),
+  reason: text("reason").notNull(),
+  refType: text("ref_type").notNull(),
+  refId: text("ref_id").notNull(),
+  meta: text("meta"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserInventoryLedgerSchema = createInsertSchema(userInventoryLedger).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertUserInventoryLedger = z.infer<typeof insertUserInventoryLedgerSchema>;
+export type UserInventoryLedger = typeof userInventoryLedger.$inferSelect;
+
+export const exchanges = pgTable("exchanges", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  senderId: integer("sender_id").notNull(),
+  recipientId: integer("recipient_id").notNull(),
+  status: text("status").notNull(),
+  message: text("message"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertExchangeSchema = createInsertSchema(exchanges).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertExchange = z.infer<typeof insertExchangeSchema>;
+export type Exchange = typeof exchanges.$inferSelect;
+
+export const exchangeLines = pgTable("exchange_lines", {
+  id: serial("id").primaryKey(),
+  exchangeId: integer("exchange_id").notNull(),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  skuId: integer("sku_id").notNull(),
+  qty: integer("qty").notNull(),
+  unitType: text("unit_type").default("qty"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertExchangeLineSchema = createInsertSchema(exchangeLines).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertExchangeLine = z.infer<typeof insertExchangeLineSchema>;
+export type ExchangeLine = typeof exchangeLines.$inferSelect;
+
+export const idempotencyKeys = pgTable("idempotency_keys", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  userId: integer("user_id").notNull(),
+  route: text("route").notNull(),
+  requestHash: text("request_hash"),
+  responseJson: jsonb("response_json"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertIdempotencyKeySchema = createInsertSchema(idempotencyKeys).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertIdempotencyKey = z.infer<typeof insertIdempotencyKeySchema>;
+export type IdempotencyKey = typeof idempotencyKeys.$inferSelect;
+
+export const venueFollows = pgTable("venue_follows", {
+  id: serial("id").primaryKey(),
+  followerType: text("follower_type").notNull(),
+  followerId: integer("follower_id").notNull(),
+  followeeType: text("followee_type").notNull(),
+  followeeId: integer("followee_id").notNull(),
+  status: text("status").notNull().default("following"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("venue_follows_unique_idx").on(table.followerType, table.followerId, table.followeeType, table.followeeId),
+]);
+
+export const insertVenueFollowSchema = createInsertSchema(venueFollows).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertVenueFollow = z.infer<typeof insertVenueFollowSchema>;
+export type VenueFollow = typeof venueFollows.$inferSelect;

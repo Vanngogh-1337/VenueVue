@@ -1,0 +1,416 @@
+VENUEVUE — STORE EXCHANGE (USER↔USER) + VENUE↔USER FOLLOW SYSTEM (WEB MONOREPO: React+Vite+Express+Supabase)
+COPY/PASTE THIS WHOLE PROMPT INTO REPLIT. DO NOT SUMMARIZE. IMPLEMENT EXACTLY. DO NOT BREAK EXISTING FEATURES.
+GOAL: Everything sold in the Store (roses, stickers, boosts, stickers, etc.) can be exchanged between users (as gifts and/or trades),
+and we add a complete “Follow Venues” + “Venue follows Users” (subscription relationship) system with notifications, privacy, and tests.
+
+====================================================================
+0) HARD CONSTRAINTS / NON-NEGOTIABLES
+====================================================================
+- This is a WEB-first monorepo:
+  client/ (React + Vite), server/ (Express), shared/ (types), apps/mobile is optional later.
+- DO NOT remove/alter existing HUD bar behavior. Only ADD new capabilities needed here.
+- DO NOT break Shadow Venues (Google Places place_id) or existing presence/beaconing logic.
+- All new features MUST be behind feature flags:
+  - featureFlags.storeExchangesV1
+  - featureFlags.venueFollowingV1
+  - featureFlags.venueUserFollowingV1 (only if we need separate gating)
+- All DB writes MUST be server-side validated. Never trust client values (qty, price, sku, follow status).
+- No double-spend: inventory changes must be atomic (transaction or RPC).
+- Add audit logging for every exchange and follow mutation.
+
+====================================================================
+1) DEFINITIONS / CORE CONCEPTS
+====================================================================
+A) Store “Items” (SKU)
+- SKU = product definition (e.g., “Rose Pack x10”, “Sticker: Fire”, “Boost Credit 60m”, “Badge Import Token”).
+- User “owns” quantities/instances in INVENTORY after purchase.
+- Types:
+  1) CONSUMABLE: decreases when used (roses, stickers, reaction packs, etc.)
+  2) VOUCHER / CREDIT: redeemable for an action later (Boost Credits)
+  3) ENTITLEMENT: feature unlock tied to account (NOT transferable by default)
+- Transferability:
+  - Only some SKUs are transferable.
+  - Transferability is an explicit sku flag: is_transferable=true.
+
+B) Exchange Between Users
+We support two exchange types:
+1) GIFT: Sender gives items to recipient (no return).
+2) TRADE: Two-sided exchange (offerLines ↔ requestLines).
+
+State machine (strict):
+- drafted -> offered -> accepted -> completed
+- offered -> declined
+- offered -> cancelled
+- offered -> expired
+- any -> disputed (admin-only)
+No partial completion: it must transfer ALL lines or NONE.
+
+C) Venue Following (User↔Venue, Venue↔User)
+We support:
+- Users follow venues (including Shadow Venues identified by place_id).
+- Venues follow users (brand relationship):
+  - Venue “follow” is managed by a venue account + roles (owner/manager/staff).
+  - Venue-follow must NOT reveal the user’s current check-in/location to avoid stalking.
+
+D) Safety / Permissions (server-enforced)
+User privacy settings:
+- canReceiveGiftsFrom: anyone | followersOnly | mutualsOnly | none
+- canTradeWith: anyone | followersOnly | mutualsOnly | none
+- allowVenueFollow: anyVenue | verifiedVenuesOnly | none
+- allowVenueDMs: none | mutualFollowOnly | userOptInOnly
+- allowGiftComments: boolean
+Also enforce:
+- blocked users cannot follow/exchange
+- self-exchange is disallowed
+
+====================================================================
+2) DATABASE MODEL (SUPABASE POSTGRES) — MIGRATIONS + RLS
+====================================================================
+
+2.1 TABLE: store_skus
+- id uuid pk default gen_random_uuid()
+- type text  // "consumable" | "voucher" | "entitlement"
+- code text unique not null
+- title text not null
+- description text
+- price_cents int not null
+- currency text default 'USD'
+- icon_url text
+- is_active boolean default true
+- is_transferable boolean default false
+- transfer_rules jsonb default '{}'  // {"maxPerDay":50,"cooldownSec":60}
+- metadata jsonb default '{}'        // rarity, fx, animation hints
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+
+2.2 TABLE: user_inventory
+- id uuid pk default gen_random_uuid()
+- user_id uuid references auth.users not null
+- sku_id uuid references store_skus not null
+- qty int default 0 not null
+- locked_qty int default 0 not null // reserved for offered exchanges
+- acquired_via text                 // purchase|gift|trade|admin_grant
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+UNIQUE(user_id, sku_id)
+
+2.3 TABLE: user_inventory_ledger  (immutable)
+- id uuid pk default gen_random_uuid()
+- user_id uuid not null
+- sku_id uuid not null
+- delta_qty int not null
+- reason text not null // purchase|gift_sent|gift_received|trade_sent|trade_received|admin_adjust|exchange_cancel_release
+- ref_type text not null // order|exchange|admin
+- ref_id uuid not null
+- meta jsonb default '{}'
+- created_at timestamptz default now()
+
+2.4 TABLE: exchanges
+- id uuid pk default gen_random_uuid()
+- kind text not null // gift|trade
+- sender_id uuid not null
+- recipient_id uuid not null
+- status text not null // drafted|offered|accepted|declined|cancelled|expired|completed|disputed
+- message text
+- expires_at timestamptz
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+
+2.5 TABLE: exchange_lines
+- id uuid pk default gen_random_uuid()
+- exchange_id uuid references exchanges on delete cascade not null
+- from_user_id uuid not null
+- to_user_id uuid not null
+- sku_id uuid references store_skus not null
+- qty int not null check (qty > 0)
+- unit_type text default 'qty'
+- created_at timestamptz default now()
+
+2.6 TABLE: venue_entities  (unifies registered + shadow venues)
+- id uuid pk default gen_random_uuid()
+- kind text not null // registered|shadow
+- venue_id uuid null   // if registered
+- place_id text null   // if shadow
+- display_name text not null
+- city text
+- country text
+- lat numeric
+- lng numeric
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+UNIQUE(kind, venue_id) WHERE venue_id IS NOT NULL
+UNIQUE(kind, place_id) WHERE place_id IS NOT NULL
+
+2.7 TABLE: follows  (generic follow relationships)
+- id uuid pk default gen_random_uuid()
+- follower_type text not null // user|venue
+- follower_id uuid not null   // user_id OR venue_entities.id
+- followee_type text not null // user|venue
+- followee_id uuid not null
+- status text not null // following|requested|blocked
+- created_at timestamptz default now()
+- updated_at timestamptz default now()
+UNIQUE(follower_type, follower_id, followee_type, followee_id)
+
+2.8 TABLE: notifications
+(extend existing if present)
+- id uuid pk default gen_random_uuid()
+- user_id uuid not null
+- type text not null
+- title text not null
+- body text not null
+- data jsonb default '{}'
+- is_read boolean default false
+- created_at timestamptz default now()
+
+2.9 RLS POLICIES (CRITICAL)
+- user_inventory: user can SELECT only own rows; NO direct UPDATE/INSERT by client.
+- exchanges/exchange_lines: sender/recipient can SELECT; all UPDATE/INSERT via server only.
+- follows: users can SELECT any rows where they are the follower or followee OR the venue is publicly visible; all mutations via server only.
+- notifications: user can SELECT only their own.
+Use server with Supabase service role for all mutations.
+
+====================================================================
+3) SERVER API (EXPRESS) — ROUTES + STRICT VALIDATION
+====================================================================
+Implement under:
+- /api/store-exchange/*
+- /api/follows/*
+All routes MUST:
+- require auth
+- check featureFlags
+- enforce privacy & blocked rules
+- validate skuCode, qty, recipient
+- be idempotent where applicable (avoid double completion)
+
+3.1 INVENTORY
+GET /api/store-exchange/inventory
+Return:
+- inventory rows (qty, locked_qty, skuCode)
+- sku metadata (transferable, type)
+- computed availableQty = qty - locked_qty
+
+3.2 CREATE GIFT
+POST /api/store-exchange/gifts
+Body:
+{
+  "toUserId": "uuid",
+  "lines": [{"skuCode":"ROSE_10","qty":2}],
+  "message": "optional",
+  "expiresInHours": 48
+}
+Server checks:
+- recipient exists
+- cannot gift to self
+- recipient privacy canReceiveGiftsFrom allows sender (followers/mutual logic)
+- each sku exists AND is_transferable=true
+- sender has availableQty >= qty
+- apply transfer_rules: per-day max, cooldown, etc.
+Write:
+- exchanges(kind=gift,status=offered,expires_at)
+- exchange_lines(from=sender,to=recipient)
+- reserve inventory: increase locked_qty by qty (atomic)
+- notify recipient: type=gift_received with exchangeId
+
+3.3 ACCEPT / DECLINE / CANCEL (GIFT + TRADE)
+POST /api/store-exchange/exchanges/:id/accept
+POST /api/store-exchange/exchanges/:id/decline
+POST /api/store-exchange/exchanges/:id/cancel
+
+Rules:
+- accept/decline: only recipient
+- cancel: only sender and only if status=offered
+- expire: server job or on-read auto-expire if now>expires_at
+
+ACCEPT must be transactional:
+- validate exchange status=offered and not expired
+- for gifts: sender locked_qty must cover all lines
+- for trades: validate recipient has availableQty for requestLines BEFORE completing
+- apply updates atomically:
+  * sender: qty -= totalSent; locked_qty -= totalSent
+  * recipient: qty += totalReceived
+  * ledger rows for both sides
+  * set exchange status=completed
+- notifications:
+  * sender receives “gift accepted” / “trade accepted”
+DECLINE/CANCEL:
+- release sender locked_qty back (locked_qty -= reserved)
+- ledger: exchange_cancel_release entries
+- status=declined or cancelled
+- notify other party
+
+IMPLEMENTATION NOTE:
+Use a Supabase Postgres RPC function for completion to guarantee atomicity:
+- rpc_complete_exchange(exchange_id, actor_user_id)
+- rpc_cancel_exchange(exchange_id, actor_user_id, mode)
+
+3.4 TRADE CREATE
+POST /api/store-exchange/trades
+Body:
+{
+ "toUserId":"uuid",
+ "offerLines":[{"skuCode":"STICKER_FIRE","qty":3}],
+ "requestLines":[{"skuCode":"ROSE_10","qty":1}],
+ "message":"...",
+ "expiresInHours":48
+}
+Write:
+- exchanges(kind=trade,status=offered)
+- exchange_lines for offerLines: from sender->recipient (reserve sender locked_qty)
+- exchange_lines for requestLines: from recipient->sender (DO NOT lock until accept OR lock+transfer in accept RPC)
+- notify recipient: trade_offer
+
+3.5 LIST / DETAIL
+GET /api/store-exchange/exchanges?kind=&status=
+GET /api/store-exchange/exchanges/:id
+
+3.6 FOLLOW SYSTEM
+POST /api/follows/venues/:venueEntityId/follow
+POST /api/follows/venues/:venueEntityId/unfollow
+POST /api/follows/users/:userId/follow
+POST /api/follows/users/:userId/unfollow
+POST /api/follows/requests/:followId/accept
+POST /api/follows/requests/:followId/decline
+
+Rules:
+- user->venue: usually immediate following unless venue requires request
+- venue->user:
+  - require venue role owner/manager
+  - enforce user allowVenueFollow
+  - if verifiedVenuesOnly: venue must be registered+verified
+  - likely status=requested, user must accept
+Notifications:
+- venue_follow_request (to user)
+- venue_followed_you (to user)
+- follow_request_accepted (to venue owner/staff inbox OR mapped as user notification if venue is represented by a user)
+
+3.7 ABUSE CONTROLS
+- Rate-limit: gifts/trades per user per day.
+- Prevent repeated spam: cooldown.
+- Blocked users: no follow, no exchange, no DM.
+- Add server logs for any rejection reason.
+
+====================================================================
+4) CLIENT UI (REACT) — GLASS-OS CONSISTENT
+====================================================================
+4.1 STORE UI
+On transferable SKU cards:
+- “Gift” button
+- “Trade” button
+On non-transferable:
+- lock icon + tooltip “Not transferable”
+
+4.2 INVENTORY SCREEN
+Add Store tab “Inventory”:
+- list owned items
+- qty and locked_qty
+- quick gift/trade actions
+
+4.3 EXCHANGE INBOX (NEW PAGE)
+Route: /store/exchanges
+Tabs:
+- Gifts
+- Trades
+Filters:
+- Offered / Completed / Declined / Cancelled / Expired
+Detail view:
+- counterpart mini card
+- exchange lines (chips)
+- message
+- expiration countdown
+- Accept / Decline / Cancel actions
+Use data-testid for every action.
+
+4.4 NOTIFICATIONS
+Add notification types:
+- gift_received, gift_accepted
+- trade_offer, trade_accepted, trade_declined
+- venue_follow_request, venue_followed_you, follow_request_accepted
+Click notification deep-links:
+- exchange detail
+- profile
+- venue page
+
+4.5 VENUE FOLLOW UI
+Venue page:
+- Follow / Following / Requested (if request flow used)
+User profile:
+- “Follow Venue” not shown (unless it’s a venue profile)
+Venue admin (if viewer is venue role):
+- button “Request follow user as venue” only when allowed by user privacy settings
+
+====================================================================
+5) VENUE ROLES (IF MISSING)
+====================================================================
+If venue roles not implemented, add:
+TABLE venue_members:
+- id uuid pk
+- venue_id uuid not null
+- user_id uuid not null
+- role text not null // owner|manager|staff
+- created_at timestamptz default now()
+UNIQUE(venue_id, user_id)
+
+Server must check role before any venue->user follow actions.
+
+====================================================================
+6) HARD ACCEPTANCE TESTS (PLAYWRIGHT + SERVER)
+====================================================================
+Add tests that must pass to consider feature complete.
+
+6.1 EXCHANGE E2E
+Setup:
+- userA inventory: roses=10
+- userB inventory: roses=0
+Gift:
+1) userA gifts 2 roses to userB -> status offered, userA locked_qty=2
+2) userB sees notification + exchange in inbox
+3) userB accepts -> userA qty=8 locked_qty=0, userB qty=2, status completed
+Decline:
+1) userA gifts 1 rose -> userB declines -> userA locked_qty returns to 0, status declined
+Trade:
+1) userA offers 1 sticker for 1 rose from userB
+2) accept fails if userB has 0 roses
+3) grant userB 1 rose -> accept -> transfers both directions
+
+6.2 FOLLOW TESTS
+- user follows venue -> button changes to Following; follows row exists
+- venue requests follow user -> user sees notification -> accept -> status following
+- blocked user cannot follow or exchange
+
+6.3 INVENTORY DOUBLE-SPEND TEST
+- Create two concurrent accept requests for same exchange:
+  - only one succeeds; other fails with “already completed” and inventory remains correct.
+
+====================================================================
+7) BACKFILL + SHADOW VENUES
+====================================================================
+- Ensure venue_entities are created for existing registered venues.
+- Ensure shadow venue resolve upserts venue_entities by place_id (no duplicates).
+
+====================================================================
+8) DELIVERABLES REQUIRED
+====================================================================
+- SQL migrations + RLS
+- Server endpoints + RPC for atomic exchange completion
+- UI: Inventory, Exchange Inbox, Gift/Trade flows, Venue follow UI
+- Tests: Playwright + server integration
+
+====================================================================
+9) TRANSFERABILITY POLICY DEFAULTS
+====================================================================
+TRANSFERABLE=true (initial):
+- Roses
+- Stickers
+- Boost Credits (voucher form, not active session)
+- Cosmetic items (optional)
+
+TRANSFERABLE=false:
+- Permanent entitlements
+- Anything identity or admin-related
+
+IF you want giftable pro badge imports:
+- Create SKU “PROBADGE_IMPORT_TOKEN” (transferable)
+- Redeem flow verifies allowed claim and consumes token.
+
+IMPLEMENT NOW.
