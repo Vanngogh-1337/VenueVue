@@ -1,0 +1,192 @@
+REPLIT MEGA PROMPT — VenueVue “Menu Upload + Order Relay + 5% Platform Fee (Connector-Ready)”
+STACK: existing VenueVue (React+Vite client, Express server, Supabase DB+Storage). DO NOT introduce Expo/mobile-only assumptions.
+
+PRIMARY GOAL
+Implement a launch-safe venue benefits system:
+A) Venues can upload menus (PDF/image) and publish an in-app Menu (Quick Action on Venue Page)
+B) Users can order from that menu (Order Relay) and venues can accept/deny + update fulfillment status
+C) Payments are optional but supported via Stripe Connect-style platform fee (5%) using existing payment foundations (DevStub allowed)
+D) Architecture must be connector-ready for future POS injection (Square/Deliverect/Otter/Checkmate) WITHOUT rewriting order domain later
+
+NON-NEGOTIABLES
+- Do NOT change route structure or page layout spacing. Add UI only within existing Venue Page “Quick Actions” and existing admin/venue control areas.
+- Preserve Shadow Venue model and place_id uniqueness. No duplicate venues for same place_id.
+- All new features behind feature flags:
+  - featureFlags.menuV1
+  - featureFlags.orderRelayV1
+  - featureFlags.paymentsOrdersV1
+- No “partial pass”: must include hard acceptance tests + UI test IDs.
+
+========================================
+PHASE 0 — DATABASE SCHEMA (SUPABASE SQL) (REQUIRED)
+========================================
+Create migrations (SQL) that add normalized menu + order tables.
+Key constraints:
+1) venues.place_id UNIQUE NOT NULL (already exists? enforce)
+2) menus are versioned; publishing creates a new menu_version row
+
+Tables:
+- venue_claims (venue_id, owner_user_id, claimed_at)
+- venue_staff (venue_id, user_id, role ENUM('owner','manager','staff'), created_at)
+- menu_versions (id, venue_id, status ENUM('draft','published'), created_at, published_at, source_upload_id)
+- menu_sections (id, menu_version_id, name, sort_order)
+- menu_items (id, menu_section_id, name, description, price_cents, currency, tags jsonb, image_url nullable, sort_order)
+- menu_mod_groups (id, menu_item_id, name, min_select, max_select, sort_order)
+- menu_mod_options (id, mod_group_id, name, price_delta_cents, sort_order)
+
+Order domain:
+- orders (id, venue_id, place_id, user_id, status ENUM('draft','submitted','accepted','rejected','in_progress','ready','completed','cancelled'), subtotal_cents, tax_cents, total_cents, currency, created_at, updated_at)
+- order_items (id, order_id, menu_item_id nullable, name_snapshot, price_cents_snapshot, qty, notes)
+- order_item_mods (id, order_item_id, name_snapshot, price_delta_cents_snapshot)
+- order_events (id, order_id, type, payload jsonb, created_at)  // audit trail
+Payments linkage (optional):
+- order_payments (order_id, provider, provider_ref, amount_cents, fee_cents, venue_payout_cents, status, created_at)
+
+Security:
+- Enable RLS for new tables.
+- Policies:
+  - Menu read: public for published menu_versions
+  - Menu write: only venue owner/staff
+  - Orders read: order owner + venue staff + admins
+  - Orders write: order owner can create/submit/cancel; venue staff can accept/reject/status-change
+  - order_events insert allowed only via server RPC/edge to prevent client tampering (or signed server endpoint)
+
+Deliver: /supabase/migrations/xxxx_menu_order_domain.sql
+
+HARD CHECKS
+- SQL includes UNIQUE(place_id) on venues (or a constraint if missing)
+- Adding a second venue with same place_id must fail
+- Orders always store both venue_id and place_id (for shadow venues + claimed venues continuity)
+
+========================================
+PHASE 1 — STORAGE + UPLOAD (MENU ASSETS)
+========================================
+Supabase Storage buckets:
+- menu_uploads (private)
+- menu_images (public or signed)
+
+Upload flow (venue-side only):
+- Accept PDF/image; store original in menu_uploads with metadata: venue_id, place_id, uploader_user_id, content_type
+- Create a menu_versions row with status=draft, source_upload_id set
+
+Extraction strategy (launch-safe):
+- DO NOT overbuild OCR.
+- Implement a “Draft Builder” that can start from:
+  A) manual entry (always available)
+  B) optional text extraction placeholder (if you already have a service) that fills a suggested draft, but MUST be editable
+
+UI requirement:
+- Venue Admin area (existing) gets a “Menu” module:
+  - Upload menu
+  - Build/edit menu sections/items
+  - Preview
+  - Publish
+  - “Unpublish / create new version”
+No layout redesign; use existing glass card components.
+
+HARD CHECKS
+- A venue can publish a menu and it appears under Venue Page Quick Actions → Menu
+- Public users can view published menu without being venue staff
+- Draft menu is not public
+
+========================================
+PHASE 2 — VENUE PAGE: QUICK ACTION “MENU”
+========================================
+Add a Menu quick action bubble next to existing quick actions (same style).
+When tapped:
+- Opens glass overlay/sheet showing:
+  - Sections horizontally scrollable chips
+  - Items list cards with add-to-order controls
+  - Modifiers modal if item has modifiers
+  - Cart drawer (glass) with totals
+
+Constraints:
+- Keep it fast and readable.
+- Do not break existing Venue Page UI.
+- Use test IDs:
+  data-testid="venue-menu-open"
+  data-testid="menu-item-card"
+  data-testid="add-to-cart"
+  data-testid="cart-submit-order"
+
+HARD CHECKS
+- If venue has no published menu: show a clean empty state (“Menu not available yet”)
+
+========================================
+PHASE 3 — ORDER RELAY (NO POS YET)
+========================================
+Order behavior:
+1) User builds cart → Submit Order (creates orders row status=submitted + order_items snapshots)
+2) Venue staff sees orders in Venue Admin → Orders Queue:
+   - tabs: New (submitted), Active (accepted/in_progress/ready), Completed, Rejected/Cancelled
+3) Venue staff can Accept/Reject
+4) Venue staff can set status in_progress → ready → completed
+5) User sees live status updates on order detail view (polling ok; realtime optional if present)
+6) Add order_events for every transition
+
+Notifications:
+- User gets notification on accept/reject/status changes (use existing notif system)
+- Venue gets notification on new submitted order
+
+HARD CHECKS
+- Status transitions are validated server-side (cannot jump from submitted → completed)
+- Orders remain stable in UI (no random reshuffle during polling)
+
+========================================
+PHASE 4 — PAYMENTS (OPTIONAL) + 5% PLATFORM FEE
+========================================
+Implement paymentsOrdersV1:
+- If enabled, user can pay at checkout
+- Use existing DevStub payments provider for dev
+- Add Stripe Connect-compatible structure in code so switching is easy:
+  - connected account per venue (venue_claims + venue_payout_profile)
+  - store provider refs safely (env + encrypted column if needed)
+Fee model:
+- platform_fee = 5% of order total (rounded)
+- venue_payout = total - platform_fee - processing_fee (if modeled)
+Use Stripe Connect direct charge pattern + application_fee_amount when Stripe is enabled later.
+Reference Stripe Connect “collect fees” via application fees.
+
+HARD CHECKS
+- Orders can be submitted without payment if paymentsOrdersV1=false
+- With paymentsOrdersV1=true and DevStub enabled:
+  - order_payments row created with correct splits
+  - platform fee visible in admin revenue reporting
+
+========================================
+PHASE 5 — CONNECTOR-READY POS ARCHITECTURE (NO LIVE INJECTION YET)
+========================================
+Create interfaces:
+- /server/pos/connectors/IPosConnector.ts:
+  - pushOrder(orderId)
+  - syncMenu(venueId) optional
+  - healthCheck()
+- Add a connector registry but DO NOT require any venue to configure it yet.
+- Add admin UI stub fields for future provider selection (hidden behind featureFlags.posConnectorsV0)
+
+HARD CHECKS
+- No runtime errors if connectors are not configured
+- Clear logs for future connector wiring
+
+========================================
+AUTOMATED VALIDATION / ACCEPTANCE GATES (MUST SHIP)
+========================================
+1) DB tests (SQL sanity):
+- place_id uniqueness enforced
+- published menu readable publicly
+2) UI tests (Playwright or your harness):
+- Venue Page: open menu overlay
+- Add item to cart
+- Submit order
+- Venue: accept order, set ready
+- User: sees status update
+3) Security checks:
+- RLS prevents non-staff from editing menu
+- RLS prevents non-owner from reading other users’ orders
+
+DELIVERABLES
+- SQL migration file(s)
+- Implemented Menu module + Order Relay UI
+- Feature flags wired
+- Tests + test IDs added
+- No layout drift on existing pages

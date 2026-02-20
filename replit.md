@@ -31,6 +31,8 @@ Core architectural decisions and features include:
 -   **Map Venue Selection V1**: GPS locate + tap-on-map pin + search autocomplete → POST resolve → confidence-based confirm sheet (warns "Out & About" if <0.65) → commit to beaconStore + immediate heartbeat → navigate back to explore. Feature-flagged via `mapVenueSelectV1`.
 -   **Stable Delta Updates**: InYourView uses `useStableRealtimeList` hook for no-reshuffle heartbeat updates. Animated "NEW" badge (green pulse, 6s) for arrivals, fade-out for departures. New users inserted after boosted section.
 -   **Anti-Stalking Privacy**: Dual-layer guards on profile check-in visibility — server returns 403 for non-mutual users, frontend hides "Currently at" bar unless isMutual or contactAccepted.
+-   **Venue Video Section**: Venue detail pages display separate Photos and Videos sections, filtering venue_media by mediaType (image/video).
+-   **Regional Bulletin Board**: Venues can post deals, promos, discounts, specials, reservation slots, and news to a regional bulletin board. Bulletins are grouped by city (regionKey) and visible to all users in the same region. Managed via venue-ops Bulletins module. Displayed on explore page in a horizontal scroll section.
 
 ## External Dependencies
 -   **Frontend Framework**: React

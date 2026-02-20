@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { getVenues, getCurrentUser } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap, Info, Loader2 } from "lucide-react";
+import { Search, Flame, Users, SlidersHorizontal, X, Calendar, MapPin, Clock, ChevronLeft, ChevronRight, Eye, CalendarPlus, Zap, Info, Loader2, Megaphone, Tag } from "lucide-react";
 import VenueCard from "@/components/venue-card";
 import PromotedVenueCard from "@/components/promoted-venue-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,6 +67,7 @@ export default function Venues() {
   const eventsScrollRef = useRef<HTMLDivElement>(null);
   const trendingScrollRef = useRef<HTMLDivElement>(null);
   const venuesScrollRef = useRef<HTMLDivElement>(null);
+  const bulletinsScrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { isAuthenticated, user } = useAuth();
   const venueBoostEnabled = useFeatureFlag('enableVenueBoostV1');
@@ -149,6 +150,21 @@ export default function Venues() {
     queryKey: ['/api/venue-boost/active'],
   });
   const activeBoosts = activeBoostsData?.boosts || [];
+
+  const userCity = currentUser?.city || '';
+  const regionKey = userCity.toLowerCase().trim();
+  
+  const { data: regionalBulletins = [], isLoading: bulletinsLoading } = useQuery<any[]>({
+    queryKey: ['/api/bulletins', regionKey],
+    queryFn: async () => {
+      if (!regionKey) return [];
+      const res = await fetch(`/api/bulletins?region=${encodeURIComponent(regionKey)}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.bulletins || [];
+    },
+    enabled: !!regionKey,
+  });
 
   const scrollEvents = (direction: 'left' | 'right') => {
     if (eventsScrollRef.current) {
@@ -482,6 +498,75 @@ export default function Venues() {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Regional Bulletin Board */}
+      {regionalBulletins.length > 0 && (
+        <div className="mb-8" data-testid="explore-bulletins-section">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Megaphone className="h-5 w-5 text-cyan-400" />
+              <h3 className="text-lg font-semibold text-foreground">Bulletin Board</h3>
+              <Badge variant="secondary" className="bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300">
+                {userCity || 'Nearby'}
+              </Badge>
+            </div>
+            {regionalBulletins.length > 2 && (
+              <div className="hidden md:flex gap-2">
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => bulletinsScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => bulletinsScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+          <ScrollHintWrapper scrollRef={bulletinsScrollRef}>
+            <div
+              ref={bulletinsScrollRef}
+              className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              data-testid="explore.rail.bulletins"
+            >
+              {regionalBulletins.map((bulletin: any) => (
+                <div
+                  key={bulletin.id}
+                  className="flex-shrink-0 w-[280px] snap-start vv-glass vv-glass-v3 vv-glass-card rounded-2xl overflow-hidden cursor-pointer hover:ring-1 hover:ring-cyan-400/40 transition-all"
+                  data-glass="true"
+                  onClick={() => bulletin.venueId && setLocation(`/venue/${bulletin.venueId}`)}
+                >
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide ${
+                        bulletin.type === 'deal' ? 'bg-emerald-500/20 text-emerald-400' :
+                        bulletin.type === 'promo' ? 'bg-purple-500/20 text-purple-400' :
+                        bulletin.type === 'discount' ? 'bg-amber-500/20 text-amber-400' :
+                        bulletin.type === 'special' ? 'bg-rose-500/20 text-rose-400' :
+                        bulletin.type === 'reservation' ? 'bg-sky-500/20 text-sky-400' :
+                        'bg-gray-500/20 text-gray-400'
+                      }`}>
+                        {bulletin.type}
+                      </span>
+                      {bulletin.type === 'deal' && <Tag className="h-3 w-3 text-emerald-400" />}
+                    </div>
+                    <h4 className="font-bold text-foreground text-sm truncate">{bulletin.title}</h4>
+                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{bulletin.body}</p>
+                    <div className="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                      {bulletin.venueImageUrl && (
+                        <img src={bulletin.venueImageUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
+                      )}
+                      <span className="text-xs text-cyan-400 truncate">{bulletin.venueName}</span>
+                      <span className="text-xs text-muted-foreground ml-auto">
+                        {new Date(bulletin.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollHintWrapper>
         </div>
       )}
 

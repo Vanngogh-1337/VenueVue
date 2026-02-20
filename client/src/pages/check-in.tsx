@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown, Image } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown, Image, Video } from "lucide-react";
 import UserCard from "@/components/user-card";
 import PersonHereRailCard from "@/components/people/PersonHereRailCard";
 import CheckInModal from "@/components/check-in-modal";
@@ -570,7 +570,7 @@ export default function CheckIn() {
             Photos
           </h3>
           <span className="text-xs text-muted-foreground">
-            {venueMediaLoading ? '...' : `${venueMedia.filter((m: any) => !m.deletedAt).length} photos`}
+            {venueMediaLoading ? '...' : `${venueMedia.filter((m: any) => !m.deletedAt && (!m.mediaType || m.mediaType === 'image')).length} photos`}
           </span>
         </div>
 
@@ -580,7 +580,7 @@ export default function CheckIn() {
               <Skeleton key={i} className="w-32 h-32 rounded-xl flex-shrink-0" />
             ))}
           </div>
-        ) : venueMedia.filter((m: any) => !m.deletedAt).length === 0 ? (
+        ) : venueMedia.filter((m: any) => !m.deletedAt && (!m.mediaType || m.mediaType === 'image')).length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <span className="text-3xl block mb-2">📷</span>
             <p className="text-sm">No photos yet</p>
@@ -591,7 +591,7 @@ export default function CheckIn() {
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {venueMedia
-              .filter((m: any) => !m.deletedAt)
+              .filter((m: any) => !m.deletedAt && (!m.mediaType || m.mediaType === 'image'))
               .map((media: any) => (
               <button
                 key={media.id}
@@ -604,6 +604,57 @@ export default function CheckIn() {
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
                 />
               </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Venue Video Gallery */}
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true" data-testid="venue-video-gallery">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-bold text-foreground flex items-center">
+            <Video className="h-5 w-5 mr-2 text-purple-400" />
+            Videos
+          </h3>
+          <span className="text-xs text-muted-foreground">
+            {venueMediaLoading ? '...' : `${venueMedia.filter((m: any) => !m.deletedAt && m.mediaType === 'video').length} videos`}
+          </span>
+        </div>
+
+        {venueMediaLoading ? (
+          <div className="flex space-x-3 overflow-x-auto pb-2">
+            {[...Array(3)].map((_, i) => (
+              <Skeleton key={i} className="w-44 h-28 rounded-xl flex-shrink-0" />
+            ))}
+          </div>
+        ) : venueMedia.filter((m: any) => !m.deletedAt && m.mediaType === 'video').length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <span className="text-3xl block mb-2">🎬</span>
+            <p className="text-sm">No videos yet</p>
+          </div>
+        ) : (
+          <div
+            className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {venueMedia
+              .filter((m: any) => !m.deletedAt && m.mediaType === 'video')
+              .map((media: any) => (
+              <div
+                key={media.id}
+                className="flex-shrink-0 w-48 rounded-xl overflow-hidden snap-start bg-black/30"
+              >
+                <video
+                  src={media.url}
+                  className="w-full h-32 object-cover"
+                  controls
+                  preload="metadata"
+                  playsInline
+                />
+                {media.caption && (
+                  <p className="text-xs text-muted-foreground p-2 truncate">{media.caption}</p>
+                )}
+              </div>
             ))}
           </div>
         )}

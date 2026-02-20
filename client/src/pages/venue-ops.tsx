@@ -54,7 +54,8 @@ import {
   MapPin,
   Eye,
   EyeOff,
-  Radio
+  Radio,
+  Megaphone
 } from "lucide-react";
 import {
   Select,
@@ -78,7 +79,7 @@ import {
 import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest, VenueEvent } from "@shared/schema";
 import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 
-type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media";
+type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media" | "bulletins";
 
 interface VenueMemberUser {
   id: number;
@@ -126,6 +127,7 @@ const MODULES: VenueOpsModule[] = [
   { id: "team", label: "Team", icon: <Users className="h-5 w-5" /> },
   { id: "settings", label: "Settings", icon: <Settings className="h-5 w-5" />, adminOnly: true },
   { id: "media", label: "Media", icon: <Image className="h-5 w-5" /> },
+  { id: "bulletins", label: "Bulletins", icon: <Megaphone className="h-5 w-5" /> },
 ];
 
 const TABLE_STATUS_COLORS: Record<string, string> = {
@@ -193,6 +195,8 @@ export default function VenueOps() {
   const [selectedReservation, setSelectedReservation] = useState<VenueOpsReservation | null>(null);
   const [reservationFilter, setReservationFilter] = useState<"today" | "week" | "all">("today");
   const [reservationStatusFilter, setReservationStatusFilter] = useState<string>("all");
+  const [showCreateBulletin, setShowCreateBulletin] = useState(false);
+  const [newBulletin, setNewBulletin] = useState({ title: '', body: '', type: 'news' as string });
 
   const [newReservation, setNewReservation] = useState({
     guestName: "",
@@ -227,6 +231,8 @@ export default function VenueOps() {
   const [showTeamInvite, setShowTeamInvite] = useState(false);
   const [teamInviteUsername, setTeamInviteUsername] = useState("");
   const [teamInviteRole, setTeamInviteRole] = useState<string>("staff");
+
+  const { enabled: beaconEnabled, setEnabled: setBeaconEnabled, mode: beaconMode, setMode: setBeaconMode } = useBeaconStore();
 
   const { data: venues, isLoading: venuesLoading } = useQuery({
     queryKey: ["/api/venues"],
@@ -336,6 +342,17 @@ export default function VenueOps() {
       return res.json();
     },
     enabled: !!selectedVenueId && hasAccess,
+  });
+
+  const { data: venueBulletins = [], isLoading: bulletinsLoading, refetch: refetchBulletins } = useQuery<any[]>({
+    queryKey: ['/api/venues', selectedVenueId, 'bulletins'],
+    queryFn: async () => {
+      const res = await fetch(`/api/venues/${selectedVenueId}/bulletins`, { credentials: 'include' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.bulletins || [];
+    },
+    enabled: !!selectedVenueId,
   });
 
   const { data: venueToggles, isLoading: togglesLoading } = useQuery<VenueToggles>({
@@ -571,6 +588,53 @@ export default function VenueOps() {
     },
   });
 
+  const createBulletinMutation = useMutation({
+    mutationFn: async (data: { title: string; body: string; type: string }) => {
+      const res = await fetch(`/api/venues/${selectedVenueId}/bulletins`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create bulletin');
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchBulletins();
+      setShowCreateBulletin(false);
+      setNewBulletin({ title: '', body: '', type: 'news' });
+      toast({ title: 'Bulletin posted', description: 'Your bulletin is now visible to users in your region.' });
+    },
+  });
+
+  const deleteBulletinMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/bulletins/${id}`, { method: 'DELETE', credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to delete bulletin');
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchBulletins();
+      toast({ title: 'Bulletin deleted' });
+    },
+  });
+
+  const toggleBulletinMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: number; isActive: boolean }) => {
+      const res = await fetch(`/api/bulletins/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isActive }),
+      });
+      if (!res.ok) throw new Error('Failed to update bulletin');
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchBulletins();
+    },
+  });
+
   const updateTogglesMutation = useMutation({
     mutationFn: async (toggles: Partial<VenueToggles>) => {
       if (!selectedVenueId) return;
@@ -762,8 +826,6 @@ export default function VenueOps() {
       </div>
     );
   }
-
-  const { enabled: beaconEnabled, setEnabled: setBeaconEnabled, mode: beaconMode, setMode: setBeaconMode } = useBeaconStore();
 
   const renderOverviewModule = () => (
     <div data-testid="venue-ops-module-overview" className="space-y-6">
@@ -1982,6 +2044,130 @@ export default function VenueOps() {
     </div>
   );
 
+  const renderBulletinsModule = () => (
+    <div data-testid="venue-ops-module-bulletins" className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xl font-bold text-foreground">Regional Bulletins</h3>
+        <Button
+          onClick={() => setShowCreateBulletin(true)}
+          className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white"
+          size="sm"
+        >
+          <Megaphone className="h-4 w-4 mr-2" />
+          Post Bulletin
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Post deals, promos, and news visible to all users in your venue's region ({venue?.city || 'Unknown'}).
+      </p>
+
+      {showCreateBulletin && (
+        <div className="vv-glass vv-glass-v3 rounded-xl p-4 space-y-4" data-glass="true">
+          <h4 className="font-semibold text-foreground">New Bulletin</h4>
+          <Input
+            placeholder="Bulletin title"
+            value={newBulletin.title}
+            onChange={(e) => setNewBulletin(prev => ({ ...prev, title: e.target.value }))}
+            className="bg-white/5 border-white/10"
+          />
+          <textarea
+            placeholder="Bulletin details..."
+            value={newBulletin.body}
+            onChange={(e) => setNewBulletin(prev => ({ ...prev, body: e.target.value }))}
+            className="w-full min-h-[80px] rounded-lg bg-white/5 border border-white/10 p-3 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          />
+          <select
+            value={newBulletin.type}
+            onChange={(e) => setNewBulletin(prev => ({ ...prev, type: e.target.value }))}
+            className="w-full rounded-lg bg-white/5 border border-white/10 p-2 text-sm text-foreground"
+          >
+            <option value="news">News</option>
+            <option value="deal">Deal</option>
+            <option value="promo">Promo</option>
+            <option value="discount">Discount</option>
+            <option value="special">Special</option>
+            <option value="reservation">Reservation</option>
+          </select>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" size="sm" onClick={() => setShowCreateBulletin(false)}>Cancel</Button>
+            <Button
+              size="sm"
+              className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white"
+              onClick={() => createBulletinMutation.mutate(newBulletin)}
+              disabled={!newBulletin.title.trim() || createBulletinMutation.isPending}
+            >
+              {createBulletinMutation.isPending ? 'Posting...' : 'Post'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {bulletinsLoading ? (
+        <div className="space-y-3">
+          {[...Array(3)].map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : venueBulletins.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <Megaphone className="h-12 w-12 mx-auto mb-3 opacity-50" />
+          <p className="text-sm">No bulletins posted yet</p>
+          <p className="text-xs mt-1">Post deals, promos, and news for your region</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {venueBulletins.map((bulletin: any) => (
+            <div key={bulletin.id} className={`vv-glass vv-glass-v3 rounded-xl p-4 ${!bulletin.isActive ? 'opacity-50' : ''}`} data-glass="true">
+              <div className="flex items-start justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                      bulletin.type === 'deal' ? 'bg-emerald-500/20 text-emerald-400' :
+                      bulletin.type === 'promo' ? 'bg-purple-500/20 text-purple-400' :
+                      bulletin.type === 'discount' ? 'bg-amber-500/20 text-amber-400' :
+                      bulletin.type === 'special' ? 'bg-rose-500/20 text-rose-400' :
+                      bulletin.type === 'reservation' ? 'bg-sky-500/20 text-sky-400' :
+                      'bg-gray-500/20 text-gray-400'
+                    }`}>
+                      {bulletin.type}
+                    </span>
+                    {!bulletin.isActive && (
+                      <span className="text-xs text-muted-foreground">(inactive)</span>
+                    )}
+                  </div>
+                  <h4 className="font-semibold text-foreground truncate">{bulletin.title}</h4>
+                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{bulletin.body}</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {new Date(bulletin.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 ml-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    onClick={() => toggleBulletinMutation.mutate({ id: bulletin.id, isActive: !bulletin.isActive })}
+                    title={bulletin.isActive ? 'Deactivate' : 'Activate'}
+                  >
+                    {bulletin.isActive ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-rose-400 hover:text-rose-300"
+                    onClick={() => deleteBulletinMutation.mutate(bulletin.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   const renderActiveModule = () => {
     switch (activeModule) {
       case "overview": return renderOverviewModule();
@@ -1993,6 +2179,7 @@ export default function VenueOps() {
       case "team": return renderTeamModule();
       case "settings": return renderSettingsModule();
       case "media": return renderMediaModule();
+      case "bulletins": return renderBulletinsModule();
       default: return null;
     }
   };
