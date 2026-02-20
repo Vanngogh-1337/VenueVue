@@ -2285,3 +2285,80 @@ export const insertAppealSchema = createInsertSchema(appeals).omit({
 });
 export type InsertAppeal = z.infer<typeof insertAppealSchema>;
 export type Appeal = typeof appeals.$inferSelect;
+
+// =====================================================================
+// CRONOPS — Self-Healing Maintenance System
+// =====================================================================
+
+export const cronRuns = pgTable("cron_runs", {
+  id: serial("id").primaryKey(),
+  jobKey: text("job_key").notNull(),
+  runSource: text("run_source").notNull(), // 'scheduler' | 'manual' | 'internal_trigger'
+  status: text("status").notNull(), // 'running' | 'success' | 'warning' | 'failed' | 'skipped'
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  finishedAt: timestamp("finished_at"),
+  durationMs: integer("duration_ms"),
+  locked: boolean("locked").default(false),
+  batchCount: integer("batch_count").default(0),
+  rowsAffected: integer("rows_affected").default(0),
+  meta: jsonb("meta").default({}),
+  error: text("error"),
+});
+
+export const insertCronRunSchema = createInsertSchema(cronRuns).omit({
+  id: true,
+  startedAt: true,
+});
+export type InsertCronRun = z.infer<typeof insertCronRunSchema>;
+export type CronRun = typeof cronRuns.$inferSelect;
+
+export const cronJobState = pgTable("cron_job_state", {
+  jobKey: text("job_key").primaryKey(),
+  isPaused: boolean("is_paused").default(false),
+  lastSuccessAt: timestamp("last_success_at"),
+  lastFailureAt: timestamp("last_failure_at"),
+  failureCount: integer("failure_count").default(0),
+  lastCursor: jsonb("last_cursor").default({}),
+  lastMeta: jsonb("last_meta").default({}),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCronJobStateSchema = createInsertSchema(cronJobState).omit({
+  updatedAt: true,
+});
+export type InsertCronJobState = z.infer<typeof insertCronJobStateSchema>;
+export type CronJobState = typeof cronJobState.$inferSelect;
+
+export const systemHealthSnapshots = pgTable("system_health_snapshots", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at").defaultNow(),
+  severity: text("severity").notNull(), // 'ok' | 'warn' | 'degraded' | 'critical'
+  subsystem: text("subsystem").notNull(), // 'presence' | 'media' | 'store' | 'admin' | 'db' | 'cronops', etc.
+  summary: text("summary").notNull(),
+  metrics: jsonb("metrics").default({}),
+});
+
+export const insertSystemHealthSnapshotSchema = createInsertSchema(systemHealthSnapshots).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSystemHealthSnapshot = z.infer<typeof insertSystemHealthSnapshotSchema>;
+export type SystemHealthSnapshot = typeof systemHealthSnapshots.$inferSelect;
+
+export const dataAnomalies = pgTable("data_anomalies", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at").defaultNow(),
+  severity: text("severity").notNull(), // 'warn' | 'critical'
+  type: text("type").notNull(), // 'duplicate_place_id', 'orphan_media', 'bad_follow_state', etc.
+  entityType: text("entity_type").notNull(),
+  entityId: integer("entity_id"),
+  details: jsonb("details").default({}),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertDataAnomalySchema = createInsertSchema(dataAnomalies).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertDataAnomaly = z.infer<typeof insertDataAnomalySchema>;
+export type DataAnomaly = typeof dataAnomalies.$inferSelect;

@@ -7,6 +7,7 @@ import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
 import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
 import { startModerationWorker, isModerationV2Enabled } from './moderation';
+import { startScheduler as startCronOps } from './cronops/index';
 
 const app = express();
 
@@ -169,5 +170,30 @@ app.use((req, res, next) => {
     }).catch(err => {
       console.error('[Server] Failed to check moderation flag:', err);
     });
+
+    // Start CronOps scheduler (feature-flagged: ON in dev, OFF in prod until validated)
+    (async () => {
+      const isDev = process.env.NODE_ENV !== 'production';
+      try {
+        const { db: cronDb } = await import('./db');
+        const { remoteFlags } = await import('@shared/schema');
+        const { eq } = await import('drizzle-orm');
+        const flagRows = await cronDb.select().from(remoteFlags).where(eq(remoteFlags.key, 'cronOpsV1'));
+        const flag = flagRows[0];
+        const cronEnabled = flag ? flag.isEnabled : isDev;
+        if (cronEnabled) {
+          startCronOps();
+          console.log('[Server] CronOps scheduler started');
+        } else {
+          console.log('[Server] CronOps disabled by feature flag (cronOpsV1)');
+        }
+      } catch (err) {
+        console.error('[Server] Failed to start CronOps:', err);
+        if (isDev) {
+          startCronOps();
+          console.log('[Server] CronOps started in dev fallback mode');
+        }
+      }
+    })();
   });
 })();

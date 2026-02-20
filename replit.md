@@ -26,6 +26,7 @@ Core architectural decisions and features include:
 -   **Mobile Application (Expo Mobile App V1)**: A React Native + Expo mobile app scaffold with authenticated API-connected screens for Explore, Profile, Messages, and Stories.
 -   **Graphics Quality Tiers V1**: Runtime graphics quality system (low/balanced/high) controlling visual effects.
 -   **Remote Flags System**: App-wide feature toggles stored in PostgreSQL.
+-   **CronOps V1**: Self-healing maintenance system with 43 scheduled jobs across 12 subsystems (presence, venues, checkins, social, matching, boosts, notifications, media, moderation, store, admin, security, integrity). Features Postgres advisory locks for distributed safety, idempotent bounded jobs, admin visibility endpoints, and an external trigger API. Feature-flagged via `cronOpsV1` remote flag (ON in dev, OFF in prod until validated).
 
 ## External Dependencies
 -   **Frontend Framework**: React
@@ -39,4 +40,5 @@ Core architectural decisions and features include:
 -   **Image/Video Upload**: Multer, ffmpeg-full
 -   **Media Storage**: Supabase Storage (bucket: VenueVue-Data) with local-disk fallback
 -   **Presence Backend**: Supabase
+-   **Scheduling**: node-cron (for CronOps)
 -   **AI**: OpenAI (for AI Ranking)

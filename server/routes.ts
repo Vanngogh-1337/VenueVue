@@ -12326,5 +12326,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =====================================================================
+  // CRONOPS — Admin Endpoints
+  // =====================================================================
+  const { getAllJobs, runJob, generateHealthReport } = await import('./cronops/index');
+  const { cronJobState } = await import('@shared/schema');
+  const { eq: cronEq } = await import('drizzle-orm');
+
+  app.get('/api/admin/cronops/runs', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const report = await generateHealthReport();
+      res.json({ success: true, runs: report.recentRuns, total: report.recentRuns.length });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get('/api/admin/cronops/health', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const report = await generateHealthReport();
+      res.json({ success: true, ...report });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get('/api/admin/cronops/jobs', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const jobs = getAllJobs().map(j => ({
+        jobKey: j.jobKey,
+        description: j.description,
+        cronExpression: j.cronExpression,
+        timeoutMs: j.timeoutMs,
+        priority: j.priority,
+        subsystem: j.subsystem,
+        devOnly: j.devOnly ?? false,
+      }));
+      res.json({ success: true, jobs, total: jobs.length });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/admin/cronops/run/:jobKey', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { jobKey } = req.params;
+      const result = await runJob(jobKey, 'manual');
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/admin/cronops/pause/:jobKey', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { jobKey } = req.params;
+      const existing = await db.select().from(cronJobState).where(cronEq(cronJobState.jobKey, jobKey));
+      if (existing.length === 0) {
+        await db.insert(cronJobState).values({ jobKey, isPaused: true });
+      } else {
+        await db.update(cronJobState).set({ isPaused: true, updatedAt: new Date() }).where(cronEq(cronJobState.jobKey, jobKey));
+      }
+      res.json({ success: true, message: `Job '${jobKey}' paused` });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/admin/cronops/resume/:jobKey', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { jobKey } = req.params;
+      const existing = await db.select().from(cronJobState).where(cronEq(cronJobState.jobKey, jobKey));
+      if (existing.length === 0) {
+        await db.insert(cronJobState).values({ jobKey, isPaused: false });
+      } else {
+        await db.update(cronJobState).set({ isPaused: false, updatedAt: new Date() }).where(cronEq(cronJobState.jobKey, jobKey));
+      }
+      res.json({ success: true, message: `Job '${jobKey}' resumed` });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // Internal trigger endpoint (for external schedulers)
+  app.post('/api/internal/cronops/trigger/:jobKey', async (req, res) => {
+    const secret = req.headers['x-cronops-secret'];
+    const expectedSecret = process.env.CRONOPS_SECRET;
+    if (!expectedSecret || secret !== expectedSecret) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+    try {
+      const { jobKey } = req.params;
+      const result = await runJob(jobKey, 'internal_trigger');
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
   return httpServer;
 }
