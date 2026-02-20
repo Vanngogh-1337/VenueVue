@@ -209,7 +209,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
-    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: MoreHorizontal, label: t('nav.admin') }] : []),
   ];
 
   const desktopNavItems = [...primaryNavItems, ...conditionalNavItems];
@@ -227,7 +227,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
-    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: MoreHorizontal, label: t('nav.admin') }] : []),
   ];
 
   const isActiveRoute = (item: { href: string; matchPrefix?: string }) => {
