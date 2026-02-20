@@ -37,5 +37,6 @@ Core architectural decisions and features include:
 -   **Database**: PostgreSQL with Drizzle ORM
 -   **Payments**: Stripe
 -   **Image/Video Upload**: Multer, ffmpeg-full
+-   **Media Storage**: Supabase Storage (bucket: VenueVue-Data) with local-disk fallback
 -   **Presence Backend**: Supabase
 -   **AI**: OpenAI (for AI Ranking)

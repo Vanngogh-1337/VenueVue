@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -2626,6 +2626,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: mediaType
         });
         createdMedia.push(media);
+
+        try {
+          if (await isModerationV2Enabled()) {
+            await db.update(userMedia).set({ moderationState: 'pending' }).where(eq(userMedia.id, media.id));
+            await db.insert(moderationJobs).values({
+              targetType: 'user_media',
+              targetId: String(media.id),
+              status: 'queued',
+              priority: 50,
+            });
+          }
+        } catch (modErr) {
+          console.error('[Moderation] Failed to queue user media job:', modErr);
+        }
       }
       
       const allMedia = await storage.getUserMedia(req.user.id);
@@ -5313,7 +5327,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       profileVideoMaxSec: 120,
       storyVideoMaxSec: 60,
       supportedFormats: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'],
-      storageProvider: 'local',
+      storageProvider: isMediaStorageAvailable() ? 'supabase' : 'local',
       filterPresets: [
         { id: 'none', label: 'Original', adjustments: {} },
         { id: 'neon_glass', label: 'Neon Glass', adjustments: { contrast: 1.2, saturation: 1.3, brightness: 0.95, hueRotate: 10 } },
@@ -9504,6 +9518,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdByRole: 'admin',
         moderationStatus: 'clean',
       });
+
+      try {
+        if (await isModerationV2Enabled()) {
+          await db.update(userMedia).set({ moderationState: 'pending' }).where(eq(userMedia.id, media.id));
+          await db.insert(moderationJobs).values({
+            targetType: 'user_media',
+            targetId: String(media.id),
+            status: 'queued',
+            priority: 50,
+          });
+        }
+      } catch (modErr) {
+        console.error('[Moderation] Failed to queue admin user media job:', modErr);
+      }
 
       await writeAuditLog(adminId, 'admin', 'USER_MEDIA_UPLOAD', 'user_media', media.id, {
         userId,

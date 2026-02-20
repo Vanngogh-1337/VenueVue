@@ -349,7 +349,7 @@ async function setTargetState(
   confidence: number,
   providerName: string
 ): Promise<void> {
-  const update = {
+  const update: Record<string, any> = {
     moderationState: state,
     moderationScores: scores,
     moderationLabels: labels,
@@ -358,6 +358,10 @@ async function setTargetState(
     moderationProvider: providerName,
     moderationUpdatedAt: new Date(),
   };
+
+  if (state === 'blocked' || state === 'review') {
+    update.flaggedCount = sql`flagged_count + 1`;
+  }
 
   const id = parseInt(targetId);
 
