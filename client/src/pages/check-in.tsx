@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getVenue, getVenueUsers, getCurrentUser, checkOut, getVenueEvents, createRSVP, getUserRSVPs, getVenueQRCode, checkInWithCode } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown } from "lucide-react";
+import { MapPin, ArrowLeft, Users, LogOut, Clock, Calendar, Star, CalendarCheck, QrCode, KeyRound, Sparkles, Phone, ShoppingCart, MessageCircle, UtensilsCrossed, ChevronDown, Image } from "lucide-react";
 import UserCard from "@/components/user-card";
 import PersonHereRailCard from "@/components/people/PersonHereRailCard";
 import CheckInModal from "@/components/check-in-modal";
@@ -46,8 +46,8 @@ export default function CheckIn() {
   const [showCallStaffModal, setShowCallStaffModal] = useState(false);
   const [staffCallMessage, setStaffCallMessage] = useState("");
   const [isCallingStaff, setIsCallingStaff] = useState(false);
-  const whosHereScrollRef = useRef<HTMLDivElement>(null);
   const peopleHereRailRef = useRef<HTMLDivElement>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   const handleOpenProfile = (userId: number) => {
     setSelectedUserId(userId);
@@ -96,6 +96,16 @@ export default function CheckIn() {
   const { data: userRsvps } = useQuery<Rsvp[]>({
     queryKey: ['/api/user/rsvps'],
     queryFn: getUserRSVPs,
+  });
+
+  const { data: venueMedia = [], isLoading: venueMediaLoading } = useQuery<any[]>({
+    queryKey: ['/api/venues', venueId, 'media'],
+    queryFn: async () => {
+      const res = await fetch(`/api/venues/${venueId}/media`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!venueId,
   });
 
   const { data: wallet, refetch: refetchWallet } = useQuery<{ balance: number }>({
@@ -552,6 +562,53 @@ export default function CheckIn() {
         </div>
       </div>
 
+      {/* Venue Photo Gallery */}
+      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true" data-testid="venue-photo-gallery">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-bold text-foreground flex items-center">
+            <Image className="h-5 w-5 mr-2 text-cyan-400" />
+            Photos
+          </h3>
+          <span className="text-xs text-muted-foreground">
+            {venueMediaLoading ? '...' : `${venueMedia.filter((m: any) => !m.deletedAt).length} photos`}
+          </span>
+        </div>
+
+        {venueMediaLoading ? (
+          <div className="flex space-x-3 overflow-x-auto pb-2">
+            {[...Array(4)].map((_, i) => (
+              <Skeleton key={i} className="w-32 h-32 rounded-xl flex-shrink-0" />
+            ))}
+          </div>
+        ) : venueMedia.filter((m: any) => !m.deletedAt).length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <span className="text-3xl block mb-2">📷</span>
+            <p className="text-sm">No photos yet</p>
+          </div>
+        ) : (
+          <div
+            className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {venueMedia
+              .filter((m: any) => !m.deletedAt)
+              .map((media: any) => (
+              <button
+                key={media.id}
+                onClick={() => setLightboxPhoto(media.url)}
+                className="flex-shrink-0 w-36 h-36 rounded-xl overflow-hidden group cursor-pointer snap-start focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              >
+                <img
+                  src={media.url}
+                  alt="Venue photo"
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Tonight's Look Stories Section */}
       <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
         <div className="flex justify-between items-center mb-4">
@@ -568,69 +625,20 @@ export default function CheckIn() {
         />
       </div>
 
-      {/* Guest Avatars - Horizontal Scrollable - Visible to Everyone */}
-      <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-bold text-foreground flex items-center">
-            <Users className="h-5 w-5 mr-2 text-cyan-400" />
-            Who's Here
-          </h3>
-          <span className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-xs font-bold px-3 py-1 rounded-full animate-pulse">
-            {usersLoading ? '...' : `${sortedUsers.length} live`}
-          </span>
-        </div>
-
-        {usersLoading ? (
-          <div className="flex space-x-3 overflow-x-auto pb-2">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="w-14 h-14 rounded-full flex-shrink-0" />
-            ))}
-          </div>
-        ) : sortedUsers.length === 0 ? (
-          <div className="text-center py-6 text-muted-foreground">
-            <span className="text-3xl block mb-2">👥</span>
-            <p className="text-sm">No one here yet. Be the first!</p>
-          </div>
-        ) : (
-          <ScrollHintWrapper scrollRef={whosHereScrollRef}>
-            <div ref={whosHereScrollRef} className="flex space-x-3 overflow-x-auto pb-2 scrollbar-hide">
-              {sortedUsers.map((user) => {
-                const userId = parseInt(user.sessionId);
-                return (
-                  <button
-                    key={user.id}
-                    onClick={() => !isNaN(userId) && handleOpenProfile(userId)}
-                    className="relative flex-shrink-0 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-full transition-transform hover:scale-110"
-                    title={user.displayName}
-                  >
-                    <div className={`w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md overflow-hidden ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
-                      {user.profilePictureUrl ? (
-                        <img 
-                          src={user.profilePictureUrl} 
-                          alt={user.displayName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span>{user.displayName.charAt(0)}</span>
-                      )}
-                    </div>
-                    {user.boosted && (
-                      <div className="absolute -right-1 -top-1 text-sm">🔥</div>
-                    )}
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-gray-900/80 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
-                      {user.displayName}
-                    </div>
-                  </button>
-                );
-              })}
+      {/* Photo Lightbox */}
+      {lightboxPhoto && (
+        <Dialog open={!!lightboxPhoto} onOpenChange={() => setLightboxPhoto(null)}>
+          <DialogContent className="max-w-3xl p-0 border-0 overflow-hidden bg-black rounded-2xl">
+            <div className="relative">
+              <img
+                src={lightboxPhoto}
+                alt="Venue photo"
+                className="w-full max-h-[80vh] object-contain"
+              />
             </div>
-          </ScrollHintWrapper>
-        )}
-
-        <p className="text-xs text-muted-foreground mt-3 text-center">
-          Tap on a profile to view details
-        </p>
-      </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* User list - Detailed Cards */}
       <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-6 vv-peopleHere" data-glass="true" data-testid="people-here-section">
