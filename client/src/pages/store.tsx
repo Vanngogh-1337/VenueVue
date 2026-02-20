@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { useTranslation } from 'react-i18next';
 import { CREDIT_PACKS } from "@shared/schema";
+import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
 
 interface Wallet {
   id: number;
@@ -973,6 +974,7 @@ export default function StorePage() {
           )}
         </div>
       )}
+      <TooltipCoachmarks tabKey="store" />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -590,7 +590,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         await storage.createPasswordResetToken(user.id, tokenHash, expiresAt);
         
+        // Email configuration: password reset emails are sent from PLATFORM_EMAILS.noreply
+        const resetLink = `${process.env.CLIENT_URL || 'http://localhost:5000'}/reset-password?token=${rawToken}`;
+        
+        // TODO: Integrate with real email provider (SendGrid, AWS SES, Postmark, etc.)
+        const sendPasswordResetEmail = () => {
+          const emailPayload = {
+            from: PLATFORM_EMAILS.noreply,
+            to: user.email,
+            subject: 'VenueVue - Reset Your Password',
+            body: `Hi ${user.displayName || user.username},\n\nClick the link below to reset your password:\n${resetLink}\n\nThis link will expire in 30 minutes.\n\nIf you didn't request a password reset, please ignore this email.\n\nBest regards,\nThe VenueVue Team`,
+            html: `<p>Hi ${user.displayName || user.username},</p><p>Click the link below to reset your password:</p><p><a href="${resetLink}">Reset Password</a></p><p>This link will expire in 30 minutes.</p><p>If you didn't request a password reset, please ignore this email.</p><p>Best regards,<br>The VenueVue Team</p>`,
+          };
+          return emailPayload;
+        };
+        
+        const emailPayload = sendPasswordResetEmail();
+        
         if (process.env.NODE_ENV !== 'production') {
+          console.log(`[DEV] Password reset email would be sent from: ${emailPayload.from}`);
+          console.log(`[DEV] Password reset email payload:`, JSON.stringify(emailPayload, null, 2));
           console.log(`[DEV] Password reset URL: /reset-password?token=${rawToken}`);
         }
       }

@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -17,6 +17,8 @@ import { tryAwardSettingsBadge } from '@/badges/badgeService';
 import { featureFlags } from "@/lib/featureFlags";
 import { useBeaconStore } from "@/lib/beaconStore";
 import { useGraphicsQualityStore, type GraphicsQuality } from "@/lib/graphicsQuality";
+import { useOnboardingStore } from "@/lib/onboardingStore";
+import OnboardingTour from "@/components/onboarding/OnboardingTour";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { User as UserType } from "@shared/schema";
+import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
 
 interface FollowRequest {
   id: number;
@@ -51,6 +54,10 @@ export default function Settings() {
   const [showSupportForm, setShowSupportForm] = useState(false);
   const [showMyRequests, setShowMyRequests] = useState(false);
   const [supportForm, setSupportForm] = useState({ name: "", email: "", category: "inquiry", subject: "", message: "" });
+  const resetAllOnboarding = useOnboardingStore((s) => s.resetAllOnboarding);
+  const globalCompleted = useOnboardingStore((s) => s.globalCompleted);
+  const tabSeenCounts = useOnboardingStore((s) => s.tabSeenCounts);
+  const [showReplayTour, setShowReplayTour] = useState(false);
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
     queryKey: ['/api/auth/user'],
@@ -180,6 +187,15 @@ export default function Settings() {
       return;
     }
     deleteAccountMutation.mutate(deletePassword);
+  };
+
+  const handleReplayTour = () => {
+    resetAllOnboarding();
+    setShowReplayTour(true);
+  };
+
+  const handleReplayTourClose = () => {
+    setShowReplayTour(false);
   };
 
   if (isLoading) {
@@ -563,6 +579,21 @@ export default function Settings() {
                 </div>
               )}
             </div>
+
+            <div className="mt-4 pt-4 border-t border-border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-medium">App Walkthrough</h4>
+                  <p className="text-xs text-muted-foreground">
+                    {globalCompleted ? 'Walkthrough completed' : 'Not started yet'}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={handleReplayTour}>
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Replay
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -619,6 +650,12 @@ export default function Settings() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <OnboardingTour 
+        show={showReplayTour} 
+        onClose={handleReplayTourClose}
+        onNavigate={(path) => { handleReplayTourClose(); setLocation(path); }}
+      />
+      <TooltipCoachmarks tabKey="settings" />
     </div>
   );
 }

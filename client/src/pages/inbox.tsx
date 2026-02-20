@@ -59,6 +59,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { tryAwardDMBadge } from '@/badges/badgeService';
 import { useTranslation } from 'react-i18next';
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
+import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
 
 interface Conversation {
   id: number;
@@ -1013,6 +1014,7 @@ export default function InboxPage() {
           </div>
           </div>
         </div>
+      <TooltipCoachmarks tabKey="messages" />
       </div>
   );
 }

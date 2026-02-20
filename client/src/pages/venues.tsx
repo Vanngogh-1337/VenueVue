@@ -21,7 +21,9 @@ import type { Venue, VenueEvent } from "@shared/schema";
 import { InYourView } from '@/components/in-your-view';
 import { MiniProfileModal } from '@/components/MiniProfileModal';
 import type { BeaconCandidate } from '@/lib/api';
-import OnboardingModal, { isOnboardingCompleted } from "@/components/onboarding-modal";
+import OnboardingTour from "@/components/onboarding/OnboardingTour";
+import { useOnboardingStore } from "@/lib/onboardingStore";
+import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
 import { BeaconDebugOverlay } from '@/components/beacon-debug-overlay';
 import CommunityGuidelinesModal, { areGuidelinesAccepted } from "@/components/community-guidelines-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -62,7 +64,10 @@ export default function Venues() {
   const [minGuestCount, setMinGuestCount] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
-  const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [showOnboardingTour, setShowOnboardingTour] = useState(false);
+  const completeGlobalTour = useOnboardingStore((s) => s.completeGlobalTour);
+  const shouldShowGlobalTour = useOnboardingStore((s) => s.shouldShowGlobalTour);
+  const markSessionShown = useOnboardingStore((s) => s.markSessionShown);
   const [selectedBeaconUser, setSelectedBeaconUser] = useState<BeaconCandidate | null>(null);
   const eventsScrollRef = useRef<HTMLDivElement>(null);
   const trendingScrollRef = useRef<HTMLDivElement>(null);
@@ -114,20 +119,29 @@ export default function Venues() {
   useEffect(() => {
     if (!areGuidelinesAccepted()) {
       setShowGuidelinesModal(true);
-    } else if (!isOnboardingCompleted()) {
-      setShowOnboardingModal(true);
+    } else if (shouldShowGlobalTour()) {
+      setShowOnboardingTour(true);
     }
   }, []);
 
   const handleGuidelinesAccept = () => {
     setShowGuidelinesModal(false);
-    if (!isOnboardingCompleted()) {
-      setShowOnboardingModal(true);
+    if (shouldShowGlobalTour()) {
+      setShowOnboardingTour(true);
     }
   };
 
   const handleOnboardingClose = () => {
-    setShowOnboardingModal(false);
+    completeGlobalTour();
+    markSessionShown();
+    setShowOnboardingTour(false);
+  };
+
+  const handleOnboardingNavigate = (path: string) => {
+    completeGlobalTour();
+    markSessionShown();
+    setShowOnboardingTour(false);
+    setLocation(path);
   };
   
   const { data: venues, isLoading, error, refetch: refetchVenues } = useQuery<Venue[]>({
@@ -804,10 +818,12 @@ export default function Venues() {
         show={showGuidelinesModal} 
         onAccept={handleGuidelinesAccept} 
       />
-      <OnboardingModal 
-        show={showOnboardingModal} 
-        onClose={handleOnboardingClose} 
+      <OnboardingTour 
+        show={showOnboardingTour} 
+        onClose={handleOnboardingClose}
+        onNavigate={handleOnboardingNavigate}
       />
+      <TooltipCoachmarks tabKey="explore" />
       {selectedBeaconUser && (
         <MiniProfileModal
           userId={selectedBeaconUser.id}

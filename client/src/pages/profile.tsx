@@ -30,6 +30,7 @@ import { featureFlags, useFeatureFlag } from '@/lib/featureFlags';
 import BadgeCase from '@/ui/BadgeCase/BadgeCase';
 import { isVideoFile, validateMedia } from '@/lib/mediaUtils';
 import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
+import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -560,6 +561,7 @@ export default function Profile() {
       {peekStory && (
         <StoryPeekPreview story={peekStory} position={peekPosition} />
       )}
+      <TooltipCoachmarks tabKey="profile" />
     </div>
   );
 }

@@ -2441,6 +2441,7 @@ export type MenuItem = typeof menuItems.$inferSelect;
 export const PLATFORM_EMAILS = {
   support: 'support@venuevue.social',
   operations: 'operations@venuevue.social',
+  noreply: 'noreply@venuevue.social',
 } as const;
 
 // ── Support Mailbox ─────────────────────────────────────────────────
