@@ -16,6 +16,7 @@ import {
   User,
   Settings,
   Shield,
+  ShieldCheck,
   HelpCircle,
   LogOut,
   Sun,
@@ -203,6 +204,19 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
           <span className="flex-1">{t('userMenu.privacySafety')}</span>
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
         </button>
+
+        {user?.isAdmin && (
+          <button
+            onClick={() => handleNavigation("/admin")}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[var(--text-1)] hover:bg-red-500/10 transition-colors text-left"
+            role="menuitem"
+            data-testid="admin-panel-nav"
+          >
+            <ShieldCheck className="h-5 w-5 text-red-400" />
+            <span className="flex-1">{t('userMenu.admin')} Panel</span>
+            <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+          </button>
+        )}
 
         <button
           onClick={() => handleNavigation("/about")}

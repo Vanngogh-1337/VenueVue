@@ -4384,6 +4384,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         total: sql<number>`COALESCE(sum(cost_credits), 0)`
       }).from(giftsTransactions);
 
+      const [pendingModeration] = await db.select({ count: sql<number>`count(*)` }).from(moderationItems).where(eq(moderationItems.status, 'queued'));
+
       res.json({
         users: { total: totalUsers.count, activeToday: todayUsers.count },
         venues: { total: totalVenues.count },
@@ -4398,6 +4400,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           creditsGranted: totalCreditsInFlow.total,
           creditsSpent: totalCreditsOutFlow.total,
           gifts: { count: totalGifts.count, creditsSpent: totalGiftRevenue.total },
+        },
+        moderation: {
+          pendingCount: pendingModeration.count,
         },
       });
     } catch (error) {
@@ -5039,7 +5044,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ownerDisplayName: owner?.displayName || owner?.username || 'Unknown',
             venueId: s.venueId,
             venueName: venue?.name || null,
-            status: 'clean', // Stories don't have moderation status yet
+            status: (s as any).moderationStatus || 'clean',
             createdAt: s.createdAt,
             deletedAt: null,
             caption: s.caption,
@@ -5488,6 +5493,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('[Stories] Notification creation failed:', notifErr);
       }
       
+      try {
+        await storage.createModerationItem({
+          sourceType: 'story',
+          sourceId: String(story.id),
+          uploaderUserId: req.user!.id,
+          venueId: story.venueId,
+          status: 'queued',
+        });
+      } catch (modErr) {
+        console.error('[Moderation] Failed to queue story for moderation:', modErr);
+      }
+
       res.json({ success: true, story });
     } catch (error) {
       console.error('Error creating story:', error);
@@ -9618,6 +9635,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdByRole: isAdmin ? 'admin' : 'venue_owner',
         moderationStatus: 'clean',
       });
+
+      try {
+        await storage.createModerationItem({
+          sourceType: 'venue_media',
+          sourceId: String(media.id),
+          uploaderUserId: userId,
+          venueId,
+          isVenueOwned: true,
+          status: 'queued',
+        });
+      } catch (modErr) {
+        console.error('[Moderation] Failed to queue venue media for moderation:', modErr);
+      }
 
       res.status(201).json(media);
     } catch (error) {

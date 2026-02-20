@@ -59,6 +59,9 @@ interface AnalyticsOverview {
     creditsSpent: number;
     gifts: { count: number; creditsSpent: number };
   };
+  moderation?: {
+    pendingCount: number;
+  };
 }
 
 interface RevenueData {
@@ -221,6 +224,12 @@ export default function AdminOverview() {
               <span className="text-sm text-[var(--text-muted)]">Open Reports</span>
               <Badge variant="outline" className={stats?.reportsOpen ? "bg-yellow-900/20 text-yellow-400 border-yellow-500/30" : "bg-green-900/20 text-green-400 border-green-500/30"}>
                 {stats?.reportsOpen || 0}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-[var(--text-muted)]">Pending Moderation</span>
+              <Badge variant="outline" className={(analytics?.moderation?.pendingCount || 0) > 0 ? "bg-orange-900/20 text-orange-400 border-orange-500/30" : "bg-green-900/20 text-green-400 border-green-500/30"}>
+                {analytics?.moderation?.pendingCount || 0}
               </Badge>
             </div>
           </CardContent>

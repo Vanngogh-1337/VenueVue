@@ -1,0 +1,438 @@
+REPLIT MEGA PROMPT — VenueVue Moderation V2 (2026 “Instagram-level strictness”, automated, scalable)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP PHASES.
+This is SECURITY/SAFETY CRITICAL. Implement with maximum rigor.
+
+================================================================================
+0) OBJECTIVE (WHAT “IG-LEVEL” MEANS IN THIS PROJECT)
+================================================================================
+We need automated moderation that:
+1) Moderates UGC at scale (stories, profile media, venue media, captions, bios, comments, chat messages).
+2) Automatically removes/blocks content from PUBLIC VIEW when it exceeds threshold.
+3) Uses a spectrum so uncertain items go to REVIEW (quarantine) instead of being scrubbed.
+4) Produces a moderation queue that is usable and sortable by admins (but admins do NOT review everything).
+5) Prevents “bad content goes live” while still being fair to borderline content.
+6) Works reliably in Web now, and is mobile-compatible later (no web-only hacks).
+
+Key product rule:
+- CONTENT VISIBILITY MUST BE ENFORCED SERVER-SIDE (not just UI). Client cannot bypass.
+
+================================================================================
+1) HARD CONSTRAINTS / NON-NEGOTIABLES
+================================================================================
+- DO NOT redesign pages, routes, or component hierarchy. Add controls in existing admin moderation views only.
+- DO NOT break existing stories, beaconing, shadow venues, store, or admin navigation.
+- ALL moderation changes behind feature flag:
+  - featureFlags.moderationV2 = true (default ON in dev, OFF in prod until validated)
+- Do not require Google Cloud setup. Prefer “plug-in providers” via env vars.
+- Must support “Provider Strategy”:
+  - DevStub provider must exist for deterministic testing (no external keys).
+  - A “real” provider adapter must be ready to enable with an API key later.
+- Must include: Audit logs + strikes + appeal workflow + override.
+- Must include: Under-18 safety strictness multiplier (we already have minors restrictions in app concept).
+- Must include: Tests/acceptance gates that cannot false-pass.
+
+IMPORTANT:
+There is no built-in Replit moderation. Supabase has no native UGC moderation engine.
+We must implement a moderation pipeline + provider adapters.
+
+================================================================================
+2) TARGET SURFACES TO MODERATE (FULL COVERAGE)
+================================================================================
+MEDIA (image/video):
+- Stories (user stories + venue stories + Tonight’s Look)
+- Profile gallery photos/videos
+- Venue uploaded media (venue stories, promo media)
+- Badge images (venue-uploaded badge listings)
+
+TEXT:
+- About Me fields (bio, dislikes, “I’m here for”, etc.)
+- Captions for stories/posts
+- Venue descriptions/menu notes
+- Chat messages (DMs + requests + matchbox messages)
+- Comments/reactions with text (if present)
+
+NOTE: “emoji-only” reactions can be allowed without text moderation.
+
+================================================================================
+3) MODERATION DECISION MODEL (SPECTRUM, NOT BINARY)
+================================================================================
+We implement 4 visibility states:
+
+A) PENDING
+- Immediately after upload/post.
+- Visible ONLY to owner (and admins) until moderation completes.
+- Not visible in public feeds, not visible in venue story reels, not visible in “People Here” overlays.
+
+B) ALLOW (PUBLIC)
+- Cleared by moderation; visible normally.
+
+C) REVIEW (QUARANTINE)
+- Possibly inappropriate / uncertain / borderline.
+- NOT visible publicly.
+- Visible to owner with “Under review” banner.
+- Appears in admin moderation queue with high priority.
+- Admin can approve (moves to ALLOW) or remove (moves to BLOCKED).
+
+D) BLOCKED (REMOVED)
+- Confirmed violation or high-confidence unsafe.
+- Removed from public view immediately.
+- Owner sees it as “Removed for safety” with optional appeal button.
+- Strike is recorded against the owner account (with severity weight).
+
+We must also include a “SOFT BLOCK” option:
+- If content is likely spam or low-grade nudity, auto-hide from non-followers while in review (still quarantine).
+But do NOT rely on this; enforce states above.
+
+================================================================================
+4) THRESHOLDS — “IG-LEVEL STRICTNESS” FOR THIS APP
+================================================================================
+We need explicit categories + thresholds. Use category scores (0..1). Score sources:
+- provider output (preferred) OR heuristic fallback (dev stub).
+
+Categories:
+- CSAM / sexual content involving minors (absolute)
+- Nudity / sexual explicit content
+- Sexual solicitation / escort / porn promotion
+- Hate speech / slurs / targeted harassment
+- Threats / violence / gore
+- Self-harm encouragement
+- Extremism symbols / terrorism praise
+- Drugs / weapon sales
+- Spam / scam / fraud / impersonation
+- Bullying / harassment
+- Adult-only content (pornographic)
+- Sensitive content (suggestive but not explicit)
+
+Threshold policy (default; tunable in DB):
+- If CSAM probability > 0.01 => BLOCKED instantly, auto-report internal, lock account for review
+- If hate/threat/extremism/self-harm encouragement > 0.70 => BLOCKED
+- If nudity/explicit > 0.80 => BLOCKED
+- If nudity 0.50–0.80 => REVIEW
+- If violence/gore > 0.80 => BLOCKED
+- If violence 0.50–0.80 => REVIEW
+- If spam/scam > 0.75 => REVIEW or BLOCKED depending on confidence and user strike history
+- Under-18 multiplier:
+  - For minor accounts: reduce thresholds by 15–25% (stricter) for nudity/hate/harassment.
+
+Edge handling:
+- If provider confidence is low or ambiguous => REVIEW not BLOCKED
+- If content is borderline (e.g. swimsuit, gym shirtless) => ALLOW but mark “sensitive” tag if score > 0.35.
+
+================================================================================
+5) DATA MODEL — DATABASE TABLES + INDEXES + INVARIANTS
+================================================================================
+Implement these tables (Supabase Postgres) with migrations. Do NOT “just store in local state”.
+
+5.1 media_objects (if exists, extend; if not, create canonical)
+Fields to add:
+- moderation_state text CHECK IN ('pending','allow','review','blocked') DEFAULT 'pending'
+- moderation_provider text (e.g., 'devstub','hive','rekognition','local')
+- moderation_version text (e.g., 'vv_mod_v2')
+- moderation_scores jsonb DEFAULT '{}'  (category->score)
+- moderation_labels text[] DEFAULT '{}' (e.g., ['nudity','hate'])
+- moderation_reasons text[] DEFAULT '{}' (human-readable short reasons)
+- moderation_confidence numeric DEFAULT 0
+- moderation_updated_at timestamptz
+- visibility_public boolean GENERATED or stored:
+  - simplest: computed in queries as moderation_state='allow'
+- flagged_count int DEFAULT 0  (user reports)
+
+Indexes:
+- (moderation_state, moderation_updated_at)
+- (owner_user_id, moderation_state)
+- GIN index on moderation_scores for admin filtering (optional)
+
+5.2 moderation_jobs
+- id uuid pk
+- target_type text CHECK IN ('media','text')
+- target_id uuid (media_objects.id or a text_record id)
+- status text CHECK IN ('queued','processing','done','error') DEFAULT 'queued'
+- priority int DEFAULT 50  (lower number => higher priority)
+- attempts int DEFAULT 0
+- provider text
+- created_at, started_at, finished_at
+- error text
+
+Indexes:
+- (status, priority, created_at)
+
+5.3 moderation_actions (audit log)
+- id uuid pk
+- actor_type text CHECK IN ('system','admin','user')
+- actor_id uuid nullable
+- action text (approve, remove, quarantine, strike_add, restore, appeal_accept, appeal_reject, shadowban, etc.)
+- target_type text
+- target_id uuid
+- before jsonb
+- after jsonb
+- reason text
+- created_at timestamptz
+
+5.4 user_strikes
+- user_id uuid pk
+- strike_points int DEFAULT 0
+- last_strike_at timestamptz
+- last_strike_reason text
+- account_state text CHECK IN ('ok','limited','locked') DEFAULT 'ok'
+
+Strike logic:
+- review->blocked adds points by severity
+- high severity (hate/threat/csam) locks account_state='locked' automatically
+
+5.5 text_records (to moderate text content consistently)
+Instead of moderating random fields everywhere, normalize:
+- id uuid pk
+- owner_user_id uuid
+- context text (bio, about, chat_message, venue_desc, story_caption, etc.)
+- content text
+- moderation_state same as above
+- moderation_scores jsonb
+- created_at, updated_at
+This is optional but strongly recommended to unify pipeline.
+
+HARD INVARIANT:
+- Anything with moderation_state != 'allow' must never appear in public queries (server-side filtered).
+
+================================================================================
+6) MODERATION ENGINE — SERVER-SIDE PIPELINE (EXPRESS)
+================================================================================
+We need a real queue processor inside server/ that runs continuously, with backpressure.
+
+6.1 Provider interface (pluggable)
+Create: server/moderation/providers/IModerationProvider.ts
+Methods:
+- moderateText({text, context, locale}): returns {scores, labels, confidence}
+- moderateImage({buffer or url, mime}): returns {scores, labels, confidence}
+- moderateVideo({url, mime, durationSec}): returns {scores, labels, confidence}
+  NOTE: video moderation can be frame sampling + audio transcript; implement modularly
+
+Create providers:
+A) DevStub (MANDATORY for tests)
+- deterministic: if filename or text contains markers:
+  - “[MOD_TEST_NUDITY]” => nudity score high
+  - “[MOD_TEST_HATE]” => hate score high
+  - “[MOD_TEST_SAFE]” => safe scores
+- for media: if path includes “test_nsfw” => nudity high; “test_safe” => safe
+This lets us fully test pipeline without external keys.
+
+B) “LiteHeuristic” provider (NO KEYS, minimal but real)
+- Text: regex-based slur/hate dictionary + toxicity heuristic scoring
+- Image/video: OPTIONAL if you can run lightweight NSFW classifier; if not feasible, keep as REVIEW when uncertain.
+IMPORTANT: this is not enough for production alone, but provides baseline.
+
+C) External provider adapter skeleton (READY FOR KEY)
+- Implement a generic adapter that calls a configurable endpoint:
+  - VV_MODERATION_API_URL + VV_MODERATION_API_KEY
+This allows switching vendors later (Hive, AWS Rekognition, etc.) without rewriting pipeline.
+Do NOT hardcode vendor. Just implement the adapter contract.
+
+6.2 Job creation
+Every time UGC is created:
+- Create/Upsert media_object with moderation_state='pending'
+- Insert moderation_jobs row (target_type='media', target_id=media_object.id)
+Similarly for text_records.
+
+IMPORTANT: content should be PENDING and not public until resolved.
+
+6.3 Worker loop
+Create: server/moderation/worker.ts
+- Poll moderation_jobs where status='queued'
+- Process with concurrency limit (e.g., 2–4) to avoid Replit meltdown
+- Mark job processing, increment attempts
+- Call provider
+- Apply decision state machine (Section 7)
+- Update target moderation_state and store scores/labels/reasons
+- Mark job done
+
+Retry strategy:
+- attempts < 3 => requeue with exponential backoff
+- attempts >= 3 => set status='error' and set target moderation_state='review' (safe default)
+
+6.4 Media access (signed URL)
+Do NOT make storage bucket public for everything.
+- Server obtains signed URL to fetch media for scanning
+- Use short TTL
+- Do not store media frames permanently
+
+6.5 Visibility enforcement
+Update all server “feed” endpoints to include:
+- WHERE moderation_state='allow'
+unless requester is owner or admin.
+
+This includes:
+- stories retrieval
+- profile gallery retrieval
+- venue story retrieval
+- admin story management queries (admin sees all)
+
+6.6 Auto-removal from public view
+When moderation state becomes review or blocked:
+- Immediately remove from public responses (server filter)
+- Optionally push a realtime update event (if presence service exists)
+- For blocked: create strike + notify user
+
+================================================================================
+7) DECISION STATE MACHINE (SYSTEM MUST BE CONSISTENT)
+================================================================================
+Create: server/moderation/decision.ts
+
+Input: scores, confidence, ownerAgeGroup (adult/minor), priorStrikes
+
+Output: moderation_state, reasons[], labels[], strikePoints, accountAction
+
+Rules:
+- If CSAM score > 0.01 => blocked, strikePoints=100, accountState='locked'
+- If hate/threat/extremism/self-harm encouragement > 0.70 => blocked, strikePoints=50
+- If nudity/explicit > 0.80 => blocked, strikePoints=25
+- If nudity 0.50–0.80 => review, strikePoints=0
+- If spam/scam > 0.75 => review or blocked depending on confidence + strikes
+- If minor account: thresholds tighten by 15–25% for sexual/harassment/hate
+
+Owner UX:
+- review: show “Under review”
+- blocked: show “Removed” + “Appeal” CTA
+
+Admin UX:
+- review appears in moderation queue, auto-sorted by severity desc + confidence desc + recency
+- blocked appears but lower priority unless high severity
+
+================================================================================
+8) ADMIN MODERATION TAB — AUTO SORT + FILTERS + COLUMNS (NO LAYOUT REDESIGN)
+================================================================================
+We keep admin layout, but the moderation table must be powerful.
+
+8.1 Moderation Queue backend endpoint
+GET /api/admin/moderation/queue
+Query params:
+- state=review|blocked|pending|allow
+- category=nudity|hate|violence|spam|...
+- minScore=0..1
+- venueId / placeId
+- userId
+- timeRange
+- contentType=image|video|text
+- checkinStatus=checked_in|not_checked_in (if available)
+- location=city/country (if stored)
+- sort=severity|recency|confidence|reports
+
+Response must include:
+- thumbnail (signed url) OR safe placeholder
+- owner display name
+- venue/place context if story is venue-bound
+- key scores (top 3 categories)
+- action buttons: Approve, Remove, View Owner, Lock Account
+
+8.2 UI columns required
+- Media preview thumb (safe)
+- Content type (image/video/text)
+- Owner (name + id)
+- Venue/Place (if applicable)
+- Moderation State
+- Top risk label + score
+- Reports count
+- Created at
+- Actions
+
+8.3 Actions (must log)
+POST /api/admin/moderation/:id/approve
+POST /api/admin/moderation/:id/remove
+POST /api/admin/users/:id/lock
+POST /api/admin/users/:id/unlock
+POST /api/admin/moderation/:id/restore (if false positive)
+Each must write moderation_actions log.
+
+8.4 Auto-hide rule
+Anything in review or blocked must be excluded from public endpoints automatically (already required).
+
+================================================================================
+9) USER REPORTING (LIGHTWEIGHT BUT EFFECTIVE)
+================================================================================
+Add “Report” controls (where allowed) but DO NOT block UI.
+- Create reports table:
+  reports(id, reporter_user_id, target_type, target_id, reason, created_at)
+When reports exceed threshold or include severe reason:
+- escalate:
+  - bump flagged_count on media_objects
+  - push moderation job priority higher
+  - if multiple unique reporters => auto set review
+
+================================================================================
+10) APPEALS (FAIRNESS + LEGAL DEFENSIBILITY)
+================================================================================
+Owner can appeal blocked content:
+- appeals table:
+  appeals(id, user_id, target_type, target_id, message, status, created_at)
+Admin can accept/reject appeal.
+If accepted:
+- moderation_state -> allow
+- log action
+If rejected:
+- keep blocked
+- optionally increase strike if malicious repeated behavior
+
+================================================================================
+11) PERFORMANCE + COST CONTROL (SCALE PATH)
+================================================================================
+- Process moderation asynchronously (jobs).
+- Keep concurrency low and safe.
+- For videos:
+  - do not full-scan entire video always.
+  - sample N frames: e.g., 1 frame every 2 seconds up to 10 frames max (cap)
+  - if duration > 60s, still cap frames (since stories max 60s anyway)
+- For audio:
+  - do not require expensive transcription in initial rollout.
+  - implement audio moderation as “optional provider capability”.
+  - if audio moderation not available, keep a “review-on-report” path for audio.
+
+IMPORTANT: This is a live platform. Default safe behavior is:
+- content stays pending until cleared
+- borderline goes review (hidden)
+- high confidence is blocked immediately
+
+================================================================================
+12) TESTS / ACCEPTANCE GATES (NO FALSE PASS)
+================================================================================
+Add:
+- Unit tests for decision state machine (scores->state)
+- Integration tests for visibility:
+  - create story pending => not in public feed
+  - allow => appears
+  - review => disappears from feed
+  - blocked => disappears + strike increments
+- DevStub tests:
+  - upload media with path containing test_nsfw => ends as review/blocked
+  - text containing [MOD_TEST_HATE] => blocked
+- Admin queue tests:
+  - review content appears in queue sorted by severity
+
+HARD ACCEPTANCE GATES — DO NOT CLAIM DONE UNTIL ALL PASS
+G1) Public feed endpoints never return moderation_state != 'allow'
+G2) Pending content visible only to owner/admin
+G3) Review content hidden publicly and appears in admin queue
+G4) Blocked content hidden publicly; owner sees removed + appeal
+G5) Admin approve/restore/remove works and logs actions
+G6) Strikes accrue; high severity locks account
+G7) DevStub provider tests are deterministic and pass in CI/dev
+
+================================================================================
+13) IMPLEMENTATION ORDER (DO NOT SKIP)
+================================================================================
+PHASE 1: DB migrations (tables + columns + indexes + constraints)
+PHASE 2: Server moderation engine (provider interface + worker + endpoints)
+PHASE 3: Visibility enforcement across ALL relevant reads
+PHASE 4: Admin moderation queue filters/sorting/actions + audit log
+PHASE 5: User report + appeal workflows
+PHASE 6: Tests + uiAudit debug panel (?uiAudit=1 shows moderation stats)
+
+STOP after each phase and confirm gates.
+
+================================================================================
+14) DELIVERABLES
+================================================================================
+1) SQL migration file(s)
+2) server/moderation/* implementation
+3) admin moderation endpoints + UI wiring
+4) user report + appeal endpoints
+5) tests
+
+BEGIN NOW WITH PHASE 1 ONLY. DO NOT MOVE ON UNTIL PHASE 1 MIGRATIONS APPLY CLEANLY.

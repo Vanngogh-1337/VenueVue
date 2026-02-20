@@ -673,6 +673,15 @@ export const stories = pgTable("stories", {
   songStartSec: integer("song_start_sec").default(0),
   createdAt: timestamp("created_at").defaultNow(),
   expiresAt: timestamp("expires_at").notNull(),
+  moderationState: text("moderation_state").notNull().default("pending"),
+  moderationProvider: text("moderation_provider"),
+  moderationScores: jsonb("moderation_scores").default({}),
+  moderationLabels: text("moderation_labels").array().default([]),
+  moderationReasons: text("moderation_reasons").array().default([]),
+  moderationConfidence: doublePrecision("moderation_confidence").default(0),
+  moderationUpdatedAt: timestamp("moderation_updated_at"),
+  flaggedCount: integer("flagged_count").notNull().default(0),
+  moderationStatus: text("moderation_status").notNull().default("clean"),
 });
 
 export const insertStorySchema = createInsertSchema(stories).omit({
@@ -1018,6 +1027,14 @@ export const userMedia = pgTable("user_media", {
   createdAt: timestamp("created_at").defaultNow(),
   deletedAt: timestamp("deleted_at"), // for soft delete
   createdByRole: text("created_by_role").notNull().default("user"), // 'user' | 'admin' | 'support'
+  moderationState: text("moderation_state").notNull().default("pending"),
+  moderationProvider: text("moderation_provider"),
+  moderationScores: jsonb("moderation_scores").default({}),
+  moderationLabels: text("moderation_labels").array().default([]),
+  moderationReasons: text("moderation_reasons").array().default([]),
+  moderationConfidence: doublePrecision("moderation_confidence").default(0),
+  moderationUpdatedAt: timestamp("moderation_updated_at"),
+  flaggedCount: integer("flagged_count").notNull().default(0),
   moderationStatus: text("moderation_status").notNull().default("clean"), // 'clean' | 'flagged' | 'removed'
 });
 
@@ -1043,6 +1060,14 @@ export const venueMedia = pgTable("venue_media", {
   deletedAt: timestamp("deleted_at"), // for soft delete
   createdByUserId: integer("created_by_user_id"),
   createdByRole: text("created_by_role").notNull().default("venue_owner"), // 'venue_owner' | 'admin' | 'support'
+  moderationState: text("moderation_state").notNull().default("pending"),
+  moderationProvider: text("moderation_provider"),
+  moderationScores: jsonb("moderation_scores").default({}),
+  moderationLabels: text("moderation_labels").array().default([]),
+  moderationReasons: text("moderation_reasons").array().default([]),
+  moderationConfidence: doublePrecision("moderation_confidence").default(0),
+  moderationUpdatedAt: timestamp("moderation_updated_at"),
+  flaggedCount: integer("flagged_count").notNull().default(0),
   moderationStatus: text("moderation_status").notNull().default("clean"), // 'clean' | 'flagged' | 'removed'
 });
 
@@ -2160,3 +2185,102 @@ export const insertVenueFollowSchema = createInsertSchema(venueFollows).omit({
 });
 export type InsertVenueFollow = z.infer<typeof insertVenueFollowSchema>;
 export type VenueFollow = typeof venueFollows.$inferSelect;
+
+// =====================================================================
+// MODERATION V2 — Jobs, Actions, Strikes, Text Records, Appeals
+// =====================================================================
+
+export const moderationJobs = pgTable("moderation_jobs", {
+  id: serial("id").primaryKey(),
+  targetType: text("target_type").notNull(),
+  targetId: text("target_id").notNull(),
+  status: text("status").notNull().default("queued"),
+  priority: integer("priority").notNull().default(50),
+  attempts: integer("attempts").notNull().default(0),
+  provider: text("provider"),
+  createdAt: timestamp("created_at").defaultNow(),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  error: text("error"),
+});
+
+export const insertModerationJobSchema = createInsertSchema(moderationJobs).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertModerationJob = z.infer<typeof insertModerationJobSchema>;
+export type ModerationJob = typeof moderationJobs.$inferSelect;
+
+export const moderationActionsV2 = pgTable("moderation_actions_v2", {
+  id: serial("id").primaryKey(),
+  actorType: text("actor_type").notNull(),
+  actorId: integer("actor_id"),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: text("target_id").notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertModerationActionV2Schema = createInsertSchema(moderationActionsV2).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertModerationActionV2 = z.infer<typeof insertModerationActionV2Schema>;
+export type ModerationActionV2 = typeof moderationActionsV2.$inferSelect;
+
+export const userStrikes = pgTable("user_strikes", {
+  userId: integer("user_id").primaryKey(),
+  strikePoints: integer("strike_points").notNull().default(0),
+  lastStrikeAt: timestamp("last_strike_at"),
+  lastStrikeReason: text("last_strike_reason"),
+  accountState: text("account_state").notNull().default("ok"),
+});
+
+export const insertUserStrikeSchema = createInsertSchema(userStrikes);
+export type InsertUserStrike = z.infer<typeof insertUserStrikeSchema>;
+export type UserStrike = typeof userStrikes.$inferSelect;
+
+export const textRecords = pgTable("text_records", {
+  id: serial("id").primaryKey(),
+  ownerUserId: integer("owner_user_id").notNull(),
+  context: text("context").notNull(),
+  content: text("content").notNull(),
+  moderationState: text("moderation_state").notNull().default("pending"),
+  moderationScores: jsonb("moderation_scores").default({}),
+  moderationLabels: text("moderation_labels").array().default([]),
+  moderationReasons: text("moderation_reasons").array().default([]),
+  moderationConfidence: doublePrecision("moderation_confidence").default(0),
+  moderationProvider: text("moderation_provider"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTextRecordSchema = createInsertSchema(textRecords).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertTextRecord = z.infer<typeof insertTextRecordSchema>;
+export type TextRecord = typeof textRecords.$inferSelect;
+
+export const appeals = pgTable("appeals", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: text("target_id").notNull(),
+  message: text("message"),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow(),
+  reviewedBy: integer("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+});
+
+export const insertAppealSchema = createInsertSchema(appeals).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertAppeal = z.infer<typeof insertAppealSchema>;
+export type Appeal = typeof appeals.$inferSelect;
