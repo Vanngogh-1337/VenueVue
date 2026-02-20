@@ -53,6 +53,6 @@ integrations = ["stripe:2.0.0", "javascript_openai:1.0.0"]
 [userenv.shared]
 VITE_GOOGLE_MAPS_API_KEY = "AIzaSyAZUioiTlJIaDQHjF8NVv8xkaM-b5OY4wE"
 MEDIA_STORAGE_PROVIDER = "supabase"
-MEDIA_BUCKET = "venuevue-media"
+MEDIA_BUCKET = "VenueVue-Data"
 GOOGLE_MAPS_API_KEY = "AIzaSyAZUioiTlJIaDQHjF8NVv8xkaM-b5OY4wE"
 JWT_SECRET = "37f59c4bbc4a45d470192091f74cb3e0cf07de7af408e98c1126c0edaf39ace7"

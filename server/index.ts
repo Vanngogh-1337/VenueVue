@@ -6,6 +6,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
 import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
+import { startModerationWorker, isModerationV2Enabled } from './moderation';
 
 const app = express();
 
@@ -157,5 +158,16 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    
+    isModerationV2Enabled().then(enabled => {
+      if (enabled) {
+        startModerationWorker();
+        console.log('[Server] Moderation V2 worker started');
+      } else {
+        console.log('[Server] Moderation V2 disabled by feature flag');
+      }
+    }).catch(err => {
+      console.error('[Server] Failed to check moderation flag:', err);
+    });
   });
 })();
