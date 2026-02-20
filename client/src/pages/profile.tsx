@@ -581,10 +581,26 @@ function TonightsLookCard({
 }) {
   const { t } = useTranslation();
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [deleteStoryId, setDeleteStoryId] = useState<number | null>(null);
   const { data: storySlots } = useQuery<{ maxSlots: number; usedSlots: number; baseSlots: number }>({
     queryKey: ['/api/stories/slots'],
   });
   const maxStories = storySlots?.maxSlots ?? 5;
+
+  const deleteStoryMutation = useMutation({
+    mutationFn: async (storyId: number) => {
+      const res = await apiRequest('DELETE', `/api/stories/${storyId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Story deleted", description: "Your story has been removed" });
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
   
   const handleStoryCreated = () => {
     toast({ title: t('profile.storyUploaded'), description: t('profile.storyUploadedDesc') });
@@ -608,9 +624,26 @@ function TonightsLookCard({
             <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-muted text-muted-foreground border-0">24h</Badge>
             <span className="text-[10px] text-white/50">{enrichedStories.length}/{maxStories}</span>
           </div>
-          <span className="text-xs text-muted-foreground flex items-center gap-1">
-            <Clock className="h-3 w-3" /> {t('profile.longPressPreview')}
-          </span>
+          <div className="flex items-center gap-2">
+            {enrichedStories.length > 0 && (
+              <button
+                onClick={() => setEditMode(!editMode)}
+                className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
+                data-testid="stories-edit-toggle"
+              >
+                {editMode ? (
+                  <><Check className="h-3 w-3" /> Done</>
+                ) : (
+                  <><Pencil className="h-3 w-3" /> Edit</>
+                )}
+              </button>
+            )}
+            {!editMode && (
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <Clock className="h-3 w-3" /> {t('profile.longPressPreview')}
+              </span>
+            )}
+          </div>
         </div>
         
         <div className="flex gap-3 pb-2">
@@ -628,16 +661,28 @@ function TonightsLookCard({
           <ScrollArea className="flex-1 min-w-0">
             <div className="flex gap-3 pb-2">
               {enrichedStories.map((story, index) => (
-                <button
-                  key={story.id}
-                  className="flex-shrink-0 w-20 h-28 rounded-xl overflow-hidden relative group story-tile"
-                  onMouseDown={(e) => handleStoryLongPressStart(story, e)}
-                  onMouseUp={handleStoryLongPressEnd}
-                  onMouseLeave={handleStoryLongPressEnd}
-                  onTouchStart={(e) => handleStoryLongPressStart(story, e)}
-                  onTouchEnd={handleStoryLongPressEnd}
-                  onClick={() => handleStoryClick(index)}
-                >
+                <div key={story.id} className="relative flex-shrink-0">
+                  {editMode && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteStoryId(story.id);
+                      }}
+                      className="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center shadow-lg hover:bg-red-600 transition-colors"
+                      data-testid={`story-delete-badge-${story.id}`}
+                    >
+                      <X className="h-3 w-3 text-white" />
+                    </button>
+                  )}
+                  <button
+                    className={`w-20 h-28 rounded-xl overflow-hidden relative group story-tile ${editMode ? 'ring-1 ring-red-500/30' : ''}`}
+                    onMouseDown={(e) => !editMode && handleStoryLongPressStart(story, e)}
+                    onMouseUp={() => !editMode && handleStoryLongPressEnd()}
+                    onMouseLeave={() => !editMode && handleStoryLongPressEnd()}
+                    onTouchStart={(e) => !editMode && handleStoryLongPressStart(story, e)}
+                    onTouchEnd={() => !editMode && handleStoryLongPressEnd()}
+                    onClick={() => !editMode && handleStoryClick(index)}
+                  >
                   {story.mediaType === 'video' || story.imageUrl?.match(/\.(mp4|webm|mov)$/i) ? (
                     <video
                       src={story.imageUrl}
@@ -674,6 +719,7 @@ function TonightsLookCard({
                     </span>
                   </div>
                 </button>
+                </div>
               ))}
               
               {enrichedStories.length === 0 && (
@@ -686,6 +732,31 @@ function TonightsLookCard({
           </ScrollArea>
         </div>
       </div>
+
+      <AlertDialog open={deleteStoryId !== null} onOpenChange={(open) => !open && setDeleteStoryId(null)}>
+        <AlertDialogContent className="vv-glass-v3">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Story</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this story? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteStoryId !== null) {
+                  deleteStoryMutation.mutate(deleteStoryId);
+                  setDeleteStoryId(null);
+                }
+              }}
+              className="bg-red-500 hover:bg-red-600 text-white"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
