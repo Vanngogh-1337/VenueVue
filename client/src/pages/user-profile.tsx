@@ -623,6 +623,10 @@ export default function UserProfile() {
               className="w-full"
             />
           </div>
+          <p className="text-xs text-muted-foreground px-1 -mt-2">
+            For urgent matters, email us at{' '}
+            <a href="mailto:support@venuevue.social" className="text-cyan-400 hover:underline">support@venuevue.social</a>
+          </p>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setReportReason("")}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction

@@ -66,6 +66,7 @@ import {
   ShieldX,
   Zap,
   Award,
+  Headphones,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,7 @@ const navItems: NavItem[] = [
   { path: "/admin/system", label: "System", icon: <Activity className="h-5 w-5" />, testId: "admin-nav-system" },
   { path: "/admin/validator", label: "Validator", icon: <CheckSquare className="h-5 w-5" />, testId: "admin-nav-validator" },
   { path: "/admin/badges", label: "Badges", icon: <Award className="h-5 w-5" />, testId: "admin-nav-badges" },
+  { path: "/admin/support", label: "Support", icon: <Headphones className="h-5 w-5" />, testId: "admin-nav-support" },
   { path: "/admin/settings", label: "Settings", icon: <Settings className="h-5 w-5" />, testId: "admin-nav-settings" },
 ];
 

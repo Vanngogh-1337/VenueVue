@@ -921,6 +921,16 @@ export default function Home() {
             </div>
           </div>
         </div>
+
+        <div className="mt-8 pt-6 border-t border-white/10 text-center">
+          <p className="text-xs text-muted-foreground">
+            Need help?{' '}
+            <a href="mailto:support@venuevue.social" className="text-cyan-400 hover:underline">support@venuevue.social</a>
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            &copy; {new Date().getFullYear()} VenueVue. All rights reserved.
+          </p>
+        </div>
       </div>
     </div>
   );

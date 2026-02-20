@@ -12,7 +12,11 @@ export default function NotFound() {
           </div>
 
           <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
+            The page you're looking for doesn't exist.
+          </p>
+          <p className="mt-2 text-xs text-gray-500">
+            Need help? Contact us at{' '}
+            <a href="mailto:support@venuevue.social" className="text-cyan-600 hover:underline">support@venuevue.social</a>
           </p>
         </CardContent>
       </Card>

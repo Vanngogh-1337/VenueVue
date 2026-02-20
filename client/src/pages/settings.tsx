@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -48,6 +48,9 @@ export default function Settings() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const { mode: beaconMode } = useBeaconStore();
+  const [showSupportForm, setShowSupportForm] = useState(false);
+  const [showMyRequests, setShowMyRequests] = useState(false);
+  const [supportForm, setSupportForm] = useState({ name: "", email: "", category: "inquiry", subject: "", message: "" });
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
     queryKey: ['/api/auth/user'],
@@ -122,6 +125,29 @@ export default function Settings() {
         description: "Failed to process follow request.",
         variant: "destructive",
       });
+    },
+  });
+
+  const { data: myTicketsData } = useQuery<Array<{ id: number; subject: string; category: string; status: string; createdAt: string }>>({
+    queryKey: ['/api/support/my-tickets'],
+    enabled: !!userProfile,
+  });
+
+  const myTickets = myTicketsData || [];
+
+  const submitSupportMutation = useMutation({
+    mutationFn: async (data: { name: string; email: string; category: string; subject: string; message: string }) => {
+      const res = await apiRequest('POST', '/api/support/tickets', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/my-tickets'] });
+      toast({ title: "Request Submitted", description: "Your support request has been submitted successfully." });
+      setSupportForm({ name: userProfile?.displayName || userProfile?.username || "", email: (userProfile as any)?.email || "", category: "inquiry", subject: "", message: "" });
+      setShowSupportForm(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to submit support request.", variant: "destructive" });
     },
   });
 
@@ -389,6 +415,156 @@ export default function Settings() {
         {featureFlags.graphicsQualityV1 && (
           <GraphicsQualitySection />
         )}
+
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="help-support-section">
+          <h3 className="text-title flex items-center gap-2 mb-4">
+            <LifeBuoy className="h-5 w-5 text-cyan-400" />
+            Help & Support
+          </h3>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">Contact Us</p>
+              <a href="mailto:support@venuevue.social" className="text-sm text-cyan-400 hover:underline">support@venuevue.social</a>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowSupportForm(!showSupportForm);
+                if (!showSupportForm && userProfile) {
+                  setSupportForm(prev => ({
+                    ...prev,
+                    name: prev.name || userProfile.displayName || userProfile.username || "",
+                    email: prev.email || (userProfile as any)?.email || "",
+                  }));
+                }
+              }}
+              className="flex items-center gap-2"
+            >
+              <Send className="h-4 w-4" />
+              Submit a Request
+              {showSupportForm ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </Button>
+
+            {showSupportForm && (
+              <div className="space-y-3 pt-2">
+                <div>
+                  <Label htmlFor="support-name" className="text-sm font-medium text-foreground">Name</Label>
+                  <Input
+                    id="support-name"
+                    value={supportForm.name}
+                    onChange={(e) => setSupportForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Your name"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="support-email" className="text-sm font-medium text-foreground">Email</Label>
+                  <Input
+                    id="support-email"
+                    type="email"
+                    value={supportForm.email}
+                    onChange={(e) => setSupportForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="Your email"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="support-category" className="text-sm font-medium text-foreground">Category</Label>
+                  <select
+                    id="support-category"
+                    value={supportForm.category}
+                    onChange={(e) => setSupportForm(prev => ({ ...prev, category: e.target.value }))}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="report">Report</option>
+                    <option value="complaint">Complaint</option>
+                    <option value="inquiry">Inquiry</option>
+                    <option value="feedback">Feedback</option>
+                    <option value="bug">Bug Report</option>
+                    <option value="feature_request">Feature Request</option>
+                    <option value="account">Account Issue</option>
+                    <option value="billing">Billing</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="support-subject" className="text-sm font-medium text-foreground">Subject</Label>
+                  <Input
+                    id="support-subject"
+                    value={supportForm.subject}
+                    onChange={(e) => setSupportForm(prev => ({ ...prev, subject: e.target.value }))}
+                    placeholder="Subject"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="support-message" className="text-sm font-medium text-foreground">Message</Label>
+                  <textarea
+                    id="support-message"
+                    value={supportForm.message}
+                    onChange={(e) => setSupportForm(prev => ({ ...prev, message: e.target.value }))}
+                    placeholder="Describe your issue or request..."
+                    rows={4}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                  />
+                </div>
+                <Button
+                  onClick={() => submitSupportMutation.mutate(supportForm)}
+                  disabled={submitSupportMutation.isPending || !supportForm.subject || !supportForm.message}
+                  className="bg-cyan-600 hover:bg-cyan-700 text-white"
+                >
+                  {submitSupportMutation.isPending ? "Submitting..." : "Submit"}
+                </Button>
+              </div>
+            )}
+
+            <div className="pt-2">
+              <button
+                onClick={() => setShowMyRequests(!showMyRequests)}
+                className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-cyan-400 transition-colors"
+              >
+                My Requests
+                {showMyRequests ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+              {showMyRequests && (
+                <div className="mt-3 space-y-2">
+                  {myTickets.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No previous requests</p>
+                  ) : (
+                    myTickets.map((ticket) => (
+                      <div key={ticket.id} className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-sm font-medium text-foreground truncate">{ticket.subject}</p>
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${
+                            ticket.status === 'open' ? 'bg-yellow-500/20 text-yellow-400' :
+                            ticket.status === 'in_progress' ? 'bg-blue-500/20 text-blue-400' :
+                            ticket.status === 'resolved' ? 'bg-green-500/20 text-green-400' :
+                            'bg-gray-500/20 text-gray-400'
+                          }`}>
+                            {ticket.status === 'in_progress' ? 'In Progress' : ticket.status.charAt(0).toUpperCase() + ticket.status.slice(1)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">
+                            {ticket.category === 'bug' ? 'Bug Report' :
+                             ticket.category === 'feature_request' ? 'Feature Request' :
+                             ticket.category === 'account' ? 'Account Issue' :
+                             ticket.category.charAt(0).toUpperCase() + ticket.category.slice(1)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(ticket.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">
           <h3 className="text-title text-red-500 flex items-center gap-2 mb-4">

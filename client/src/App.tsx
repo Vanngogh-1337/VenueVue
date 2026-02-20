@@ -53,6 +53,7 @@ import AdminSettings from "@/pages/admin/settings";
 import AdminModeration from "@/pages/admin/moderation";
 import AdminVenueBoosts from "@/pages/admin/venue-boosts";
 import AdminBadges from "@/pages/admin/badges";
+import AdminSupport from "@/pages/admin/support";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
 import CheckoutSuccess from "@/pages/checkout-success";
@@ -263,6 +264,12 @@ function Router() {
       <Route path="/admin/badges">
         <AdminLayout>
           <AdminBadges />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/support">
+        <AdminLayout>
+          <AdminSupport />
         </AdminLayout>
       </Route>
 

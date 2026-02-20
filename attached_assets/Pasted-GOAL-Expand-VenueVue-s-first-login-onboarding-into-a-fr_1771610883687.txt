@@ -1,0 +1,90 @@
+GOAL: Expand VenueVue’s first-login onboarding into a friendly, fast, “immediate value” walkthrough that teaches users what the app does in under 60 seconds, with special focus on Beaconing + Check-In. We already have a “Welcome to VenueVue” walkthrough—extend it (do not replace it).
+
+SCOPE:
+- Web app (client/) first, mobile (apps/mobile/) should be compatible in structure.
+- Walkthrough must be smooth, skippable, and never feel spammy.
+- Each tab/category walkthrough should trigger at most TWICE per user (2 total exposures) and then permanently stop unless user manually replays from Settings > Help.
+
+KEY CONCEPTS TO TEACH (plain language):
+1) Check-In = “I’m here right now” (venue-scoped presence)
+2) Beaconing = “What I’m here for” (Social / Dating / Business / Academic)
+3) People Here = live, venue-scoped view of who’s around NOW (not a stalking tool)
+4) Tonight’s Look + Stories = quick, fun, venue-tagged ways to show vibe (if enabled)
+5) Safety: control who can message, follow, or interact; minors are restricted (if enabled)
+
+REQUIREMENTS:
+A) Onboarding Flow Structure
+- Step 1: Welcome (existing) → add “What you’ll get in 30 seconds” (3 bullets)
+- Step 2: “Check-In” explanation (shows where the button is and what happens)
+- Step 3: “Beacon Mode” explanation (choose a mode + emoji shown)
+- Step 4: “People Here” explanation (horizontal carousel + overlay actions)
+- Step 5: “Do something now” CTA (prompt user to check-in OR explore venues)
+- Must support: Skip / Next / Back
+- Must support: “Don’t show again” toggle (optional) + global completion flag
+
+B) Tab Walkthrough Triggers (max 2 times each)
+Tabs/categories to include:
+- Explore
+- Venue page (after user enters a venue)
+- People Here (carousel area)
+- Messages
+- Profile
+- Store (User purchases / Venue purchases)
+- Settings/Appearance (optional)
+Rules:
+- Each tab has its own “seenCount” (0,1,2) stored per user.
+- Show tooltip sequence when user visits that tab until seenCount reaches 2.
+- Do NOT show tooltips during critical actions (uploading, payment, typing, story viewer).
+- If user skips a tab walkthrough, increment seenCount anyway (counts as exposure).
+- Provide “Replay walkthrough” controls in Settings.
+
+C) Storage / Persistence
+- Store onboarding state in:
+  1) Supabase user profile table (preferred for cross-device), AND
+  2) localStorage fallback if offline/not logged in yet.
+Data model example:
+- onboarding.globalCompleted: boolean
+- onboarding.tabSeenCounts: { explore: 0|1|2, venue: 0|1|2, peopleHere: 0|1|2, messages: 0|1|2, profile: 0|1|2, store: 0|1|2, settings: 0|1|2 }
+- onboarding.lastShownAt timestamps (anti-spam)
+Implement throttling:
+- Never show more than 1 walkthrough per session unless user clicks “Continue tour”.
+
+D) UX/Copy (friendly, quick, “why it’s great”)
+Write microcopy for each step:
+- Welcome add-on: “VenueVue helps you skip the guesswork. See the vibe, see who’s out, and decide fast.”
+- Check-in step: “Check in when you arrive — it tells VenueVue you’re here now (you can check out anytime).”
+- Beacon mode step: “Pick what you’re here for — Social 🍸, Dating ❤️, Business 💼, Academic 🎓. This helps you meet the right people.”
+- People Here step: “People Here shows who’s around in this venue right now. Tap a tile to say hi, wave, follow — Dating likes are only inside the overlay.”
+- Privacy note: “We show only coarse activity info. You control who can contact you.”
+Keep each tooltip <= 120 characters where possible.
+
+E) Implementation Details (Web)
+- Use a single Onboarding engine:
+  - `client/src/lib/onboardingStore.ts` (state + persistence)
+  - `client/src/components/onboarding/OnboardingTour.tsx` (modal tour)
+  - `client/src/components/onboarding/TooltipCoachmarks.tsx` (tab/tooltips)
+- Must not break layout; overlays should block nav/bell when in full tour mode.
+- Respect `prefers-reduced-motion` and `freezeAnimations=1`.
+- Must work with routing: show tooltips after route settles (requestAnimationFrame + setTimeout 250ms).
+- Must not show during story overlay or payments.
+
+F) Acceptance Tests (hard gates)
+1) First login: user sees expanded Welcome tour once; can skip; globalCompleted becomes true.
+2) Tab visit triggers: each tab’s coachmarks appear at most 2 times across sessions.
+3) After 2 exposures, tab coachmarks never show again unless manually replayed.
+4) State persists across refresh and cross-device if logged in.
+5) No coachmarks appear while user is typing a message, uploading media, watching a story, or in checkout.
+6) Beaconing + check-in explained clearly and user can complete a “Try it now” action.
+
+DELIVERABLES:
+- Code implementing the onboarding system
+- Copy strings centralized (e.g., `client/src/content/onboardingCopy.ts`)
+- A short QA checklist + demo video capture showing:
+  - first login tour
+  - tab coachmarks trigger twice then stop
+  - persistence confirmed
+
+DO NOT:
+- Do not add long paragraphs or multi-minute tutorials.
+- Do not show more than one walkthrough per session by default.
+- Do not remove existing “Welcome to VenueVue”; extend it cleanly.
