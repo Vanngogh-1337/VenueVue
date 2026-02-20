@@ -217,20 +217,19 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
     return Date.now() - arrivalTime < 6000;
   };
 
-  // Effect to track new arrivals and clean up
+  const addedIdsKey = meta.addedIds.join(',');
   useEffect(() => {
     if (meta.addedIds.length > 0) {
       const now = Date.now();
       for (const id of meta.addedIds) {
         newArrivalsRef.current.set(id, now);
       }
-      // Force re-render after 6 seconds to remove NEW badges
       const timer = setTimeout(() => {
         forceUpdate(c => c + 1);
       }, 6100);
       return () => clearTimeout(timer);
     }
-  }, [meta.addedIds]);
+  }, [addedIdsKey]);
 
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
   if (isError) return null;

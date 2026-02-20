@@ -1,18 +1,51 @@
 import { db } from './db';
 import { users, venues, remoteFlags, adminSettings } from '@shared/schema';
-import { sql } from 'drizzle-orm';
+import { sql, eq } from 'drizzle-orm';
+
+async function ensureUser(userData: any): Promise<void> {
+  const existing = await db.select({ id: users.id }).from(users).where(eq(users.username, userData.username)).limit(1);
+  if (existing.length === 0) {
+    await db.insert(users).values(userData);
+    console.log(`[SeedEssential] Created user: ${userData.username}`);
+  }
+}
+
+async function ensureVenue(venueData: any): Promise<void> {
+  const existing = await db.select({ id: venues.id }).from(venues).where(eq(venues.name, venueData.name)).limit(1);
+  if (existing.length === 0) {
+    await db.insert(venues).values(venueData);
+    console.log(`[SeedEssential] Created venue: ${venueData.name}`);
+  }
+}
+
+async function ensureRemoteFlag(key: string, value: any, isEnabled: boolean): Promise<void> {
+  const existing = await db.select({ id: remoteFlags.id }).from(remoteFlags).where(eq(remoteFlags.key, key)).limit(1);
+  if (existing.length === 0) {
+    await db.insert(remoteFlags).values({ key, value, isEnabled });
+    console.log(`[SeedEssential] Created remote flag: ${key}`);
+  }
+}
+
+async function ensureAdminSetting(key: string, value: string): Promise<void> {
+  const existing = await db.select({ id: adminSettings.id }).from(adminSettings).where(eq(adminSettings.key, key)).limit(1);
+  if (existing.length === 0) {
+    await db.insert(adminSettings).values({ key, value });
+    console.log(`[SeedEssential] Created admin setting: ${key}`);
+  }
+}
 
 export async function seedEssentialData() {
   try {
     const existingUsers = await db.select({ id: users.id }).from(users).limit(1);
-    if (existingUsers.length > 0) {
-      console.log('[SeedEssential] Users already exist, skipping essential data seed');
-      return;
+    const isFirstRun = existingUsers.length === 0;
+
+    if (isFirstRun) {
+      console.log('[SeedEssential] First run detected, seeding all essential data...');
+    } else {
+      console.log('[SeedEssential] Ensuring essential data consistency...');
     }
 
-    console.log('[SeedEssential] Seeding essential data...');
-
-    const seedUsers = [
+    const coreUsers = [
       {
         username: 'remmy',
         password: '13qeadzc@#WESDXC',
@@ -69,6 +102,7 @@ export async function seedEssentialData() {
         userType: 'user',
         isAdmin: true,
         role: 'user',
+        email: 'operations@venuevue.social',
         profilePictureUrl: '/uploads/1769902307635-726128405.jpg',
         bio: 'Artist',
         interests: ['fitness', 'tech', 'music'],
@@ -98,14 +132,15 @@ export async function seedEssentialData() {
       },
     ];
 
-    for (const u of seedUsers) {
-      await db.insert(users).values(u);
+    for (const u of coreUsers) {
+      await ensureUser(u);
     }
-    console.log(`[SeedEssential] Seeded ${seedUsers.length} core users`);
 
-    await db.execute(sql`SELECT setval(pg_get_serial_sequence('users', 'id'), 19, true)`);
+    if (isFirstRun) {
+      await db.execute(sql`SELECT setval(pg_get_serial_sequence('users', 'id'), 19, true)`);
+    }
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'VenueVue',
       password: 'SYSTEM_NO_LOGIN',
       displayName: 'VenueVue',
@@ -115,9 +150,7 @@ export async function seedEssentialData() {
       bio: 'Official VenueVue system account',
     });
 
-    console.log('[SeedEssential] Seeded VenueVue system account (id=20)');
-
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Ligretto Mio',
       password: '13qeadzc@#WESDXC',
       email: 'ligretto@venuevue.test',
@@ -129,7 +162,7 @@ export async function seedEssentialData() {
       city: 'Stuttgart',
     });
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Ted',
       password: '13qeadzc@#WESDXC',
       email: 'ted@venuevue.test',
@@ -141,7 +174,7 @@ export async function seedEssentialData() {
       city: 'Stuttgart',
     });
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Fred',
       password: '13qeadzc@#WESDXC',
       email: 'fred@venuevue.test',
@@ -153,7 +186,7 @@ export async function seedEssentialData() {
       city: 'Stuttgart',
     });
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Jed',
       password: '13qeadzc@#WESDXC',
       email: 'jed@venuevue.test',
@@ -165,7 +198,7 @@ export async function seedEssentialData() {
       city: 'Stuttgart',
     });
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Asmaa Vann',
       password: 'Asma013569##',
       userType: 'venue',
@@ -182,7 +215,7 @@ export async function seedEssentialData() {
       venueCity: 'Stuttgart',
     });
 
-    await db.insert(users).values({
+    await ensureUser({
       username: 'Bobbies_bar',
       password: 'lovelove123',
       email: '123bobbies@yahoo.de',
@@ -196,8 +229,6 @@ export async function seedEssentialData() {
       venueAddress: 'Barcelona',
       venueCity: 'Barcelona',
     });
-
-    console.log('[SeedEssential] Seeded additional users');
 
     const seedVenues = [
       {
@@ -275,29 +306,29 @@ export async function seedEssentialData() {
       },
     ];
 
-    await db.insert(venues).values(seedVenues);
-    console.log(`[SeedEssential] Seeded ${seedVenues.length} venues`);
-
-    const existingFlags = await db.select({ id: remoteFlags.id }).from(remoteFlags).limit(1);
-    if (existingFlags.length === 0) {
-      await db.insert(remoteFlags).values({
-        key: 'placeShadowVenuesEnabled',
-        value: { enabled: true, rollout: 1.0 },
-        isEnabled: true,
-      });
-      console.log('[SeedEssential] Seeded remote flags');
+    for (const v of seedVenues) {
+      await ensureVenue(v);
     }
 
-    const existingAdminSettings = await db.select({ id: adminSettings.id }).from(adminSettings).limit(1);
-    if (existingAdminSettings.length === 0) {
-      await db.insert(adminSettings).values([
-        { key: 'emailNotifications', value: 'true' },
-        { key: 'twoFactorEnabled', value: 'false' },
-      ]);
-      console.log('[SeedEssential] Seeded admin settings');
+    const requiredFlags = [
+      { key: 'placeShadowVenuesEnabled', value: { enabled: true, rollout: 1.0 }, isEnabled: true },
+      { key: 'menuV1', value: { enabled: true, description: 'Menu management system for venues' }, isEnabled: true },
+      { key: 'moderationV2', value: { description: 'Moderation V2 automated pipeline with pending/allow/review/blocked states' }, isEnabled: true },
+      { key: 'storeExchangesV1', value: { description: 'Store exchange system - gifts and trades between users' }, isEnabled: false },
+      { key: 'venueFollowingV1', value: { description: 'Venue follow system - users follow venues, venues follow users' }, isEnabled: false },
+      { key: 'mapVenueSelectV1', value: { enabled: true, description: 'Map venue selection flow' }, isEnabled: true },
+      { key: 'cronOpsV1', value: { enabled: false, description: 'CronOps self-healing maintenance system' }, isEnabled: false },
+      { key: 'badgeCaseV1', value: { enabled: true, description: 'Badge case display system' }, isEnabled: true },
+    ];
+
+    for (const flag of requiredFlags) {
+      await ensureRemoteFlag(flag.key, flag.value, flag.isEnabled);
     }
 
-    console.log('[SeedEssential] Essential data seeding complete!');
+    await ensureAdminSetting('emailNotifications', 'true');
+    await ensureAdminSetting('twoFactorEnabled', 'false');
+
+    console.log('[SeedEssential] Essential data consistency check complete!');
   } catch (error) {
     console.error('[SeedEssential] Error seeding essential data:', error);
   }

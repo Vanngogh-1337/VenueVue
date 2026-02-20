@@ -893,8 +893,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Current user endpoint - required for authentication checking
   app.get('/api/auth/user', async (req, res) => {
     try {
-      console.log('Checking auth status, session:', req.session);
-      
       const userId = req.session.userId;
       
       if (!userId) {
@@ -905,7 +903,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const user = await storage.getUser(userId);
-      console.log('Found user for auth check:', user);
       
       if (!user) {
         // Session has user ID but user not found - clear invalid session
