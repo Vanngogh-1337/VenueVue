@@ -5570,6 +5570,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      let posterUrl: string | null = null;
+      if (req.file && finalMediaType === 'video' && isMediaStorageAvailable()) {
+        const posterFilePath = videoTempFiles.find(f => f.endsWith('.jpg') || f.endsWith('.jpeg') || f.endsWith('.png'));
+        if (posterFilePath && fs.existsSync(posterFilePath)) {
+          try {
+            const provider = getMediaStorageProvider();
+            const posterBuffer = fs.readFileSync(posterFilePath);
+            const posterUuid = crypto.randomUUID();
+            const posterObjectPath = `stories/posters/${req.user!.id}/${posterUuid}.jpg`;
+            const posterResult = await provider.uploadFile({
+              objectPath: posterObjectPath,
+              data: posterBuffer,
+              contentType: 'image/jpeg',
+              cacheControl: '3600',
+            });
+            posterUrl = posterResult.publicUrl;
+            console.log(`[Stories] Uploaded poster to Supabase: ${posterObjectPath}`);
+          } catch (posterErr) {
+            console.error('[Stories] Poster upload failed:', posterErr);
+          }
+        }
+      }
+      
       if (req.file && isVideoUpload && isMediaStorageAvailable()) {
         try {
           const provider = getMediaStorageProvider();
@@ -5628,6 +5651,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         songId: songId || null,
         songStartSec: songStartSec != null ? parseInt(songStartSec) : 0,
         expiresAt,
+        posterUrl,
       });
 
       try {

@@ -3,7 +3,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getDebugParams, useFeatureFlag } from "@/lib/featureFlags";
-import { formatCurrency } from "@/i18n/intl";
+import { formatCurrency, formatLocalPrice, getLocalCurrency, convertFromUsd } from "@/i18n/intl";
 import { Coins, Zap, Camera, ShoppingBag, History, AlertTriangle, CreditCard, ChevronDown, ChevronUp, Heart, Gift, Sparkles, Building2, Upload, Shield, Trash2, Eye, EyeOff, ImageIcon, Award, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -566,7 +566,7 @@ export default function StorePage() {
                             <CreditCard className="w-3 h-3 mr-1" />
                             {stripeCheckoutMutation.isPending
                               ? 'Redirecting...'
-                              : `$${(product.usdPrice / 100).toFixed(2)}`}
+                              : formatLocalPrice(product.usdPrice)}
                           </Button>
                           {!product.stripePriceId && (
                             <p className="text-[9px] text-muted-foreground mt-1 text-center">Coming soon</p>
@@ -610,7 +610,12 @@ export default function StorePage() {
                     className="text-xs"
                     disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
                   >
-                    {formatCurrency(pack.priceEur, 'EUR')}
+                    {(() => {
+                      const localCur = getLocalCurrency();
+                      if (localCur === 'EUR') return formatCurrency(pack.priceEur, 'EUR');
+                      const usdEquiv = pack.priceEur / 0.92;
+                      return formatCurrency(convertFromUsd(usdEquiv, localCur), localCur);
+                    })()}
                   </Button>
                 </div>
               ))}
@@ -637,7 +642,7 @@ export default function StorePage() {
                 Professional Badges
               </h3>
               <p className="text-[10px] text-muted-foreground mb-4">
-                Import career certifications to showcase on your Business profile. {formatCurrency(1.99, 'USD')} / 199 coins each.
+                Import career certifications to showcase on your Business profile. {formatCurrency(convertFromUsd(1.99), getLocalCurrency())} / 199 coins each.
               </p>
               <p className="text-[8px] text-muted-foreground/60 mb-3 italic">
                 Imported badge. Not verified unless marked Verified by admin.
@@ -718,7 +723,7 @@ export default function StorePage() {
                       <span>{(pkg.maxImpressions / 1000).toFixed(0)}k impressions</span>
                     </div>
                     <div className="flex items-center justify-between mt-3">
-                      <span className="text-lg font-bold text-foreground">{formatCurrency(pkg.priceCents / 100, 'USD')}</span>
+                      <span className="text-lg font-bold text-foreground">{formatLocalPrice(pkg.priceCents)}</span>
                       <Button
                         size="sm"
                         className="text-xs bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400"
@@ -768,7 +773,7 @@ export default function StorePage() {
                             disabled={purchaseMutation.isPending}
                             onClick={() => purchaseMutation.mutate(product.slug)}
                           >
-                            {formatCurrency(product.usdPrice / 100, 'USD')}
+                            {formatLocalPrice(product.usdPrice)}
                           </Button>
                         ) : (
                           <Button size="sm" variant="outline" className="w-full text-xs opacity-60" disabled>
@@ -791,7 +796,7 @@ export default function StorePage() {
                   Collectible Venue Badges
                 </h3>
                 <p className="text-[10px] text-muted-foreground mb-4">
-                  Collect unique badges from your favorite venues. Each badge costs {formatCurrency(9.99, 'USD')} and appears in your Badge Case.
+                  Collect unique badges from your favorite venues. Each badge costs {formatCurrency(convertFromUsd(9.99), getLocalCurrency())} and appears in your Badge Case.
                 </p>
                 
                 {venueBadgesLoading ? (
@@ -850,7 +855,7 @@ export default function StorePage() {
                 ) : (
                   <div className="space-y-3 mt-2">
                     <div className="flex items-center justify-between">
-                      <p className="text-[10px] text-muted-foreground">Create a collectible badge for your venue. Fixed price: {formatCurrency(9.99, 'USD')}</p>
+                      <p className="text-[10px] text-muted-foreground">Create a collectible badge for your venue. Fixed price: {formatCurrency(convertFromUsd(9.99), getLocalCurrency())}</p>
                       <Dialog open={showCreateBadge} onOpenChange={setShowCreateBadge}>
                         <DialogTrigger asChild>
                           <Button size="sm" className="text-xs" data-testid="venue-badge-create">
@@ -914,7 +919,7 @@ export default function StorePage() {
                               </label>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border">
-                              <span className="text-sm font-semibold text-foreground">Price: {formatCurrency(9.99, 'USD')}</span>
+                              <span className="text-sm font-semibold text-foreground">Price: {formatCurrency(convertFromUsd(9.99), getLocalCurrency())}</span>
                               <Button
                                 onClick={handleCreateBadgeSubmit}
                                 disabled={!badgeTitle.trim() || !badgeImageFile || !imageConsent || createVenueBadgeMutation.isPending}

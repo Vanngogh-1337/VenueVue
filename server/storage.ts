@@ -1938,6 +1938,7 @@ export class MemStorage implements IStorage {
       songStartSec: insertStory.songStartSec ?? 0,
       createdAt: now,
       expiresAt: insertStory.expiresAt,
+      posterUrl: insertStory.posterUrl || null,
     };
     
     this.storiesMap.set(id, story);

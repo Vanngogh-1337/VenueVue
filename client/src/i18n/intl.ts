@@ -46,6 +46,42 @@ export function formatCurrency(value: number, currency: string = 'USD', opts?: I
   }
 }
 
+const LOCALE_CURRENCY_MAP: Record<string, string> = {
+  'en-US': 'USD',
+  'en-GB': 'GBP',
+  'de-DE': 'EUR',
+  'es-ES': 'EUR',
+  'fr-FR': 'EUR',
+  'it-IT': 'EUR',
+  'nl-NL': 'EUR',
+  'pt-PT': 'EUR',
+  'ar': 'USD',
+};
+
+const EXCHANGE_RATES: Record<string, number> = {
+  USD: 1,
+  EUR: 0.92,
+  GBP: 0.79,
+};
+
+export function getLocalCurrency(): string {
+  const locale = getActiveLocale();
+  return LOCALE_CURRENCY_MAP[locale] || 'USD';
+}
+
+export function convertFromUsd(usdAmount: number, targetCurrency?: string): number {
+  const currency = targetCurrency || getLocalCurrency();
+  const rate = EXCHANGE_RATES[currency] || 1;
+  return Math.round(usdAmount * rate * 100) / 100;
+}
+
+export function formatLocalPrice(usdCents: number): string {
+  const currency = getLocalCurrency();
+  const usdAmount = usdCents / 100;
+  const localAmount = convertFromUsd(usdAmount, currency);
+  return formatCurrency(localAmount, currency);
+}
+
 export function formatDate(date: Date | string | number, style: 'short' | 'medium' | 'long' = 'short'): string {
   try {
     const d = date instanceof Date ? date : new Date(date);

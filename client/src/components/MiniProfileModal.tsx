@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon } from 'lucide-react';
+import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon, AlertCircle } from 'lucide-react';
 
 interface MiniProfileModalProps {
   userId: number;
@@ -19,13 +19,19 @@ interface MiniProfileModalProps {
 
 export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalProps) {
   const [_, setLocation] = useLocation();
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const { relationship, isMutual } = useFollowStatus(userId);
 
-  const { data: user, isLoading } = useQuery<PublicProfile>({
+  const { data: user, isLoading, isError, error } = useQuery<PublicProfile>({
     queryKey: ['/api/users', userId, 'public-profile'],
     queryFn: () => getPublicProfile(userId),
     enabled: userId > 0,
+    retry: 1,
   });
+
+  useEffect(() => {
+    setPortalTarget(document.body);
+  }, []);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
@@ -40,6 +46,11 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
       document.body.style.overflow = prev;
     };
   }, [handleKeyDown]);
+
+  const handleBackdropClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    onClose();
+  }, [onClose]);
 
   const isFollowing = relationship === 'following';
 
@@ -78,18 +89,23 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
   const gallery = user?.photoGallery || [];
   const heroUrl = user?.profilePictureUrl;
 
+  if (!portalTarget) return null;
+
   const modal = (
     <div
       data-testid="mini-profile-modal"
       className="fixed inset-0 z-[9990] flex items-end sm:items-center justify-center"
+      onClick={handleBackdropClick}
     >
       <div
         data-testid="mini-profile-backdrop"
-        className="absolute inset-0 bg-black/50"
-        onClick={onClose}
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
       />
 
-      <div className="relative z-[1] w-full sm:max-w-md sm:mx-auto">
+      <div
+        className="relative z-[1] w-full sm:max-w-md sm:mx-auto animate-in slide-in-from-bottom-4 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="vv-glass-v3 vv-glass-card bg-[hsla(225,20%,8%,0.95)] rounded-t-2xl sm:rounded-2xl overflow-hidden">
           <button
             data-testid="mini-profile-close"
@@ -105,6 +121,13 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
               <Skeleton className="w-full h-48 rounded-xl" />
               <Skeleton className="h-6 w-32" />
               <Skeleton className="h-20 w-full" />
+            </div>
+          ) : isError ? (
+            <div className="text-center py-12 px-4">
+              <AlertCircle className="h-10 w-10 text-red-400/60 mx-auto mb-3" />
+              <h3 className="text-lg font-medium text-foreground mb-2">Couldn't load profile</h3>
+              <p className="text-sm text-muted-foreground mb-4">Something went wrong. Please try again.</p>
+              <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
             </div>
           ) : !user ? (
             <div className="text-center py-12 px-4">
@@ -286,5 +309,5 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return createPortal(modal, portalTarget);
 }

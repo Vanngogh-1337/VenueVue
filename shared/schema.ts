@@ -682,6 +682,7 @@ export const stories = pgTable("stories", {
   moderationUpdatedAt: timestamp("moderation_updated_at"),
   flaggedCount: integer("flagged_count").notNull().default(0),
   moderationStatus: text("moderation_status").notNull().default("clean"),
+  posterUrl: text("poster_url"),
 });
 
 export const insertStorySchema = createInsertSchema(stories).omit({
