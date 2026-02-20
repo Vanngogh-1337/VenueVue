@@ -1,0 +1,351 @@
+REPLIT MEGA PROMPT (VenueVue Web: React + Vite + Express + Supabase)
+CRITICAL “ONCE-AND-FOR-ALL” FIX — Beaconing Match + Map Venue (Establishment Awareness) + Stable Realtime UX
+====================================================================================================
+
+CONTEXT (READ CAREFULLY — DO NOT SKIP)
+- This is a WEB-PRIMARY monorepo: `client/` (React+Vite), `server/` (Express), `shared/` (types), plus `apps/mobile/` stub.
+- Beaconing/presence exists but discovery/matching + UX stability is broken.
+- You MUST FIX beaconing WITHOUT breaking:
+  1) Shadow Venues configuration (Google Places place_id / placeId)
+  2) Existing feature flags and remote kill switches
+  3) Existing UI layouts (no redesign, no layout drift)
+  4) Existing published/live behavior (web + published live test)
+
+WHAT “MAP VENUE” MUST DO (LAUNCH-CRITICAL)
+- “Map Venue” button routes user to Map page.
+- On Map page user can:
+  A) “Use my current location” (GPS)
+  B) Tap on map to select a location
+  C) Search an establishment (autocomplete)
+- The app must resolve the REAL establishment name (e.g., “McDonald’s”) not only a street.
+- After selection, the app must set the user’s beacon anchor (placeId) and send heartbeat immediately.
+- Must dedupe shadow venues by placeId (NO duplicate rows for same placeId).
+
+WHAT “BEACONING” MUST DO (APP CANNOT EXIST WITHOUT THIS)
+- “In Your VUE” shows users who match:
+  1) Same beaconMode (dating/business/social/academic) EXACT MATCH
+  2) Same anchor context (priority):
+     a) SAME venueId if both checked into a registered venue
+     b) ELSE SAME placeId (shadow venue establishment) if present
+     c) ELSE within radius by lat/lng distance
+  3) Freshness window: last heartbeat within configured window
+- Must not require lat/lng when placeId matches (lat/lng can be null but placeId match still returns; distance becomes unknown).
+- Must never leak another user’s live check-in bar / current venue to non-permitted viewers (anti-stalking).
+
+WHAT “REALTIME UX” MUST DO (NO SHUFFLE)
+- Heartbeat timing is fine; DO NOT slow it down.
+- But UI must apply DELTA UPDATES without reshuffling cards:
+  - Keep existing users in same positions.
+  - Add arrivals with “NEW” badge.
+  - Remove departures smoothly.
+  - Only re-sort on true “sort key change” events (e.g., boost activated) and even then keep stable ordering within groups.
+
+NON-NEGOTIABLES
+- DO NOT remove existing HUD behavior or layouts.
+- DO NOT redesign Explore/People Here/Map page layouts.
+- All changes must be guarded by feature flags where appropriate.
+- Add hard acceptance gates + tests that cannot false-pass.
+
+====================================================================================================
+PART 0 — DIAGNOSE + INSTRUMENT (DO THIS FIRST)
+====================================================================================================
+
+0.1 Add DEV-ONLY UIAUDIT overlay:
+- Enable via `?uiAudit=1`.
+- Display these values for the current user:
+  - userId
+  - isBeaconing
+  - beaconMode
+  - venueId
+  - placeId
+  - lat/lng + accuracy_m
+  - effectiveRadiusM
+  - lastHeartbeatAt
+  - feature flags: enablePlaceShadowVenues, mapVenueV1, stablePresenceListV1
+- Overlay must be small, fixed, and not disrupt layout.
+
+0.2 Add DEV-ONLY request/response logging (throttled):
+- Log heartbeat payload at most once every 30 seconds.
+- Log nearby response counts and anchor used (venueId vs placeId vs radius).
+
+HARD CHECK 0:
+- After user checks in OR confirms Map Venue selection:
+  - venueId OR placeId must become non-null within 1 second.
+  - lat/lng must be non-null if user allowed location.
+  - The heartbeat payload must show the same values.
+
+====================================================================================================
+PART 1 — DATA MODEL (INTEGRITY + SCALE)
+====================================================================================================
+
+1.1 Presence table (existing or create):
+Table: `presence_sessions` (or adapt current presence table)
+Columns:
+- id uuid pk
+- user_id uuid not null
+- is_beaconing boolean not null
+- beacon_mode text not null (enum-like: dating|business|social|academic)
+- venue_id uuid null
+- place_id text null
+- place_name text null
+- lat double precision null
+- lng double precision null
+- accuracy_m int null
+- geohash_8 text null (optional)
+- radius_m int not null
+- boost_until timestamptz null
+- updated_at timestamptz not null default now()
+
+CRITICAL CONSTRAINT:
+- CHECK: (venue_id IS NOT NULL) OR (place_id IS NOT NULL) OR (lat IS NOT NULL AND lng IS NOT NULL)
+
+INDEXES (REQUIRED):
+- (beacon_mode, is_beaconing, updated_at DESC)
+- (place_id, beacon_mode, is_beaconing)
+- (venue_id, beacon_mode, is_beaconing)
+
+OPTIONAL BUT STRONGLY RECOMMENDED:
+- Enable PostGIS and add `location_geog geography(Point,4326)` computed from lat/lng with a GiST index.
+
+1.2 Shadow venues table (NO DUPES EVER):
+Table: `shadow_venues`
+- place_id text PRIMARY KEY
+- name text
+- address text
+- lat double precision
+- lng double precision
+- types jsonb
+- last_resolved_at timestamptz
+- resolve_hits int default 0
+
+RULE:
+- place_id is the sole identity. Upsert ONLY by place_id. Never create duplicates.
+
+HARD CHECK 1:
+- Attempt to insert same place_id twice must not create two rows.
+- Presence row cannot be saved with all anchors null.
+
+====================================================================================================
+PART 2 — GOOGLE PLACES “ESTABLISHMENT AWARENESS” (SERVER-SIDE)
+====================================================================================================
+
+2.1 Why server-side:
+- Client Maps key must not be used to call Places web service directly (security/cost).
+- Server owns Places calls, caching, and throttling.
+
+2.2 Replit Secrets required:
+- Add secret `GOOGLE_MAPS_SERVER_KEY`
+- Client continues using `VITE_GOOGLE_MAPS_API_KEY` for map rendering only.
+
+2.3 Implement/upgrade endpoint: `POST /api/places/resolve`
+Input:
+- lat, lng, accuracy_m
+- optional: hintTypes[]
+- optional: force boolean
+
+Output:
+- placeId
+- displayName
+- formattedAddress
+- primaryType/types
+- location lat/lng
+- confidence 0..1
+- source: cache | placesNearby | reverseGeocode
+
+CACHING + THROTTLE (MANDATORY):
+- Cache by rounded lat/lng grid (~30 meters) with TTL = 10 minutes.
+- Per-user throttle: max 1 resolve per 30 seconds unless force=true.
+- Record resolve_hits in shadow_venues.
+
+2.4 Resolver algorithm (STRICT ORDER)
+STEP A — Cache:
+- If cached entry exists and not expired, return it.
+
+STEP B — Places Nearby Search:
+- Call Places Nearby Search with a tight radius based on accuracy:
+  - accuracy <= 25m: radius 50m
+  - accuracy <= 50m: radius 80m
+  - else: radius 120m
+- Prefer “rank by distance” if available.
+- Filter candidates:
+  - Prefer establishment types (cafe, restaurant, bar, night_club, gym, store, etc.).
+  - De-prioritize/avoid pure address/route results.
+- Confidence scoring:
+  score = distanceScore*0.6 + typeMatch*0.25 + nameScore*0.15
+- If best score >= 0.65:
+  - upsert into shadow_venues by place_id
+  - return placeId + displayName
+
+STEP C — Reverse geocode fallback:
+- If no good candidate:
+  - reverse geocode for neighborhood/address
+  - return confidence <= 0.5
+  - do NOT pollute shadow_venues with streets unless it is a real POI placeId
+
+HARD CHECK 2:
+- If user is inside a known POI (Starbucks/McDonalds), resolver returns that POI placeId/name.
+- Two users inside same POI must resolve to EXACT SAME placeId.
+
+====================================================================================================
+PART 3 — “MAP VENUE” FLOW (MUST UPDATE BEACON STORE + PRESENCE)
+====================================================================================================
+
+3.1 Add feature flag:
+- featureFlags.mapVenueV1 = true in dev.
+
+3.2 “Map Venue” button behavior:
+- Tap “Map Venue” routes to /map page.
+- Preserve existing map UI. Add selection UX only.
+
+3.3 Map page selection modes:
+A) Use Current Location:
+- Use `navigator.geolocation.getCurrentPosition` with:
+  - enableHighAccuracy: true
+  - maximumAge: 5000
+  - timeout: 15000
+- Then call /api/places/resolve.
+- Show confirm sheet:
+  “You’re at: <PlaceName>” with Confirm + Choose Different.
+- On Confirm:
+  - beaconStore.setPlaceId(placeId)
+  - beaconStore.setLatLngAccuracy(lat,lng,accuracy)
+  - presenceService.heartbeat() IMMEDIATELY (do not wait)
+  - Navigate back to Explore (or keep map page but confirm In Your VUE will now populate)
+
+B) Tap on map:
+- On map click:
+  - set pin
+  - call /api/places/resolve on that lat/lng
+  - same confirm sheet and commit flow.
+
+C) Search:
+- Use Places Autocomplete (or existing search) to select a POI.
+- On selection:
+  - obtain placeId
+  - call server (Place Details if needed) to get lat/lng/name
+  - commit to beaconStore + immediate heartbeat.
+
+3.4 “Out & About” fallback:
+- If resolver confidence < 0.65:
+  - allow “Out & About” mode anchored only by lat/lng distance.
+  - show label “Out & About • <Neighborhood>”.
+
+HARD CHECK 3:
+- After confirming Map Venue selection, /api/presence/heartbeat payload contains placeId within 1 second.
+- Nearby results populate within 1 heartbeat cycle.
+
+====================================================================================================
+PART 4 — PRESENCE HEARTBEAT + NEARBY MATCHING (LOGIC MUST BE CORRECT)
+====================================================================================================
+
+4.1 `/api/presence/heartbeat` (server)
+- Upsert presence row for this user with:
+  - is_beaconing, beacon_mode
+  - venue_id and/or place_id
+  - lat/lng/accuracy (if available)
+  - radius_m effective per mode
+  - updated_at = now()
+
+Return:
+- effectiveVenueId
+- effectivePlaceId
+- effectiveRadiusM
+
+4.2 `/api/presence/nearby` (server) — REQUIRED FILTER ORDER
+Inputs:
+- beacon_mode
+- user’s venue_id/place_id/lat/lng/radius
+
+FILTER ORDER (DO NOT CHANGE):
+1) is_beaconing = true
+2) beacon_mode EXACT MATCH
+3) Anchor context priority:
+   A) If requester has venue_id -> require same venue_id
+   B) Else if requester has place_id -> require same place_id
+   C) Else -> distance within radius
+4) Exclude self
+5) Freshness window (updated_at within last 90s or current configured threshold)
+
+IMPORTANT:
+- If place_id matches, do NOT exclude results because lat/lng is missing.
+- Distance can be “unknown” if missing lat/lng. Still return the user.
+
+SORTING:
+- boosted first (if boost exists)
+- then distance asc (when known)
+- then updated_at desc
+- tie breaker user_id asc (stable)
+
+HARD CHECK 4:
+- Same placeId + same mode => must appear.
+- Same placeId + different mode => must NOT appear.
+- No placeId, within radius => must appear.
+- Out of radius => must NOT appear.
+
+====================================================================================================
+PART 5 — CLIENT UX: STABLE DELTA UPDATES (NO RESHUFFLE)
+====================================================================================================
+
+5.1 Add feature flag:
+- featureFlags.stablePresenceListV1 = true in dev.
+
+5.2 Stable list requirements:
+- Maintain a client map keyed by otherUserId:
+  - firstSeenAt
+  - lastSeenAt
+  - stableIndex (assigned ONCE)
+  - boostedAt (optional)
+- On each nearby refresh:
+  - compute delta (added/removed/updated)
+  - update existing cards in-place (do not rebuild array from scratch)
+  - DO NOT reorder unless:
+    - A user newly becomes boosted (then move into boosted group)
+    - OR user leaves and re-enters after >120 seconds (treat as new arrival)
+- Visual:
+  - new arrivals get “NEW” chip for 6 seconds
+  - departures fade out
+
+DOM STABILITY ACCEPTANCE:
+- Card keys must be stable userId.
+- Playwright test will verify DOM order unchanged across multiple refresh cycles with same data.
+
+HARD CHECK 5:
+- With same users in range, 10 heartbeat cycles produce NO reordering on screen.
+
+====================================================================================================
+PART 6 — SAFETY + PRIVACY (ANTI-STALKING)
+====================================================================================================
+
+- When viewing another user profile, DO NOT show “Currently checked in at X” bar unless permitted.
+Permissions:
+- Non-followers / not mutual: hide location bar entirely
+- Mutual match OR accepted contact: may show venue/place name ONLY if both opted-in
+
+Server response should expose only:
+- samePlace boolean
+- sameVenue boolean
+- distanceBucket (approx)
+Never return raw lat/lng of other users to client.
+
+====================================================================================================
+PART 7 — TESTS (NO FALSE PASS)
+====================================================================================================
+
+Add Playwright E2E tests (2 users):
+- A: same placeId + same mode => must see each other
+- B: same placeId + different mode => must NOT
+- C: no placeId, within radius => must
+- D: out of radius => must NOT
+- E: stable ordering: DOM order unchanged across refreshes
+
+Also add a dev-only Presence Inspector page:
+- shows raw presence row for current user
+- shows nearby result list with anchor type used (venueId/placeId/radius)
+
+FINAL ACCEPTANCE (DO NOT CLAIM DONE UNTIL ALL PASS):
+- Map Venue resolves real establishments (POIs) not just streets
+- placeId dedupe holds (no duplicates)
+- In Your VUE matches by mode + anchor correctly
+- Nearby works for placeId matching even when distance unknown
+- Heartbeat does not reshuffle user list
+- Shadow Venues and remote kill switches remain intact
