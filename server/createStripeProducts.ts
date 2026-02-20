@@ -56,6 +56,46 @@ const STRIPE_PRODUCTS = [
     unitAmountCents: 499,
     category: 'venue_incentive',
   },
+  {
+    slug: 'credit_pack_120',
+    name: '120 Credits',
+    description: 'A starter pack of 120 credits',
+    unitAmountCents: 216,
+    coinAmount: 120,
+    category: 'coin_pack',
+  },
+  {
+    slug: 'credit_pack_350',
+    name: '350 Credits',
+    description: 'Get 350 credits for boosts, gifts and more',
+    unitAmountCents: 542,
+    coinAmount: 350,
+    category: 'coin_pack',
+  },
+  {
+    slug: 'credit_pack_800',
+    name: '800 Credits',
+    description: 'Get 800 credits — great value',
+    unitAmountCents: 1086,
+    coinAmount: 800,
+    category: 'coin_pack',
+  },
+  {
+    slug: 'credit_pack_1700',
+    name: '1700 Credits',
+    description: 'Get 1700 credits — popular choice',
+    unitAmountCents: 2173,
+    coinAmount: 1700,
+    category: 'coin_pack',
+  },
+  {
+    slug: 'credit_pack_4500',
+    name: '4500 Credits',
+    description: 'Get 4500 credits — best value!',
+    unitAmountCents: 5434,
+    coinAmount: 4500,
+    category: 'coin_pack',
+  },
 ];
 
 export async function createStripeProducts(): Promise<{ created: string[]; skipped: string[]; updated: string[]; errors: string[] }> {

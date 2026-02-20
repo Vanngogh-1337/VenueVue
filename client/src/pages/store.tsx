@@ -205,6 +205,8 @@ export default function StorePage() {
     onSuccess: (data) => {
       if (data.url) {
         window.location.href = data.url;
+      } else {
+        toast({ title: "Checkout Error", description: "No checkout URL received. Please try again.", variant: "destructive" });
       }
     },
     onError: (err: any) => {
@@ -598,30 +600,41 @@ export default function StorePage() {
               {t('store.credits')}
             </h3>
             <div className="space-y-2">
-              {CREDIT_PACKS.map((pack) => (
-                <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-foreground/5 border border-border">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
-                    <span className="text-xs text-muted-foreground">{t('store.credits').toLowerCase()}</span>
-                    {(pack as any).bestValue && (
-                      <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
-                    )}
+              {CREDIT_PACKS.map((pack) => {
+                const slug = `credit_pack_${pack.credits}`;
+                const storeProduct = products?.find(p => p.slug === slug);
+                const stripePriceId = storeProduct?.stripePriceId;
+                const stripeAvailable = paymentStatus?.providers.some(p => p.name === 'stripe' && p.available);
+                return (
+                  <div key={pack.id} className="flex items-center justify-between p-2 rounded-lg bg-foreground/5 border border-border">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-amber-400">{pack.credits}</span>
+                      <span className="text-xs text-muted-foreground">{t('store.credits').toLowerCase()}</span>
+                      {(pack as any).bestValue && (
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Best Value</Badge>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs"
+                      disabled={!stripeAvailable || !stripePriceId || stripeCheckoutMutation.isPending}
+                      onClick={() => {
+                        if (stripePriceId) {
+                          stripeCheckoutMutation.mutate({ priceId: stripePriceId, productType: 'coin_pack' });
+                        }
+                      }}
+                    >
+                      {stripeCheckoutMutation.isPending ? '...' : (() => {
+                        const localCur = getLocalCurrency();
+                        if (localCur === 'EUR') return formatCurrency(pack.priceEur, 'EUR');
+                        const usdEquiv = pack.priceEur / 0.92;
+                        return formatCurrency(convertFromUsd(usdEquiv, localCur), localCur);
+                      })()}
+                    </Button>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs"
-                    disabled={!paymentStatus?.providers.some(p => p.name === 'stripe' && p.available)}
-                  >
-                    {(() => {
-                      const localCur = getLocalCurrency();
-                      if (localCur === 'EUR') return formatCurrency(pack.priceEur, 'EUR');
-                      const usdEquiv = pack.priceEur / 0.92;
-                      return formatCurrency(convertFromUsd(usdEquiv, localCur), localCur);
-                    })()}
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
