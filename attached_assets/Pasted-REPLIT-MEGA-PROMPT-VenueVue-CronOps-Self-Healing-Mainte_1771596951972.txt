@@ -1,0 +1,713 @@
+REPLIT MEGA PROMPT — VenueVue “CronOps / Self-Healing Maintenance System” (Web: React+Vite + Express + Supabase)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP PHASES.
+This prompt is intentionally LONG. The goal is long-term stability, data integrity, and auto-healing at scale.
+
+================================================================================
+0) GOAL (WHAT WE ARE BUILDING)
+================================================================================
+We will build an internal “CronOps” subsystem inside the existing VenueVue server (Express) that:
+1) Runs a large set of scheduled jobs (“cron jobs”) to self-heal and keep the platform clean and fast.
+2) Is safe, idempotent, observable, and cannot double-run when we scale to multiple server instances.
+3) Has admin visibility (runs, failures, metrics) WITHOUT changing existing admin layout.
+4) Works in ALL 3 realms:
+   - Web dev (Replit / preview)
+   - Web prod (published)
+   - “Mobile later” compatibility (no web-only assumptions; same server)
+
+We will NOT redesign pages. We will NOT change routes/components/layout.
+We only add a maintenance layer + minimal admin endpoints + optional admin UI panels where they already exist.
+
+================================================================================
+1) HARD NON-NEGOTIABLES
+================================================================================
+- DO NOT change route structure, component hierarchy, or page spacing.
+- DO NOT break beaconing, shadow venues (place_id), stories, store, payments, or admin.
+- All CronOps must be behind a feature flag:
+  - featureFlags.cronOpsV1 = true (ON in dev, OFF in prod until validated)
+- Every job MUST be:
+  - Idempotent (safe to run twice)
+  - Bounded (batch sizes; never “scan entire DB” without paging)
+  - Locked (distributed lock so it cannot double-run)
+  - Logged (cron_runs table + error stack)
+- No “false pass”:
+  - Must ship with hard self-checks and invariants tests.
+
+IMPORTANT REALITY CHECK:
+A cron system only runs if the server process is running.
+In dev/Replit, the server may sleep sometimes; therefore we implement BOTH:
+A) Internal scheduler (node schedule) for when server is up
+B) An external “trigger endpoint” that can be called by any scheduler later
+   (we won’t require any external service now; we just make it possible).
+
+================================================================================
+2) ARCHITECTURE OVERVIEW
+================================================================================
+We implement:
+- server/cronops/
+  - registry.ts        (job definitions)
+  - scheduler.ts       (node-cron runner)
+  - locks.ts           (Postgres advisory locks)
+  - runner.ts          (exec wrapper: timeouts, retries, metrics)
+  - jobs/              (each job file)
+  - invariants/        (data integrity checks)
+  - report.ts          (writes system_health summaries + admin metrics)
+- DB tables for observability:
+  - cron_runs
+  - cron_job_state
+  - system_health_snapshots
+  - data_anomalies (optional but recommended)
+- Admin endpoints:
+  - GET  /api/admin/cronops/runs
+  - GET  /api/admin/cronops/health
+  - POST /api/admin/cronops/run/:jobKey   (manual run)
+  - POST /api/admin/cronops/pause/:jobKey (pause)
+  - POST /api/admin/cronops/resume/:jobKey
+- Internal “trigger endpoint” (for external scheduler):
+  - POST /api/internal/cronops/trigger/:jobKey
+  - requires CRONOPS_SECRET header, never exposed in client
+
+================================================================================
+3) DATABASE MIGRATIONS (SUPABASE SQL) — MUST DO FIRST
+================================================================================
+Create migrations (or single SQL file) that adds the following tables.
+Do NOT remove existing tables; only add/extend.
+
+3.1 cron_runs
+- id uuid pk default gen_random_uuid()
+- job_key text not null
+- run_source text not null  -- 'scheduler' | 'manual' | 'internal_trigger'
+- status text not null      -- 'running' | 'success' | 'warning' | 'failed' | 'skipped'
+- started_at timestamptz not null default now()
+- finished_at timestamptz
+- duration_ms int
+- locked boolean default false
+- batch_count int default 0
+- rows_affected int default 0
+- meta jsonb default '{}'::jsonb
+- error text
+
+Indexes:
+- (job_key, started_at desc)
+- (status, started_at desc)
+
+3.2 cron_job_state
+- job_key text pk
+- is_paused boolean default false
+- last_success_at timestamptz
+- last_failure_at timestamptz
+- failure_count int default 0
+- last_cursor jsonb default '{}'::jsonb    -- paging cursor
+- last_meta jsonb default '{}'::jsonb
+- updated_at timestamptz default now()
+
+3.3 system_health_snapshots
+- id uuid pk
+- created_at timestamptz default now()
+- severity text not null -- 'ok'|'warn'|'degraded'|'critical'
+- subsystem text not null  -- 'presence'|'media'|'store'|'admin'|'db'...
+- summary text not null
+- metrics jsonb default '{}'::jsonb
+Indexes:
+- (created_at desc)
+- (subsystem, created_at desc)
+
+3.4 data_anomalies (optional but extremely useful)
+- id uuid pk
+- created_at timestamptz default now()
+- severity text not null -- 'warn'|'critical'
+- type text not null     -- 'duplicate_place_id','orphan_media','bad_follow_state',...
+- entity_type text not null
+- entity_id uuid
+- details jsonb default '{}'::jsonb
+- resolved_at timestamptz
+Indexes:
+- (type, created_at desc)
+- (severity, created_at desc)
+- (resolved_at)
+
+3.5 Extend existing tables (only if they exist)
+- presence table: ensure indexes on (user_id), (place_id), (venue_id), (updated_at)
+- shadow_venues table: UNIQUE(place_id) enforced at DB level if feasible
+  If duplicates exist already, we cannot add unique until we run dedupe job.
+  Plan: add a partial constraint later after cleanup.
+
+================================================================================
+4) DISTRIBUTED LOCKING (PREVENT DOUBLE-RUN)
+================================================================================
+Use Postgres advisory locks so if we run multiple server instances later,
+jobs still run once.
+
+Create server/cronops/locks.ts:
+- acquireJobLock(jobKey): SELECT pg_try_advisory_lock(hashtext(jobKey))
+- releaseJobLock(jobKey): SELECT pg_advisory_unlock(hashtext(jobKey))
+
+Rules:
+- If lock not acquired => job status='skipped' and exit fast.
+- Always release lock in finally.
+
+================================================================================
+5) SCHEDULER IMPLEMENTATION
+================================================================================
+Use node-cron (or a minimal timer loop) inside Express server startup:
+- if featureFlags.cronOpsV1 is true, start scheduler.
+- job registry defines cron strings + safe timeouts.
+
+Additionally:
+- Implement /api/internal/cronops/trigger/:jobKey
+  which runs EXACT same job runner but with manual lock + auth header.
+
+Security:
+- internal trigger requires header:
+  - X-CRONOPS-SECRET === process.env.CRONOPS_SECRET
+
+================================================================================
+6) JOB QUALITY RULES (THIS IS WHY IT “SELF HEALS”)
+================================================================================
+Every job follows this wrapper:
+- Check paused state in cron_job_state
+- Acquire advisory lock
+- Create cron_runs row status=running
+- Run with timeout (AbortController)
+- Use paging and limits (batch)
+- Write rows_affected + meta
+- Update cron_job_state (cursor, last_success/failure)
+- If failure, increment failure_count and write system_health_snapshot
+- If failure_count exceeds threshold => raise severity to critical and notify admins via notifications system (if exists)
+
+IMPORTANT: Jobs must never:
+- delete large amounts without a “soft delete / mark + later hard delete”
+- run unbounded loops
+- run heavy blur/AI or media processing without strict caps
+
+================================================================================
+7) MASSIVE CRON JOB LIST (ADVANCED ADMIN DREAM LIST)
+================================================================================
+Below is the job catalog. Implement ALL as stubs at minimum, and fully implement the “P0 CRITICAL” jobs.
+Each job must live in server/cronops/jobs/<jobKey>.ts.
+
+We tag priorities:
+- P0 = must be correct for app health
+- P1 = strongly recommended
+- P2 = optimization / nice-to-have
+
+-----------------------------------------
+A) PRESENCE / BEACONING / “IN YOUR VUE”
+-----------------------------------------
+
+A1) P0 presence_expire_stale_rows — every 1 minute
+Purpose:
+- Remove/expire presence rows older than TTL so “people here” is accurate.
+Algorithm:
+- TTL_SECONDS = 120 (or your current heartbeat TTL * 2)
+- UPDATE presence SET is_active=false WHERE updated_at < now()-interval '120 seconds'
+- Optionally DELETE rows older than 24h (or keep for analytics separately)
+Meta:
+- expired_count, deleted_count
+
+A2) P0 presence_reconcile_missing_place_or_venue — every 2 minutes
+Purpose:
+- Fix cases where heartbeat writes null placeId/venueId even though user is checked-in.
+- This is EXACTLY the kind of bug that makes users “not see each other”.
+Algorithm (bounded):
+- Find recent active presence rows where (place_id IS NULL AND venue_id IS NULL) AND is_active=true
+- For each user, look up last check_in event (or user status) within last 30 minutes
+- Backfill presence.place_id or presence.venue_id accordingly
+- Never override if already set
+Meta:
+- backfilled_place_count, backfilled_venue_count
+
+A3) P0 presence_grouping_invariants_check — every 5 minutes
+Purpose:
+- Detect “same place, same mode, same radius” users not being grouped.
+Invariants:
+- If two users are active, same place_id, same beacon_mode, distance <= radius => they must appear in nearby query
+Implementation:
+- Run a server-side query mimic of /api/presence/nearby for a sample of users
+- If returns 0 while there are other matching rows => record data_anomaly type='presence_grouping_mismatch'
+Meta:
+- anomalies_found
+
+A4) P0 presence_stable_sort_seed_refresh — daily at 03:00
+Purpose:
+- Prevent UI reshuffling from heartbeat refresh (keep stable ordering).
+Strategy:
+- Compute a deterministic sort key per (viewer_user_id, target_user_id, beacon_mode, place_id/region_bucket, day)
+- Store in a small cache table:
+  presence_sort_seeds(viewer_id, target_id, seed, day_key)
+- The nearby API uses (is_boosted desc, seed asc, last_seen desc) to keep stable order.
+Job:
+- refresh seeds for active users only; cap per day.
+Meta:
+- seeds_generated
+
+A5) P1 presence_radius_sanity_guard — every 10 minutes
+Purpose:
+- Detect invalid radius settings or caps (e.g., 2400m bug).
+Algorithm:
+- Validate radius_meters within allowed range (e.g., 500m..60000m default).
+- If outside, clamp and log anomaly.
+Meta:
+- corrected_count
+
+-----------------------------------------
+B) SHADOW VENUES (GOOGLE PLACES place_id)
+-----------------------------------------
+
+B1) P0 shadow_venues_dedupe_by_place_id — every 10 minutes (until clean), then daily
+Purpose:
+- Ensure we never create duplicate DB entries for same Google place_id.
+Algorithm:
+- Find place_id with count(*) > 1
+- Choose canonical row (most recent, has most fields)
+- Repoint references:
+  - checkins.venue_id/place_id mapping
+  - stories.venue_ref
+  - presence.place_id references remain same (place_id is key)
+- Merge metadata; soft-delete duplicates
+- Record data_anomaly resolved.
+After cleanup:
+- Add UNIQUE(place_id) constraint.
+Meta:
+- duplicates_merged
+
+B2) P1 shadow_venues_cache_refresh — hourly
+Purpose:
+- Refresh name/address/category/icon for frequently used shadow venues.
+Algorithm:
+- For top N place_id by checkins in last 7 days, refresh cached fields (if your server has a resolver)
+- Rate-limit internally; never exceed quotas.
+Meta:
+- refreshed_count
+
+B3) P2 shadow_venues_prune_unused — weekly
+Purpose:
+- Reduce storage: archive shadow venues not used in 180 days.
+Algorithm:
+- mark archived=true where no checkins and no stories in 180 days
+Meta:
+- archived_count
+
+-----------------------------------------
+C) CHECK-INS / VENUE CONTEXT
+-----------------------------------------
+
+C1) P0 checkins_expire_and_force_checkout — every 2 minutes
+Purpose:
+- Ensure “checked in 40m ago / 1h left” logic stays accurate.
+Algorithm:
+- Find checkins where end_at < now() and status='active' => set status='expired'
+- For user presence, ensure venue_id/place_id cleared or moved to “out and about”
+Meta:
+- expired_checkins
+
+C2) P1 checkins_repair_missing_links — every 15 minutes
+Purpose:
+- Fix checkins missing venue/place references.
+Algorithm:
+- For recent checkins with missing place_id but have lat/lng: resolve to place_id if shadow venues enabled
+- Otherwise mark anomaly.
+Meta:
+- repaired_count
+
+-----------------------------------------
+D) FOLLOWING / REQUESTS / PERMISSIONS (SOCIAL GRAPH)
+-----------------------------------------
+
+D1) P0 follow_state_reconcile — every 5 minutes
+Purpose:
+- Fix broken follow transitions (Follow -> Requested -> Following -> Unfollow).
+Model states (server authoritative):
+- none
+- requested (pending approval)
+- following (accepted)
+- blocked (relationship blocked)
+Invariants:
+- If follow_request exists and not accepted => state must be requested
+- If follow edge exists => state must be following and follow_request must be resolved
+- If user blocks => edges removed and state blocked
+Job:
+- scan recent edges/requests only (last 30 days), fix mismatches, log anomalies
+Meta:
+- fixed_pairs
+
+D2) P0 follow_request_notifications_backfill — every 2 minutes
+Purpose:
+- If user A requests to follow user B, B must receive a notification.
+- If missing notifications exist, create them.
+Meta:
+- notifications_created
+
+D3) P1 follow_request_expire_stale — daily
+Purpose:
+- Auto-expire requests older than 30 days; notify requester.
+Meta:
+- expired_requests
+
+D4) P2 social_graph_orphan_cleanup — weekly
+Purpose:
+- remove orphan rows referencing deleted users
+Meta:
+- orphans_removed
+
+-----------------------------------------
+E) MATCHING / LIKES / MATCHBOX
+-----------------------------------------
+
+E1) P0 matches_reconcile_mutual_like — every 2 minutes
+Purpose:
+- Ensure mutual likes create matches and unlock messaging.
+Invariants:
+- In Dating mode: match exists IFF both likes exist and neither blocked.
+- When match created:
+  - create matchbox thread
+  - notify both users
+  - update permissions (message allowed)
+Job:
+- find pairs with mutual likes but missing match => create
+- find matches missing matchbox => create
+Meta:
+- matches_created, matchboxes_created
+
+E2) P0 daily_caps_reset — daily at 00:00 user-local or UTC (choose one; be consistent)
+Purpose:
+- Reset daily limits: likes, matches, boosts (free allowances).
+Meta:
+- users_reset
+
+E3) P1 stale_like_cleanup — weekly
+Purpose:
+- Remove likes older than 90 days (or archive) to reduce storage.
+Meta:
+- likes_archived
+
+-----------------------------------------
+F) BOOSTING / HUD TIMER
+-----------------------------------------
+
+F1) P0 boosts_expire — every 1 minute
+Purpose:
+- Expire boosts cleanly; ensure HUD timer accurate.
+Invariants:
+- If boost_end_at < now() => boost inactive and removed from “front-of-list”
+- If boost active => HUD bubble displays remaining time
+Job:
+- deactivate expired boosts, notify user boost ended (optional)
+Meta:
+- expired_boosts
+
+F2) P0 boosts_reconcile_hud_state — every 2 minutes
+Purpose:
+- Fix cases where UI/HUD drift from server state.
+Strategy:
+- Store boost state in a canonical table and expose a single endpoint:
+  GET /api/me/hud  => returns active checkin + active boost + last ticker notification
+Job:
+- verify any user marked boosted actually has server boost row active; if not, clear
+Meta:
+- corrected_users
+
+-----------------------------------------
+G) NOTIFICATIONS / HUD TICKER
+-----------------------------------------
+
+G1) P0 notifications_compact_and_dedupe — every 5 minutes
+Purpose:
+- Reduce spam + keep ticker clean.
+Algorithm:
+- Dedupe same-type notifications within 60 seconds (e.g., 10 waves)
+- Compact into “X new waves”
+Meta:
+- deduped_count
+
+G2) P0 notifications_prune_seen — daily
+Purpose:
+- Prune seen notifications older than 30–90 days.
+Meta:
+- pruned_count
+
+G3) P1 hud_ticker_refresh_cache — every 1 minute
+Purpose:
+- HUD shows last noteworthy event without heavy queries.
+Implementation:
+- Maintain a “hud_last_event” per user (table or cached column)
+- Job backfills missing hud_last_event for active users
+Meta:
+- backfilled_count
+
+-----------------------------------------
+H) STORIES / MEDIA PIPELINE (QUALITY + STORAGE + FIXES)
+-----------------------------------------
+
+H1) P0 media_auth_audit_for_video_upload — every 2 minutes
+Purpose:
+- Detect “authentication required for videos” errors patterns.
+Algorithm:
+- Check failed uploads logs (if present) or storage error table
+- If token/signing logic fails, raise system_health severity
+Meta:
+- failures_detected
+
+H2) P0 story_expire_24h — every 5 minutes
+Purpose:
+- Delete/expire stories after 24h, remove from feeds.
+Algorithm:
+- set story.visibility='expired' then later hard-delete media
+Meta:
+- expired_stories
+
+H3) P0 story_owner_delete_enablement_check — hourly
+Purpose:
+- If user cannot delete their own stories, something is wrong.
+Job:
+- invariant: story owner must have delete permission server-side
+- ensure endpoints exist and are authorized
+- if missing: record anomaly critical
+Meta:
+- anomalies_found
+
+H4) P0 media_thumbnail_backfill — every 10 minutes
+Purpose:
+- Ensure every image/video has thumbnail for fast feeds.
+Algorithm:
+- find media_objects where thumb_url is null and moderation_state='allow'
+- generate thumbnail (for video: first frame) with strict caps
+Meta:
+- thumbnails_created
+
+H5) P1 media_orphan_storage_cleanup — daily
+Purpose:
+- Prevent storage bloat: delete files in bucket not referenced by media_objects.
+Algorithm:
+- list bucket objects in pages; compare with DB references; delete unreferenced older than 7 days
+Meta:
+- deleted_orphans
+
+H6) P1 media_transcode_policy_guard (optional) — hourly
+Purpose:
+- Ensure uploads are within size/codec limits.
+- If large, mark for processing or block with user message.
+Meta:
+- flagged_large_uploads
+
+-----------------------------------------
+I) CONTENT MODERATION (AUTOMATED)
+-----------------------------------------
+(Assumes your Moderation V2 system exists.)
+
+I1) P0 moderation_worker_tick — every 30 seconds
+Purpose:
+- Process queued moderation_jobs.
+Meta:
+- jobs_processed, jobs_failed
+
+I2) P0 moderation_quarantine_enforcement — every 1 minute
+Purpose:
+- Anything in review/blocked is removed from public endpoints.
+(Should already be enforced by queries; this job audits and repairs.)
+Meta:
+- repaired_visibility
+
+I3) P1 moderation_model_drift_watchdog — daily
+Purpose:
+- If a provider changes behavior, we detect spikes.
+Algorithm:
+- compare daily allowed/review/blocked ratios; alert on sudden shifts.
+Meta:
+- drift_score
+
+-----------------------------------------
+J) STORE / ENTITLEMENTS / PAYMENTS (SAFETY + INTEGRITY)
+-----------------------------------------
+
+J1) P0 entitlements_reconcile — every 5 minutes
+Purpose:
+- Ensure coin packs, boosts, roses/stickers purchases reconcile correctly.
+Algorithm:
+- compare payments ledger vs entitlements table
+- if mismatch, repair or flag
+Meta:
+- repaired_entitlements
+
+J2) P0 devstub_purchase_sanity — hourly (dev only)
+Purpose:
+- Ensure DevStub purchases don’t exceed caps; no negative balances.
+Meta:
+- corrected_balances
+
+J3) P1 revenue_rollups_for_admin — hourly
+Purpose:
+- Precompute revenue charts and store admin stats.
+Meta:
+- rollup_rows
+
+-----------------------------------------
+K) ADMIN / AUDIT / “GOD MODE” STABILITY
+-----------------------------------------
+
+K1) P0 admin_permissions_invariants — every 10 minutes
+Purpose:
+- Ensure admin actions never regress after feature changes.
+Checks:
+- delete user, reset password, ban/unban, role assign, venue owner/employee assign, moderation actions.
+Job:
+- run a server-side capability scan; if any endpoint returns “coming soon” or 404 => critical anomaly
+Meta:
+- missing_actions
+
+K2) P1 audit_log_rotation — daily
+Purpose:
+- keep audit logs manageable
+Algorithm:
+- archive entries older than N days into cold table, keep last 90 days hot
+Meta:
+- archived_rows
+
+K3) P2 admin_dashboard_metrics_refresh — every 15 minutes
+Purpose:
+- Peak hours, DAU, MAU, checkins per venue, story posts, boosts used, match rate.
+Meta:
+- metrics_updated
+
+-----------------------------------------
+L) SECURITY / SESSIONS / RATE LIMITS
+-----------------------------------------
+
+L1) P0 session_prune — daily
+Purpose:
+- revoke expired sessions and refresh tokens.
+Meta:
+- revoked_sessions
+
+L2) P0 suspicious_activity_detector — every 5 minutes
+Purpose:
+- detect spam bots: too many follows, waves, messages, uploads.
+Action:
+- auto-rate-limit or temporary lock; log for admin
+Meta:
+- suspects_flagged
+
+L3) P1 ip_rate_limit_bucket_cleanup — hourly
+Purpose:
+- cleanup in-memory/DB rate limit tables
+Meta:
+- buckets_cleaned
+
+-----------------------------------------
+M) DATA INTEGRITY SWEEPS (THE “SELF-HEAL” HEART)
+-----------------------------------------
+
+M1) P0 invariants_master_sweep — every 15 minutes
+Purpose:
+- Run a bounded suite of invariants checks and auto-fix safe issues.
+Examples:
+- duplicate place_id
+- presence missing place/venue while checked-in
+- follow edges inconsistent
+- match exists without mutual likes (should not)
+- story visible but expired
+- media visible but moderation_state != allow
+Meta:
+- anomalies_found, anomalies_fixed
+
+M2) P1 referential_integrity_orphan_scan — daily
+Purpose:
+- detect orphan records (media not linked, checkins missing users, etc.)
+Fix:
+- mark for cleanup, never hard delete immediately
+Meta:
+- orphan_count
+
+M3) P2 index_hint_report — weekly
+Purpose:
+- generate report of slow queries / missing indexes (if you have query logs).
+Meta:
+- recommendations
+
+-----------------------------------------
+N) UI / UX SUPPORTING JOBS (NO LAYOUT CHANGE)
+-----------------------------------------
+
+N1) P1 feed_cache_warm — every 5 minutes
+Purpose:
+- Warm caches for Explore carousels to reduce latency.
+Meta:
+- warmed_keys
+
+N2) P1 “stable carousel ordering” cache — hourly
+Purpose:
+- ensure Explore horizontal carousels don’t reorder too often
+Meta:
+- refreshed
+
+================================================================================
+8) “SELF HEALING” MECHANISM — HOW JOBS REPAIR INSTEAD OF JUST REPORT
+================================================================================
+We implement a central invariants engine:
+server/cronops/invariants/index.ts
+- each invariant:
+  - detect() => returns anomalies[] in pages
+  - repair(anomaly) => idempotent fix (or mark for manual review)
+  - severity mapping
+- The master sweep job calls these with strict caps:
+  - maxAnomaliesPerRun = 200
+  - maxRepairsPerRun = 50
+This prevents runaway changes.
+
+We also implement a “kill switch”:
+- If repairs exceed a threshold unexpectedly, the job auto-pauses itself and raises critical health snapshot.
+
+================================================================================
+9) OBSERVABILITY / ADMIN VIEW (MINIMAL UI CHANGES)
+================================================================================
+Without changing admin layout:
+- Add a “CronOps Health” panel in an existing admin overview area (or a new tab entry if allowed),
+  showing:
+  - last 10 cron_runs (job_key, status, duration)
+  - current system health snapshot summary (critical subsystems)
+  - paused jobs list
+- Add “Run Now” buttons (manual run) behind admin auth.
+- Add “Download Report JSON” for diagnostics.
+
+================================================================================
+10) HARD ACCEPTANCE TESTS (NO FALSE PASS)
+================================================================================
+Add server tests (or a lightweight test harness) that:
+T1) Locking:
+- start two runners, ensure only one runs a job, second is skipped.
+
+T2) Idempotency:
+- run shadow_venues_dedupe twice, second run should affect 0 rows.
+
+T3) Safety:
+- no job deletes more than MAX_DELETE_PER_RUN without requiring a second phase.
+
+T4) Presence correctness:
+- if two users same place_id and same beacon_mode and active, nearby query must return both
+  (simulate in test DB with seed data).
+
+T5) Cron runs logging:
+- every job writes cron_runs row and updates cron_job_state.
+
+================================================================================
+11) IMPLEMENTATION ORDER (STRICT)
+================================================================================
+PHASE 1: DB migrations + advisory lock helper + cron runner wrapper
+PHASE 2: Implement P0 jobs fully (A1,A2,A3,B1,C1,D1,D2,E1,F1,G1,H2,I1,J1,K1,M1)
+PHASE 3: Add remaining P1 jobs (bounded)
+PHASE 4: Add admin endpoints + minimal admin panel
+PHASE 5: Add test harness + invariant sweeps + self-pausing on abnormal behavior
+
+STOP after each phase and list:
+- what files changed
+- what was validated
+- which acceptance tests passed
+
+================================================================================
+12) START NOW
+================================================================================
+Start with PHASE 1 only:
+- Add migrations
+- Add cronops runner, registry, locks, scheduler
+- Add a single “hello_cronops” job that logs a cron_runs row
+- Show how to enable it via featureFlags.cronOpsV1
+Do not proceed until PHASE 1 is complete and verifiably running.
