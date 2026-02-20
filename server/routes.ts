@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -8399,6 +8399,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating portal session:', error);
       res.status(500).json({ message: 'Failed to create portal session' });
+    }
+  });
+
+  // =====================================================================
+  // REGIONAL BULLETINS ROUTES
+  // =====================================================================
+
+  app.get('/api/bulletins', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const region = req.query.region as string;
+      if (!region) {
+        return res.status(400).json({ success: false, message: 'Region parameter required' });
+      }
+      const bulletins = await storage.getRegionalBulletins(region);
+      const enriched = await Promise.all(bulletins.map(async (b) => {
+        const venue = await storage.getVenue(b.venueId);
+        return { ...b, venueName: venue?.name || 'Unknown Venue', venueImageUrl: venue?.imageUrl || null };
+      }));
+      res.json({ success: true, bulletins: enriched });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get('/api/venues/:venueId/bulletins', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const bulletins = await storage.getVenueBulletins(venueId);
+      res.json({ success: true, bulletins });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/venues/:venueId/bulletins', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const userId = req.user!.id;
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ success: false, message: 'Venue not found' });
+
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.isAdmin === true;
+      const isOwner = venue.ownerId === userId;
+      const canManage = await storage.canManageVenue(userId, venueId, 'manager');
+
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ success: false, message: 'Not authorized to post bulletins for this venue' });
+      }
+
+      const regionKey = (venue.city || venue.location || 'unknown').toLowerCase().trim();
+
+      const bulletinData = {
+        venueId,
+        regionKey,
+        title: req.body.title,
+        body: req.body.body,
+        type: req.body.type || 'news',
+        mediaUrl: req.body.mediaUrl || null,
+        startsAt: req.body.startsAt ? new Date(req.body.startsAt) : null,
+        endsAt: req.body.endsAt ? new Date(req.body.endsAt) : null,
+        isActive: true,
+      };
+
+      const bulletin = await storage.createBulletin(bulletinData);
+      res.status(201).json({ success: true, bulletin });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.patch('/api/bulletins/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user!.id;
+
+      const bulletin = await storage.getBulletin(id);
+      if (!bulletin) return res.status(404).json({ success: false, message: 'Bulletin not found' });
+
+      const venue = await storage.getVenue(bulletin.venueId);
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.isAdmin === true;
+      const isOwner = venue?.ownerId === userId;
+      const canManage = venue ? await storage.canManageVenue(userId, venue.id, 'manager') : false;
+
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ success: false, message: 'Not authorized' });
+      }
+
+      const updated = await storage.updateBulletin(id, {
+        title: req.body.title,
+        body: req.body.body,
+        type: req.body.type,
+        mediaUrl: req.body.mediaUrl,
+        isActive: req.body.isActive,
+      });
+      res.json({ success: true, bulletin: updated });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.delete('/api/bulletins/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user!.id;
+
+      const bulletin = await storage.getBulletin(id);
+      if (!bulletin) return res.status(404).json({ success: false, message: 'Bulletin not found' });
+
+      const venue = await storage.getVenue(bulletin.venueId);
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.isAdmin === true;
+      const isOwner = venue?.ownerId === userId;
+      const canManage = venue ? await storage.canManageVenue(userId, venue.id, 'manager') : false;
+
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ success: false, message: 'Not authorized' });
+      }
+
+      await storage.deleteBulletin(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
     }
   });
 

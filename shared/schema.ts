@@ -2362,3 +2362,26 @@ export const insertDataAnomalySchema = createInsertSchema(dataAnomalies).omit({
 });
 export type InsertDataAnomaly = z.infer<typeof insertDataAnomalySchema>;
 export type DataAnomaly = typeof dataAnomalies.$inferSelect;
+
+export const regionalBulletins = pgTable("regional_bulletins", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  regionKey: text("region_key").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  type: text("type").notNull(), // 'deal' | 'promo' | 'discount' | 'special' | 'reservation' | 'news'
+  mediaUrl: text("media_url"),
+  startsAt: timestamp("starts_at"),
+  endsAt: timestamp("ends_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRegionalBulletinSchema = createInsertSchema(regionalBulletins).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertRegionalBulletin = z.infer<typeof insertRegionalBulletinSchema>;
+export type RegionalBulletin = typeof regionalBulletins.$inferSelect;

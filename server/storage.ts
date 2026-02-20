@@ -56,6 +56,7 @@ import {
   moderationItems, type ModerationItem, type InsertModerationItem,
   moderationAudit, type ModerationAudit, type InsertModerationAudit,
   messageReactions, type MessageReaction, type InsertMessageReaction, SAFE_REACTION_EMOJIS,
+  regionalBulletins, type RegionalBulletin, type InsertRegionalBulletin,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -481,6 +482,14 @@ export interface IStorage {
   // Age-restricted user queries
   getAgeRestrictedUsers(filters?: { status?: string; limit?: number; offset?: number }): Promise<{ users: User[]; total: number }>;
   updateMinorOuStatus(userId: number, status: string): Promise<User | undefined>;
+
+  // Regional Bulletin operations
+  getRegionalBulletins(regionKey: string): Promise<RegionalBulletin[]>;
+  getVenueBulletins(venueId: number): Promise<RegionalBulletin[]>;
+  getBulletin(id: number): Promise<RegionalBulletin | undefined>;
+  createBulletin(data: InsertRegionalBulletin): Promise<RegionalBulletin>;
+  updateBulletin(id: number, data: Partial<RegionalBulletin>): Promise<RegionalBulletin | undefined>;
+  deleteBulletin(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -2384,6 +2393,12 @@ export class MemStorage implements IStorage {
   async getModerationAuditByItem(): Promise<ModerationAudit[]> { return []; }
   async getAgeRestrictedUsers(): Promise<{ users: User[]; total: number }> { return { users: [], total: 0 }; }
   async updateMinorOuStatus(): Promise<User | undefined> { return undefined; }
+  async getRegionalBulletins(): Promise<RegionalBulletin[]> { return []; }
+  async getVenueBulletins(): Promise<RegionalBulletin[]> { return []; }
+  async getBulletin(): Promise<RegionalBulletin | undefined> { return undefined; }
+  async createBulletin(data: InsertRegionalBulletin): Promise<RegionalBulletin> { throw new Error('Not implemented'); }
+  async updateBulletin(): Promise<RegionalBulletin | undefined> { return undefined; }
+  async deleteBulletin(): Promise<boolean> { return false; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -4959,6 +4974,38 @@ export class DatabaseStorage implements IStorage {
       grouped.get(key)!.userIds.push(r.userId);
     }
     return Array.from(grouped.values()).map(v => ({ ...v, count: v.userIds.length }));
+  }
+
+  async getRegionalBulletins(regionKey: string): Promise<RegionalBulletin[]> {
+    return await db.select().from(regionalBulletins)
+      .where(and(eq(regionalBulletins.regionKey, regionKey), eq(regionalBulletins.isActive, true)))
+      .orderBy(desc(regionalBulletins.createdAt));
+  }
+
+  async getVenueBulletins(venueId: number): Promise<RegionalBulletin[]> {
+    return await db.select().from(regionalBulletins)
+      .where(eq(regionalBulletins.venueId, venueId))
+      .orderBy(desc(regionalBulletins.createdAt));
+  }
+
+  async getBulletin(id: number): Promise<RegionalBulletin | undefined> {
+    const [bulletin] = await db.select().from(regionalBulletins).where(eq(regionalBulletins.id, id));
+    return bulletin;
+  }
+
+  async createBulletin(data: InsertRegionalBulletin): Promise<RegionalBulletin> {
+    const [bulletin] = await db.insert(regionalBulletins).values(data).returning();
+    return bulletin;
+  }
+
+  async updateBulletin(id: number, data: Partial<RegionalBulletin>): Promise<RegionalBulletin | undefined> {
+    const [bulletin] = await db.update(regionalBulletins).set(data).where(eq(regionalBulletins.id, id)).returning();
+    return bulletin;
+  }
+
+  async deleteBulletin(id: number): Promise<boolean> {
+    const result = await db.delete(regionalBulletins).where(eq(regionalBulletins.id, id));
+    return true;
   }
 }
 
