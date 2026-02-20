@@ -1,0 +1,526 @@
+# VenueVue **Production-Grade** End‑to‑End QA Checklist + Configuration Verification (Replit‑Fillable)
+
+This document is designed to be **filled out by Replit (or any dev team)** with **real technical data** and **evidence**. Every line item must be answered with:
+
+* **Status:** PASS / FAIL / N/A
+* **Evidence:** link to screenshot/video, console logs, network traces, DB row IDs, or test output
+* **Notes:** expected vs actual, repro steps, severity, suspected module
+
+**Non‑negotiable rule:** *No item is “PASS” without evidence.*
+
+---
+
+# 0) QA Execution Protocol (How Replit must run this)
+
+## 0.1 Evidence Pack (required output)
+
+Replit must produce a folder (or artifact zip) named:
+
+* `qa_evidence/VenueVue_<date>_<commit>_<env>/`
+
+It must include:
+
+* `meta/build.json` (commit hash, build time, branch, version)
+* `meta/env.json` (base URLs, feature flags, remote flags, build profiles)
+* `meta/deps.txt` (node version, npm version, expo SDK, RN version)
+* `meta/routes.txt` (server routes list + auth requirements)
+* `meta/db_schema_snapshot.sql` (tables relevant to auth/presence/media/payments)
+* `logs/client_console.txt` (exported console logs)
+* `logs/server_logs.txt` (deployment logs excerpt)
+* `logs/network_har` (HAR file or equivalent capture for key flows)
+* `screens/` (screenshots organized by section)
+* `videos/` (screen recordings for realtime flows)
+
+## 0.2 Definition of “Done”
+
+* **All Release Gates = PASS**
+* **All Minor Safety Controls = PASS**
+* **All Payment/Entitlement checks = PASS**
+* **All Critical Paths (User + Venue + Staff) = PASS**
+* A signed off **Go‑Live Summary** is filled in (Section 14)
+
+---
+
+# 1) System Inventory + Config Snapshot (Replit must fill)
+
+## 1.1 App Identity
+
+* App Name: `VenueVue`
+* Web URL (deployment): __________________________
+* API Base URL: __________________________
+* Mobile Bundle IDs:
+
+  * Android package: __________________________
+  * iOS bundle id: __________________________
+* Repo structure confirmed:
+
+  * `client/` (React + Vite web UI)  ☐PASS ☐FAIL
+  * `server/` (Express backend)      ☐PASS ☐FAIL
+  * `shared/` (shared types)         ☐PASS ☐FAIL
+  * `apps/mobile/` (Expo RN app)     ☐PASS ☐FAIL
+
+## 1.2 Runtime Versions (attach output)
+
+* Node version: __________  (evidence: deps.txt)
+* npm version: __________   (evidence: deps.txt)
+* Expo SDK: __________      (evidence: deps.txt)
+* React Native: __________  (evidence: deps.txt)
+
+## 1.3 Feature Flags Snapshot (must capture)
+
+Fill the effective values at runtime:
+
+* `featureFlags.badgeCaseV1`: ________
+* `featureFlags.venueBadgesV1` / `enableVenueBadgesV1`: ________
+* `featureFlags.enablePlaceShadowVenues`: ________
+* `featureFlags.chatReactionsV1`: ________
+* `featureFlags.notificationTickerV1`: ________
+* `featureFlags.boostHudV1`: ________
+* `featureFlags.graphicsQualityV1`: ________
+* `remote_flags` kill switch values (all): ________
+
+## 1.4 External Integrations Snapshot
+
+* Supabase project ref: __________________________
+* Supabase auth providers enabled: __________________________
+* Supabase Storage buckets:
+
+  * bucket(s): __________________________
+  * public/private: __________________________
+  * RLS/policies documented: ☐PASS ☐FAIL
+* Stripe:
+
+  * Mode: ☐Test ☐Live
+  * Webhook endpoints configured: __________________________
+  * Price IDs/SKUs documented: ☐PASS ☐FAIL
+* Google Places:
+
+  * Resolve proxy endpoint: __________________________
+  * Caching/throttling configured: ☐PASS ☐FAIL
+* Domain/DNS:
+
+  * `venuevue.com` points to: __________________________
+  * `www.venuevue.com` points to: __________________________
+* Email:
+
+  * Workspace configured: ☐PASS ☐FAIL
+  * `AppSupport@venuevue.com` works: ☐PASS ☐FAIL
+
+---
+
+# 2) Release Gates (Hard No‑Go)
+
+**Any FAIL below blocks launch.**
+
+## 2.1 Security / Privacy No‑Gos
+
+* [ ] Auth bypass/session leakage (cross‑account access)
+* [ ] PII leakage (email/phone/IDs/exact location) to unauthorized users
+* [ ] Stalking vector: shows other users’ live check‑in/venue bar
+* [ ] Storage exposure: private media accessible via guessable URL or list
+* [ ] API: IDOR (insecure direct object reference) on media/story/message IDs
+
+## 2.2 Money No‑Gos
+
+* [ ] Entitlement granted without confirmed payment event
+* [ ] Price tampering possible from client
+* [ ] Venue badge listing not fixed at $9.99 (if enabled)
+
+## 2.3 Safety No‑Gos (Minors)
+
+* [ ] Minor can message adults (or access adult social/dating modes)
+* [ ] Minor can be shown in adult discovery surfaces
+* [ ] Minor content/reporting pipeline missing
+
+## 2.4 Stability No‑Gos
+
+* [ ] Crash loop on app open / profile / venue / chat
+* [ ] Presence/People Here causes runaway re-render, memory leak, or UI reshuffle jitter
+
+---
+
+# 3) Role Matrix (All perspectives must be tested)
+
+For each role, Replit must confirm:
+
+* correct UI surfaces
+* correct permissions
+* correct server enforcement
+
+Roles:
+
+* **Anon** (not logged in)
+* **User** (adult) — Social
+* **User** (adult) — Dating
+* **User** (adult) — Business
+* **User** (adult) — Academic
+* **Minor** (under‑18)
+* **Venue Owner**
+* **Venue Staff** (limited operator account)
+* **Admin**
+* **Super Admin** (kill switches)
+
+Evidence required: screenshots of nav + permissions errors + API responses.
+
+---
+
+# 4) Identity, Auth, Sessions, Recovery
+
+## 4.1 Signup/Login
+
+* [ ] Signup succeeds (web) — PASS/FAIL — Evidence:
+* [ ] Signup succeeds (mobile) — PASS/FAIL — Evidence:
+* [ ] Login succeeds — PASS/FAIL
+* [ ] Wrong password / invalid code safe error — PASS/FAIL
+* [ ] Rate limiting / abuse protections (documented) — PASS/FAIL
+
+## 4.2 Session Persistence
+
+* [ ] Refresh keeps session (web)
+* [ ] App restart keeps session (mobile)
+* [ ] Expired token forces re-auth
+* [ ] Multi-device session behavior documented
+
+## 4.3 Recovery
+
+* [ ] Password reset flow works
+* [ ] Recovery token invalidated after use
+
+## 4.4 Account Lifecycle
+
+* [ ] Deactivate / delete account behavior documented + enforced
+* [ ] Deleted user no longer appears in People Here, follows, messages
+
+---
+
+# 5) Profile, Media, Privacy Controls
+
+## 5.1 Profile Editing
+
+* [ ] Edit profile fields persist across refresh
+* [ ] Character limits enforced (bio, prompts)
+* [ ] Unicode/emoji safe
+
+## 5.2 Media Uploads
+
+Required test files: small jpg, large jpg, png, heic, mp4.
+
+* [ ] Upload profile photo
+* [ ] Upload gallery photos (4+) and order
+* [ ] Swipe/drag gallery on mobile
+* [ ] Delete media (only owner can delete)
+* [ ] Restore media shows only for correct user/media
+* [ ] Thumbnails generated and used in grids
+
+## 5.3 Privacy
+
+* [ ] Hide age (if supported)
+* [ ] Hide last seen/freshness (if supported)
+* [ ] Block user prevents all interactions
+
+---
+
+# 6) Venue Discovery, Maps, Shadow Venues
+
+## 6.1 Explore / Search
+
+* [ ] Explore loads venues reliably
+* [ ] Search works (typos, partial)
+* [ ] Filters persist
+* [ ] Pagination stable (no dupes/missing)
+
+## 6.2 Venue Page
+
+* [ ] Venue header metadata correct
+* [ ] Venue media/stories load
+* [ ] Venue actions correct per role
+
+## 6.3 Shadow Venues (Google Places) — if enabled
+
+* [ ] Resolve returns stable `place_id`
+* [ ] No duplicate DB rows per place_id
+* [ ] Presence anchored by place_id works
+* [ ] Cache/throttle works; rate limits documented
+* [ ] Remote kill switch disables feature safely
+
+---
+
+# 7) Check‑In, Presence, Beaconing (Launch‑critical)
+
+**This section must include screen recordings and network evidence.**
+
+## 7.1 Check‑In State Machine
+
+* [ ] Check‑in sets venueId/placeId AND updates local stores
+* [ ] Heartbeat sends non‑null venueId/placeId while checked‑in
+* [ ] Check‑out clears presence correctly
+* [ ] Explore/Venue pages update in realtime
+
+## 7.2 Beacon Mode Correctness
+
+For each mode, verify:
+
+* UI label
+
+* emoji
+
+* chips
+
+* server stored value
+
+* returned in nearby queries
+
+* [ ] Social mode end‑to‑end
+
+* [ ] Dating mode end‑to‑end
+
+* [ ] Business mode end‑to‑end
+
+* [ ] Academic mode end‑to‑end
+
+## 7.3 Stability / No Reshuffle
+
+* [ ] People Here order stable during heartbeat
+* [ ] Join/leave events do not cause full list reorder
+* [ ] Edge‑of‑radius jitter debounced
+
+## 7.4 Anti‑Stalking
+
+* [ ] No other user’s live venue bar shown
+* [ ] Only coarse proximity + freshness shown
+
+---
+
+# 8) People Here (Now) Carousel + Overlay Card
+
+## 8.1 Tile Rendering
+
+* [ ] Horizontal carousel (matches Explore tile style)
+* [ ] Tile fields: photo, name, age (if allowed), mode label, freshness, chips, badges preview, boosted indicator
+
+## 8.2 Overlay Mini‑Card
+
+* [ ] Tap opens full overlay that blocks nav + bell + background taps
+* [ ] Overlay shows 4‑photo strip
+* [ ] Actions are correct by mode:
+
+  * Dating: Like/Pass ONLY in overlay
+  * Social: Wave / Say Hi / Follow
+  * Business: Connect / Follow
+  * Academic: safe-only actions
+* [ ] Overlay respects permissions (blocked users, minors)
+
+---
+
+# 9) Matching, Liking, Waving, “Say Hi”, Follow Requests
+
+## 9.1 Social “Wave / Say Hi”
+
+* [ ] U1 waves U2 → U2 receives notification
+* [ ] U2 can respond
+* [ ] Rate limits enforced (spam prevention)
+
+## 9.2 Dating Match Flow
+
+* [ ] Like → appears in target’s incoming likes (if implemented)
+* [ ] Mutual like creates a match
+* [ ] Match unlocks messaging (rules enforced)
+* [ ] Pass removes/does not resurface immediately
+* [ ] Block removes match + hides presence
+
+## 9.3 Follow Requests
+
+* [ ] Follow request sends notification
+* [ ] Accept creates follower chain correctly
+* [ ] Reject removes request
+* [ ] Followers/Following pages consistent
+
+---
+
+# 10) Messaging (DMs) + Venue Chat + Reactions
+
+## 10.1 Direct Messages
+
+* [ ] Can start DM only when permitted
+* [ ] Message send/receive realtime
+* [ ] Ordering stable
+* [ ] Attachments/media (if supported) work
+
+## 10.2 In‑Chat Reactions (safe-only)
+
+* [ ] Long‑press picker shows only allowed reactions (❤️ 🔥 😂 🙌 😊 💯)
+* [ ] Rate limits
+* [ ] Realtime sync
+
+## 10.3 Venue Chat
+
+* [ ] Message bar glass/tint correct
+* [ ] No “every bubble highlighted” bug
+* [ ] Clicking username does not show admin-only destructive options
+
+---
+
+# 11) Stories + Tonight’s Look (Photo + Video + Audio)
+
+**Required: video stories must support audio selection (your hard requirement).**
+
+## 11.1 Story Overlay UX
+
+* [ ] Story viewer overlays EVERYTHING (top bell + bottom nav)
+* [ ] Controls remain accessible (text bar, reactions)
+
+## 11.2 Photo Stories
+
+* [ ] Upload photo story
+* [ ] Thumbnail present
+* [ ] Duration/timers correct
+* [ ] Delete own story from venue page
+
+## 11.3 Video Stories
+
+* [ ] Upload video story
+* [ ] Thumbnail selection works
+* [ ] **Audio selection UI exists and functions**
+* [ ] Playback uses selected audio correctly
+* [ ] Delete own video story
+
+## 11.4 Story Interactions
+
+* [ ] Mutual-follow required for comment/react (if spec)
+* [ ] Non-mutual cannot interact
+
+## 11.5 Tonight’s Look
+
+* [ ] Post Tonight’s Look
+* [ ] Expires at 24h
+* [ ] Distinct from venue stories
+
+---
+
+# 12) Store, Payments, Entitlements, Venue Purchases
+
+## 12.1 Store UI
+
+* [ ] Two tabs: User purchases / Venue purchases
+* [ ] SKUs documented (server-side price IDs)
+
+## 12.2 Stripe Payment Integrity
+
+* [ ] Client cannot set price amount
+* [ ] Webhook is required for entitlement grant
+* [ ] Cancel/failure does not grant
+
+## 12.3 Boost Purchases
+
+* [ ] Purchase boost package
+* [ ] Dropdown selector appears before boost
+* [ ] Boost session persists + countdown pill
+* [ ] Boost HUD bubble only while boosting
+
+## 12.4 Venue Sponsored Badges (if enabled)
+
+* [ ] Venue can create listing (role-gated)
+* [ ] Fixed $9.99 enforced
+* [ ] Image upload/crop 1:1
+* [ ] User purchase grants badge
+* [ ] Admin kill switch + audit log
+
+---
+
+# 13) Minor Accounts & Safety Controls (Crucial)
+
+## 13.1 Account Creation
+
+* [ ] Age gate required
+* [ ] Guardian email/consent (if implemented)
+
+## 13.2 Mode Restrictions
+
+* [ ] Minor cannot enter adult Social/Dating
+* [ ] Minor cannot be displayed to adult dating deck or adult People Here
+
+## 13.3 Messaging Restrictions
+
+* [ ] Minor cannot DM adults
+* [ ] Adults cannot DM minors
+
+## 13.4 Moderation Path
+
+* [ ] Report minor content routes correctly
+* [ ] Admin OU / restricted group exists and enforced
+
+---
+
+# 14) Moderation, Reporting, Blocking, Abuse Controls
+
+* [ ] Report user works
+* [ ] Block user works (all surfaces)
+* [ ] Content filtering thresholds configurable
+* [ ] Audit logs exist for admin actions
+* [ ] Rate limits for waves/likes/messages
+
+---
+
+# 15) Performance, Reliability, Observability
+
+## 15.1 Performance
+
+* [ ] Cold start ≤ target
+* [ ] Venue page ≤ target
+* [ ] Image grids use thumbnails first
+
+## 15.2 Reliability
+
+* [ ] Offline and poor network handled gracefully
+* [ ] Reconnect does not duplicate messages/presence rows
+
+## 15.3 Observability
+
+* [ ] Client error logging enabled
+* [ ] Server logs accessible
+* [ ] Presence errors surfaced
+
+---
+
+# 16) Deployment Readiness (Web + Mobile)
+
+## 16.1 Web Deployment
+
+* [ ] Deployment URL stable
+* [ ] Custom domain configured
+* [ ] Private beta gate enforced
+
+## 16.2 Mobile Dev Preview
+
+* [ ] `apps/mobile` starts via `npx expo start --tunnel`
+* [ ] Expo Go scan works
+
+## 16.3 Native Builds (EAS)
+
+* [ ] Android AAB produced
+* [ ] Signing keys managed
+* [ ] Test track upload success
+
+---
+
+# 17) Go‑Live Summary (Must be filled)
+
+* Environment tested: ______________________
+* Commit hash: ______________________
+* Test date/time window: ______________________
+* Platforms tested: ______________________
+* Devices tested: ______________________
+* Total PASS: ____  FAIL: ____  N/A: ____
+* ## Blockers remaining (list):
+
+  *
+* Launch recommendation:
+
+  * ☐ GO (ship)
+  * ☐ NO‑GO (fix blockers)
+
+**Sign‑off**
+
+* QA Owner: ______________________
+* Dev Owner: ______________________
+* Product Owner: ______________________
