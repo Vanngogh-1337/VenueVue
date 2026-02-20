@@ -583,7 +583,7 @@ export default function CheckIn() {
             </Button>
           </div>
           
-          {venueMenuData.sections.length > 0 && (
+          {venueMenuData.sections?.length > 0 && (
             <div className="flex gap-2 overflow-x-auto pb-3 mb-4" style={{ scrollbarWidth: 'none' }}>
               <button
                 onClick={() => setActiveMenuSection(null)}
@@ -591,7 +591,7 @@ export default function CheckIn() {
               >
                 All
               </button>
-              {venueMenuData.sections.map((section: any) => (
+              {(venueMenuData.sections || []).map((section: any) => (
                 <button
                   key={section.id}
                   onClick={() => setActiveMenuSection(section.id.toString())}
@@ -604,10 +604,10 @@ export default function CheckIn() {
           )}
 
           <div className="space-y-4">
-            {venueMenuData.sections
+            {(venueMenuData.sections || [])
               .filter((section: any) => !activeMenuSection || section.id.toString() === activeMenuSection)
               .map((section: any) => {
-                const sectionItems = venueMenuData.items.filter((item: any) => item.menuSectionId === section.id && item.isAvailable);
+                const sectionItems = (venueMenuData.items || []).filter((item: any) => item.menuSectionId === section.id && item.isAvailable);
                 if (sectionItems.length === 0) return null;
                 return (
                   <div key={section.id}>

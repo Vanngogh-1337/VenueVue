@@ -20,7 +20,7 @@ interface PersonHereRailCardProps {
     city?: string | null;
     age?: number | null;
     occupation?: string | null;
-    badges?: Array<{ badgeId: string }>;
+    badges?: Array<{ badgeKey?: string; badgeId?: string }>;
     lastSeen?: string | null;
   };
   isNew?: boolean;
@@ -103,7 +103,7 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
           {user.profilePictureUrl ? (
             <img src={user.profilePictureUrl} alt={user.displayName} className="w-full h-full object-cover" />
           ) : (
-            <span>{user.displayName.charAt(0)}</span>
+            <span>{(user.displayName || '?').charAt(0)}</span>
           )}
         </div>
         {user.boosted && (
@@ -155,20 +155,23 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
 
       {displayBadges.length > 0 && (
         <div className="flex gap-1 justify-center w-full">
-          {displayBadges.map((badge, i) => (
-            <TooltipProvider key={i}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="text-xs cursor-help">
-                    {badgeEmoji[badge.badgeId] || '🏆'}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="text-xs capitalize">{badge.badgeId.replace(/_/g, ' ')}</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          ))}
+          {displayBadges.map((badge, i) => {
+            const key = badge.badgeKey || badge.badgeId || '';
+            return (
+              <TooltipProvider key={i}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="text-xs cursor-help">
+                      {badgeEmoji[key] || '🏆'}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="text-xs capitalize">{key.replace(/_/g, ' ')}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            );
+          })}
         </div>
       )}
 

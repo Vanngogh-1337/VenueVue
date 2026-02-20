@@ -65,7 +65,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
     enabled: !!userCheckIn?.venueId && isOpen,
   });
 
-  const { data: userBadgesData } = useQuery<{ success: boolean; badges: Array<{ badgeId: string; earnedAt: string }> }>({
+  const { data: userBadgesData } = useQuery<{ success: boolean; badges: Array<{ badgeKey: string; earnedAt: string }> }>({
     queryKey: ['/api/badges', userId],
     queryFn: async () => {
       const res = await fetch(`/api/badges/${userId}`, { credentials: 'include' });
@@ -297,7 +297,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <div className="flex flex-wrap gap-2">
                   {userBadgesData.badges.slice(0, 6).map((badge, index) => (
                     <Badge key={index} variant="secondary" className="text-xs bg-amber-500/15 text-amber-300 border-amber-400/20">
-                      🏅 {badge.badgeId.replace(/_/g, ' ')}
+                      🏅 {(badge.badgeKey || '').replace(/_/g, ' ')}
                     </Badge>
                   ))}
                   {userBadgesData.badges.length > 6 && (

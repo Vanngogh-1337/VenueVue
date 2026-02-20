@@ -226,7 +226,7 @@ export default function UserCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <span>{user.displayName.charAt(0)}</span>
+            <span>{(user.displayName || '?').charAt(0)}</span>
           )}
         </div>
         {user.boosted && (
