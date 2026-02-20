@@ -33,6 +33,8 @@ Core architectural decisions and features include:
 -   **Anti-Stalking Privacy**: Dual-layer guards on profile check-in visibility — server returns 403 for non-mutual users, frontend hides "Currently at" bar unless isMutual or contactAccepted.
 -   **Venue Video Section**: Venue detail pages display separate Photos and Videos sections, filtering venue_media by mediaType (image/video).
 -   **Regional Bulletin Board**: Venues can post deals, promos, discounts, specials, reservation slots, and news to a regional bulletin board. Bulletins are grouped by city (regionKey) and visible to all users in the same region. Managed via venue-ops Bulletins module. Displayed on explore page in a horizontal scroll section.
+-   **Menu Management V1**: Versioned menu system for venues with sections and items. Venues create menu versions (draft/published), add sections (Cold Starters, Salads, etc.), and populate with items including name, description, price (cents), currency, dietary tags (Vegetarian/Vegan/Fish/Meat), and availability toggle. Public API serves published menus. Venue page shows menu via Quick Action button with section filtering chips. Venue-ops has full Menu module for CRUD management with publish/unpublish controls. Feature-flagged via `menuV1` remote flag. Tables: menu_versions, menu_sections, menu_items.
+-   **Mezeria Gastro Bar Venue**: Stuttgart Mediterranean gastro bar (Mozartstraße 49, 70180 Stuttgart) with 4 venue photos and complete published menu (31 items across 5 sections: Cold Starters, Salads, Dips, Warm Dishes, Sweet) ingested from PDF.
 
 ## External Dependencies
 -   **Frontend Framework**: React
