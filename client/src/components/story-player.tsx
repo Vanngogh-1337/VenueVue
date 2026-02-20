@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { X, Volume2, VolumeX, Loader2, Send, UserPlus, UserCheck, MoreVertical, Trash2, Music } from 'lucide-react';
+import { X, Volume2, VolumeX, Loader2, Send, UserPlus, UserCheck, MoreVertical, Trash2, Music, Globe, Users, Lock } from 'lucide-react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { followUser, unfollowUser, getFollowStatus } from '@/lib/api';
@@ -27,6 +27,7 @@ export interface StoryItem {
   venueId?: number;
   filterCss?: string;
   status?: 'PROCESSING' | 'READY' | 'REJECTED';
+  privacy?: 'public' | 'followers' | 'private';
 }
 
 interface StoryPlayerProps {
@@ -57,6 +58,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [volume, setVolume] = useState(100);
   const [showSongPicker, setShowSongPicker] = useState(false);
   const [selectedSong, setSelectedSong] = useState<{id: string; title: string; artist: string} | null>(null);
+  const [storyPrivacy, setStoryPrivacy] = useState<'public' | 'followers' | 'private'>('public');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const STUB_SONGS = [
     { id: 'stub:track1', title: 'Neon Nights', artist: 'DJ Pulse' },
@@ -163,6 +166,30 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
       toast({ title: "Failed to delete", description: error.message, variant: "destructive" });
     },
   });
+
+  const privacyMutation = useMutation({
+    mutationFn: async (newPrivacy: 'public' | 'followers' | 'private') => {
+      const res = await apiRequest('PATCH', `/api/stories/${currentStory?.id}/privacy`, { privacy: newPrivacy });
+      return res.json();
+    },
+    onSuccess: (_data, newPrivacy) => {
+      setStoryPrivacy(newPrivacy);
+      queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
+      toast({ title: "Privacy updated", description: `Story is now ${newPrivacy}` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  useEffect(() => {
+    if (currentStory?.privacy) {
+      setStoryPrivacy(currentStory.privacy);
+    } else {
+      setStoryPrivacy('public');
+    }
+    setShowDeleteConfirm(false);
+  }, [currentStory?.id, currentStory?.privacy]);
 
   const getDuration = useCallback(() => {
     if (!currentStory) return IMAGE_DURATION;
@@ -728,21 +755,73 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
           onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-center gap-3">
-            {REACTION_EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReaction(emoji);
-                }}
-                disabled={reactionMutation.isPending}
-                className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 hover:bg-white/25 border border-white/10"
-              >
-                <span className="text-lg">{emoji}</span>
-              </button>
-            ))}
-          </div>
+          {isOwnStory ? (
+            showDeleteConfirm ? (
+              <div className="flex items-center justify-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
+                <span className="text-white text-xs">Delete this story?</span>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}
+                  className="px-2.5 py-0.5 text-xs rounded-full text-white/80 hover:bg-white/10 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); currentStory && deleteMutation.mutate(currentStory.id); }}
+                  disabled={deleteMutation.isPending}
+                  className="px-2.5 py-0.5 text-xs rounded-full bg-red-500/30 text-red-300 hover:bg-red-500/50 transition-colors border border-red-400/30"
+                >
+                  {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
+                {([
+                  { value: 'public' as const, label: 'Public', icon: Globe, emoji: '🌐' },
+                  { value: 'followers' as const, label: 'Followers', icon: Users, emoji: '👥' },
+                  { value: 'private' as const, label: 'Private', icon: Lock, emoji: '🔒' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (storyPrivacy !== opt.value) privacyMutation.mutate(opt.value);
+                    }}
+                    disabled={privacyMutation.isPending}
+                    className={`flex items-center gap-1 px-2 py-0.5 text-xs rounded-full transition-colors border ${
+                      storyPrivacy === opt.value
+                        ? 'bg-cyan-500/30 border-cyan-400/50 text-white'
+                        : 'border-transparent text-white/60 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-[10px]">{opt.emoji}</span>
+                    {opt.label}
+                  </button>
+                ))}
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); }}
+                  className="ml-auto flex items-center gap-1 px-2 py-0.5 text-xs rounded-full text-red-400 hover:bg-red-500/20 transition-colors"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            )
+          ) : (
+            <div className="flex items-center justify-center gap-3">
+              {REACTION_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleReaction(emoji);
+                  }}
+                  disabled={reactionMutation.isPending}
+                  className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 hover:bg-white/25 border border-white/10"
+                >
+                  <span className="text-lg">{emoji}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {!isOwnStory && (
             <div className="flex items-center gap-2">

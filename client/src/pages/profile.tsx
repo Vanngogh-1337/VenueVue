@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useTranslation } from 'react-i18next';
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film, Pencil } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
@@ -710,6 +710,7 @@ function PhotoGalleryCard({
   const cameraRef = useRef<HTMLInputElement>(null);
   const [deleteMediaId, setDeleteMediaId] = useState<number | null>(null);
   const [optimisticallyDeleted, setOptimisticallyDeleted] = useState<number[]>([]);
+  const [editMode, setEditMode] = useState(false);
   
   const { data: userMediaData } = useQuery<{ success: boolean; media: UserMedia[] }>({
     queryKey: ['/api/users/me/media'],
@@ -808,14 +809,23 @@ function PhotoGalleryCard({
           <Badge variant="secondary" className="text-[10px] px-2 py-0.5 bg-white/10 text-white/60 border-0">{t('profile.gallery')}</Badge>
           <span className="text-[10px] text-white/40 ml-1">{totalPhotos}/{MAX_GALLERY_PHOTOS}</span>
         </div>
-        {totalPhotos < MAX_GALLERY_PHOTOS && (
-          <button 
-            onClick={() => galleryUploadRef.current?.click()}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setEditMode(!editMode)}
             className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
           >
-            <Plus className="h-3 w-3" /> {t('common.upload')}
+            {editMode ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+            {editMode ? t('common.done', { defaultValue: 'Done' }) : t('common.edit', { defaultValue: 'Edit' })}
           </button>
-        )}
+          {totalPhotos < MAX_GALLERY_PHOTOS && (
+            <button 
+              onClick={() => galleryUploadRef.current?.click()}
+              className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
+            >
+              <Plus className="h-3 w-3" /> {t('common.upload')}
+            </button>
+          )}
+        </div>
       </div>
       
       <Tabs value={galleryTab} onValueChange={setGalleryTab} className="w-full">
@@ -879,7 +889,7 @@ function PhotoGalleryCard({
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
                 </button>
                 
-                <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute top-1 right-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="w-7 h-7 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white transition-colors">
@@ -898,8 +908,28 @@ function PhotoGalleryCard({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
+                
+                {editMode && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setDeleteMediaId(media.id); }}
+                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-500/80 flex items-center justify-center text-white z-10 hover:bg-red-600 transition-colors"
+                    aria-label="Delete media"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             ))}
+            
+            {editMode && totalPhotos < MAX_GALLERY_PHOTOS && (
+              <button
+                onClick={() => galleryUploadRef.current?.click()}
+                className="aspect-square rounded-lg border-2 border-dashed border-white/20 hover:border-cyan-500/50 flex flex-col items-center justify-center gap-1 transition-all hover:bg-cyan-500/5"
+              >
+                <Plus className="h-5 w-5 text-gray-400" />
+                <span className="text-[10px] text-gray-400">Add</span>
+              </button>
+            )}
             
             {legacyPhotos.filter((_, i) => i < Math.max(0, 5 - visibleMedia.length)).map((photo, index) => (
               <button 

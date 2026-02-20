@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { getStories } from "@/lib/api";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2, Building2, Film } from "lucide-react";
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, MapPin, Clock, Sparkles, Plus, MoreVertical, Trash2, Building2, Film, Send, Loader2 } from "lucide-react";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +50,7 @@ export default function Stories() {
   const [showViewer, setShowViewer] = useState(false);
   const [showCameraOverlay, setShowCameraOverlay] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [dialogReplyText, setDialogReplyText] = useState("");
 
   const { user } = useAuth();
   const { toast } = useToast();
@@ -58,6 +59,23 @@ export default function Stories() {
     queryKey: ['/api/stories'],
     queryFn: () => getStories(),
     refetchInterval: 60000,
+  });
+
+  const dialogReplyMutation = useMutation({
+    mutationFn: async ({ storyId, text }: { storyId: number; text: string }) => {
+      const res = await apiRequest('POST', `/api/stories/${storyId}/reply`, { text });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      setDialogReplyText('');
+      toast({
+        title: data.messageType === 'request' ? "Message request sent" : "Reply sent!",
+        description: data.messageType === 'request' ? "The story author will see your message in their requests" : "Your reply has been delivered",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
   });
 
   const deleteStoryMutation = useMutation({
@@ -155,6 +173,38 @@ export default function Stories() {
       .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
   }, [activeStories, searchQuery, venueFilter, userFilter, categoryFilter]);
 
+  interface StoryGroup {
+    userId: number;
+    displayName: string;
+    username: string;
+    profilePictureUrl: string | null;
+    userType: string | null;
+    stories: EnrichedStory[];
+  }
+
+  const groupedStories = useMemo(() => {
+    const groups = new Map<number, StoryGroup>();
+    filteredStories.forEach(story => {
+      const uid = story.userId;
+      if (!groups.has(uid)) {
+        groups.set(uid, {
+          userId: uid,
+          displayName: story.authorDisplayName || story.user?.displayName || story.user?.username || 'Unknown',
+          username: story.authorUsername || story.user?.username || '',
+          profilePictureUrl: story.authorProfilePictureUrl || story.user?.profilePictureUrl || null,
+          userType: story.user?.userType || null,
+          stories: [],
+        });
+      }
+      groups.get(uid)!.stories.push(story);
+    });
+    return Array.from(groups.values()).sort((a, b) => {
+      const aLatest = new Date(a.stories[0].createdAt || 0).getTime();
+      const bLatest = new Date(b.stories[0].createdAt || 0).getTime();
+      return bLatest - aLatest;
+    });
+  }, [filteredStories]);
+
   const hasActiveFilters = venueFilter || userFilter || searchQuery || categoryFilter !== "all";
 
   const clearFilters = () => {
@@ -194,9 +244,18 @@ export default function Stories() {
     }
   };
 
+  const [selectedGroupUserId, setSelectedGroupUserId] = useState<number | null>(null);
+
   const handleCloseViewer = () => {
     setShowViewer(false);
     setSelectedStoryIndex(null);
+    setSelectedGroupUserId(null);
+  };
+
+  const handleGroupStoryClick = (userId: number, storyIndex: number) => {
+    setSelectedGroupUserId(userId);
+    setSelectedStoryIndex(storyIndex);
+    setShowViewer(true);
   };
 
   const selectedStory = selectedStoryIndex !== null ? filteredStories[selectedStoryIndex] : null;
@@ -460,133 +519,117 @@ export default function Stories() {
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-stagger">
-            {/* Post Story CTA Tile - Always visible */}
+          <div className="space-y-6 animate-stagger">
             <div
               data-testid="post-story-cta"
-              className="animate-slide-up cursor-pointer group"
+              className="cursor-pointer group"
               onClick={() => setShowCameraOverlay(true)}
             >
-              <div 
-                className="vv-activity-card vv-trim-frame overflow-hidden h-full transition-all duration-300"
-              >
-                <div className="relative h-56 bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-pink-500/10 flex flex-col items-center justify-center gap-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border-2 border-dashed border-cyan-400/50 group-hover:border-cyan-400 group-hover:shadow-[0_0_15px_rgba(0,255,255,0.4)] transition-all duration-300">
-                    <Plus className="w-8 h-8 text-cyan-400 group-hover:scale-110 transition-transform duration-200" />
+              <div className="vv-activity-card vv-trim-frame overflow-hidden transition-all duration-300">
+                <div className="flex items-center gap-4 p-4">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border-2 border-dashed border-cyan-400/50 group-hover:border-cyan-400 group-hover:shadow-[0_0_15px_rgba(0,255,255,0.4)] transition-all duration-300 flex-shrink-0">
+                    <Plus className="w-7 h-7 text-cyan-400 group-hover:scale-110 transition-transform duration-200" />
                   </div>
-                  <div className="text-center">
-                    <p className="text-lg font-semibold text-foreground group-hover:text-cyan-400 transition-colors">
+                  <div>
+                    <p className="text-base font-semibold text-foreground group-hover:text-cyan-400 transition-colors">
                       {t('stories.addStory')}
                     </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Share your look
-                    </p>
-                  </div>
-                </div>
-                <div className="p-4 bg-black/20">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500/30 to-purple-500/30 flex items-center justify-center border border-cyan-400/30">
-                      <Sparkles className="w-5 h-5 text-cyan-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-muted-foreground text-sm">
-                        Create a new story
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Capture or upload
-                      </p>
-                    </div>
+                    <p className="text-sm text-muted-foreground">Share your look</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {filteredStories.map((story, index) => {
-              const displayName = story.authorDisplayName || story.user?.displayName || story.user?.username || 'Unknown';
-              return (
-                <div
-                  key={story.id}
-                  data-testid={`story-thumbnail-${story.id}`}
-                  className="animate-slide-up cursor-pointer group hover-glow"
-                  style={{ animationDelay: `${index * 50}ms` }}
-                  onClick={() => handleStoryClick(index)}
-                >
-                  <div className="vv-activity-card vv-trim-frame overflow-hidden h-full" data-selected={index === selectedStoryIndex}>
-                    <div className="relative h-56 bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                      {story.mediaType === 'video' ? (
-                        <video
-                          src={story.imageUrl + '#t=0.5'}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
-                          muted
-                          playsInline
-                          preload="metadata"
-                          poster={story.posterUrl || undefined}
-                        />
-                      ) : (
-                        <img
-                          src={story.imageUrl}
-                          alt={`${displayName}'s story`}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-200"
-                        />
-                      )}
-                      <div className="vv-activity-gradient"></div>
-                      {story.mediaType === 'video' && (
-                        <div className="absolute top-3 left-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
-                          <Film className="h-3 w-3" />
-                          {story.videoDuration ? `${story.videoDuration}s` : 'Video'}
-                        </div>
-                      )}
-                      <div data-testid="story-timer" className="vv-glass-pill absolute top-3 right-3 text-white text-xs font-medium flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatTimeRemaining(story.expiresAt)}
-                      </div>
+            {groupedStories.map((group) => (
+              <div key={group.userId} data-testid={`story-group-${group.userId}`}>
+                <div className="flex items-center gap-3 mb-3">
+                  {group.profilePictureUrl ? (
+                    <img
+                      src={group.profilePictureUrl}
+                      alt={group.displayName}
+                      className="w-10 h-10 rounded-full object-cover ring-2 ring-cyan-400/30"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-cyan-400/30">
+                      {group.displayName.charAt(0) || '?'}
                     </div>
-                    <div className="p-4 space-y-3">
-                      <div className="flex items-center gap-3">
-                        {story.user?.profilePictureUrl ? (
-                          <img
-                            src={story.user.profilePictureUrl}
-                            alt={displayName}
-                            className="w-10 h-10 rounded-full object-cover border-2 border-primary/30"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-teal-500 flex items-center justify-center text-white font-bold text-sm border-2 border-primary/30">
-                            {displayName.charAt(0) || '?'}
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="font-semibold text-foreground text-sm truncate">
-                              {displayName}
-                            </p>
-                            {featureFlags.enableMediaFixV2 && story.user?.userType === 'venue' && (
-                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 gap-0.5 bg-purple-500/20 text-purple-400 border-purple-500/30 shrink-0">
-                                <Building2 className="h-2.5 w-2.5" />
-                                Venue
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {formatTimeAgo(new Date(story.createdAt!))}
-                          </p>
-                        </div>
-                      </div>
-                      {story.venue && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <MapPin className="h-4 w-4 flex-shrink-0" />
-                          <span className="truncate">{story.venue.name}</span>
-                        </div>
-                      )}
-                      {story.caption && (
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {story.caption}
-                        </p>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-semibold text-foreground text-sm truncate">{group.displayName}</p>
+                      {featureFlags.enableMediaFixV2 && group.userType === 'venue' && (
+                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 gap-0.5 bg-purple-500/20 text-purple-400 border-purple-500/30 shrink-0">
+                          <Building2 className="h-2.5 w-2.5" />
+                          Venue
+                        </Badge>
                       )}
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      {group.stories.length} {group.stories.length === 1 ? 'story' : 'stories'}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
+
+                <div
+                  className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}
+                >
+                  {group.stories.map((story, storyIdx) => (
+                    <div
+                      key={story.id}
+                      data-testid={`story-thumbnail-${story.id}`}
+                      className="flex-shrink-0 w-[160px] cursor-pointer group/thumb hover-glow snap-start"
+                      onClick={() => handleGroupStoryClick(group.userId, storyIdx)}
+                    >
+                      <div className="vv-activity-card overflow-hidden rounded-xl">
+                        <div className="relative h-[220px] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                          {story.mediaType === 'video' ? (
+                            <video
+                              src={story.imageUrl + '#t=0.5'}
+                              className="w-full h-full object-cover group-hover/thumb:scale-110 transition-transform duration-200"
+                              muted
+                              playsInline
+                              preload="metadata"
+                              poster={story.posterUrl || undefined}
+                            />
+                          ) : (
+                            <img
+                              src={story.imageUrl}
+                              alt={`${group.displayName}'s story`}
+                              className="w-full h-full object-cover group-hover/thumb:scale-110 transition-transform duration-200"
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                          {story.mediaType === 'video' && (
+                            <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                              <Film className="h-2.5 w-2.5" />
+                              {story.videoDuration ? `${story.videoDuration}s` : 'Video'}
+                            </div>
+                          )}
+                          <div className="absolute top-2 right-2 text-white text-[10px] bg-black/40 backdrop-blur-sm px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                            <Clock className="h-2.5 w-2.5" />
+                            {formatTimeRemaining(story.expiresAt)}
+                          </div>
+                          <div className="absolute bottom-2 left-2 right-2">
+                            {story.caption && (
+                              <p className="text-white text-[11px] line-clamp-2 leading-tight" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+                                {story.caption}
+                              </p>
+                            )}
+                            {story.venue && (
+                              <div className="flex items-center gap-1 text-white/70 text-[10px] mt-0.5">
+                                <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
+                                <span className="truncate">{story.venue.name}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </>
       )}
@@ -596,7 +639,10 @@ export default function Stories() {
       {/* Story Viewer - StoryPlayer when flag ON, Dialog when OFF */}
       {showViewer && featureFlags.enableMediaStackV1 ? (
         (() => {
-          const storyItems: StoryItem[] = filteredStories.map(s => ({
+          const viewerStories = selectedGroupUserId !== null
+            ? filteredStories.filter(s => s.userId === selectedGroupUserId)
+            : filteredStories;
+          const storyItems: StoryItem[] = viewerStories.map(s => ({
             id: s.id,
             type: (s.mediaType === 'video' ? 'video' : 'image') as 'image' | 'video',
             url: s.imageUrl,
@@ -609,6 +655,7 @@ export default function Stories() {
             authorProfilePictureUrl: s.authorProfilePictureUrl,
             expiresAt: s.expiresAt,
             venueId: s.venueId ?? undefined,
+            privacy: (s as any).privacy || 'public',
           }));
           return (
             <StoryPlayer
@@ -748,12 +795,45 @@ export default function Stories() {
                 )}
               </div>
 
-              {/* Caption */}
-              {selectedStory.caption && (
-                <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent">
-                  <p className="text-white text-sm">{selectedStory.caption}</p>
-                </div>
-              )}
+              {/* Caption + Reply */}
+              <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 via-black/60 to-transparent">
+                {selectedStory.caption && (
+                  <p className="text-white text-sm mb-2">{selectedStory.caption}</p>
+                )}
+                {selectedStory.userId !== user?.id && (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="text"
+                      placeholder="Reply to story..."
+                      value={dialogReplyText}
+                      onChange={(e) => setDialogReplyText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && dialogReplyText.trim()) {
+                          e.preventDefault();
+                          dialogReplyMutation.mutate({ storyId: selectedStory.id, text: dialogReplyText.trim() });
+                        }
+                      }}
+                      className="flex-1 bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/50 rounded-full h-9 text-sm"
+                    />
+                    <Button
+                      size="icon"
+                      onClick={() => {
+                        if (dialogReplyText.trim()) {
+                          dialogReplyMutation.mutate({ storyId: selectedStory.id, text: dialogReplyText.trim() });
+                        }
+                      }}
+                      disabled={!dialogReplyText.trim() || dialogReplyMutation.isPending}
+                      className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 h-9 w-9 flex-shrink-0"
+                    >
+                      {dialogReplyMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
 
               {/* Navigation arrows - glass pill styling */}
               {selectedStoryIndex !== null && selectedStoryIndex > 0 && (
