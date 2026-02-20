@@ -2385,3 +2385,54 @@ export const insertRegionalBulletinSchema = createInsertSchema(regionalBulletins
 });
 export type InsertRegionalBulletin = z.infer<typeof insertRegionalBulletinSchema>;
 export type RegionalBulletin = typeof regionalBulletins.$inferSelect;
+
+export const menuVersions = pgTable("menu_versions", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  name: text("name").notNull().default("Main Menu"),
+  status: text("status").notNull().default("draft"),
+  isPublished: boolean("is_published").default(false),
+  publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMenuVersionSchema = createInsertSchema(menuVersions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertMenuVersion = z.infer<typeof insertMenuVersionSchema>;
+export type MenuVersion = typeof menuVersions.$inferSelect;
+
+export const menuSections = pgTable("menu_sections", {
+  id: serial("id").primaryKey(),
+  menuVersionId: integer("menu_version_id").notNull(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertMenuSectionSchema = createInsertSchema(menuSections).omit({
+  id: true,
+});
+export type InsertMenuSection = z.infer<typeof insertMenuSectionSchema>;
+export type MenuSection = typeof menuSections.$inferSelect;
+
+export const menuItems = pgTable("menu_items", {
+  id: serial("id").primaryKey(),
+  menuSectionId: integer("menu_section_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  priceCents: integer("price_cents").notNull(),
+  currency: text("currency").default("EUR"),
+  tags: jsonb("tags"),
+  imageUrl: text("image_url"),
+  isAvailable: boolean("is_available").default(true),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
+  id: true,
+});
+export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
+export type MenuItem = typeof menuItems.$inferSelect;

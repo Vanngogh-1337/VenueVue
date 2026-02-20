@@ -1,0 +1,293 @@
+REPLIT PROMPT #2 (VenueVue) — “Order Accounting + Retention + Checkout-aware UI (NO ORDER LOSS) + In-App Card Payments”
+
+CONTEXT / STACK (DO NOT CHANGE)
+- This is the existing VenueVue monorepo: client/ (React + Vite), server/ (Express), shared/ (types), Supabase (Postgres + Storage + Auth).
+- We already implemented (or are implementing) MenuV1 + OrderRelayV1 with feature flags.
+- This prompt is an ENFORCEMENT + ACCOUNTING PASS. It must not redesign the app or change route structure.
+- We need audit-grade accuracy so venues/users cannot dispute “what happened” due to missing/cleared data.
+
+PRIMARY GOALS
+A) Enforce order persistence and accounting quality:
+   - Orders must NEVER “clear” from the venue side due to UI refresh, checkouts, or status changes.
+   - Venues must have a proper accounting layout to view orders from prior days (simple order ledger).
+   - Venues only “care” about whether a user checked out as an operational signal, but their order ledger must remain intact.
+B) Handle checkout in a friendly way:
+   - If the user checks out / leaves radius / ends session: remove them from “pending/active operational queue” lists to reduce clutter.
+   - BUT keep their order record in history so venue can review what was ordered (including disputes/refunds).
+C) User order history retention:
+   - Users only see their order history for the last 7 days.
+   - Venue order history is retained longer (default 90 days in UI; data can remain longer in DB).
+D) Placement in UI:
+   - Venue side: this is a module inside Venue Ops (existing admin/venue dashboard area).
+   - User side: history is located in Settings (existing settings page), not in Profile.
+E) Payments UX:
+   - Add “saved cards” for direct in-app charge without redirect hesitation.
+   - Stripe redirect is acceptable fallback, but default should be in-app card charge (Payment Element / SetupIntent + stored PaymentMethod).
+   - Use Stripe best-practice: DO NOT store raw card data ourselves. Store Stripe PaymentMethod IDs + last4/brand metadata only.
+
+NON-NEGOTIABLES
+- DO NOT change existing layouts, routing, navigation, spacing, or component hierarchy except to ADD the required modules where specified.
+- DO NOT break Shadow Venue place_id logic or existing beaconing/presence functions.
+- Everything must be behind feature flags:
+  - featureFlags.orderAccountingV1
+  - featureFlags.savedCardsV1
+- No “false pass”: implement hard acceptance gates with deterministic tests and DOM test IDs.
+
+===========================================================
+PHASE 0 — DATABASE ENFORCEMENT (SUPABASE SQL + RLS) (REQUIRED)
+===========================================================
+We need DB-side guarantees so orders can’t disappear or become ambiguous.
+
+1) Ensure order lifecycle fields exist
+Add/confirm columns on orders table:
+- status ENUM('draft','submitted','accepted','rejected','in_progress','ready','completed','cancelled','refunded')
+- created_at, updated_at
+- submitted_at, accepted_at, completed_at, cancelled_at (nullable)
+- checkout_state ENUM('present','checked_out','out_of_radius') DEFAULT 'present'
+- checkout_at timestamp nullable
+- venue_visible_until timestamp nullable (optional for UI pruning)
+- user_visible_until timestamp nullable (for 7-day retention enforcement)
+- venue_notes text nullable
+- user_notes text nullable
+
+2) Add order “ledger key” / immutable reference
+- Add orders.public_id (short human-friendly: VV-ORD-XXXXXX) UNIQUE NOT NULL generated server-side.
+- Create an index on (venue_id, created_at desc), (user_id, created_at desc), (status), (checkout_state).
+
+3) Keep order snapshots immutable
+- order_items must include snapshot fields (even if menu item deleted later):
+  - name_snapshot NOT NULL
+  - price_cents_snapshot NOT NULL
+  - qty NOT NULL
+  - mods snapshot rows likewise
+
+4) Add order_events for audit
+- Ensure every state transition inserts an order_events row with type + payload.
+- RLS: only server can insert events (recommended). If client inserts, must be tightly scoped.
+
+5) Retention rules:
+- Users: show only last 7 days in UI and also enforce a DB policy:
+  - Set user_visible_until = created_at + interval '7 days'
+  - For queries, filter created_at >= now() - interval '7 days'
+  - Do NOT delete orders immediately; keep for fraud/accounting if needed but not visible to user after 7 days.
+- Venues: keep visible for at least 90 days by default (UI filter). Data may remain longer.
+
+6) RLS rules
+- Venues (owner/manager/staff) can read all orders for their venue.
+- Users can read their own orders only if created_at >= now() - interval '7 days'.
+- Users cannot read other users’ orders.
+- Only venue staff can change status beyond submitted (accept/reject/in_progress/ready/completed/refunded).
+- Users can cancel only if status in ('draft','submitted') AND not accepted yet.
+
+HARD CHECKS (DB)
+- A venue staff can query orders from yesterday.
+- A user cannot query an order older than 7 days (must return 0 rows).
+- An order remains queryable by venue even after user checks out.
+- order_items snapshots remain even if menu item deleted.
+
+Deliver:
+- /supabase/migrations/xxxx_order_accounting_retention.sql
+- Include safe DOWN migration notes if possible.
+
+===========================================================
+PHASE 1 — SERVER LOGIC: CHECKOUT-AWARE ORDER VISIBILITY
+===========================================================
+We must separate “operational queue” from “ledger history”.
+
+1) Operational queue rules for venue
+Venue Ops should show these tabs:
+- “New” = status 'submitted' AND checkout_state='present'
+- “Active” = status in ('accepted','in_progress','ready') AND checkout_state='present'
+- “Checked Out” = checkout_state in ('checked_out','out_of_radius') AND status not in ('completed','cancelled','refunded')
+- “Completed” = status in ('completed','refunded','cancelled','rejected') (any checkout state)
+- “All Orders” = date-filtered ledger (default last 7 days, but can select 30/90/custom)
+
+IMPORTANT: Orders never disappear; they move between tabs.
+
+2) User checkout events
+We need one single server-side mechanism that updates checkout_state without breaking presence:
+- When user checks out of a venue OR leaves placeId context, call:
+  POST /api/orders/checkoutState
+  body: { venueId | placeId, checkoutState: 'checked_out'|'out_of_radius' }
+- Server updates all “open” orders for that user at that venue/place:
+  - For any orders status in ('submitted','accepted','in_progress','ready') that match venueId OR placeId:
+      set checkout_state, checkout_at, and insert order_event “checkout_state_changed”.
+This ensures “pending list” doesn’t keep showing leavers.
+
+3) Dispute friendliness
+Even if user checked out, venue can still:
+- open order detail
+- see items, totals, timeline
+- add internal venue notes (venue_notes)
+Optional:
+- allow “Mark Issue” state that doesn’t change status but tags order_events.
+
+4) Stable UI updates (NO reshuffle)
+When polling/refreshing:
+- Keep stable ordering: sort by created_at OR submitted_at
+- Apply updates in-place by order.id
+- Add new orders at top/bottom depending on design (choose top for urgency)
+- Do not reorder existing visible rows when status changes; just animate/label change
+
+HARD CHECKS (server)
+- When user checks out, their orders move from “New/Active” into “Checked Out” within 1 refresh, but remain accessible in All Orders.
+- Venue can open a checked-out order from yesterday and see details.
+
+===========================================================
+PHASE 2 — VENUE OPS UI: SIMPLE ORDER ACCOUNTING LEDGER
+===========================================================
+Add a Venue Ops module (NO layout redesign):
+- Add a tab/button “Orders” if not already present.
+- Inside Orders:
+  A) Operational Queue (New/Active/Checked Out/Completed)
+  B) Ledger view (“All Orders”) with:
+     - Date range picker (Today, Yesterday, 7d, 30d, 90d, Custom)
+     - Search (order public_id, user display name, item name)
+     - Filters: status, checkout_state, paid/unpaid (if payments enabled), amount range
+     - Export CSV (server-generated) [optional but recommended]
+
+Order row must show:
+- time/date
+- order public_id
+- user display name (or “Guest” if privacy rules)
+- status chip
+- checkout indicator (tiny badge)
+- total amount
+- quick open detail button
+
+Order detail panel:
+- header: order public_id + status
+- timeline: submitted/accepted/ready/completed + checkout event
+- items list with snapshots, qty, mods
+- totals
+- venue_notes text area
+- action buttons:
+  - accept/reject (if submitted)
+  - set in_progress / ready / complete
+  - refund/cancel (only if payments enabled + staff permission)
+
+TEST IDS (venue ops)
+- data-testid="venue-orders-tab"
+- data-testid="orders-queue-new"
+- data-testid="orders-ledger-all"
+- data-testid="order-row"
+- data-testid="order-detail"
+
+HARD CHECKS (UI)
+- Orders from yesterday appear in ledger and open correctly.
+- Orders do not disappear on refresh; they only move between tabs.
+- Checked-out users are not shown in “New/Active” queue.
+
+===========================================================
+PHASE 3 — USER SETTINGS UI: 7-DAY ORDER HISTORY
+===========================================================
+Add in User Settings (NOT profile):
+- Menu item: “Order History”
+- Page shows last 7 days only:
+  - List with venue name + date + total + status
+  - Tap opens detail overlay (glass) showing items snapshots, totals, timeline
+- If older than 7 days, show message:
+  “Orders older than 7 days are not shown.”
+
+TEST IDS (user)
+- data-testid="settings-order-history"
+- data-testid="user-order-row"
+- data-testid="user-order-detail"
+
+HARD CHECKS
+- User cannot view orders older than 7 days.
+- Venue can still view those orders.
+
+===========================================================
+PHASE 4 — SAVED CARDS: DIRECT IN-APP PAYMENT (NO REDIRECT HESITATION)
+===========================================================
+We will implement “Saved Cards” using Stripe SetupIntents + PaymentMethods.
+We DO NOT store card numbers. We store Stripe PaymentMethod IDs and display metadata only.
+
+Requirements:
+1) Payment provider modes:
+- DevStub: keep working
+- Stripe: real payments path
+2) Saved cards UX:
+- In Settings → Payments:
+  - “Add Card” button opens an in-app modal using Stripe Payment Element (or minimal card element)
+  - Creates SetupIntent on server, confirms on client, saves PaymentMethod to customer
+  - Shows list of saved cards: brand + last4 + exp
+  - “Set default” + “Remove”
+3) Charging flow:
+- When placing an order with paymentsOrdersV1 enabled:
+  - user selects a saved card (default preselected)
+  - one-tap “Pay & Submit”
+  - server creates PaymentIntent using saved PaymentMethod
+  - confirm on server (or client depending on SCA)
+4) Redirect fallback:
+- If SCA required, allow Stripe’s 3DS flow (in-modal) — still not a full page redirect.
+5) Data model:
+- user_payment_methods table:
+  - user_id, provider, provider_payment_method_id, brand, last4, exp_month, exp_year, is_default, created_at
+- store stripe_customer_id on user profile table (if not already)
+
+Security:
+- Payment endpoints must verify user ownership.
+- Never expose secret keys client-side.
+- Use env vars for stripe keys.
+
+HARD CHECKS (payments)
+- Add Card works and shows saved card.
+- Pay & Submit charges without leaving the app in normal cases.
+- If SCA triggers, completes in modal flow.
+- Removing a card removes it from list and prevents use.
+
+===========================================================
+PHASE 5 — INTEGRITY + TESTS (NO FALSE PASS)
+===========================================================
+Add tests (Playwright preferred) that MUST pass:
+
+TEST SUITE A: Venue Order Persistence
+1) Create order as user
+2) Submit order
+3) Venue sees order in “New”
+4) Mark user checkout_state=checked_out
+5) Venue no longer sees order in “New/Active”
+6) Venue DOES see it in “Checked Out” and in ledger
+7) Next day simulation: query by date range includes it
+
+TEST SUITE B: User Retention
+1) Create order with created_at within 7 days → visible
+2) Create order older than 7 days (seed DB) → user history must not show it
+
+TEST SUITE C: Payment Methods
+1) Add card (DevStub can simulate)
+2) Ensure saved card appears and can be set default
+3) Attempt to pay with saved card → success
+
+Additionally:
+- Add a debug overlay for uiAudit=1 showing:
+  - orderAccountingV1 enabled
+  - savedCardsV1 enabled
+  - polling interval
+  - count of orders in each tab
+
+===========================================================
+DELIVERABLES
+===========================================================
+1) SQL migration(s) in supabase/migrations
+2) Server routes:
+- /api/menus/*
+- /api/orders/*
+- /api/orders/checkoutState
+- /api/payments/setupIntent
+- /api/payments/paymentIntent
+- /api/payments/paymentMethods
+3) Client pages/modules:
+- Venue Ops → Orders (Queue + Ledger + Detail)
+- Settings → Order History (7 days)
+- Settings → Payments (Saved Cards)
+4) Tests + test IDs + uiAudit overlay
+
+FINAL ACCEPTANCE (DO NOT CLAIM DONE UNTIL TRUE)
+- Orders never disappear for venue; they move between tabs and remain in ledger.
+- Checkout removes users from operational queue but preserves order detail.
+- User sees only 7 days of orders.
+- Saved cards allow in-app payments without full redirect; Stripe fallback works for SCA.
+- Shadow venue / place_id uniqueness untouched.
