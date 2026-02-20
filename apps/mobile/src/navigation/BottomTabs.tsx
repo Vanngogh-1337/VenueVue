@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { colors, spacing, radii } from '../theme/tokens';
 
@@ -22,10 +22,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
 
   return (
     <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
-      <View style={styles.icon}>
-        <View style={styles.iconText}>
-        </View>
-      </View>
+      <Text style={styles.iconText}>{iconMap[name] || '•'}</Text>
     </View>
   );
 }
@@ -119,6 +116,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   iconText: {
-    fontSize: 20,
+    fontSize: 22,
   },
 });
