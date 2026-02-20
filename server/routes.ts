@@ -5349,10 +5349,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let imageUrl = req.body.imageUrl;
       const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec } = req.body;
       
+      let isVideoUpload = false;
       if (req.file) {
-        imageUrl = `/uploads/${req.file.filename}`;
         if (req.file.mimetype.startsWith('video/') && reqMediaType !== 'video') {
           req.body.mediaType = 'video';
+        }
+        isVideoUpload = req.file.mimetype.startsWith('video/') || req.body.mediaType === 'video';
+        
+        if (!isVideoUpload && isMediaStorageAvailable()) {
+          try {
+            const provider = getMediaStorageProvider();
+            const fileBuffer = fs.readFileSync(req.file.path);
+            const fileExt = req.file.originalname?.split('.').pop() || 'jpg';
+            const fileUuid = crypto.randomUUID();
+            const objectPath = `stories/${req.user!.id}/${fileUuid}.${fileExt}`;
+            
+            const uploadResult = await provider.uploadFile({
+              objectPath,
+              data: fileBuffer,
+              contentType: req.file.mimetype,
+              cacheControl: '3600',
+            });
+            
+            imageUrl = uploadResult.publicUrl;
+            console.log(`[Stories] Uploaded image to Supabase: ${objectPath}`);
+          } catch (uploadErr: any) {
+            console.error('[Stories] Supabase upload failed, falling back to local:', uploadErr.message);
+            imageUrl = `/uploads/${req.file.filename}`;
+          }
+        } else {
+          imageUrl = `/uploads/${req.file.filename}`;
         }
       }
       
@@ -5384,6 +5410,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (videoErr) {
           console.error('[Stories] Video processing failed, using raw file:', videoErr);
         }
+      }
+      
+      if (req.file && isVideoUpload && isMediaStorageAvailable()) {
+        try {
+          const provider = getMediaStorageProvider();
+          const processedBuffer = fs.readFileSync(req.file.path);
+          const fileUuid = crypto.randomUUID();
+          const objectPath = `stories/${req.user!.id}/${fileUuid}.mp4`;
+          
+          const uploadResult = await provider.uploadFile({
+            objectPath,
+            data: processedBuffer,
+            contentType: 'video/mp4',
+            cacheControl: '3600',
+          });
+          
+          imageUrl = uploadResult.publicUrl;
+          console.log(`[Stories] Uploaded processed video to Supabase: ${objectPath}`);
+        } catch (reuploadErr: any) {
+          console.error('[Stories] Video Supabase upload failed, using local:', reuploadErr.message);
+        }
+      }
+      
+      if (req.file && imageUrl && !imageUrl.startsWith('/uploads/')) {
+        try { fs.unlinkSync(req.file.path); } catch {}
       }
       
       const sessionId = req.user.id.toString();
