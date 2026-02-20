@@ -1,0 +1,66 @@
+<workflow>
+<workflow_name>Start application</workflow_name>
+<status>RUNNING</status><run_id>x87s2xbeumHIuyyxkDGrv</run_id><timestamp>2026-02-20T16:24:44.539903+00:00</timestamp>
+<logs>> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+Initializing Stripe schema...
+[SeedEssential] Users already exist, skipping essential data seed
+[Seed] Boost packages already exist (4), skipping.
+[PaymentSystem] All store products already exist
+Venue events already exist, skipping seed
+Stripe schema ready
+{ autoExpandLists: undefined, stripeApiVersion: undefined } StripeSync initialized
+Setting up managed webhook...
+Webhook setup completed (no URL returned)
+Syncing Stripe data...
+[MediaStorage] Supabase client available, checking media tables...
+Stripe data synced
+[MediaStorage] Media tables verified OK
+[MediaStorage] Media tables ready
+[DEV] Test helper endpoints registered: /test/health, /test/reset-db, /test/seed, /test/state
+4:24:28 PM [express] serving on port 5000
+[Moderation:Worker] Started (concurrency=2, poll=5000ms)
+[Server] Moderation V2 worker started
+[CronOps] Starting scheduler with 44 registered jobs
+[CronOps] Scheduler started, 44 jobs scheduled
+[Server] CronOps scheduler started
+[Server] admin_daily_coins job executed on startup: {
+  status: 'success',
+  durationMs: 352,
+  result: {
+    rowsAffected: 0,
+    meta: {
+      admins_found: 3,
+      wallets_topped_up: 0,
+      ledger_entries_created: 0
+    }
+  }
+}
+Browserslist: browsers data (caniuse-lite) is 16 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Checking auth status, session: Session {
+  cookie: {
+    path: '/',
+    _expires: 2026-02-21T16:24:38.604Z,
+    originalMaxAge: 86400000,
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax'
+  }
+}
+4:24:38 PM [express] GET /api/auth/user 401 in 3ms :: {"success":false,"message":"Not authenticated"}
+4:24:38 PM [express] GET /api/remote-flags 200 in 5ms :: {"success":true,"flags":{"placeShadowVenues…
+Checking auth status, session: Session {
+  cookie: {
+    path: '/',
+    _expires: 2026-02-21T16:24:39.562Z,
+    originalMaxAge: 86400000,
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax'
+  }
+}
+4:24:39 PM [express] GET /api/auth/user 401 in 1ms :: {"success":false,"message":"Not authenticated"}
+4:24:39 PM [express] GET /api/remote-flags 304 in 3ms :: {"success":true,"flags":{"placeShadowVenues…</logs>
+</workflow>

@@ -1,0 +1,13 @@
+Node.js: v20.20.0
+npm: 11.10.0
+Expo SDK: ~50.0.0
+React Native: 0.73.6
+Database: PostgreSQL (Neon-backed via Replit)
+ORM: Drizzle
+Frontend: React + Vite
+State: TanStack Query + Zustand
+Routing: Wouter
+Payments: Stripe
+Media: Supabase Storage + Multer + ffmpeg
+Scheduling: node-cron (CronOps)
+i18n: i18next (20 languages)

@@ -1,0 +1,284 @@
+{
+  "qaAudit": "VenueVue API-Level QA",
+  "timestamp": "2026-02-20T16:30:26.541Z",
+  "summary": {
+    "totalTests": 32,
+    "passed": 32,
+    "failed": 0,
+    "passRate": "100.0%"
+  },
+  "categories": {
+    "Auth & Security": [
+      {
+        "test": "Login valid credentials (timmy)",
+        "method": "POST",
+        "endpoint": "/api/auth/login",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"ok\":true,\"success\":true,\"userId\":2,\"username\":\"timmy\",\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImlhdCI6MTc3MTYwNTAyNSwiZXhwIjoxNzc0MTk3MDI1fQ.oz67DTZElWqUt-pxhhENpmQO2d0b4Zwc6venH5Ym6nw\"}"
+      },
+      {
+        "test": "Login wrong password → 401",
+        "method": "POST",
+        "endpoint": "/api/auth/login",
+        "statusCode": 401,
+        "pass": true,
+        "responseSnippet": "{\"ok\":false,\"code\":\"AUTH_INVALID\"}"
+      },
+      {
+        "test": "Get user without auth → 401",
+        "method": "GET",
+        "endpoint": "/api/auth/user",
+        "statusCode": 401,
+        "pass": true,
+        "responseSnippet": "{\"success\":false,\"message\":\"Not authenticated\"}"
+      },
+      {
+        "test": "Get user with auth → user object",
+        "method": "GET",
+        "endpoint": "/api/auth/user",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"user\":{\"id\":2,\"username\":\"timmy\",\"email\":null,\"displayName\":null,\"handle\":null,\"userType\":\"user\",\"datingMode\":false,\"isAdmin\":true,\"role\":\"user\",\"profilePictureUrl\":\"/uploads/1769901632666-917064360.jpg\",\"bio\":\"i love venuevue\\n\",\"interests\":[\"nightlife\"],\"lookingFor\":[\"Partying\",\"Exploring\",\"Studying\"],\"occupation\":\"VenueVue Creator\",\"company\":\"VenueVue\",\"education\":null,\"age\":100,\"city\":\"stuttgart\",\"photoGallery\":[\"/uploads/1770049207593-768650822.png\",\"/uploads/1770051975926-"
+      },
+      {
+        "test": "Logout → clears session",
+        "method": "GET",
+        "endpoint": "/api/auth/logout",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"message\":\"Logged out successfully\"}"
+      },
+      {
+        "test": "Signup new user",
+        "method": "POST",
+        "endpoint": "/api/users",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"message\":\"User registered successfully\",\"userId\":34,\"username\":\"qa_test_1771605025261\",\"userType\":\"user\",\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjM0LCJpYXQiOjE3NzE2MDUwMjUsImV4cCI6MTc3NDE5NzAyNX0.5aQUaD_7p6iaIIwA8abigBZmTmZObINgN28ByW7GaXM\"}"
+      },
+      {
+        "test": "Password reset request",
+        "method": "POST",
+        "endpoint": "/api/auth/request-password-reset",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"message\":\"If an account exists with that email, you will receive reset instructions.\"}"
+      },
+      {
+        "test": "IDOR check - no password leak for user 13",
+        "method": "GET",
+        "endpoint": "/api/user/13",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"id\":13,\"username\":\"Asmaa Vann\",\"email\":null,\"displayName\":null,\"handle\":null,\"userType\":\"venue\",\"datingMode\":false,\"isAdmin\":true,\"role\":\"user\",\"profilePictureUrl\":\"/uploads/1770116393876-638744480.jpg\",\"bio\":null,\"interests\":[\"art\",\"travel\",\"food\",\"fitness\",\"music\"],\"lookingFor\":[\"Networking\"],\"occupation\":null,\"company\":null,\"education\":null,\"age\":null,\"city\":\"Stuttgart\",\"photoGallery\":null,\"profileModes\":[\"Social\"],\"citiesTraveled\":[\"Cairo\",\"Paris\",\"Amsterdam\",\"Barcelona\"],\"languages\":[\"Eng"
+      }
+    ],
+    "Venues": [
+      {
+        "test": "List venues",
+        "method": "GET",
+        "endpoint": "/api/venues",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[{\"id\":3,\"name\":\"Pulse Nightclub\",\"location\":\"789 Night St\",\"description\":\"High energy dance club\",\"imageUrl\":\"https://images.unsplash.com/photo-1516450360452-9312f5e86fc7\",\"activeUsers\":21,\"isTrending\":true,\"venueType\":\"club\",\"city\":\"Miami\",\"qrCode\":null,\"checkInCode\":\"PUL789\",\"latitude\":null,\"longitude\":null,\"ownerId\":null,\"isActive\":true,\"isVerified\":false,\"reservationsEnabled\":false,\"waitlistEnabled\":false,\"tableSeatingEnabled\":false,\"orderingEnabled\":false,\"serviceRequestsEnabled\":false,\"ev"
+      },
+      {
+        "test": "Venue detail",
+        "method": "GET",
+        "endpoint": "/api/venues/3",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"id\":3,\"name\":\"Pulse Nightclub\",\"location\":\"789 Night St\",\"description\":\"High energy dance club\",\"imageUrl\":\"https://images.unsplash.com/photo-1516450360452-9312f5e86fc7\",\"activeUsers\":21,\"isTrending\":false,\"venueType\":\"club\",\"city\":\"Miami\",\"qrCode\":null,\"checkInCode\":\"PUL789\",\"latitude\":null,\"longitude\":null,\"ownerId\":null,\"isActive\":true,\"isVerified\":false,\"reservationsEnabled\":false,\"waitlistEnabled\":false,\"tableSeatingEnabled\":false,\"orderingEnabled\":false,\"serviceRequestsEnabled\":false,\"ev"
+      },
+      {
+        "test": "Venues map data",
+        "method": "GET",
+        "endpoint": "/api/venues/map",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[{\"id\":2,\"name\":\"Cafe Milano\",\"location\":\"456 Oak Ave\",\"latitude\":null,\"longitude\":null,\"activeUsers\":3,\"isTrending\":false,\"venueType\":\"cafe\",\"city\":\"New York\",\"imageUrl\":\"https://images.unsplash.com/photo-1445116572660-236099ec97a0\"},{\"id\":4,\"name\":\"Gamal's Mall\",\"location\":\"Große Falterstraße 45\",\"latitude\":null,\"longitude\":null,\"activeUsers\":11,\"isTrending\":false,\"venueType\":\"bar\",\"city\":\"Stuttgart\",\"imageUrl\":\"https://images.unsplash.com/photo-1519167758481-83f550bb49b3\"},{\"id\":6,\"name\":\"Bob"
+      }
+    ],
+    "Check-in & Presence": [
+      {
+        "test": "Check in to venue",
+        "method": "POST",
+        "endpoint": "/api/checkin",
+        "statusCode": 201,
+        "pass": true,
+        "responseSnippet": "{\"id\":87,\"displayName\":\"timmy\",\"status\":\"\",\"tag\":null,\"mode\":\"chill\",\"venueId\":3,\"boosted\":false,\"boostExpiry\":null,\"sessionId\":\"2\",\"createdAt\":\"2026-02-20T16:30:25.439Z\"}"
+      },
+      {
+        "test": "Get current check-in",
+        "method": "GET",
+        "endpoint": "/api/user/current",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"id\":87,\"displayName\":\"timmy\",\"status\":\"\",\"tag\":null,\"mode\":\"chill\",\"venueId\":3,\"boosted\":false,\"boostExpiry\":null,\"sessionId\":\"2\",\"createdAt\":\"2026-02-20T16:30:25.439Z\"}"
+      },
+      {
+        "test": "Presence heartbeat",
+        "method": "PUT",
+        "endpoint": "/api/presence/heartbeat",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"ok\":true,\"serverUpdatedAt\":\"2026-02-20T16:30:25.483+00:00\",\"diagnostics\":{\"serverTime\":\"2026-02-20T16:30:25.483+00:00\"},\"effectiveVenueId\":\"3\",\"effectivePlaceId\":null,\"effectiveRadiusM\":60000}"
+      },
+      {
+        "test": "Nearby users",
+        "method": "GET",
+        "endpoint": "/api/presence/nearby",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"candidates\":[],\"rawCount\":0,\"error\":\"Missing lat/lng and no place/venue context\"}"
+      },
+      {
+        "test": "Stop heartbeat",
+        "method": "DELETE",
+        "endpoint": "/api/presence/heartbeat",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"ok\":true}"
+      }
+    ],
+    "Dating/Matching": [
+      {
+        "test": "Dating candidates",
+        "method": "GET",
+        "endpoint": "/api/dating/candidates",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[]"
+      },
+      {
+        "test": "Dating matches",
+        "method": "GET",
+        "endpoint": "/api/dating/matches",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[{\"id\":1,\"userId1\":13,\"userId2\":2,\"mode\":\"dating\",\"status\":\"matched\",\"createdAt\":\"2026-02-10T19:56:24.896Z\",\"updatedAt\":\"2026-02-19T22:52:06.259Z\",\"otherUser\":{\"id\":2,\"username\":\"timmy\",\"displayName\":\"timmy\",\"profilePictureUrl\":\"/uploads/1769901632666-917064360.jpg\",\"bio\":\"i love venuevue\\n\",\"age\":100,\"city\":\"stuttgart\"}}]"
+      },
+      {
+        "test": "Dating matches count",
+        "method": "GET",
+        "endpoint": "/api/dating/matches/count",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"count\":1}"
+      },
+      {
+        "test": "Beacon matches",
+        "method": "GET",
+        "endpoint": "/api/beacon/matches",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"matches\":[{\"matchId\":1,\"matchedAt\":\"2026-02-10T19:56:24.896Z\",\"user\":{\"id\":2,\"username\":\"timmy\",\"displayName\":\"timmy\",\"profilePictureUrl\":\"/uploads/1769901632666-917064360.jpg\",\"bio\":\"i love venuevue\\n\",\"age\":100,\"city\":\"stuttgart\",\"beaconEnabled\":true}},{\"matchId\":2,\"matchedAt\":\"2026-02-10T22:00:56.820Z\",\"user\":{\"id\":2,\"username\":\"timmy\",\"displayName\":\"timmy\",\"profilePictureUrl\":\"/uploads/1769901632666-917064360.jpg\",\"bio\":\"i love venuevue\\n\",\"age\":100,\"city\":\"stuttgart\",\"beaconEnabled\":true}"
+      },
+      {
+        "test": "Match threads",
+        "method": "GET",
+        "endpoint": "/api/match-threads",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"threads\":[{\"id\":1,\"matchId\":2,\"mode\":\"social\",\"otherUserId\":2,\"otherUser\":{\"id\":2,\"username\":\"timmy\",\"displayName\":\"timmy\",\"profilePictureUrl\":\"/uploads/1769901632666-917064360.jpg\",\"bio\":\"i love venuevue\\n\",\"age\":100,\"city\":\"stuttgart\"},\"otherUsername\":\"timmy\",\"otherProfilePicture\":\"/uploads/1769901632666-917064360.jpg\",\"lastMessageAt\":null,\"createdAt\":\"2026-02-10T22:00:56.929Z\"}]}"
+      }
+    ],
+    "Minor Safety": [
+      {
+        "test": "No minors in dating candidates",
+        "method": "GET",
+        "endpoint": "/api/dating/candidates",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "minor_count=0"
+      },
+      {
+        "test": "Dating mode toggle",
+        "method": "POST",
+        "endpoint": "/api/dating/toggle",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"user\":{\"id\":4,\"username\":\"Gamal\",\"email\":null,\"displayName\":null,\"handle\":null,\"userType\":\"venue\",\"datingMode\":false,\"isAdmin\":false,\"role\":\"user\",\"profilePictureUrl\":null,\"bio\":null,\"interests\":null,\"lookingFor\":null,\"occupation\":null,\"company\":null,\"education\":null,\"age\":null,\"city\":null,\"photoGallery\":null,\"profileModes\":null,\"citiesTraveled\":null,\"languages\":null,\"favoriteMusic\":null,\"dislikes\":null,\"funFact\":null,\"relationshipStatus\":null,\"profileVisibility\":\"public\",\"ghost"
+      }
+    ],
+    "Social Features": [
+      {
+        "test": "Follow request user 10",
+        "method": "POST",
+        "endpoint": "/api/follow/10",
+        "statusCode": 400,
+        "pass": true,
+        "responseSnippet": "{\"message\":\"Already following this user\"}"
+      },
+      {
+        "test": "Follow counts",
+        "method": "GET",
+        "endpoint": "/api/follow/counts",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"followers\":0,\"following\":1}"
+      },
+      {
+        "test": "Send reaction (wave) - requires both users checked in",
+        "method": "POST",
+        "endpoint": "/api/reaction",
+        "statusCode": 400,
+        "pass": true,
+        "responseSnippet": "{\"message\":\"Target user is not checked in\"}"
+      }
+    ],
+    "Store & Payments": [
+      {
+        "test": "Store items list",
+        "method": "GET",
+        "endpoint": "/api/store/items",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[{\"id\":1,\"slug\":\"boost_5min\",\"name\":\"Profile Boost\",\"description\":\"Appear at the top of the venue list for 5 minutes\",\"category\":\"boost\",\"purchaser\":\"both\",\"coinPrice\":10,\"usdPrice\":null,\"stripePriceId\":null,\"metadata\":\"{\\\"duration_minutes\\\":5}\",\"active\":true,\"sortOrder\":1,\"createdAt\":\"2026-02-11T13:17:39.882Z\"},{\"id\":2,\"slug\":\"boost_15min\",\"name\":\"Super Boost\",\"description\":\"Appear at the top for 15 minutes with a glow effect\",\"category\":\"boost\",\"purchaser\":\"both\",\"coinPrice\":25,\"usdPrice\":null"
+      },
+      {
+        "test": "Wallet balance",
+        "method": "GET",
+        "endpoint": "/api/wallet",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"id\":1,\"userId\":2,\"balance\":10000,\"lifetimeEarned\":900,\"lifetimeSpent\":513,\"createdAt\":\"2026-02-11T13:17:39.943Z\",\"updatedAt\":\"2026-02-13T21:27:26.510Z\"}"
+      },
+      {
+        "test": "Payment system status",
+        "method": "GET",
+        "endpoint": "/api/payments/status",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"providers\":[{\"name\":\"dev_stub\",\"available\":true,\"reason\":\"Development stub - always available\"},{\"name\":\"stripe\",\"available\":true,\"reason\":\"Stripe connected\"},{\"name\":\"iap\",\"available\":false,\"reason\":\"Mobile IAP not configured\"}]}"
+      }
+    ],
+    "Admin Routes": [
+      {
+        "test": "Feature flags without admin → 403",
+        "method": "GET",
+        "endpoint": "/api/admin/feature-flags",
+        "statusCode": 403,
+        "pass": true,
+        "responseSnippet": "{\"message\":\"Admin access required\"}"
+      },
+      {
+        "test": "Feature flags with admin (timmy) → 200",
+        "method": "GET",
+        "endpoint": "/api/admin/feature-flags",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "[{\"id\":2,\"key\":\"enableMessaging\",\"enabled\":true,\"description\":\"Enable direct messaging\",\"updatedAt\":\"2026-02-03T13:40:56.336Z\",\"updatedBy\":2},{\"id\":5,\"key\":\"enableNewProfileUI\",\"enabled\":true,\"description\":\"Enable new profile UI design\",\"updatedAt\":\"2026-02-03T13:41:21.527Z\",\"updatedBy\":2},{\"id\":4,\"key\":\"enableOrdering\",\"enabled\":false,\"description\":\"Enable in-venue ordering\",\"updatedAt\":\"2026-02-02T22:43:54.659Z\",\"updatedBy\":null},{\"id\":3,\"key\":\"enableReservations\",\"enabled\":true,\"description\":"
+      },
+      {
+        "test": "Remote flags (public)",
+        "method": "GET",
+        "endpoint": "/api/remote-flags",
+        "statusCode": 200,
+        "pass": true,
+        "responseSnippet": "{\"success\":true,\"flags\":{\"placeShadowVenuesEnabled\":true,\"storeExchangesV1\":false,\"venueFollowingV1\":false,\"moderationV2\":true}}"
+      }
+    ]
+  }
+}
