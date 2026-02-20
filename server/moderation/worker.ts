@@ -51,7 +51,10 @@ async function poll(): Promise<void> {
 
     const jobs = await db.select()
       .from(moderationJobs)
-      .where(eq(moderationJobs.status, 'queued'))
+      .where(and(
+        eq(moderationJobs.status, 'queued'),
+        lte(moderationJobs.nextRunAt, new Date()),
+      ))
       .orderBy(asc(moderationJobs.priority), asc(moderationJobs.createdAt))
       .limit(slotsAvailable);
 
@@ -133,9 +136,9 @@ async function processJob(job: typeof moderationJobs.$inferSelect): Promise<void
         await setTargetState(job.targetType, job.targetId, 'review', {}, [], ['max_retries_exceeded'], 0, 'error_fallback');
       } catch {}
     } else {
-      const backoff = new Date(Date.now() + BACKOFF_BASE_MS * Math.pow(2, attempts - 1));
+      const nextRunAt = new Date(Date.now() + BACKOFF_BASE_MS * Math.pow(2, attempts - 1));
       await db.update(moderationJobs)
-        .set({ status: 'queued', error: err.message })
+        .set({ status: 'queued', error: err.message, nextRunAt })
         .where(eq(moderationJobs.id, jobId));
     }
   }

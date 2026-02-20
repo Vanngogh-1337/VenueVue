@@ -21,7 +21,7 @@ Core architectural decisions and features include:
 -   **Beacon Broadcast System**: Cross-component beacon state management with server-side persistence for discovery and presence, featuring a hardened infrastructure for stability.
 -   **Match Engine V1**: Implements a Like→Match→Message unlock pipeline across all beacon modes with a dedicated inbox.
 -   **Data Integrity**: Hardened database with specific tables for unified venue references, SKU product definitions, user inventory, exchange records, and idempotency keys, enforced with CHECK constraints and SQL functions for invariant validation.
--   **Moderation V2**: Database foundations for automated content moderation, including state tracking, provider details, scoring, labels, and an appeals workflow, with user strike tracking.
+-   **Moderation V2**: Instagram-level automated content moderation with pluggable provider system (DevStub for testing, LiteHeuristic regex scanner, External API adapter), decision engine with CSAM instant-block, under-18 safety multipliers, background worker with exponential backoff retry, automatic job creation on uploads, admin review queue, user strike tracking, and appeals workflow. Feature-flagged via `moderationV2` remote flag.
 -   **Internationalization (i18n V2)**: Full internationalization with 20 languages, lazy loading, auto-detection, RTL support, and an international formatting layer.
 -   **Mobile Application (Expo Mobile App V1)**: A React Native + Expo mobile app scaffold with authenticated API-connected screens for Explore, Profile, Messages, and Stories.
 -   **Graphics Quality Tiers V1**: Runtime graphics quality system (low/balanced/high) controlling visual effects.

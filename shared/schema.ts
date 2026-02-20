@@ -2201,6 +2201,7 @@ export const moderationJobs = pgTable("moderation_jobs", {
   createdAt: timestamp("created_at").defaultNow(),
   startedAt: timestamp("started_at"),
   finishedAt: timestamp("finished_at"),
+  nextRunAt: timestamp("next_run_at").defaultNow(),
   error: text("error"),
 });
 

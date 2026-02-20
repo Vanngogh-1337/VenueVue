@@ -70,9 +70,10 @@ export function makeDecision(input: DecisionInput): ModerationDecision {
     if (score <= 0) continue;
 
     if (score >= rule.blockThreshold) {
-      if (confidence >= 0.30) {
+      const isCsamRule = rule.category === 'csam';
+      if (isCsamRule || confidence >= 0.30) {
         state = 'blocked';
-        reasons.push(`${rule.category} score ${score.toFixed(2)} exceeds block threshold ${rule.blockThreshold.toFixed(2)}`);
+        reasons.push(`${rule.category} score ${score.toFixed(2)} exceeds block threshold ${rule.blockThreshold.toFixed(2)}${isCsamRule ? ' (instant block, no confidence gate)' : ''}`);
         labels.push(rule.category);
         totalStrikePoints = Math.max(totalStrikePoints, rule.strikePoints);
         if (rule.accountAction === 'locked') {
