@@ -2127,7 +2127,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       diagnostics.tableNotConfigured = true;
     }
 
-    res.json({ ...result, diagnostics });
+    res.json({ 
+      ...result, 
+      diagnostics,
+      effectiveVenueId: venue_id || null,
+      effectivePlaceId: place_id || null,
+      effectiveRadiusM: BEACON_CONSTANTS.VUE_RADIUS_METERS,
+    });
   });
 
   app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
@@ -2286,113 +2292,179 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GOOGLE PLACES SHADOW VENUES
   // =====================================================================
 
+  const userResolveThrottle = new Map<number, number>();
+
+  const ESTABLISHMENT_TYPES = new Set([
+    'cafe', 'restaurant', 'bar', 'night_club', 'gym', 'store', 'shopping_mall',
+    'lodging', 'hospital', 'school', 'university', 'library', 'movie_theater',
+    'museum', 'park', 'stadium', 'airport', 'train_station', 'bus_station',
+    'supermarket', 'pharmacy', 'bank', 'gas_station', 'church', 'mosque',
+    'synagogue', 'hindu_temple', 'spa', 'beauty_salon', 'hair_care',
+    'bowling_alley', 'amusement_park', 'aquarium', 'zoo', 'casino',
+    'clothing_store', 'convenience_store', 'department_store', 'electronics_store',
+    'furniture_store', 'home_goods_store', 'jewelry_store', 'shoe_store',
+    'book_store', 'pet_store', 'florist', 'bakery', 'meal_delivery',
+    'meal_takeaway', 'food', 'point_of_interest', 'establishment',
+  ]);
+
+  function isEstablishmentType(types: string[] | string | null | undefined): boolean {
+    if (!types) return false;
+    const arr = Array.isArray(types) ? types : (typeof types === 'string' ? types.split(',').map(t => t.trim()) : []);
+    return arr.some(t => ESTABLISHMENT_TYPES.has(t));
+  }
+
+  async function handlePlaceResolve(req: AuthRequest, res: Response, params: { lat: number; lng: number; accuracy_m?: number; force?: boolean }) {
+    const { lat, lng, accuracy_m, force } = params;
+    const userId = req.user!.id;
+
+    if (!force) {
+      const lastResolve = userResolveThrottle.get(userId);
+      if (lastResolve && Date.now() - lastResolve < 30000) {
+        return res.status(429).json({ status: 'THROTTLED', message: 'Max 1 resolve per 30 seconds', retryAfterMs: 30000 - (Date.now() - lastResolve) });
+      }
+    }
+    userResolveThrottle.set(userId, Date.now());
+
+    const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cached = placesCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < PLACES_CACHE_TTL) {
+      return res.json({ ...cached.data, source: 'cache' });
+    }
+
+    const apiKey = process.env.GOOGLE_MAPS_SERVER_KEY || process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ status: 'error', message: 'Google Maps API key not configured' });
+    }
+
+    const acc = typeof accuracy_m === 'number' && !isNaN(accuracy_m) ? accuracy_m : 999;
+    const searchRadius = acc <= 25 ? 50 : acc <= 50 ? 80 : 120;
+
+    const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${searchRadius}&key=${apiKey}`;
+
+    const response = await fetch(url);
+    const data = await response.json() as any;
+    console.log(`[Places Resolve] query=${lat},${lng} r=${searchRadius} acc=${acc} status=${data.status} results=${data.results?.length || 0}`);
+
+    if (data.status !== 'OK' || !data.results || data.results.length === 0) {
+      const result = { status: 'OUT_AND_ABOUT', place: null, confidence: 0, source: 'placesNearby' as const };
+      placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+      return res.json(result);
+    }
+
+    const candidates = data.results
+      .filter((p: any) => p.business_status !== 'CLOSED_PERMANENTLY')
+      .map((p: any) => {
+        const plat = p.geometry?.location?.lat;
+        const plng = p.geometry?.location?.lng;
+        const dist = plat && plng ? haversineDistance(lat, lng, plat, plng) : 9999;
+        const distanceScore = Math.max(0, 1 - (dist / searchRadius));
+        const typeMatch = isEstablishmentType(p.types) ? 1.0 : 0.3;
+        const nameScore = p.name && p.name.length > 2 ? 0.8 : 0.3;
+        const confidence = distanceScore * 0.6 + typeMatch * 0.25 + nameScore * 0.15;
+        return { ...p, _distance: dist, _confidence: confidence };
+      })
+      .sort((a: any, b: any) => b._confidence - a._confidence);
+
+    const best = candidates[0];
+    if (!best || best._confidence < 0.65) {
+      const result = { status: 'OUT_AND_ABOUT', place: null, confidence: best?._confidence ?? 0, source: 'placesNearby' as const };
+      placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+      return res.json(result);
+    }
+
+    const placeData = {
+      placeId: best.place_id,
+      name: best.name,
+      lat: best.geometry.location.lat,
+      lng: best.geometry.location.lng,
+      address: best.vicinity || best.formatted_address || null,
+      types: best.types || null,
+      googleMapsUrl: `https://www.google.com/maps/place/?q=place_id:${best.place_id}`,
+      priceLevel: best.price_level ?? null,
+      rating: best.rating ?? null,
+      userRatingsTotal: best.user_ratings_total ?? null,
+      photoReference: best.photos?.[0]?.photo_reference || null,
+      businessStatus: best.business_status || null,
+      source: 'google_places',
+      isClaimed: false,
+    };
+
+    const [upserted] = await db.insert(places)
+      .values(placeData)
+      .onConflictDoUpdate({
+        target: places.placeId,
+        set: {
+          name: sql`EXCLUDED.name`,
+          lat: sql`EXCLUDED.lat`,
+          lng: sql`EXCLUDED.lng`,
+          address: sql`EXCLUDED.address`,
+          types: sql`EXCLUDED.types`,
+          rating: sql`EXCLUDED.rating`,
+          userRatingsTotal: sql`EXCLUDED.user_ratings_total`,
+          businessStatus: sql`EXCLUDED.business_status`,
+          lastSeenAt: sql`now()`,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+
+    const result = {
+      status: 'PLACE_FOUND',
+      place: {
+        id: upserted.id,
+        placeId: upserted.placeId,
+        name: upserted.name,
+        lat: upserted.lat,
+        lng: upserted.lng,
+        address: upserted.address,
+        types: upserted.types,
+        isClaimed: upserted.isClaimed,
+        claimedVenueId: upserted.claimedVenueId,
+        distance: Math.round(best._distance),
+        displayLabel: `${upserted.name}${getFriendlyPlaceType(upserted.types) ? ' · ' + getFriendlyPlaceType(upserted.types) : ''}`,
+      },
+      confidence: Math.round(best._confidence * 100) / 100,
+      source: 'placesNearby' as const,
+    };
+
+    placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
+    res.json(result);
+  }
+
   app.get('/api/places/resolve', requireAuth, async (req: AuthRequest, res) => {
     try {
       const lat = parseFloat(req.query.lat as string);
       const lng = parseFloat(req.query.lng as string);
-      
+
       if (isNaN(lat) || isNaN(lng)) {
         return res.status(400).json({ status: 'error', message: 'Missing lat/lng' });
       }
-      
-      const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-      const cached = placesCache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < PLACES_CACHE_TTL) {
-        return res.json(cached.data);
-      }
-      
-      const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
-      if (!apiKey) {
-        return res.status(500).json({ status: 'error', message: 'Google Maps API key not configured' });
-      }
-      
-      const radius = 100;
-      const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&key=${apiKey}`;
-      
-      const response = await fetch(url);
-      const data = await response.json() as any;
-      console.log(`[Places Resolve] query=${lat},${lng} r=${radius} status=${data.status} results=${data.results?.length || 0}`);
-      
-      if (data.status !== 'OK' || !data.results || data.results.length === 0) {
-        const result = { status: 'OUT_AND_ABOUT', place: null };
-        placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
-        return res.json(result);
-      }
-      
-      const candidates = data.results
-        .filter((p: any) => p.business_status !== 'CLOSED_PERMANENTLY')
-        .map((p: any) => {
-          const plat = p.geometry?.location?.lat;
-          const plng = p.geometry?.location?.lng;
-          const dist = plat && plng ? haversineDistance(lat, lng, plat, plng) : 9999;
-          return { ...p, _distance: dist };
-        })
-        .sort((a: any, b: any) => a._distance - b._distance);
-      
-      const best = candidates[0];
-      if (!best || best._distance > 100) {
-        const result = { status: 'OUT_AND_ABOUT', place: null };
-        placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
-        return res.json(result);
-      }
-      
-      const placeData = {
-        placeId: best.place_id,
-        name: best.name,
-        lat: best.geometry.location.lat,
-        lng: best.geometry.location.lng,
-        address: best.vicinity || best.formatted_address || null,
-        types: best.types || null,
-        googleMapsUrl: `https://www.google.com/maps/place/?q=place_id:${best.place_id}`,
-        priceLevel: best.price_level ?? null,
-        rating: best.rating ?? null,
-        userRatingsTotal: best.user_ratings_total ?? null,
-        photoReference: best.photos?.[0]?.photo_reference || null,
-        businessStatus: best.business_status || null,
-        source: 'google_places',
-        isClaimed: false,
-      };
-      
-      const [upserted] = await db.insert(places)
-        .values(placeData)
-        .onConflictDoUpdate({
-          target: places.placeId,
-          set: {
-            name: sql`EXCLUDED.name`,
-            lat: sql`EXCLUDED.lat`,
-            lng: sql`EXCLUDED.lng`,
-            address: sql`EXCLUDED.address`,
-            types: sql`EXCLUDED.types`,
-            rating: sql`EXCLUDED.rating`,
-            userRatingsTotal: sql`EXCLUDED.user_ratings_total`,
-            businessStatus: sql`EXCLUDED.business_status`,
-            lastSeenAt: sql`now()`,
-            updatedAt: sql`now()`,
-          },
-        })
-        .returning();
-      
-      const result = {
-        status: 'PLACE_FOUND',
-        place: {
-          id: upserted.id,
-          placeId: upserted.placeId,
-          name: upserted.name,
-          lat: upserted.lat,
-          lng: upserted.lng,
-          address: upserted.address,
-          types: upserted.types,
-          isClaimed: upserted.isClaimed,
-          claimedVenueId: upserted.claimedVenueId,
-          distance: Math.round(best._distance),
-          displayLabel: `${upserted.name}${getFriendlyPlaceType(upserted.types) ? ' · ' + getFriendlyPlaceType(upserted.types) : ''}`,
-        },
-      };
-      
-      placesCache.set(cacheKey, { data: result, timestamp: Date.now() });
-      res.json(result);
+
+      const accuracy_m = req.query.accuracy_m ? parseFloat(req.query.accuracy_m as string) : undefined;
+      const force = req.query.force === 'true';
+
+      await handlePlaceResolve(req, res, { lat, lng, accuracy_m, force });
     } catch (error: any) {
       console.error('[Places] Resolve error:', error.message);
+      res.status(500).json({ status: 'error', message: 'Failed to resolve place' });
+    }
+  });
+
+  app.post('/api/places/resolve', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const lat = parseFloat(req.body.lat);
+      const lng = parseFloat(req.body.lng);
+
+      if (isNaN(lat) || isNaN(lng)) {
+        return res.status(400).json({ status: 'error', message: 'Missing lat/lng' });
+      }
+
+      const accuracy_m = req.body.accuracy_m != null ? parseFloat(req.body.accuracy_m) : undefined;
+      const force = req.body.force === true || req.body.force === 'true';
+
+      await handlePlaceResolve(req, res, { lat, lng, accuracy_m, force });
+    } catch (error: any) {
+      console.error('[Places] Resolve POST error:', error.message);
       res.status(500).json({ status: 'error', message: 'Failed to resolve place' });
     }
   });

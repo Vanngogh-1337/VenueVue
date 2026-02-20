@@ -40,7 +40,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
   const [countdown, setCountdown] = useState<string>("");
 
   const isOwnProfile = currentUser?.id === userId;
-  const { contactAccepted } = useFollowStatus(isOwnProfile ? null : userId);
+  const { contactAccepted, isMutual } = useFollowStatus(isOwnProfile ? null : userId);
 
   const { data: user, isLoading } = useQuery<Omit<User, 'password'>>({
     queryKey: ['/api/user', userId],
@@ -118,7 +118,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
           </div>
         ) : user ? (
           <div className="space-y-5">
-            {userCheckIn && userVenue && (isOwnProfile || contactAccepted) && (
+            {userCheckIn && userVenue && (isOwnProfile || isMutual || contactAccepted) && (
               <div className="p-3 rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

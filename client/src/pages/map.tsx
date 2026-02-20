@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GoogleMap, useLoadScript, Marker, Autocomplete } from "@react-google-maps/api";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { getMapVenues } from "@/lib/api";
 import { useBeaconStore } from '@/lib/beaconStore';
 import { featureFlags } from '@/lib/featureFlags';
@@ -220,9 +220,14 @@ export default function MapPage() {
   const [searchLocation, setSearchLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [selectedPlace, setSelectedPlace] = useState<{placeId: string; name: string; lat: number; lng: number} | null>(null);
+  const [tappedPin, setTappedPin] = useState<{lat: number; lng: number} | null>(null);
+  const [isResolving, setIsResolving] = useState(false);
+  const [resolvedPlace, setResolvedPlace] = useState<{placeId: string; name: string; lat: number; lng: number; address?: string; confidence?: number} | null>(null);
+  const [showConfirmSheet, setShowConfirmSheet] = useState(false);
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { setPlaceId, setVenueId, setLocation, enabled: beaconEnabled } = useBeaconStore();
+  const [, navigate] = useLocation();
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -283,6 +288,86 @@ export default function MapPage() {
     }
   };
 
+  const handleMapClick = async (lat: number, lng: number) => {
+    setTappedPin({ lat, lng });
+    setIsResolving(true);
+    try {
+      const res = await fetch('/api/places/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ lat, lng, accuracy_m: 50 }),
+      });
+      const data = await res.json();
+      if (data.status === 'PLACE_FOUND' && data.place) {
+        setResolvedPlace({
+          placeId: data.place.placeId,
+          name: data.place.name,
+          lat: data.place.lat,
+          lng: data.place.lng,
+          address: data.place.address,
+          confidence: data.confidence,
+        });
+      } else {
+        setResolvedPlace({
+          placeId: '',
+          name: 'Out & About',
+          lat, lng,
+          confidence: data.confidence || 0,
+        });
+      }
+      setShowConfirmSheet(true);
+    } catch (err) {
+      console.error('Place resolve failed:', err);
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const handleConfirmPlace = async () => {
+    if (!resolvedPlace) return;
+
+    if (resolvedPlace.placeId) {
+      setPlaceId(resolvedPlace.placeId);
+    }
+    setVenueId(null);
+    setLocation(resolvedPlace.lat, resolvedPlace.lng);
+
+    setSelectedPlace({
+      placeId: resolvedPlace.placeId,
+      name: resolvedPlace.name,
+      lat: resolvedPlace.lat,
+      lng: resolvedPlace.lng,
+    });
+
+    if (beaconEnabled) {
+      try {
+        const beaconState = useBeaconStore.getState();
+        await fetch('/api/presence/heartbeat', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            mode: beaconState.mode || 'social',
+            presence: beaconState.presence || 'out_and_about',
+            venue_id: null,
+            place_id: resolvedPlace.placeId || null,
+            lat: resolvedPlace.lat,
+            lng: resolvedPlace.lng,
+            accuracy_m: 50,
+            boost_active: beaconState.boostActive || false,
+          }),
+        });
+      } catch (err) {
+        console.error('Immediate heartbeat failed:', err);
+      }
+    }
+
+    setShowConfirmSheet(false);
+    setTappedPin(null);
+    navigate('/');
+  };
+
   const handleLocateMe = () => {
     if (!("geolocation" in navigator)) return;
     
@@ -302,6 +387,9 @@ export default function MapPage() {
         setIsLocating(false);
         setLocationDenied(false);
         setShowGeoBanner(false);
+        if (featureFlags.mapVenueSelectV1) {
+          handleMapClick(newLocation.lat, newLocation.lng);
+        }
       },
       (error) => {
         console.log("Geolocation error:", error.message);
@@ -332,20 +420,15 @@ export default function MapPage() {
         }
 
         if (featureFlags.mapVenueSelectV1 && place.place_id) {
-          const placeInfo = {
+          setResolvedPlace({
             placeId: place.place_id,
             name: place.name || 'Selected Place',
             lat: newLocation.lat,
             lng: newLocation.lng,
-          };
-          setSelectedPlace(placeInfo);
-          setPlaceId(place.place_id);
-          setVenueId(null);
-          setLocation(newLocation.lat, newLocation.lng);
-
-          fetch(`/api/places/resolve?lat=${newLocation.lat}&lng=${newLocation.lng}&place_id=${place.place_id}&name=${encodeURIComponent(place.name || '')}&address=${encodeURIComponent(place.formatted_address || '')}`, {
-            credentials: 'include',
-          }).catch(console.error);
+            address: place.formatted_address || undefined,
+            confidence: 0.95,
+          });
+          setShowConfirmSheet(true);
         }
       }
     }
@@ -486,6 +569,14 @@ export default function MapPage() {
               center={mapCenter}
               zoom={13}
               onLoad={onMapLoad}
+              onClick={(e) => {
+                if (!featureFlags.mapVenueSelectV1) return;
+                const lat = e.latLng?.lat();
+                const lng = e.latLng?.lng();
+                if (lat && lng) {
+                  handleMapClick(lat, lng);
+                }
+              }}
               options={{
                 styles: darkMapStyles,
                 disableDefaultUI: false,
@@ -539,12 +630,89 @@ export default function MapPage() {
                   title="Search Location"
                 />
               )}
+
+              {tappedPin && (
+                <Marker
+                  position={tappedPin}
+                  icon={{
+                    path: window.google?.maps?.SymbolPath?.BACKWARD_CLOSED_ARROW ?? 3,
+                    scale: 7,
+                    fillColor: "#2DE2E6",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 2,
+                  }}
+                  title="Selected Location"
+                />
+              )}
             </GoogleMap>
           </div>
         )}
 
         {selectedVenue && (
           <VenueCard venue={selectedVenue} onClose={() => setSelectedVenue(null)} />
+        )}
+
+        {isResolving && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+            <div className="vv-glass-v3 vv-glass-card rounded-full px-4 py-2 flex items-center gap-2">
+              <div className="animate-spin rounded-full h-4 w-4 border-2 border-cyan-500 border-t-transparent"></div>
+              <span className="text-sm text-foreground">Resolving place...</span>
+            </div>
+          </div>
+        )}
+
+        {showConfirmSheet && resolvedPlace && (
+          <div className="absolute bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-20 animate-in slide-in-from-bottom-4">
+            <Card className="vv-glass-v3 vv-glass-card shadow-xl border-primary/30">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500/20 to-blue-500/20 flex items-center justify-center flex-shrink-0">
+                    <MapPin className="h-5 w-5 text-cyan-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">You're at:</p>
+                    <h3 className="font-bold text-foreground truncate">{resolvedPlace.name}</h3>
+                    {resolvedPlace.address && (
+                      <p className="text-xs text-muted-foreground truncate">{resolvedPlace.address}</p>
+                    )}
+                  </div>
+                </div>
+
+                {resolvedPlace.confidence !== undefined && resolvedPlace.confidence < 0.65 && (
+                  <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                    <p className="text-xs text-amber-400">
+                      <Navigation className="h-3 w-3 inline mr-1" />
+                      Low confidence match — you'll be in "Out & About" mode
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      setShowConfirmSheet(false);
+                      setResolvedPlace(null);
+                      setTappedPin(null);
+                    }}
+                  >
+                    Choose Different
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white"
+                    onClick={handleConfirmPlace}
+                  >
+                    <MapPin className="h-3 w-3 mr-1" />
+                    Confirm
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         )}
 
         {/* Hidden elements for test automation - markers are rendered on canvas */}

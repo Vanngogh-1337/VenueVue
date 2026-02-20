@@ -186,8 +186,6 @@ export async function getNearbyPresence(params: {
     .select('*')
     .eq('beacon_on', true)
     .eq('mode', params.mode)
-    .not('lat', 'is', null)
-    .not('lng', 'is', null)
     .gte('updated_at', cutoff)
     .neq('user_id', params.excludeUserId);
 

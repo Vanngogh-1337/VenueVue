@@ -40,6 +40,7 @@ import './jobs/revenue_rollups';
 import './jobs/admin_permissions_invariants';
 import './jobs/audit_log_rotation';
 import './jobs/admin_dashboard_metrics';
+import './jobs/admin_daily_coins';
 import './jobs/session_prune';
 import './jobs/suspicious_activity';
 import './jobs/ip_rate_limit_cleanup';

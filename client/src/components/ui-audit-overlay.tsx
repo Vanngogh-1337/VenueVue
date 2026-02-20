@@ -3,6 +3,8 @@ import { featureFlags, getDebugParams, applyDebugModes } from '@/lib/featureFlag
 import { useRemoteFlagsStore, useEffectivePlaceShadowVenues } from '@/lib/remoteFlags';
 import { usePlaceStore } from '@/lib/placeStore';
 import { useGraphicsQualityStore } from '@/lib/graphicsQuality';
+import { useBeaconStore } from '@/lib/beaconStore';
+import { getPresenceDebugState } from '@/lib/presenceService';
 import { tryAwardCheckInBadges, tryAwardWelcomeBadge, tryAwardWaveBadge, tryAwardDMBadge, tryAwardMatchBadge } from '@/badges/badgeService';
 
 interface VVGlassCheck {
@@ -61,6 +63,8 @@ export function UIAuditOverlay() {
   const effectiveShadow = useEffectivePlaceShadowVenues();
   const placeStore = usePlaceStore();
   const gfxQuality = useGraphicsQualityStore();
+  const beaconState = useBeaconStore();
+  const [presenceDebug, setPresenceDebug] = useState(() => getPresenceDebugState());
 
   useEffect(() => {
     const params = getDebugParams();
@@ -180,6 +184,68 @@ export function UIAuditOverlay() {
           <span className="text-white/60">chatReactionsV1:</span>
           <span className={featureFlags.chatReactionsV1 ? 'text-green-400' : 'text-red-400'}>
             {featureFlags.chatReactionsV1 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-2 pt-2 border-t border-white/10 space-y-1.5">
+        <div className="text-white/60 font-semibold text-[10px] mb-1">Beacon / Presence</div>
+        <div className="flex justify-between">
+          <span className="text-white/60">userId:</span>
+          <span className="text-cyan-300">{beaconState.userId || 'unknown'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">isBeaconing:</span>
+          <span className={beaconState.enabled ? 'text-green-400' : 'text-red-400'}>
+            {beaconState.enabled ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">beaconMode:</span>
+          <span className="text-cyan-300">{beaconState.mode}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">presence:</span>
+          <span className="text-cyan-300">{beaconState.presence}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">venueId:</span>
+          <span className="text-cyan-300">{beaconState.venueId || 'none'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">placeId:</span>
+          <span className="text-cyan-300 max-w-[120px] truncate">
+            {beaconState.placeId ? beaconState.placeId.substring(0, 16) : 'none'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">lat/lng:</span>
+          <span className="text-cyan-300 text-[10px]">
+            {beaconState.latitude !== null && beaconState.longitude !== null
+              ? `${beaconState.latitude.toFixed(5)}, ${beaconState.longitude.toFixed(5)}`
+              : 'unknown'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">radiusM:</span>
+          <span className="text-cyan-300">{beaconState.radiusMeters}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">lastHeartbeatAt:</span>
+          <span className="text-cyan-300 text-[10px]">
+            {beaconState.lastSeenAt ? new Date(beaconState.lastSeenAt).toLocaleTimeString() : 'never'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">mapVenueV1:</span>
+          <span className={featureFlags.mapVenueSelectV1 ? 'text-green-400' : 'text-red-400'}>
+            {featureFlags.mapVenueSelectV1 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">stablePresenceV1:</span>
+          <span className={featureFlags.presenceGroupingV2 ? 'text-green-400' : 'text-red-400'}>
+            {featureFlags.presenceGroupingV2 ? 'ON' : 'OFF'}
           </span>
         </div>
       </div>

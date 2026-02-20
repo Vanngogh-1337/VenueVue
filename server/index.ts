@@ -7,7 +7,7 @@ import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
 import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
 import { startModerationWorker, isModerationV2Enabled } from './moderation';
-import { startScheduler as startCronOps } from './cronops/index';
+import { startScheduler as startCronOps, runJob } from './cronops/index';
 
 const app = express();
 
@@ -184,6 +184,14 @@ app.use((req, res, next) => {
         if (cronEnabled) {
           startCronOps();
           console.log('[Server] CronOps scheduler started');
+          
+          // Run admin_daily_coins job immediately on startup
+          try {
+            const result = await runJob('admin_daily_coins', 'internal_trigger');
+            console.log('[Server] admin_daily_coins job executed on startup:', result);
+          } catch (jobErr) {
+            console.error('[Server] Failed to run admin_daily_coins on startup:', jobErr);
+          }
         } else {
           console.log('[Server] CronOps disabled by feature flag (cronOpsV1)');
         }
@@ -192,6 +200,14 @@ app.use((req, res, next) => {
         if (isDev) {
           startCronOps();
           console.log('[Server] CronOps started in dev fallback mode');
+          
+          // Run admin_daily_coins job immediately on startup in fallback mode
+          try {
+            const result = await runJob('admin_daily_coins', 'internal_trigger');
+            console.log('[Server] admin_daily_coins job executed on startup:', result);
+          } catch (jobErr) {
+            console.error('[Server] Failed to run admin_daily_coins on startup:', jobErr);
+          }
         }
       }
     })();

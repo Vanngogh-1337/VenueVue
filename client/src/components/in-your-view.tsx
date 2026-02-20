@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useBeaconStore } from '@/lib/beaconStore';
 import { getBeaconCandidates, sendBeaconLike, type BeaconCandidate } from '@/lib/api';
@@ -204,7 +204,33 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
 
   // Stable order reducer: prevents heartbeat reshuffle.
   const stableContextKey = `beacon:${mode}:${usePresenceBackend ? 'presence' : 'legacy'}`;
-  const { items: stableCandidates, leaving: leavingSet } = useStableRealtimeList(mergedCandidates, stableContextKey);
+  const { items: stableCandidates, leaving: leavingSet, meta } = useStableRealtimeList(mergedCandidates, stableContextKey);
+
+  // Track new arrivals
+  const newArrivalsRef = useRef<Map<number, number>>(new Map());
+  const [, forceUpdate] = useState(0);
+
+  // Helper function to check if a user is a new arrival
+  const isNewArrival = (id: number): boolean => {
+    const arrivalTime = newArrivalsRef.current.get(id);
+    if (!arrivalTime) return false;
+    return Date.now() - arrivalTime < 6000;
+  };
+
+  // Effect to track new arrivals and clean up
+  useEffect(() => {
+    if (meta.addedIds.length > 0) {
+      const now = Date.now();
+      for (const id of meta.addedIds) {
+        newArrivalsRef.current.set(id, now);
+      }
+      // Force re-render after 6 seconds to remove NEW badges
+      const timer = setTimeout(() => {
+        forceUpdate(c => c + 1);
+      }, 6100);
+      return () => clearTimeout(timer);
+    }
+  }, [meta.addedIds]);
 
   if (!featureFlags.enableBeaconingV1 || !enabled) return null;
   if (isError) return null;
@@ -287,16 +313,25 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
               data-testid={`people-tile-${candidate.id}`}
             >
             {useV2Card ? (
-              <BeaconCardV2
-                candidate={candidate}
-                mode={(mode as BeaconMode) || 'social'}
-                viewerId={viewerId}
-                userLat={latitude}
-                userLng={longitude}
-                onSelect={onSelectUser}
-                onLike={(id) => likeMutation.mutate({ candidateId: id, action: 'like' })}
-                onPass={(id) => likeMutation.mutate({ candidateId: id, action: 'pass' })}
-              />
+              <div className="relative">
+                <BeaconCardV2
+                  candidate={candidate}
+                  mode={(mode as BeaconMode) || 'social'}
+                  viewerId={viewerId}
+                  userLat={latitude}
+                  userLng={longitude}
+                  onSelect={onSelectUser}
+                  onLike={(id) => likeMutation.mutate({ candidateId: id, action: 'like' })}
+                  onPass={(id) => likeMutation.mutate({ candidateId: id, action: 'pass' })}
+                />
+                {isNewArrival(candidate.id) && (
+                  <div className="absolute top-1 left-1 z-10">
+                    <Badge className="bg-green-500 text-white text-[10px] px-1.5 py-0 animate-pulse">
+                      NEW
+                    </Badge>
+                  </div>
+                )}
+              </div>
             ) : (
             <button
               onClick={() => onSelectUser(candidate)}
@@ -314,6 +349,13 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-muted">
                     <Users className="h-8 w-8 text-muted-foreground opacity-40" />
+                  </div>
+                )}
+                {isNewArrival(candidate.id) && (
+                  <div className="absolute top-1 left-1">
+                    <Badge className="bg-green-500 text-white text-[10px] px-1.5 py-0 animate-pulse">
+                      NEW
+                    </Badge>
                   </div>
                 )}
                 {candidate.liked && (
