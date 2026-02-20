@@ -1,0 +1,308 @@
+REPLIT MEGA PROMPT — VenueVue Stories + Map Venue Selection + Presence Grouping (CRITICAL FIX)
+DO NOT SUMMARIZE. DO NOT REDESIGN PAGES. KEEP LAYOUT/ROUTES. FIX LOGIC + OVERLAY + POLICIES.
+If you cannot complete a phase, STOP and report which gate failed and why.
+
+========================================================
+GOALS (STRICT)
+========================================================
+A) Fix Story Video Upload Auth error (“authentication required for videos”) while photo stories still work.
+B) Add REQUIRED audio controls for video stories:
+   - preview audio toggle (mute/unmute)
+   - volume slider (at least 0–100)
+   - optional “Add Song” UI with a stub provider (no external licensed catalog required now)
+C) Add story management for the owner:
+   - delete/remove their own stories (photo + video)
+   - privacy controls (public/followers-only/private) per story
+   - accessible via “…” menu in Profile > Stories section and inside the viewer
+D) Fix Tonight’s Look / Stories Viewer overlay to fully take over:
+   - must overlay everything: nav bar, HUD bell, any top bars
+   - must be fixed, scroll-locked, and content fits within overlay
+E) Map page: enable selecting a “Map Venue” (place) by tapping the map
+   - selected place becomes the user’s active location key for beaconing/matching
+   - remove redundant locate buttons OR unify them behind one action (no UI redesign; just route actions to same handler)
+F) Presence grouping: users in the same real-world location (same place_id OR same venue_id) must see each other
+   - if both check in to same place/venue, they appear in In Your VUE / People Here
+   - do NOT break Shadow Venues (place_id dedupe)
+   - do NOT reshuffle stable list on heartbeat refresh
+
+========================================================
+NON-NEGOTIABLES
+========================================================
+- Do not change the overall UI layout, routing, or component hierarchy.
+- Add behind feature flags:
+  - featureFlags.storiesV2 = true (default ON in dev)
+  - featureFlags.mapVenueSelectV1 = true
+  - featureFlags.presenceGroupingV2 = true
+- Do not remove existing functionality. Add/repair only.
+- Everything must work on Web now; implement in a way that is mobile-compatible later.
+
+========================================================
+PHASE 0 — QUICK DIAG CHECKS (NO CHANGES YET)
+========================================================
+0.1 Log the exact failing path:
+- When video story upload fails, capture:
+  - supabase storage bucket name
+  - object path (key)
+  - whether user session exists (supabase.auth.getSession())
+  - whether using anon or service role key on client (must be anon on client)
+  - error message and status code
+
+0.2 Identify whether bucket is public/private and what RLS policy applies.
+Common cause:
+- image upload to a public bucket works
+- video upload to a different bucket (private) fails due to RLS requiring auth OR path mismatch OR missing content-type rule
+
+HARD GATE 0:
+- Print in dev console: bucketName, pathKey, sessionUserId present? true/false, error status.
+
+========================================================
+PHASE 1 — FIX SUPABASE STORAGE AUTH FOR VIDEOS (DO NOT BREAK PHOTOS)
+========================================================
+1.1 Standardize story media storage:
+- Use ONE stories bucket: `vv-stories`
+- Keep objects private (recommended) but accessible via signed URLs.
+- Use consistent path convention:
+  vv-stories/
+    users/{userId}/stories/{storyId}/{variant}.{ext}
+  variants:
+    original.mp4 | original.jpg
+    thumb.jpg (always)
+
+1.2 Ensure client uploads with valid auth session
+- Before upload: require session exists (logged-in user)
+- Use supabase-js storage upload with correct contentType for mp4/webm/mov.
+- If session missing, show inline UI error and block upload.
+
+1.3 Create Storage policies for vv-stories (SQL in Supabase)
+IMPORTANT: Use policies that allow authenticated users to:
+- insert objects only into their own folder users/{auth.uid()}/...
+- update/delete only their own objects
+- select: either public OR authenticated select (if private) + use signed URLs for viewing
+
+Provide SQL (do not hand-wave). Example policies:
+- INSERT: auth.role() = 'authenticated' AND (storage.foldername(name))[1]='users' AND (storage.foldername(name))[2]=auth.uid()::text
+- UPDATE/DELETE: same ownership check
+- SELECT: allow authenticated select OR keep select restricted and always use signed URLs via server endpoint
+
+1.4 Signed URL strategy (recommended):
+- Create server endpoint:
+  GET /api/media/signed?bucket=vv-stories&path=...
+  - validates caller is authorized:
+    - owner can always view their own
+    - followers can view if story privacy allows
+    - public can view only if story is public and not location-sensitive
+  - returns signed URL (short TTL: 60–300s)
+Client uses signed URLs for BOTH photos and videos for parity.
+
+1.5 Fix “authentication required” specifically:
+- Ensure story viewer uses signed URL fetch (not public URL) for videos
+- Ensure upload uses authenticated client session (not anonymous)
+- Ensure bucket policy does not block mp4 content-types
+
+HARD GATE 1:
+- Upload a video story as a logged-in user: success
+- Viewer loads the video via signed URL: success
+- Upload a photo story still works: success
+- Console shows session present and no 401/403 from storage
+
+========================================================
+PHASE 2 — STORY MODEL + CRUD (DELETE / PRIVACY / OWNER CONTROLS)
+========================================================
+2.1 DB tables (if missing, add migrations)
+- stories table:
+  id uuid pk
+  user_id uuid fk
+  venue_entity_id uuid nullable (venue stories)
+  kind text check in ('photo','video')
+  media_path text not null (original)
+  thumb_path text not null
+  privacy text check in ('public','followers','private')
+  created_at timestamptz
+  expires_at timestamptz (24h)
+  audio:
+    - audio_mode text check in ('original','muted','song')
+    - audio_volume int check 0..100 default 100
+    - song_id text nullable (stub)
+    - song_start_sec int default 0
+Indexes:
+- user_id, created_at
+- venue_entity_id, created_at
+
+2.2 Owner delete
+- Add server route: DELETE /api/stories/:id
+  - verifies requester is owner OR admin
+  - deletes DB row
+  - deletes storage objects:
+    original + thumb
+  - returns ok
+
+2.3 Owner privacy update
+- PATCH /api/stories/:id/privacy
+  body {privacy}
+  - validates
+  - updates DB
+  - does not re-upload media
+
+2.4 Owner story management UI (NO PAGE REDESIGN)
+Where:
+- Profile > Stories section
+Add:
+- a small “…” menu button on each story tile (top-right overlay)
+Menu items:
+- Delete
+- Privacy: Public / Followers / Private
+- (Optional) “Edit audio settings” if video
+
+Also inside viewer:
+- if viewer is owner, show “…” with same options
+
+HARD GATE 2:
+- Owner can delete photo story and it disappears immediately
+- Owner can delete video story and it disappears immediately
+- Privacy change persists and affects who can view
+- Non-owner never sees delete action
+
+========================================================
+PHASE 3 — STORIES VIEWER OVERLAY TAKES OVER ENTIRE APP
+========================================================
+3.1 Use a Portal + overlay root
+- Create <ModalPortal> that mounts to document.body (React portal)
+- The viewer must be:
+  position: fixed; inset: 0; z-index: 9999;
+  background: blurred/dim overlay
+
+3.2 Disable background interaction
+- When viewer open:
+  - body { overflow: hidden; }
+  - aria-hidden background app root
+  - pointer-events disabled behind overlay
+- Ensure nav bar and HUD bell are not clickable/visible over overlay:
+  - easiest: overlay z-index above everything
+  - also hide bottom nav/hud via global “viewerOpen” state if you already have them as fixed elements
+
+3.3 Fit content within overlay
+- Viewer layout must keep:
+  - progress bar top
+  - media area flexible
+  - reaction row + text input always visible (no off-screen)
+  - ensure safe padding for mobile later (but this is web now)
+
+3.4 Add audio controls (REQUIRED)
+In viewer for video:
+- A speaker icon toggle: muted/unmuted
+- A volume slider (0–100)
+- “Add Song” button (stub):
+  - opens small sheet overlay with 8–12 sample tracks (local stub list)
+  - selecting sets audio_mode='song', song_id='stub:trackX'
+  - In this phase, do NOT need real mixing; just store metadata
+  - Playback:
+    - if song mode: mute original and play HTMLAudioElement of stub track in sync (best-effort)
+    - if original mode: play video audio
+    - if muted: mute video
+
+3.5 Pre-post audio test (REQUIRED)
+On the story composer before posting:
+- show audio toggle + volume
+- if user selects song: preview controls must play
+- store chosen audio fields to DB on create
+
+HARD GATE 3:
+- Opening story viewer hides/overlays nav and HUD completely
+- User can tap reactions and type in input reliably
+- Video audio toggle works and volume changes are perceptible
+- Song selection exists and saves metadata to DB
+
+========================================================
+PHASE 4 — MAP VENUE SELECT + PRESENCE GROUPING (SAME LOCATION MUST MATCH)
+========================================================
+4.1 Unify “current location key”
+Define a single “LocationContext” for the user:
+- locationKey.type: 'venueId' | 'placeId' | 'geo'
+- locationKey.value: string
+Rules:
+- If checked into a registered venue => use venueId
+- Else if user selects a map venue (Google place) => use placeId
+- Else fallback => geo grid (optional)
+
+4.2 Map selection behavior (NO REDESIGN)
+On Map page:
+- Tapping a POI should:
+  - call server /api/places/resolve(place_id) (Shadow Venue)
+  - get venue_entity_id
+  - set user locationKey to placeId
+  - trigger presence heartbeat update immediately with placeId + venue_entity_id
+- Remove redundancy:
+  - “Locate me” and “Map venue” should call same underlying handler; keep buttons but unify behavior.
+
+4.3 Presence heartbeat must send locationKey properly
+CRITICAL:
+- Ensure beaconStore.setPlaceId / setVenueId are actually called by:
+  - check-in success
+  - map select success
+If they exist but are not used, wire them.
+
+4.4 Nearby query grouping rules
+When a user is beaconing:
+- they see only users with same beacon_mode
+- AND same locationKey grouping:
+  - if user has placeId: show others with same placeId
+  - if user has venueId: show others with same venueId
+  - if fallback geo: show within radius
+IMPORTANT: Do NOT filter out rows missing lat/lng if placeId matches.
+IMPORTANT: Respect the existing shadow venue config; do not create duplicate venue rows per place_id.
+
+4.5 Stable UI list (no reshuffle)
+- Heartbeat refresh should update presence rows but not reshuffle list.
+- Maintain stable ordering unless:
+  - someone enters view
+  - someone leaves view
+
+HARD GATE 4:
+- Two test users (you + partner) in same real location:
+  - both select same place OR check into same venue
+  - both beacon same mode
+  => they appear in each other’s In Your VUE
+- Heartbeat refresh does not reorder cards every refresh
+
+========================================================
+PHASE 5 — TEST CASES (MUST IMPLEMENT + DOCUMENT)
+========================================================
+Create a /dev/tests checklist page OR write Playwright tests.
+At minimum implement these scenarios:
+
+STORIES:
+S1) Logged-in user uploads photo story => appears, thumb present
+S2) Logged-in user uploads video story => appears, thumb present, NO auth error
+S3) Video viewer shows audio toggle + volume slider
+S4) Composer shows audio controls pre-post; saving persists to DB
+S5) Owner deletes story from profile “…” menu => story removed and storage objects deleted
+S6) Non-owner cannot see delete actions
+S7) Viewer overlay covers nav + HUD; interactions accessible
+
+MAP + GROUPING:
+M1) User selects POI from map => placeId saved and presence updates
+M2) Another user selects same POI => they match in In Your VUE (same mode)
+M3) Check-in to registered venue => presence uses venueId and groups correctly
+M4) placeId match works even if lat/lng missing on one row (no filter regression)
+
+REGRESSION:
+R1) Shadow venue dedupe: selecting same place 10 times does NOT create multiple venue_entity rows
+R2) Beaconing still works pre-existing ways; only improved grouping/overlay
+
+========================================================
+DELIVERABLES (DO NOT SKIP)
+========================================================
+1) Supabase SQL for storage policies + story table additions
+2) Server endpoints:
+   - signed URL endpoint
+   - story CRUD endpoints
+   - map place resolve endpoint usage confirmed
+3) Client:
+   - Story composer audio controls
+   - Viewer modal portal overlay
+   - Owner story “…” menus
+   - Map selection writes to presence/beaconStore
+4) Tests or dev checklist UI
+5) Feature flags implemented
+
+START PHASE 1 NOW. DO NOT PROCEED IF A HARD GATE FAILS.
