@@ -55,7 +55,8 @@ import {
   Eye,
   EyeOff,
   Radio,
-  Megaphone
+  Megaphone,
+  UtensilsCrossed
 } from "lucide-react";
 import {
   Select,
@@ -79,7 +80,7 @@ import {
 import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest, VenueEvent } from "@shared/schema";
 import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 
-type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media" | "bulletins";
+type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media" | "bulletins" | "menu";
 
 interface VenueMemberUser {
   id: number;
@@ -128,6 +129,7 @@ const MODULES: VenueOpsModule[] = [
   { id: "settings", label: "Settings", icon: <Settings className="h-5 w-5" />, adminOnly: true },
   { id: "media", label: "Media", icon: <Image className="h-5 w-5" /> },
   { id: "bulletins", label: "Bulletins", icon: <Megaphone className="h-5 w-5" /> },
+  { id: "menu", label: "Menu", icon: <UtensilsCrossed className="h-5 w-5" /> },
 ];
 
 const TABLE_STATUS_COLORS: Record<string, string> = {
@@ -353,6 +355,39 @@ export default function VenueOps() {
       return data.bulletins || [];
     },
     enabled: !!selectedVenueId,
+  });
+
+  const { data: menuVersions = [], isLoading: menuVersionsLoading, refetch: refetchMenuVersions } = useQuery<any[]>({
+    queryKey: ['/api/venues', selectedVenueId, 'menu-versions'],
+    queryFn: () => fetch(`/api/venues/${selectedVenueId}/menu-versions`, { credentials: 'include' }).then(r => r.json()),
+    enabled: !!selectedVenueId,
+  });
+
+  const [activeMenuVersionId, setActiveMenuVersionId] = useState<number | null>(null);
+  const [showAddSection, setShowAddSection] = useState(false);
+  const [newSectionName, setNewSectionName] = useState('');
+  const [showAddItem, setShowAddItem] = useState<number | null>(null);
+  const [newItem, setNewItem] = useState({ name: '', description: '', priceCents: 0, tags: '' });
+
+  const { data: menuSections = [], refetch: refetchMenuSections } = useQuery<any[]>({
+    queryKey: ['/api/menu-versions', activeMenuVersionId, 'sections'],
+    queryFn: () => fetch(`/api/menu-versions/${activeMenuVersionId}/sections`).then(r => r.json()),
+    enabled: !!activeMenuVersionId,
+  });
+
+  const { data: menuItemsByVersion = [], refetch: refetchMenuItems } = useQuery<any[]>({
+    queryKey: ['/api/menu-versions', activeMenuVersionId, 'items'],
+    queryFn: async () => {
+      if (!activeMenuVersionId) return [];
+      const sections = await fetch(`/api/menu-versions/${activeMenuVersionId}/sections`).then(r => r.json());
+      const allItems: any[] = [];
+      for (const section of sections) {
+        const items = await fetch(`/api/menu-sections/${section.id}/items`).then(r => r.json());
+        allItems.push(...items);
+      }
+      return allItems;
+    },
+    enabled: !!activeMenuVersionId,
   });
 
   const { data: venueToggles, isLoading: togglesLoading } = useQuery<VenueToggles>({
@@ -633,6 +668,85 @@ export default function VenueOps() {
     onSuccess: () => {
       refetchBulletins();
     },
+  });
+
+  const createMenuVersionMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/venues/${selectedVenueId}/menu-versions`, { name: 'Main Menu' });
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuVersions(); },
+  });
+
+  const publishMenuMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('POST', `/api/menu-versions/${id}/publish`);
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuVersions(); },
+  });
+
+  const unpublishMenuMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('POST', `/api/menu-versions/${id}/unpublish`);
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuVersions(); },
+  });
+
+  const deleteMenuVersionMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/menu-versions/${id}`);
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuVersions(); setActiveMenuVersionId(null); },
+  });
+
+  const addSectionMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/menu-versions/${activeMenuVersionId}/sections`, { name: newSectionName, sortOrder: menuSections.length });
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuSections(); refetchMenuItems(); setNewSectionName(''); setShowAddSection(false); },
+  });
+
+  const deleteSectionMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/menu-sections/${id}`);
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuSections(); refetchMenuItems(); },
+  });
+
+  const addItemMutation = useMutation({
+    mutationFn: async (sectionId: number) => {
+      const tagsArr = newItem.tags ? newItem.tags.split(',').map(t => t.trim()).filter(Boolean) : null;
+      const res = await apiRequest('POST', `/api/menu-sections/${sectionId}/items`, {
+        name: newItem.name,
+        description: newItem.description || null,
+        priceCents: Math.round(newItem.priceCents * 100),
+        tags: tagsArr,
+        sortOrder: 0,
+      });
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuItems(); setNewItem({ name: '', description: '', priceCents: 0, tags: '' }); setShowAddItem(null); },
+  });
+
+  const deleteItemMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/menu-items/${id}`);
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuItems(); },
+  });
+
+  const toggleItemAvailabilityMutation = useMutation({
+    mutationFn: async ({ id, isAvailable }: { id: number; isAvailable: boolean }) => {
+      const res = await apiRequest('PATCH', `/api/menu-items/${id}`, { isAvailable });
+      return res.json();
+    },
+    onSuccess: () => { refetchMenuItems(); },
   });
 
   const updateTogglesMutation = useMutation({
@@ -2044,6 +2158,163 @@ export default function VenueOps() {
     </div>
   );
 
+  const renderMenuModule = () => (
+    <div data-testid="venue-ops-module-menu" className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xl font-bold text-foreground">Menu Management</h3>
+        <Button
+          onClick={() => createMenuVersionMutation.mutate()}
+          className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white"
+          size="sm"
+          disabled={createMenuVersionMutation.isPending}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          New Menu Version
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Create and manage your venue's food & drink menu. Publish to make it visible to guests.
+      </p>
+
+      {menuVersionsLoading ? (
+        <div className="space-y-3">
+          {[...Array(2)].map((_, i) => (
+            <Skeleton key={i} className="h-20 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : menuVersions.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <UtensilsCrossed className="h-12 w-12 mx-auto mb-3 opacity-50" />
+          <p className="text-sm">No menus created yet</p>
+          <p className="text-xs mt-1">Create a menu version to get started</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {menuVersions.map((version: any) => (
+            <div key={version.id} className={`vv-glass vv-glass-v3 rounded-xl p-4 cursor-pointer transition-all ${activeMenuVersionId === version.id ? 'ring-2 ring-cyan-400' : ''}`} data-glass="true" onClick={() => setActiveMenuVersionId(activeMenuVersionId === version.id ? null : version.id)}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-semibold text-foreground">{version.name}</h4>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${version.isPublished ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                      {version.isPublished ? 'Published' : 'Draft'}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(version.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  {version.isPublished ? (
+                    <Button variant="ghost" size="sm" className="text-amber-400 hover:text-amber-300" onClick={() => unpublishMenuMutation.mutate(version.id)}>
+                      <EyeOff className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button variant="ghost" size="sm" className="text-emerald-400 hover:text-emerald-300" onClick={() => publishMenuMutation.mutate(version.id)}>
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" className="text-rose-400 hover:text-rose-300" onClick={() => deleteMenuVersionMutation.mutate(version.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeMenuVersionId && (
+        <div className="space-y-4 mt-6">
+          <div className="flex items-center justify-between">
+            <h4 className="text-lg font-bold text-foreground">Sections & Items</h4>
+            <Button size="sm" variant="outline" onClick={() => setShowAddSection(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Add Section
+            </Button>
+          </div>
+
+          {showAddSection && (
+            <div className="vv-glass vv-glass-v3 rounded-xl p-4 space-y-3" data-glass="true">
+              <Input
+                placeholder="Section name (e.g., Appetizers, Mains, Desserts)"
+                value={newSectionName}
+                onChange={(e) => setNewSectionName(e.target.value)}
+                className="bg-white/5 border-white/10"
+              />
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" size="sm" onClick={() => { setShowAddSection(false); setNewSectionName(''); }}>Cancel</Button>
+                <Button size="sm" className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white" onClick={() => addSectionMutation.mutate()} disabled={!newSectionName.trim()}>Add</Button>
+              </div>
+            </div>
+          )}
+
+          {menuSections.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p className="text-sm">No sections yet. Add a section to start building your menu.</p>
+            </div>
+          ) : (
+            menuSections.map((section: any) => (
+              <div key={section.id} className="vv-glass vv-glass-v3 rounded-xl p-4" data-glass="true">
+                <div className="flex items-center justify-between mb-3">
+                  <h5 className="font-semibold text-foreground text-lg">{section.name}</h5>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => setShowAddItem(showAddItem === section.id ? null : section.id)}>
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className="text-rose-400" onClick={() => deleteSectionMutation.mutate(section.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {showAddItem === section.id && (
+                  <div className="mb-3 p-3 rounded-lg bg-white/5 border border-white/10 space-y-2">
+                    <Input placeholder="Item name" value={newItem.name} onChange={(e) => setNewItem(prev => ({...prev, name: e.target.value}))} className="bg-white/5 border-white/10" />
+                    <Input placeholder="Description (optional)" value={newItem.description} onChange={(e) => setNewItem(prev => ({...prev, description: e.target.value}))} className="bg-white/5 border-white/10" />
+                    <Input type="number" step="0.01" placeholder="Price (EUR)" value={newItem.priceCents || ''} onChange={(e) => setNewItem(prev => ({...prev, priceCents: parseFloat(e.target.value) || 0}))} className="bg-white/5 border-white/10" />
+                    <Input placeholder="Tags (comma-separated, e.g. Vegetarian, Vegan)" value={newItem.tags} onChange={(e) => setNewItem(prev => ({...prev, tags: e.target.value}))} className="bg-white/5 border-white/10" />
+                    <div className="flex gap-2 justify-end">
+                      <Button variant="outline" size="sm" onClick={() => setShowAddItem(null)}>Cancel</Button>
+                      <Button size="sm" className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white" onClick={() => addItemMutation.mutate(section.id)} disabled={!newItem.name.trim()}>Add Item</Button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {menuItemsByVersion
+                    .filter((item: any) => item.menuSectionId === section.id)
+                    .sort((a: any, b: any) => a.sortOrder - b.sortOrder)
+                    .map((item: any) => (
+                      <div key={item.id} className={`flex items-center justify-between p-3 rounded-lg bg-white/5 ${!item.isAvailable ? 'opacity-50' : ''}`}>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-foreground text-sm">{item.name}</span>
+                            {item.tags && Array.isArray(item.tags) && item.tags.map((tag: string, i: number) => (
+                              <span key={i} className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">{tag}</span>
+                            ))}
+                          </div>
+                          {item.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.description}</p>}
+                        </div>
+                        <div className="flex items-center gap-2 ml-3">
+                          <span className="text-sm font-bold text-foreground whitespace-nowrap">€{(item.priceCents / 100).toFixed(2)}</span>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => toggleItemAvailabilityMutation.mutate({ id: item.id, isAvailable: !item.isAvailable })}>
+                            {item.isAvailable ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-rose-400" onClick={() => deleteItemMutation.mutate(item.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   const renderBulletinsModule = () => (
     <div data-testid="venue-ops-module-bulletins" className="space-y-6">
       <div className="flex items-center justify-between">
@@ -2180,6 +2451,7 @@ export default function VenueOps() {
       case "settings": return renderSettingsModule();
       case "media": return renderMediaModule();
       case "bulletins": return renderBulletinsModule();
+      case "menu": return renderMenuModule();
       default: return null;
     }
   };

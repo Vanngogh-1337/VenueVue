@@ -48,6 +48,8 @@ export default function CheckIn() {
   const [isCallingStaff, setIsCallingStaff] = useState(false);
   const peopleHereRailRef = useRef<HTMLDivElement>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
+  const [activeMenuSection, setActiveMenuSection] = useState<string | null>(null);
 
   const handleOpenProfile = (userId: number) => {
     setSelectedUserId(userId);
@@ -111,6 +113,12 @@ export default function CheckIn() {
   const { data: wallet, refetch: refetchWallet } = useQuery<{ balance: number }>({
     queryKey: ['/api/wallet'],
     enabled: !!currentUser,
+  });
+
+  const { data: venueMenuData } = useQuery<any>({
+    queryKey: ['/api/venues', venueId, 'menu'],
+    queryFn: () => fetch(`/api/venues/${venueId}/menu`).then(r => r.json()),
+    enabled: !!venueId,
   });
 
   const { data: qrCodeData, refetch: refetchQRCode } = useQuery({
@@ -529,8 +537,9 @@ export default function CheckIn() {
         <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
-            onClick={() => alert('Menu coming soon!')}
+            onClick={() => setShowMenu(!showMenu)}
             className="venue-action-bubble press-scale"
+            data-testid="venue-menu-open"
           >
             <UtensilsCrossed className="h-4 w-4" />
             <span className="text-sm font-medium">Menu</span>
@@ -561,6 +570,94 @@ export default function CheckIn() {
           </Button>
         </div>
       </div>
+
+      {showMenu && venueMenuData?.menu && (
+        <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true" data-testid="venue-menu-section">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-bold text-foreground flex items-center">
+              <UtensilsCrossed className="h-5 w-5 mr-2 text-amber-400" />
+              Menu
+            </h3>
+            <Button variant="ghost" size="sm" onClick={() => setShowMenu(false)} className="text-muted-foreground">
+              ✕
+            </Button>
+          </div>
+          
+          {venueMenuData.sections.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-3 mb-4" style={{ scrollbarWidth: 'none' }}>
+              <button
+                onClick={() => setActiveMenuSection(null)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${!activeMenuSection ? 'bg-cyan-500 text-white' : 'bg-white/10 text-muted-foreground hover:bg-white/20'}`}
+              >
+                All
+              </button>
+              {venueMenuData.sections.map((section: any) => (
+                <button
+                  key={section.id}
+                  onClick={() => setActiveMenuSection(section.id.toString())}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${activeMenuSection === section.id.toString() ? 'bg-cyan-500 text-white' : 'bg-white/10 text-muted-foreground hover:bg-white/20'}`}
+                >
+                  {section.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {venueMenuData.sections
+              .filter((section: any) => !activeMenuSection || section.id.toString() === activeMenuSection)
+              .map((section: any) => {
+                const sectionItems = venueMenuData.items.filter((item: any) => item.menuSectionId === section.id && item.isAvailable);
+                if (sectionItems.length === 0) return null;
+                return (
+                  <div key={section.id}>
+                    <h4 className="text-sm font-semibold text-cyan-400 uppercase tracking-wide mb-2">{section.name}</h4>
+                    <div className="space-y-2">
+                      {sectionItems.sort((a: any, b: any) => a.sortOrder - b.sortOrder).map((item: any) => (
+                        <div key={item.id} className="flex items-start justify-between p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors" data-testid="menu-item-card">
+                          <div className="flex-1 min-w-0 mr-3">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium text-foreground text-sm">{item.name}</span>
+                              {item.tags && Array.isArray(item.tags) && item.tags.map((tag: string, i: number) => (
+                                <span key={i} className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                  tag === 'Vegan' ? 'bg-green-500/20 text-green-400' :
+                                  tag === 'Vegetarian' ? 'bg-emerald-500/20 text-emerald-400' :
+                                  tag === 'Fish' ? 'bg-blue-500/20 text-blue-400' :
+                                  tag === 'Meat' ? 'bg-red-500/20 text-red-400' :
+                                  'bg-gray-500/20 text-gray-400'
+                                }`}>{tag}</span>
+                              ))}
+                            </div>
+                            {item.description && <p className="text-xs text-muted-foreground mt-1">{item.description}</p>}
+                          </div>
+                          <span className="text-sm font-bold text-foreground whitespace-nowrap">€{(item.priceCents / 100).toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {showMenu && (!venueMenuData?.menu) && (
+        <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-bold text-foreground flex items-center">
+              <UtensilsCrossed className="h-5 w-5 mr-2 text-amber-400" />
+              Menu
+            </h3>
+            <Button variant="ghost" size="sm" onClick={() => setShowMenu(false)} className="text-muted-foreground">
+              ✕
+            </Button>
+          </div>
+          <div className="text-center py-8 text-muted-foreground">
+            <UtensilsCrossed className="h-10 w-10 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">Menu not available yet</p>
+          </div>
+        </div>
+      )}
 
       {/* Venue Photo Gallery */}
       <div className="vv-glass vv-glass-v3 vv-glass-card rounded-2xl p-5" data-glass="true" data-testid="venue-photo-gallery">
