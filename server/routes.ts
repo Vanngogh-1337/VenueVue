@@ -8384,23 +8384,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!priceId) {
         return res.status(400).json({ message: 'Price ID is required' });
       }
+
+      if (!priceId.startsWith('price_')) {
+        console.error(`[Stripe Checkout] Invalid priceId format: "${priceId}" from user ${req.user!.id}`);
+        return res.status(400).json({ message: 'Invalid price ID format' });
+      }
       
       const user = await storage.getUser(req.user!.id);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-      
-      const price = await stripeStorage.getPrice(priceId);
-      if (!price) {
-        return res.status(404).json({ message: 'Price not found' });
+
+      const [storeProduct] = await db.select().from(storeProducts)
+        .where(and(eq(storeProducts.stripePriceId, priceId), eq(storeProducts.active, true)));
+
+      if (!storeProduct) {
+        console.error(`[Stripe Checkout] priceId "${priceId}" not found in store_products for user ${req.user!.id}`);
+        return res.status(404).json({ message: 'Product not found for this price' });
+      }
+
+      let isSubscription = false;
+      try {
+        const mirrorPrice = await stripeStorage.getPrice(priceId);
+        if (mirrorPrice) {
+          isSubscription = !!(mirrorPrice as any).recurring;
+        }
+      } catch (e) {
+        // Mirror table lookup is best-effort; default to one-time payment
       }
       
-      const isSubscription = !!(price as any).recurring;
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       const customerEmail = user.email && emailRegex.test(user.email) ? user.email : undefined;
       
+      console.log(`[Stripe Checkout] User ${user.id} checking out priceId="${priceId}" product="${storeProduct.slug}" mode=${isSubscription ? 'subscription' : 'payment'}`);
+
       const session = await stripeService.createCheckoutSession({
         ...(customerEmail ? { customerEmail } : {}),
         priceId,
@@ -8410,12 +8429,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: {
           userId: user.id.toString(),
           productType: productType || 'general',
+          productSlug: storeProduct.slug,
         },
       });
       
       res.json({ url: session.url });
-    } catch (error) {
-      console.error('Error creating checkout session:', error);
+    } catch (error: any) {
+      console.error(`[Stripe Checkout] Error for user ${req.user!.id}, priceId="${req.body?.priceId}":`, error?.message || error);
       res.status(500).json({ message: 'Failed to create checkout session' });
     }
   });
