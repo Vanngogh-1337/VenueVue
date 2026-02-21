@@ -64,6 +64,10 @@ export const featureFlags = {
   uiStabilityV1: true,
   profileChipsEditorV1: true,
   selectionIntegrityV1: true,
+  chipsV2: true,
+  selectionIntegrityV2: true,
+  storyV4: true,
+  storyGiftTrayV1: true,
 };
 
 if (import.meta.env.DEV) {

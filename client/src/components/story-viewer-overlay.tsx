@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send, Volume2, VolumeX } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, UserPlus, UserCheck, Loader2, Send, Volume2, VolumeX, Gift } from "lucide-react";
 import { followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -51,11 +51,13 @@ export default function StoryViewerOverlay({
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
+    document.body.classList.add('vv-modal-open');
     const appRoot = document.getElementById('root');
     if (appRoot) appRoot.setAttribute('aria-hidden', 'true');
     return () => {
       document.body.style.overflow = '';
       document.documentElement.style.overflow = '';
+      document.body.classList.remove('vv-modal-open');
       if (appRoot) appRoot.removeAttribute('aria-hidden');
     };
   }, []);
@@ -79,14 +81,12 @@ export default function StoryViewerOverlay({
     return createPortal(
       <div className="story-viewer-portal" style={{
         position: 'fixed',
-        left: 0,
-        right: 0,
-        top: 'var(--vv-safe-top, 0px)',
-        bottom: 'var(--vv-nav-h, 72px)',
-        zIndex: 9999,
+        inset: 0,
+        zIndex: 999999,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        background: 'rgba(0,0,0,0.65)',
       }}>
         <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} onDelete={(storyId) => {
           queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
@@ -105,6 +105,8 @@ export default function StoryViewerOverlay({
   const [reactionSentEmoji, setReactionSentEmoji] = useState<string | null>(null);
   const [timeLeftDisplay, setTimeLeftDisplay] = useState<string>('');
   const [isFallbackMuted, setIsFallbackMuted] = useState(false);
+  const [showGiftTray, setShowGiftTray] = useState(false);
+  const [giftSending, setGiftSending] = useState(false);
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef(0);
   const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -120,6 +122,8 @@ export default function StoryViewerOverlay({
     queryFn: () => getFollowStatus(storyUserId!),
     enabled: !!storyUserId && !isOwnStory,
   });
+
+  const canInteract = !isOwnStory && (followStatus as any)?.isMutual;
 
   const followMutation = useMutation({
     mutationFn: () => followStatus?.isFollowing ? unfollowUser(storyUserId!) : followUser(storyUserId!),
@@ -167,6 +171,41 @@ export default function StoryViewerOverlay({
       });
     },
   });
+
+  const { data: giftCatalog = [] } = useQuery({
+    queryKey: ['/api/gifts/catalog'],
+    enabled: showGiftTray && canInteract,
+  });
+
+  const giftSendMutation = useMutation({
+    mutationFn: async ({ giftId, receiverId }: { giftId: string; receiverId: number }) => {
+      const response = await apiRequest('POST', '/api/gifts/send', { giftId, receiverId });
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      setShowGiftTray(false);
+      toast({
+        title: "Gift Sent! 🎁",
+        description: `Your gift was delivered successfully`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Couldn't send gift",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSendGift = (giftId: string) => {
+    if (!storyUserId || giftSending) return;
+    setGiftSending(true);
+    giftSendMutation.mutate(
+      { giftId, receiverId: storyUserId },
+      { onSettled: () => setGiftSending(false) }
+    );
+  };
 
   const replyMutation = useMutation({
     mutationFn: async (text: string) => {
@@ -301,16 +340,11 @@ export default function StoryViewerOverlay({
   return (
     <div 
       data-testid="story-viewer"
-      className="fixed inset-0 z-[200] flex items-center justify-center"
-      style={{
-        top: 'var(--vv-safe-top, 0px)',
-        bottom: 'var(--vv-nav-h, 72px)',
-        paddingTop: '8px',
-        paddingBottom: '8px',
-      }}
+      data-story-overlay="true"
+      className="fixed inset-0 z-[999999] flex items-center justify-center"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
+      <div className="absolute inset-0 bg-black/65" />
       
       <div 
         data-testid="story-hold-area"
@@ -319,7 +353,7 @@ export default function StoryViewerOverlay({
         style={{
           background: 'hsl(225, 14%, 11%)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
-          maxHeight: 'calc(var(--vv-vvh, 100dvh) - var(--vv-nav-h, 72px) - var(--vv-safe-top, 0px) - 24px)',
+          maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px)',
         }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => {
@@ -484,6 +518,7 @@ export default function StoryViewerOverlay({
               </button>
             )}
             <button
+              data-testid="story-overlay-close"
               onClick={onClose}
               className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
             >
@@ -564,7 +599,7 @@ export default function StoryViewerOverlay({
           </div>
         )}
 
-        <div className="absolute bottom-4 left-0 right-0 z-20 p-4 space-y-3" style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+        <div data-testid="story-reaction-row" className="absolute bottom-4 left-0 right-0 z-20 p-4 space-y-3" style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
           <div className="flex items-center justify-center gap-3">
             {REACTION_EMOJIS.map((emoji) => (
               <button
@@ -580,7 +615,60 @@ export default function StoryViewerOverlay({
                 <span className="text-xl">{emoji}</span>
               </button>
             ))}
+            {canInteract && !isOwnStory && (
+              <button
+                data-testid="story-gift-button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowGiftTray(!showGiftTray);
+                }}
+                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+              >
+                <Gift className="w-5 h-5 text-pink-400" />
+              </button>
+            )}
           </div>
+
+          {showGiftTray && canInteract && (
+            <div
+              data-testid="story-gift-tray"
+              className="rounded-2xl p-3 space-y-2"
+              style={{
+                background: 'rgba(15, 15, 25, 0.85)',
+                backdropFilter: 'blur(16px)',
+                border: '1px solid rgba(255,255,255,0.08)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-white/70 text-xs font-medium">Send a Gift</span>
+                <button
+                  onClick={() => setShowGiftTray(false)}
+                  className="text-white/40 hover:text-white/70 text-xs"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {(giftCatalog as any[]).length > 0 ? (
+                  (giftCatalog as any[]).slice(0, 8).map((gift: any) => (
+                    <button
+                      key={gift.giftId}
+                      onClick={() => handleSendGift(gift.giftId)}
+                      disabled={giftSending}
+                      className="flex flex-col items-center gap-1 min-w-[60px] p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                    >
+                      <span className="text-2xl">{gift.emoji || '🎁'}</span>
+                      <span className="text-[10px] text-white/60">{gift.label}</span>
+                      <span className="text-[9px] text-cyan-400">{gift.costCredits}c</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="text-xs text-white/40 py-2 px-4">Loading gifts...</div>
+                )}
+              </div>
+            </div>
+          )}
 
           {!isOwnStory && (
             <div className="flex items-center gap-2">

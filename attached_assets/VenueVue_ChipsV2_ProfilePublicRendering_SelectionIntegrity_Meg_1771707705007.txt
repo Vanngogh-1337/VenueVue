@@ -1,0 +1,308 @@
+REPLIT MEGA PROMPT (VenueVue) — CHIPS V2 “Canonical Taxonomy + Correct Public Rendering + Single/Multi Integrity + Mode-Aware Mapping”
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS WITHOUT PASSING ACCEPTANCE GATES.
+
+Generated: 2026-02-21
+
+================================================================================
+0) PROBLEM STATEMENT (WHAT IS BROKEN)
+================================================================================
+User-selected CHIPS (interests/hobbies/likes/relationship/etc.) work in Edit Profile (selection + save),
+but they are NOT displaying correctly in:
+- About Me section on the main Profile page
+- Social/category views when another user views a profile (public view)
+- Any “view another user” profile contexts (Following tab mini card, In Your VUE modal, venue People Here modal, etc.)
+
+This is a mapping + data-hydration + integrity issue:
+- chips are saved, but UI rendering uses wrong data source or wrong mapping function
+- category grouping logic is inconsistent across screens
+- selection integrity is not enforced (single-choice questions allow multiple selections, duplicates happen)
+
+We must fix it WITHOUT redesigning layouts.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+1) DO NOT redesign routes, page layouts, or spacing. Only fix data model, mapping, and rendering.
+2) Do NOT remove existing chip functionality; only strengthen it.
+3) Must work for:
+   - Self view (“My Profile”)
+   - Other-user public view (viewing someone else)
+   - Mini-profile modal contexts (Following, In Your VUE, People Here)
+4) Preserve privacy rules:
+   - Do NOT leak “Currently checked-in” bar/location to viewers unless contact-permitted (this already exists as a rule).
+   - Chips are generally safe to display publicly but allow per-group visibility toggles (optional, default public).
+5) Add hard automated tests (Playwright) that prove chips render correctly for “other user” view.
+6) All changes behind flags:
+   - featureFlags.chipsV2 = true (dev ON, prod OFF until verified)
+   - featureFlags.selectionIntegrityV2 = true (dev ON)
+
+================================================================================
+2) TARGET OUTCOME (WHAT “DONE” LOOKS LIKE)
+================================================================================
+A) Canonical chip taxonomy exists (single source of truth).
+B) Selected chips persist and render identically across:
+   - Edit Profile preview
+   - My Profile About Me
+   - Viewing another user’s Profile About Me
+   - Mode-aware sections (Dating/Business/Academic/Social) that show curated chips
+   - Mini profile modal overlays
+C) Single-select questions are enforced everywhere:
+   - Relationship Status is SINGLE select
+   - “Here For” (if single) enforced
+   - Any single-answer fields cannot end up with multiple values in DB
+D) UI uses *the profile being viewed* as the data source, not the viewer’s profile.
+E) No duplicates:
+   - A chip appears only once per group
+   - A chip cannot exist twice in DB
+F) Chips are grouped and dispersed correctly:
+   - Interests group renders in Interests row
+   - Hobbies group renders in Hobbies row
+   - Vibe group renders in Vibe row
+   - Relationship renders in Relationship section (front-and-center)
+   - “Looking For / Here For” group renders separately
+   - Languages render separately (if chips are used for languages)
+
+================================================================================
+3) ROOT CAUSE HYPOTHESIS (YOU MUST CONFIRM IN CODE)
+================================================================================
+One or more of these is happening:
+1) Public profile view component is using currentUser state instead of viewedUser state.
+2) Chip mapping is done in multiple places with diverging logic.
+3) Chip data is stored as free-form arrays and some screens expect different shapes.
+4) Query for other user profile does not include chips or returns stale cached profile.
+5) Keys/index in chip lists causes rerender/flicker or missing chips.
+6) “Chip type” metadata is missing so dispersion across About Me cannot work.
+
+You must fix by centralizing taxonomy + mapping + validation.
+
+================================================================================
+4) IMPLEMENTATION — CHIPS V2 DESIGN (SINGLE SOURCE OF TRUTH)
+================================================================================
+Create a shared module in the web client (and optionally shared/) that defines:
+- ChipDefinition
+- ChipGroup
+- group rules (single vs multi, max selections, visibility default)
+- mapping from saved data -> render model
+
+4.1 Create: client/src/lib/chips/taxonomy.ts
+Define:
+- export type ChipGroup =
+  'relationship'|'interests'|'hobbies'|'likes'|'dislikes'|'music'|'languages'|'hereFor'|'vibe'|'travel'|'sports'|'food'|'fitness'|'creative'|'businessSkills'|'certifications'|...
+- export type ChipDefinition = {
+    id: string;            // stable (slug)
+    label: string;         // display text
+    group: ChipGroup;
+    icon?: string;         // optional icon key
+    isSingleSelect?: boolean;
+    maxPerUser?: number;   // group cap
+    defaultVisible?: boolean; // for public view
+    modeRelevance?: {
+      dating?: number; business?: number; academic?: number; social?: number;
+    };
+  }
+
+Include at minimum these groups (because your UX depends on them):
+- relationship (SINGLE, visible, front-and-center)
+- interests (MULTI)
+- hobbies (MULTI)
+- hereFor / lookingFor (MULTI or SINGLE depending current app)
+- vibe (MULTI small set)
+- languages (MULTI)
+- music (MULTI)
+Also keep compatibility with existing chip list.
+
+4.2 Create: client/src/lib/chips/normalize.ts
+Implement:
+- normalizeUserChips(rawProfileData) => NormalizedChips
+Where NormalizedChips is:
+{
+  relationship?: string;        // chip id
+  interests: string[];
+  hobbies: string[];
+  hereFor: string[];
+  vibe: string[];
+  languages: string[];
+  music: string[];
+  ... other groups
+}
+
+Normalization rules:
+- dedupe within each group
+- if group isSingleSelect: keep ONLY the newest or first value (choose a deterministic rule)
+- filter out unknown ids that aren’t in taxonomy (log in uiAudit)
+
+4.3 Create: client/src/lib/chips/renderModel.ts
+Implement:
+- buildProfileChipSections(normalizedChips, { mode, isSelfView, visibilityPrefs }) => sections
+Where sections is an ordered array:
+- Relationship (always first)
+- Interests, Hobbies, Here For, Vibe
+- then any extra groups
+
+Also implement:
+- curatedChipsForMiniCard(normalizedChips, mode) returns 4–8 chips maximum,
+  selected by:
+   - modeRelevance scores
+   - fallback order by group priority (relationship, hereFor, vibe, interests)
+
+================================================================================
+5) DATA STORAGE — KEEP COMPATIBILITY, BUT ENFORCE INTEGRITY
+================================================================================
+You must inspect how chips are stored today and implement Chips V2 without breaking existing users.
+
+Supported storage approaches (choose best based on existing schema):
+
+Option A (preferred minimal change): store normalized chips JSON on profile
+- profiles.chips_json (jsonb) contains NormalizedChips shape above
+- Edit Profile saves this normalized shape, not random arrays
+
+Option B (more normalized): user_chips join table
+- user_chips(user_id, chip_id, group, created_at)
+- enforce unique(user_id, chip_id)
+This is heavier; only do if current schema is too messy.
+
+REQUIRED: Regardless of option, implement server-side guardrails:
+- Relationship is single-select
+- Remove duplicates at write time
+- Reject invalid chip ids not in taxonomy (or store them but mark hidden; prefer reject)
+
+5.1 Add a server validation step
+Wherever profile updates happen (Express route or Supabase RPC):
+- Validate incoming chips payload with a schema (zod recommended)
+- Normalize on server too (defense in depth)
+- Persist normalized version
+- Return normalized chips back to client
+
+================================================================================
+6) UI RENDERING FIX (THIS IS THE MAIN BUG)
+================================================================================
+We must ensure that every “profile view” uses the SAME chip rendering function and the correct user data.
+
+6.1 Identify all profile viewing contexts (must be fixed):
+- My Profile page (self)
+- Viewing someone else’s profile page (public)
+- Following tab mini profile modal
+- In Your VUE modal (after clicking a card)
+- Venue People Here modal
+
+6.2 Create a shared component:
+client/src/ui/profile/ProfileChipsSections.tsx
+Props:
+- profile: ProfileDTO (THIS MUST BE THE VIEWED USER)
+- mode: 'dating'|'business'|'academic'|'social'|'networking'
+- isSelfView: boolean
+- compact?: boolean (for mini modal)
+Behavior:
+- const normalized = normalizeUserChips(profile)
+- const sections = buildProfileChipSections(normalized, { mode, isSelfView })
+- render sections with group headings where needed:
+  - Relationship status is always visible and shown as a single chip/pill near top.
+  - Interests/Hobbies/etc render in their correct section.
+- Ensure stable keys (chip.id) not index
+
+6.3 Fix the “wrong profile” bug explicitly
+In every context where a modal opens:
+- ensure the modal receives viewedUserId and fetches that user’s profile DTO
+- do NOT reference currentUser profile for rendering chips
+- add uiAudit marker:
+  data-testid="profile-viewed-user-id" with value
+  data-testid="profile-render-source" in uiAudit mode shows whether currentUser or viewedUser is used
+Hard-gate: in public view, render source MUST be viewedUser.
+
+6.4 Ensure chips show in “About Me” and mode-aware blocks
+The “About Me” info should include:
+- Relationship status (chip)
+- Interests (chips)
+- Hobbies (chips)
+- Here For (chips)
+- Vibe (chips)
+If your current About Me is text rows, keep it text rows but add chip rows where they belong.
+Do NOT add settings blocks here.
+
+================================================================================
+7) SELECTION INTEGRITY (SINGLE vs MULTI) — FIX THE MISCONFIG
+================================================================================
+This directly addresses your note: “selectors allow multiple genders / multiple answers for single answer questions”.
+We must enforce selection rules with BOTH UI and data constraints.
+
+7.1 In the chip selector UI (Edit Profile)
+- Each group uses taxonomy rules:
+  - isSingleSelect => radio behavior
+  - multi => checkbox behavior with max cap
+- Relationship status group must be radio; selecting another replaces prior
+- Dedupe on selection
+- Save sends normalized payload only
+
+7.2 In DB write path
+- Normalize again
+- Drop extras for single-select
+- Dedupe arrays
+- Optional: store “selectionErrors” in response if you had to drop duplicates (for uiAudit)
+
+================================================================================
+8) TESTS (NO-FALSE-PASS) — MUST ADD
+================================================================================
+8.1 Add test IDs (required)
+- data-testid="chips-relationship"
+- data-testid="chips-interests"
+- data-testid="chips-hobbies"
+- data-testid="chips-herefor"
+- data-testid="chips-vibe"
+- data-testid="chips-render-source"
+- data-testid="chips-viewed-user"
+
+8.2 Playwright E2E tests (MANDATORY)
+Test 1: Self -> Save -> Render
+- Login as UserA
+- Open Edit Profile
+- Select:
+   relationship=Single
+   interests=[travel, music]
+   hobbies=[gym]
+- Save
+- Go to Profile
+ASSERT:
+- relationship chip visible
+- interests/hobbies visible in correct sections
+
+Test 2: Other-user public view uses viewed user chips
+- Login as UserA
+- Navigate to UserB profile (via Following or search)
+- UserB has known chips set
+ASSERT:
+- chips-render-source indicates viewedUser (not currentUser)
+- chips match UserB’s selection
+
+Test 3: Single-select enforcement
+- Set relationship to Single then Taken
+ASSERT:
+- only Taken remains in DB and UI
+
+Test 4: No duplicates
+- Attempt to select same chip twice (or simulate duplicate payload)
+ASSERT:
+- rendered list contains only one instance; DB contains one
+
+8.3 uiAudit mode
+When ?uiAudit=1:
+- Show a small overlay on profile page:
+  - viewedUserId
+  - currentUserId
+  - chip counts per group
+  - any dropped duplicates
+
+================================================================================
+9) ACCEPTANCE GATES (DO NOT CLAIM DONE UNTIL ALL PASS)
+================================================================================
+- Chips selected in Edit Profile appear in My Profile About Me immediately.
+- Viewing another user shows THEIR chips (not mine) across About Me and mode sections.
+- Relationship status is always visible and single-select enforced.
+- Chips are dispersed correctly into Interests/Hobbies/HereFor/Vibe groups.
+- No duplicates in UI or DB.
+- Playwright tests pass on Desktop and Mobile emulation.
+
+STOP at first failing gate and report:
+- failing test
+- screenshot
+- console log
+- file paths changed

@@ -22,6 +22,7 @@ import type { BadgeDefinition, EarnedBadge } from '@/badges/types';
 import BadgeChip from '@/ui/Badge/BadgeChip';
 import BadgePopover from '@/ui/Badge/BadgePopover';
 import type { Story } from "@shared/schema";
+import ProfileChipsSections from '@/components/profile/ProfileChipsSections';
 
 function formatCountdown(expiryTime: Date): string {
   const now = new Date();
@@ -268,10 +269,7 @@ export default function UserProfile() {
     { label: t('profile.occupation'), value: user.occupation ? `${user.occupation}${user.company ? ` at ${user.company}` : ''}` : null },
     { label: t('profile.relationship'), value: isDatingMode ? user.relationshipStatus?.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : null },
     { label: t('profile.education'), value: user.education },
-    { label: t('profile.languages'), value: user.languages?.join(', ') },
     { label: t('profile.musicTaste'), value: user.favoriteMusic },
-    { label: t('profile.interests'), value: user.interests?.join(', ') },
-    { label: t('profile.lookingFor'), value: user.lookingFor?.join(', ') },
     { label: t('profile.hereFor'), value: user.profileModes && user.profileModes.length > 0 ? user.profileModes.join(', ') : null },
     { label: t('profile.citiesVisited'), value: user.citiesTraveled?.join(', ') },
     { label: t('profile.likes'), value: user.funFact },
@@ -413,19 +411,9 @@ export default function UserProfile() {
               )}
             </div>
 
-            {user.energyTags && user.energyTags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
-                {user.energyTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-3 py-1.5 rounded-full text-xs bg-purple-500/10 text-purple-300 border border-purple-500/20"
-                  >
-                    <Zap className="inline h-3 w-3 mr-1" />
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="mt-4 pt-4 border-t border-white/10" data-testid="chips-viewed-user" data-user-id={user.id} data-chips-render-source="viewedUser">
+              <ProfileChipsSections profile={user} />
+            </div>
           </div>
 
           {proBadgesData && proBadgesData.length > 0 && (

@@ -32,7 +32,11 @@ import {
   Sliders,
   Video,
   Mic,
-  MicOff
+  MicOff,
+  Volume2,
+  VolumeX,
+  Play,
+  Pause
 } from 'lucide-react';
 import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
 import { FILTER_PRESETS, applyFilterPreset, getFilterById, buildFilterString, serializeFilterMeta, DEFAULT_ADJUSTMENTS, type FilterPreset, type FilterAdjustments } from './utils/filters';
@@ -75,6 +79,11 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [videoThumbnail, setVideoThumbnail] = useState<string | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [thumbnailTime, setThumbnailTime] = useState(0.5);
+  const [previewMuted, setPreviewMuted] = useState(false);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [clientRequestId] = useState(() => crypto.randomUUID());
+  const [isPosting, setIsPosting] = useState(false);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +123,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   });
 
   const createStoryMutation = useMutation({
-    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number; filterMeta?: string }) => {
+    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number; filterMeta?: string; audioMode?: string; clientRequestId?: string }) => {
       const res = await apiRequest('POST', '/api/stories', data);
       return res.json();
     },
@@ -179,6 +188,9 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setImageFile(null);
     setVideoThumbnail(null);
     setThumbnailTime(0.5);
+    setPreviewMuted(false);
+    setPreviewPlaying(false);
+    setIsPosting(false);
   };
 
   const generateVideoThumbnail = useCallback((videoUrl: string, seekTime: number = 0.5): Promise<string | null> => {
@@ -383,6 +395,40 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     }
   }, [stream, audioEnabled]);
 
+  const handlePreviewMuteToggle = useCallback(() => {
+    setPreviewMuted(prev => {
+      const newMuted = !prev;
+      if (previewVideoRef.current) {
+        previewVideoRef.current.muted = newMuted;
+      }
+      return newMuted;
+    });
+  }, []);
+
+  const handlePreviewPlayPause = useCallback(async () => {
+    const video = previewVideoRef.current;
+    if (!video) return;
+    try {
+      if (video.paused) {
+        video.muted = previewMuted;
+        video.playsInline = true;
+        await video.play();
+        setPreviewPlaying(true);
+      } else {
+        video.pause();
+        setPreviewPlaying(false);
+      }
+    } catch (err) {
+      console.error('[StoryComposer] Autoplay blocked:', err);
+      video.muted = true;
+      setPreviewMuted(true);
+      try {
+        await video.play();
+        setPreviewPlaying(true);
+      } catch {}
+    }
+  }, [previewMuted]);
+
   useEffect(() => {
     if (stream) {
       const audioTracks = stream.getAudioTracks();
@@ -411,6 +457,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   };
 
   const handlePost = async () => {
+    if (isPosting) return;
+    setIsPosting(true);
     if (!capturedImage) return;
 
     const filterMeta = serializeFilterMeta(selectedFilter, adjustments);
@@ -432,13 +480,16 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               venueId: venueId ? parseInt(venueId) : undefined,
               privacy,
               expiresInHours: parseInt(expiration),
-              filterMeta
+              filterMeta,
+              audioMode: previewMuted ? 'muted' : 'original',
+              clientRequestId,
             });
           } catch {}
           return;
         }
       } catch (error) {
         console.error('Video upload failed:', error);
+        setIsPosting(false);
       }
     }
 
@@ -464,7 +515,9 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           venueId: venueId ? parseInt(venueId) : undefined,
           privacy,
           expiresInHours: parseInt(expiration),
-          filterMeta
+          filterMeta,
+          audioMode: previewMuted ? 'muted' : 'original',
+          clientRequestId,
         });
         return;
       }
@@ -474,6 +527,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       if (filterMeta) formData.append('filterMeta', filterMeta);
       if (privacy) formData.append('privacy', privacy);
       formData.append('expiresInHours', expiration);
+      formData.append('audioMode', previewMuted ? 'muted' : 'original');
+      formData.append('clientRequestId', clientRequestId);
 
       const res = await fetch('/api/stories', {
         method: 'POST',
@@ -491,6 +546,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       onStoryCreated?.();
       handleClose();
     } catch (error: any) {
+      setIsPosting(false);
       showToast({
         title: "Couldn't Post Story",
         description: error.message || "Something went wrong. Please try again.",
@@ -800,13 +856,13 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         {capturedImage && (
           isVideo ? (
             <video
+              ref={previewVideoRef}
               src={capturedImage}
               className="w-full h-full object-cover"
               style={{ filter: buildFilterString(selectedFilter, adjustments) }}
               poster={videoThumbnail || undefined}
-              muted
+              muted={previewMuted}
               playsInline
-              autoPlay
               loop
             />
           ) : (
@@ -911,7 +967,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         </Button>
       </div>
 
-      <div className="px-4 pb-4 flex gap-2">
+      <div data-testid="story-editor-toolbar" className="px-4 pb-4 flex gap-2">
         <button
           className={`camera-overlay-dock-btn-inline ${showFilters ? 'active' : ''}`}
           onClick={() => { setShowFilters(!showFilters); if (!showFilters) setShowAdjustments(false); }}
@@ -926,6 +982,26 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           <Sliders className="w-5 h-5" />
           <span>Adjust</span>
         </button>
+        {isVideo && (
+          <>
+            <button
+              data-testid="story-audio-mute"
+              className={`camera-overlay-dock-btn-inline ${previewMuted ? '' : 'active'}`}
+              onClick={handlePreviewMuteToggle}
+            >
+              {previewMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              <span>{previewMuted ? 'Muted' : 'Sound'}</span>
+            </button>
+            <button
+              data-testid="story-audio-play"
+              className={`camera-overlay-dock-btn-inline ${previewPlaying ? 'active' : ''}`}
+              onClick={handlePreviewPlayPause}
+            >
+              {previewPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              <span>{previewPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+          </>
+        )}
       </div>
     </>
   );
@@ -1038,9 +1114,10 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         <Button
           className="flex-1 camera-overlay-btn-primary"
           onClick={handlePost}
-          disabled={createStoryMutation.isPending}
+          disabled={isPosting || createStoryMutation.isPending}
+          data-testid={isPosting ? "story-posting-state" : "story-post-button"}
         >
-          {createStoryMutation.isPending ? 'Posting...' : 'Post Story'}
+          {isPosting ? 'Uploading...' : 'Post Story'}
         </Button>
       </div>
     </>

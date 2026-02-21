@@ -31,6 +31,7 @@ import BadgeCase from '@/ui/BadgeCase/BadgeCase';
 import { isVideoFile, validateMedia } from '@/lib/mediaUtils';
 import { formatTimeAgo as i18nFormatTimeAgo, formatTimeRemaining as i18nFormatTimeRemaining } from '@/i18n/relativeTime';
 import TooltipCoachmarks from "@/components/onboarding/TooltipCoachmarks";
+import ProfileChipsSections from '@/components/profile/ProfileChipsSections';
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -1084,17 +1085,12 @@ function AboutMeCard({
   const fields = [
     { label: t('profile.occupation'), value: userProfile?.occupation },
     { label: t('profile.relationship'), value: userProfile?.relationshipStatus },
-    { label: t('profile.languages'), value: userProfile?.languages?.join(', ') },
     { label: t('profile.musicTaste'), value: userProfile?.favoriteMusic },
-    { label: t('profile.interests'), value: userProfile?.interests?.join(', ') },
-    { label: t('profile.lookingFor'), value: userProfile?.lookingFor?.join(', ') },
     { label: t('profile.hereFor'), value: profileModes.length > 0 ? profileModes.join(', ') : null },
     { label: t('profile.citiesVisited'), value: userProfile?.citiesTraveled?.join(', ') },
     { label: t('profile.likes'), value: userProfile?.funFact },
     { label: t('profile.dislikes'), value: userProfile?.dislikes },
   ].filter(f => f.value);
-  
-  const chips = ['Cocktails', 'Photography', 'Festivals', 'Networking', 'Vibes'];
   
   return (
     <div 
@@ -1112,28 +1108,8 @@ function AboutMeCard({
         ))}
       </div>
       
-      {/* Interest chips */}
-      <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
-        {chips.map((chip) => (
-          <span 
-            key={chip}
-            className="px-3 py-1.5 rounded-full text-xs bg-white/5 text-gray-300 border border-white/10"
-          >
-            {chip}
-          </span>
-        ))}
-      </div>
-      
-      {/* Looking For row */}
-      <div className="flex flex-wrap gap-2 mt-3">
-        {['Looking For', 'Dates', 'Friendships', 'Networking'].map((item, i) => (
-          <span 
-            key={item}
-            className={`px-3 py-1.5 rounded-full text-xs ${i === 0 ? 'bg-white/5 text-gray-400' : 'bg-white/5 text-gray-300 border border-white/10'}`}
-          >
-            {item}
-          </span>
-        ))}
+      <div className="mt-4 pt-4 border-t border-white/10">
+        <ProfileChipsSections profile={userProfile} isSelfView={true} />
       </div>
     </div>
   );

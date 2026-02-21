@@ -5574,7 +5574,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
-      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec } = req.body;
+      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec, clientRequestId } = req.body;
+
+      if (clientRequestId) {
+        const existing = await db.select().from(stories).where(
+          and(
+            eq(stories.userId, req.user!.id),
+            eq(stories.clientRequestId, clientRequestId)
+          )
+        ).limit(1);
+        if (existing.length > 0) {
+          console.log(`[Stories] Idempotent hit: clientRequestId=${clientRequestId} already exists as story ${existing[0].id}`);
+          return res.status(200).json(existing[0]);
+        }
+      }
       
       let isVideoUpload = false;
       if (req.file) {
@@ -5721,6 +5734,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         songStartSec: songStartSec != null ? parseInt(songStartSec) : 0,
         expiresAt,
         posterUrl,
+        clientRequestId: clientRequestId || null,
       });
 
       try {
