@@ -1,0 +1,341 @@
+REPLIT MEGA PROMPT — VenueVue “Mobile Web Hardening” (Responsive Layout + Menus Scroll + Stories Composer/Viewer + People Here Modal Perf)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP PHASES.
+This is a CRITICAL STABILITY PASS. Replit must stop “false-success.” Every phase has hard gates that require proof.
+
+================================================================================
+0) CONTEXT / REALITY CHECK (DO NOT ARGUE)
+================================================================================
+- VenueVue is currently a WEB app (React + Vite) used on many phone models via mobile browsers.
+- Users report layout breaks on different phone sizes/aspect ratios.
+- A transparent icon dropdown (HUD/menu popdown) is NOT scrollable, blocking sign-out.
+- Stories are still broken in 3 ways:
+  (A) Story creation from profile does NOT correctly tag venues
+  (B) Composer does NOT allow mute/privacy BEFORE posting (Replit mistakenly put controls on the posted story)
+  (C) Viewer overlay does not fit between top and bottom nav; users cannot react/comment
+- “People Here” profile card modal is broken and lags/freezes the screen during interaction.
+
+MANDATORY PRINCIPLE
+- “Contextual changes only”: Fix mobile UI responsiveness and overflow WITHOUT breaking desktop UI or changing layout structure.
+- We are NOT redesigning. We are making the existing UI adapt safely.
+
+NON‑NEGOTIABLES
+- DO NOT redesign layouts, routes, or spacing. Only “contextual fixes” for responsiveness/performance.
+- DO NOT break existing UI formula (glass/PS5 depth).
+- Fixes must be mobile-first safe and preserve desktop behavior.
+- All changes behind feature flags:
+  - featureFlags.mobileWebHardeningV1 (ON in dev; OFF in prod until verified)
+  - featureFlags.storyComposerV2 (ON in dev)
+  - featureFlags.storyViewerV2 (ON in dev)
+  - featureFlags.peopleHereModalPerfV1 (ON in dev)
+- Must provide hard evidence:
+  - DOM bounding box checks (Playwright)
+  - Screenshot diffs (freezeAnimations)
+  - CPU/perf logs for the modal issue
+
+================================================================================
+1) PHASE 0 — ADD “UI AUDIT MODE” + TEST MATRIX (NO BEHAVIOR CHANGES YET)
+================================================================================
+1.1 Add a dev-only UI Audit overlay: ?uiAudit=1
+Display:
+- viewport width/height (window.innerWidth/innerHeight)
+- visualViewport height (if supported)
+- computed safe-area insets (top/bottom env vars)
+- nav bar height (CSS var)
+- current route
+- active modals count + top modal z-index
+- feature flags states
+
+1.2 Add freezeAnimations=1
+- When freezeAnimations=1, set animation-play-state: paused globally + disable hue-rotate.
+- Required for deterministic screenshot diff tests.
+
+1.3 Add a Playwright “device matrix” test configuration (mobile emulation)
+Test viewports at minimum:
+- iPhone SE (375x667)
+- iPhone 12/13 (390x844)
+- iPhone 14 Pro Max (430x932)
+- Pixel 7 (412x915)
+- Galaxy S22 (360x800)
+- Small Android (320x640)
+- Tablet-ish (768x1024)
+
+HARD GATE 0
+- /?uiAudit=1 renders overlay without changing layout.
+- freezeAnimations=1 stops halo rotations and other animations.
+- Playwright matrix boots and can navigate Explore → Profile → Stories viewer without crashing.
+
+================================================================================
+2) PHASE 1 — RESPONSIVE FOUNDATION (NO LAYOUT REDESIGN, JUST HARDENING)
+================================================================================
+Goal: “App adjusts to screen without breaking layout.”
+
+2.1 Implement a single “Viewport & Safe Area” CSS foundation
+Create/extend CSS tokens:
+- --vv-safe-top: env(safe-area-inset-top, 0px)
+- --vv-safe-bottom: env(safe-area-inset-bottom, 0px)
+- --vv-nav-h: (actual bottom nav height) e.g. 72px + safe bottom
+- --vv-topbar-h: (header height) if present
+
+Use modern viewport units:
+- Use 100dvh for containers that must fill screen
+- Use fallback to 100vh if dvh not supported
+- Avoid “height: 100vh” on iOS Safari where address bar changes size.
+
+2.2 Add a shared hook:
+client/src/lib/useViewportVars.ts
+- reads window.visualViewport.height (if available)
+- writes CSS var: --vv-vvh (visual viewport height)
+- updates on resize + visualViewport resize
+- debounced to avoid jank
+
+2.3 Apply “no overflow clipping” rules safely
+Where content must scroll:
+- Use min-height: 0 for flex children
+- Avoid nested scroll traps unless intentional
+- Ensure modals and dropdowns have max-height computed with dvh and safe insets
+
+2.4 Implement a universal “Scroll Container” utility component
+- <VVScrollArea> that sets:
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+Use it for:
+- dropdown menus
+- story viewer panels
+- admin panels in mobile width
+
+HARD GATE 1 (NO LAYOUT DRIFT)
+Playwright bounding-box test:
+- Capture bounding boxes for key components on Explore/Profile before/after enabling mobileWebHardeningV1
+- Assert delta <= 1px for x/y/w/h (layout unchanged) while overflow behavior is corrected.
+Also:
+- No horizontal overflow: document.documentElement.scrollWidth == window.innerWidth on all test viewports.
+
+================================================================================
+3) PHASE 2 — FIX THE TRANSPARENT HUD/ICON POPOVER NOT SCROLLING (SIGN OUT BLOCKED)
+================================================================================
+3.1 Identify the popdown component (HUD menu / profile menu / bell dropdown).
+3.2 Make it a fixed-position overlay with its own scroll:
+- position: fixed
+- max-height: calc(var(--vv-vvh, 100dvh) - var(--vv-safe-top) - 12px)
+- overflow-y: auto
+- keep backdrop glass style
+- ensure it captures pointer events
+3.3 Add close behaviors:
+- click outside closes
+- pressing Escape closes (desktop)
+- swipe down closes on mobile (optional but recommended)
+3.4 Ensure sign-out item is always reachable:
+- Put sign-out in the scroll area but also pin footer actions:
+  - sticky bottom row inside dropdown with Sign Out visible
+
+HARD GATE 2
+- On iPhone SE viewport, open dropdown and scroll to reach Sign Out.
+- Sign Out remains clickable and does not get trapped behind the page scroll.
+
+================================================================================
+4) PHASE 3 — STORIES COMPOSER V2 (PRE-POST CONTROLS MUST BE ON COMPOSER, NOT POSTED STORY)
+================================================================================
+User complaint: mute/privacy toggle was added to the posted story instead of pre-post template.
+
+4.1 Create a “Story Draft” state object in client
+StoryDraft fields (must exist before posting):
+- mediaFile (File)
+- mediaType ('image'|'video')
+- thumbFile/thumbUrl (optional)
+- caption (optional)
+- privacy ('public'|'followers'|'private')
+- audioMode ('original'|'muted'|'song')  // song can be stub
+- audioVolume (0..100)
+- taggedVenue:
+  - venueId (nullable)
+  - placeId (nullable)
+  - placeName (nullable)
+- postTo:
+  - userStory (bool, default true)
+  - venueStory (bool, default true if tagged venue present)
+
+4.2 Composer UI requirements (MANDATORY)
+In the pre-upload composer screen (before POST):
+- Privacy dropdown (public/followers/private)
+- Audio toggle:
+  - speaker icon toggles muted/original
+  - volume slider visible when video
+  - (optional) Add Song opens stub selector; if chosen set audioMode='song'
+- Venue tag:
+  - shows selected venue/place chip if present
+  - “Change venue” button routes to Map to select (but returns to composer with placeId)
+- Validate before posting:
+  - video duration <= 60s (server is source of truth)
+  - if duration unknown do not block; server validates
+
+IMPORTANT:
+- Once story is posted, do NOT show privacy/audio toggles as “composer controls.”
+- Post view can show “muted” icon state, but NOT allow editing the posted story audio/privacy unless we implement “Edit story” intentionally.
+
+4.3 Server API must accept these fields at creation:
+POST /api/stories
+body includes:
+- privacy
+- audioMode
+- audioVolume
+- songId optional
+- venueId/placeId + placeName optional
+
+HARD GATE 3
+- User can set privacy BEFORE posting and it is saved in DB.
+- User can mute BEFORE posting and the story plays muted after posting.
+- Remove any incorrect “pre-post toggles” that were placed on the posted story UI.
+
+================================================================================
+5) PHASE 4 — STORIES VIEWER OVERLAY V2 (MUST FIT BETWEEN TOP SAFE AREA AND BOTTOM NAV)
+================================================================================
+MANDATORY: viewer must fit BETWEEN the phone top and the bottom nav, and allow react/comment.
+
+5.1 Viewer must be a true modal overlay:
+- Render via React Portal to document.body
+- position: fixed; inset: 0; z-index: 9999
+- body scroll lock while open
+
+5.2 The viewer content MUST fit inside:
+- top boundary = safe area top + small padding
+- bottom boundary = bottom nav height + safe bottom + small padding
+Define:
+- --vv-viewer-top = var(--vv-safe-top) + 8px
+- --vv-viewer-bottom = var(--vv-nav-h) + var(--vv-safe-bottom) + 8px
+Viewer content container:
+- position fixed
+- top: var(--vv-viewer-top)
+- bottom: var(--vv-viewer-bottom)
+- left/right: 8–12px safe gutters
+- display: flex; flex-direction: column; min-height: 0
+
+5.3 Ensure interaction area is always reachable:
+- media area flexes
+- reaction row + comment input pinned to bottom inside viewer
+- if keyboard opens, adjust using visualViewport height and translate viewer up accordingly
+- comment input must not be covered by keyboard (listen to visualViewport resize)
+
+5.4 Hide/disable app HUD + bottom nav behind viewer
+- viewer z-index above everything AND ensure underlying fixed bars don’t capture pointer events
+
+HARD GATE 4
+- On iPhone SE + Pixel viewports:
+  - viewer does not overlap nav
+  - reaction buttons are clickable
+  - comment input is visible and usable
+  - keyboard does not cover input (input stays above keyboard)
+
+================================================================================
+6) PHASE 5 — FIX “STORIES TAG VENUES” (USER PROFILE STORIES → VENUE PAGE STORIES)
+================================================================================
+Issue: stories created from profile do not correctly tag venues.
+
+6.1 Single source of truth:
+- A story row must contain:
+  - user_id
+  - media urls
+  - expires_at
+  - privacy
+  - venue_id nullable
+  - place_id nullable
+Rules:
+- If venue is registered: store venue_id AND place_id if available
+- If shadow venue: store place_id only
+- NEVER duplicate venue rows for same place_id (use existing shadow venue logic)
+
+6.2 Story creation must always include venue context when selected
+- If user posts from profile and has “tag venue” enabled:
+  - must attach placeId/venueId from current “Map Venue” selection OR current check-in
+- If user toggles “post to venue story” off:
+  - keep story as user story only
+
+6.3 Venue page story reel query:
+- Registered venue page:
+  - show stories where venue_id == venue.id OR place_id == venue.place_id
+- Shadow venue page:
+  - show stories where place_id == shadow.place_id
+Always filter:
+- moderation_state == allow (if moderation exists)
+- expires_at > now()
+
+HARD GATE 5
+- Post story from profile with venue tag “Starbucks placeId=XYZ”
+- Venue page for Starbucks shows it within 1 refresh.
+- No duplicate shadow venue rows created.
+
+================================================================================
+7) PHASE 6 — PEOPLE HERE PROFILECARDMODAL: FIX LAG/FREEZE (PERFORMANCE PASS)
+================================================================================
+Issue: “People Here” modal lags entire screen.
+
+7.1 Diagnose first (mandatory)
+Add dev-only performance logging when modal opens:
+- measure time-to-interactive (TTI) after open using Performance API
+- log:
+  - modal open start/end
+  - image decode time
+  - forced reflow occurrences (approx)
+Add `?perfAudit=1` overlay to show last modal open TTI ms.
+
+7.2 Common root causes:
+- Full-screen backdrop-filter blur (GPU expensive)
+- Too many full-res images at once
+- Re-render loop from presence refresh while modal open
+- Missing memoization
+
+7.3 Required fixes (implement all)
+A) Modal isolation
+- Portal + fixed position + body scroll lock
+- CSS containment:
+  contain: layout paint size;
+  will-change: transform;
+B) Reduce blur cost
+- Blur only the modal panel, not the entire screen overlay
+C) Image strategy
+- thumbnails only by default
+- lazy load full-res on swipe/open
+- <img loading="lazy" decoding="async"> with explicit width/height
+D) Freeze presence-driven re-renders while modal open
+- snapshot selected user data on open; update only on demand
+E) Memoize heavy components
+- React.memo + stable props; no derived chips recompute each tick
+
+HARD GATE 6
+- Modal open TTI < 200ms (simulated) and no visible freeze on iPhone SE viewport.
+- Underlying page does not scroll while modal open.
+
+================================================================================
+8) PHASE 7 — REGRESSION PROTECTION: “STOP FALSE SUCCESS”
+================================================================================
+8.1 Add Playwright tests with hard assertions:
+- Dropdown scroll test (sign-out reachable)
+- Composer pre-post privacy/mute exists AND is applied to posted story
+- Viewer fits between top and bottom nav; reactions/comments reachable
+- Story tags venue: venue reel shows it
+- PeopleHere modal open does not exceed TTI threshold and no console errors
+- No horizontal overflow across device matrix
+
+8.2 Add DOM-level acceptance gates (required test IDs):
+- data-testid="hud-menu"
+- data-testid="hud-menu-scroll"
+- data-testid="story-composer-privacy"
+- data-testid="story-composer-audio-toggle"
+- data-testid="story-viewer-overlay"
+- data-testid="story-viewer-reactions"
+- data-testid="story-viewer-input"
+- data-testid="peoplehere-modal"
+- data-testid="peoplehere-modal-open"
+
+FINAL ACCEPTANCE (DO NOT CLAIM DONE UNTIL ALL TRUE)
+- App scales correctly across device matrix without layout breaks or horizontal overflow.
+- HUD dropdown scroll works and sign-out is reachable.
+- Stories: pre-post privacy + mute toggles exist and saved BEFORE posting.
+- Stories viewer fits between top safe area and bottom nav; reactions/comments usable.
+- Stories correctly tag venues and appear on venue page.
+- PeopleHere profile card modal is responsive and does not freeze the screen.
+- Playwright matrix passes with freezeAnimations=1.
+
+IMPLEMENT NOW, IN ORDER: Phase 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7.
+STOP if any hard gate fails and report which one and why.

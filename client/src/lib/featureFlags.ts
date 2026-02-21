@@ -57,6 +57,10 @@ export const featureFlags = {
   storiesV2: true,
   mapVenueSelectV1: true,
   presenceGroupingV2: true,
+  mobileWebHardeningV1: true,
+  storyComposerV2: true,
+  storyViewerV2: true,
+  peopleHereModalPerfV1: true,
 };
 
 if (import.meta.env.DEV) {

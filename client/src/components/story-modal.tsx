@@ -28,6 +28,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const [audioMode, setAudioMode] = useState<'original' | 'muted' | 'song'>('original');
   const [audioVolume, setAudioVolume] = useState(100);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
+  const [privacy, setPrivacy] = useState<'public' | 'followers' | 'private'>('public');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -126,6 +127,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
     setAudioMode('original');
     setAudioVolume(100);
     setSelectedSongId(null);
+    setPrivacy('public');
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -164,7 +166,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       if (isVideo && videoDuration !== null) {
         formData.append("videoDuration", String(Math.ceil(videoDuration)));
       }
-      formData.append("privacy", "public");
+      formData.append("privacy", privacy);
       formData.append("audioMode", audioMode);
       formData.append("audioVolume", String(audioVolume));
       if (selectedSongId) formData.append("songId", selectedSongId);
@@ -221,6 +223,7 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       setAudioMode('original');
       setAudioVolume(100);
       setSelectedSongId(null);
+      setPrivacy('public');
       onClose();
     }
   };
@@ -345,6 +348,35 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
               </div>
             </div>
           )}
+
+          {/* Privacy & Venue Tag Controls */}
+          <div className="space-y-3 p-3 rounded-xl bg-muted/30">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-foreground">Privacy</span>
+              <div className="flex gap-1">
+                {(['public', 'followers', 'private'] as const).map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setPrivacy(p)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                      privacy === p ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    {p === 'public' ? '🌍 Public' : p === 'followers' ? '👥 Followers' : '🔒 Private'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {venueId > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-foreground">Tagged Venue</span>
+                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                  Venue #{venueId}
+                </span>
+              </div>
+            )}
+          </div>
 
           {isVideo && imagePreview && (
             <div className="space-y-3 p-3 rounded-xl bg-muted/30">

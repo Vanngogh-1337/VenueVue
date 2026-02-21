@@ -77,7 +77,17 @@ export default function StoryViewerOverlay({
       status: (s as any).status || 'READY',
     }));
     return createPortal(
-      <div className="story-viewer-portal" style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
+      <div className="story-viewer-portal" style={{
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        top: 'var(--vv-safe-top, 0px)',
+        bottom: 'var(--vv-nav-h, 72px)',
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
         <StoryPlayer stories={storyItems} initialIndex={initialIndex} currentUser={currentUser} onClose={onClose} onReaction={onReaction} onDelete={(storyId) => {
           queryClient.invalidateQueries({ queryKey: ['/api/stories'] });
         }} />
@@ -292,6 +302,12 @@ export default function StoryViewerOverlay({
     <div 
       data-testid="story-viewer"
       className="fixed inset-0 z-[200] flex items-center justify-center"
+      style={{
+        top: 'var(--vv-safe-top, 0px)',
+        bottom: 'var(--vv-nav-h, 72px)',
+        paddingTop: '8px',
+        paddingBottom: '8px',
+      }}
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
@@ -299,10 +315,11 @@ export default function StoryViewerOverlay({
       <div 
         data-testid="story-hold-area"
         data-story-viewer
-        className="relative w-full max-w-md mx-4 aspect-[9/16] max-h-[85vh] rounded-3xl overflow-hidden"
+        className="relative w-full max-w-md mx-4 aspect-[9/16] rounded-3xl overflow-hidden"
         style={{
           background: 'hsl(225, 14%, 11%)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
+          maxHeight: 'calc(var(--vv-vvh, 100dvh) - var(--vv-nav-h, 72px) - var(--vv-safe-top, 0px) - 24px)',
         }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => {

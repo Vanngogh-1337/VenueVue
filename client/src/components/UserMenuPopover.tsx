@@ -130,15 +130,17 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
     <div className="fixed inset-0 z-40 bg-black/60 sm:bg-black/40" onClick={onClose} aria-hidden="true" />
     <div
       ref={menuRef}
-      className="fixed right-2 sm:right-4 top-[72px] w-[calc(100vw-16px)] sm:w-80 max-h-[calc(100dvh-88px)] rounded-[20px] shadow-2xl z-50 overflow-y-auto overflow-x-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
-      style={{ WebkitOverflowScrolling: 'touch' }}
+      className="fixed right-2 sm:right-4 top-[calc(var(--vv-topbar-h,56px)+8px)] w-[calc(100vw-16px)] sm:w-80 rounded-[20px] shadow-2xl z-50 overflow-hidden flex flex-col animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
+      style={{
+        maxHeight: 'calc(var(--vv-vvh, 100dvh) - var(--vv-topbar-h, 56px) - var(--vv-safe-bottom, 0px) - 16px)',
+      }}
       data-testid="user-settings-dropdown"
       data-golden="true"
       role="menu"
       aria-label="User menu"
     >
-      {/* Header - Account Summary */}
-      <div className="p-4 border-b border-[var(--border-soft)] bg-gradient-to-r from-[var(--neon-cyan)]/5 to-[var(--neon-magenta)]/5">
+      {/* Header - Account Summary (sticky top) */}
+      <div className="p-4 border-b border-[var(--border-soft)] bg-gradient-to-r from-[var(--neon-cyan)]/5 to-[var(--neon-magenta)]/5 flex-shrink-0">
         <div className="flex items-start gap-3">
           <Avatar className="h-12 w-12 border-2 border-[var(--neon-cyan)]/30">
             <AvatarImage src={user?.profilePictureUrl || undefined} alt={user?.username || "User"} />
@@ -160,6 +162,8 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
         </div>
       </div>
 
+      {/* Scrollable content area */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden" style={{ WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
       {/* Wallet */}
       {wallet && (
         <div className="px-2 pt-2">
@@ -359,8 +363,10 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
         </>
       )}
 
-      {/* Sign Out */}
-      <div className="p-2 border-t border-[var(--border-soft)]">
+      </div>{/* end scrollable content */}
+
+      {/* Sign Out (sticky bottom) */}
+      <div className="p-2 border-t border-[var(--border-soft)] flex-shrink-0">
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors text-left"

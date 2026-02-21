@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTranslation } from 'react-i18next';
 import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
@@ -75,7 +76,7 @@ function isFreshPresence(lastSeenIso: string | null | undefined): boolean {
   return diffMins < 5;
 }
 
-export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
+function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
   const { t } = useTranslation();
   const userId = parseInt(user.sessionId);
 
@@ -97,11 +98,15 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
       className={`vv-peopleHere__railCard vv-glass vv-glass-v3 rounded-2xl p-3 flex flex-col items-center gap-1.5 transition-all hover:scale-[1.03] cursor-pointer border border-white/10 w-[160px] min-w-[160px] ${isNew ? 'vv-peopleHere__railCard--new' : ''}`}
       data-glass="true"
       data-testid="people-here-rail-card"
+      style={{
+        contain: 'layout paint',
+        willChange: 'transform',
+      }}
     >
       <div className="relative">
         <div className={`w-16 h-16 rounded-full flex items-center justify-center overflow-hidden bg-gradient-to-br from-primary/80 to-teal-500 text-white uppercase font-bold text-lg shadow-md ${user.boosted ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-transparent' : ''}`}>
           {user.profilePictureUrl ? (
-            <img src={user.profilePictureUrl} alt={user.displayName} className="w-full h-full object-cover" />
+            <img src={user.profilePictureUrl} alt={user.displayName} className="w-full h-full object-cover" loading="lazy" decoding="async" width={64} height={64} />
           ) : (
             <span>{(user.displayName || '?').charAt(0)}</span>
           )}
@@ -183,3 +188,5 @@ export default function PersonHereRailCard({ user, isNew, onTap }: PersonHereRai
     </button>
   );
 }
+
+export default memo(PersonHereRailCard);

@@ -3002,3 +3002,48 @@
   margin-right: unset;
   margin-left: auto;
 }
+
+/* Mobile Web Hardening V1 - Viewport & Safe Area tokens */
+:root {
+  --vv-safe-top: env(safe-area-inset-top, 0px);
+  --vv-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --vv-safe-left: env(safe-area-inset-left, 0px);
+  --vv-safe-right: env(safe-area-inset-right, 0px);
+  --vv-nav-h: calc(72px + var(--vv-safe-bottom));
+  --vv-topbar-h: calc(56px + var(--vv-safe-top));
+  --vv-vvh: 100dvh;
+}
+
+@supports not (height: 100dvh) {
+  :root {
+    --vv-vvh: 100vh;
+  }
+}
+
+/* Freeze animations for deterministic testing */
+.freeze-animations,
+.freeze-animations * {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+}
+.freeze-animations .hue-rotate,
+.freeze-animations [style*="hue-rotate"] {
+  filter: none !important;
+}
+
+/* People Here modal performance */
+.vv-peopleHere__railCard {
+  contain: layout paint;
+  will-change: transform;
+}
+
+[data-testid="people-here-modal"] {
+  contain: layout paint size;
+}
+
+[data-testid="people-here-modal"] .backdrop-blur-md,
+[data-testid="people-here-modal"] .backdrop-blur-lg,
+[data-testid="people-here-modal"] .backdrop-blur-xl {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}

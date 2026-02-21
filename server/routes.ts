@@ -5710,7 +5710,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (placeId) {
         stories = await storage.getStoriesByPlaceId(placeId as string);
       } else if (venueId) {
-        stories = await storage.getStoriesByVenue(parseInt(venueId as string));
+        const vid = parseInt(venueId as string);
+        const venueStories = await storage.getStoriesByVenue(vid);
+        const venue = await storage.getVenue(vid);
+        if (venue && (venue as any).placeId) {
+          const placeStories = await storage.getStoriesByPlaceId((venue as any).placeId);
+          const existingIds = new Set(venueStories.map(s => s.id));
+          const merged = [...venueStories];
+          for (const ps of placeStories) {
+            if (!existingIds.has(ps.id)) merged.push(ps);
+          }
+          stories = merged;
+        } else {
+          stories = venueStories;
+        }
       } else if (userId) {
         stories = await storage.getStoriesByUser(parseInt(userId as string));
       } else {

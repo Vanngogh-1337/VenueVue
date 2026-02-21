@@ -59,6 +59,8 @@ import StorePage from "@/pages/store";
 import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancel from "@/pages/checkout-cancel";
 import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
+import DevUIAuditOverlay from "@/components/dev/UIAuditOverlay";
+import { useViewportVars } from "@/lib/useViewportVars";
 
 function Router() {
   return (
@@ -330,6 +332,8 @@ function ScrollToTop() {
 }
 
 function App() {
+  useViewportVars();
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('freezeAnimations') === '1') {
@@ -364,6 +368,7 @@ function App() {
             <UIAuditOverlay />
             <VVUIAuditOverlay />
             <I18nDebugOverlay />
+            <DevUIAuditOverlay />
           </TooltipProvider>
         </VVThemeProvider>
       </ThemeProvider>
