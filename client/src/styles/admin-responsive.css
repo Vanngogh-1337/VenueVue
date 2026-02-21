@@ -1,5 +1,5 @@
 /* Prevent horizontal overflow on mobile */
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   [data-admin-page="true"] {
     max-width: 100vw;
     overflow-x: hidden;
@@ -10,6 +10,10 @@
   html:has([data-admin-page="true"]) body {
     overflow-x: hidden;
     max-width: 100vw;
+  }
+  [data-admin-page="true"] [data-testid="admin-main-panel"] {
+    max-width: 100vw;
+    overflow-x: hidden;
   }
 }
 

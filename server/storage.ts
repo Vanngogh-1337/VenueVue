@@ -472,6 +472,7 @@ export interface IStorage {
     isVenueOwned?: boolean;
     reportedOnly?: boolean;
     search?: string;
+    createdAfter?: Date;
     sortBy?: string;
     sortDir?: string;
     limit?: number;
@@ -3446,7 +3447,9 @@ export class DatabaseStorage implements IStorage {
     return db.query.stories.findMany({
       where: and(
         eq(stories.venueId, venueId),
-        gt(stories.expiresAt, now)
+        gt(stories.expiresAt, now),
+        ne(stories.moderationStatus, 'removed'),
+        ne(stories.moderationStatus, 'flagged')
       ),
       orderBy: desc(stories.createdAt)
     });
@@ -3457,7 +3460,9 @@ export class DatabaseStorage implements IStorage {
     return db.query.stories.findMany({
       where: and(
         eq(stories.placeId, placeId),
-        gt(stories.expiresAt, now)
+        gt(stories.expiresAt, now),
+        ne(stories.moderationStatus, 'removed'),
+        ne(stories.moderationStatus, 'flagged')
       ),
       orderBy: desc(stories.createdAt)
     });
@@ -3477,7 +3482,11 @@ export class DatabaseStorage implements IStorage {
   async getActiveStories(): Promise<Story[]> {
     const now = new Date();
     return db.query.stories.findMany({
-      where: gt(stories.expiresAt, now),
+      where: and(
+        gt(stories.expiresAt, now),
+        ne(stories.moderationStatus, 'removed'),
+        ne(stories.moderationStatus, 'flagged')
+      ),
       orderBy: desc(stories.createdAt)
     });
   }
@@ -4062,7 +4071,12 @@ export class DatabaseStorage implements IStorage {
   // User Media operations
   async getUserMedia(userId: number): Promise<UserMedia[]> {
     return db.query.userMedia.findMany({
-      where: and(eq(userMedia.userId, userId), isNull(userMedia.deletedAt)),
+      where: and(
+        eq(userMedia.userId, userId),
+        isNull(userMedia.deletedAt),
+        ne(userMedia.moderationStatus, 'removed'),
+        ne(userMedia.moderationStatus, 'flagged')
+      ),
       orderBy: [desc(userMedia.createdAt)]
     });
   }
@@ -4113,7 +4127,12 @@ export class DatabaseStorage implements IStorage {
   // Venue Media operations
   async getVenueMedia(venueId: number): Promise<VenueMedia[]> {
     return db.query.venueMedia.findMany({
-      where: and(eq(venueMedia.venueId, venueId), isNull(venueMedia.deletedAt)),
+      where: and(
+        eq(venueMedia.venueId, venueId),
+        isNull(venueMedia.deletedAt),
+        ne(venueMedia.moderationStatus, 'removed'),
+        ne(venueMedia.moderationStatus, 'flagged')
+      ),
       orderBy: [desc(venueMedia.createdAt)]
     });
   }
@@ -4917,6 +4936,7 @@ export class DatabaseStorage implements IStorage {
     isVenueOwned?: boolean;
     reportedOnly?: boolean;
     search?: string;
+    createdAfter?: Date;
     sortBy?: string;
     sortDir?: string;
     limit?: number;
@@ -4932,6 +4952,7 @@ export class DatabaseStorage implements IStorage {
     if (filters.isMinorRelated !== undefined) conditions.push(eq(moderationItems.isMinorRelated, filters.isMinorRelated));
     if (filters.isVenueOwned !== undefined) conditions.push(eq(moderationItems.isVenueOwned, filters.isVenueOwned));
     if (filters.reportedOnly) conditions.push(gt(moderationItems.reportCount, 0));
+    if (filters.createdAfter) conditions.push(gt(moderationItems.createdAt, filters.createdAfter));
     if (filters.search) conditions.push(or(ilike(moderationItems.sourceType, `%${filters.search}%`), ilike(moderationItems.city, `%${filters.search}%`), ilike(moderationItems.decisionNote, `%${filters.search}%`)));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;

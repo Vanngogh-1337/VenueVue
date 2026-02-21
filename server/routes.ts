@@ -12854,6 +12854,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.query.isVenueOwned) filters.isVenueOwned = req.query.isVenueOwned === 'true';
       if (req.query.reportedOnly) filters.reportedOnly = req.query.reportedOnly === 'true';
       if (req.query.search) filters.search = req.query.search as string;
+      if (req.query.createdAfter) filters.createdAfter = new Date(req.query.createdAfter as string);
       if (req.query.sortBy) filters.sortBy = req.query.sortBy as string;
       if (req.query.sortDir) filters.sortDir = req.query.sortDir as string;
       if (req.query.limit) filters.limit = parseInt(req.query.limit as string);

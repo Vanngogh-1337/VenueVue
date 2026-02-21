@@ -411,7 +411,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         </header>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-4" data-testid="admin-main-scroll">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6" data-testid="admin-main-scroll">{children}</div>
       </main>
     </div>
   );
