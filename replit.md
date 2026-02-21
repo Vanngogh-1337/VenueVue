@@ -42,6 +42,10 @@ Key architectural decisions and features include:
 -   **Stories V4**: Improvements to story viewer (full-screen, scroll lock), pre-post audio controls, anti-duplicate posting, and in-viewer gift sending.
 -   **Chips V2**: Renders profile chips consistently on both own and public profile pages.
 -   **Venue Chat Ephemeral V2**: Epoch-based chat reset system with join-based privacy, per-venue settings (retention hours, reset time, timezone, joiner policy), staff "Clear Chat Now" button, settings panel, and CronOps daily auto-reset scheduler.
+-   **Story Viewer Safe-Area Fit V1**: useSafeAreaMetrics hook with ResizeObserver/throttling/hysteresis, footer positioned above bottom nav on mobile, horizontal scroll on reaction row, nav non-interactive while overlay open via vv-modal-open body class.
+-   **Gifts/Inventory Economy V1**: Idempotent gift send endpoint with inventory tracking (userInventory upsert + ledger entries), GET /api/inventory endpoint, Gift Tray in story viewer.
+-   **People Here Quick Actions V1**: Wave/Say Hi buttons in MiniProfileModal with follow-relationship privacy gating and 60s rate-limiting, feature-flagged for peopleHere/inYourVue contexts.
+-   **Default Private Accounts V1**: followerApprovalRequired defaults to true for new users, "Private Account" toggle in privacy settings, feature-flagged.
 
 ## External Dependencies
 -   **Frontend Framework**: React
