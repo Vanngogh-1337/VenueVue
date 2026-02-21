@@ -179,7 +179,7 @@ export default function AdminOverview() {
             {revenue?.topCategories && revenue.topCategories.length > 0 ? (
               <div className="space-y-3">
                 {revenue.topCategories.map((cat, i) => (
-                  <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
+                  <div key={cat.itemType || `cat-${i}`} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-[var(--text-muted)]">#{i + 1}</span>
                       <span className="text-sm text-[var(--text-1)] capitalize">{cat.itemType || 'Unknown'}</span>
@@ -339,7 +339,7 @@ export default function AdminOverview() {
             {revenue?.dailyTrend && revenue.dailyTrend.length > 0 ? (
               <div className="space-y-2 max-h-[200px] overflow-y-auto">
                 {revenue.dailyTrend.map((entry, i) => (
-                  <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
+                  <div key={`${entry.day}-${entry.type}`} className="flex items-center justify-between p-2 rounded-lg bg-[var(--border-soft)]/30">
                     <span className="text-xs text-[var(--text-muted)]">{entry.day}</span>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className={entry.type === 'credit' ? "bg-green-900/20 text-green-400 border-green-500/30" : "bg-red-900/20 text-red-400 border-red-500/30"}>

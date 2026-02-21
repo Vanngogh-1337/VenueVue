@@ -332,9 +332,13 @@ function Router() {
 function ScrollToTop() {
   const [location] = useLocation();
   useLayoutEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    window.scrollTo({ top: 0, left: 0 });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     const main = document.querySelector('.app-shell-content');
     if (main) main.scrollTop = 0;
+    const root = document.querySelector('.vv-page-root');
+    if (root) root.scrollTop = 0;
   }, [location]);
   return null;
 }

@@ -151,7 +151,7 @@ function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
       {displayInterests.length > 0 && (
         <div className="flex flex-wrap gap-1 justify-center w-full">
           {displayInterests.map((interest, i) => (
-            <span key={i} className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/20 truncate max-w-[70px]">
+            <span key={interest} className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/20 truncate max-w-[70px]">
               {interest}
             </span>
           ))}
@@ -163,7 +163,7 @@ function PersonHereRailCard({ user, isNew, onTap }: PersonHereRailCardProps) {
           {displayBadges.map((badge, i) => {
             const key = badge.badgeKey || badge.badgeId || '';
             return (
-              <TooltipProvider key={i}>
+              <TooltipProvider key={key || `badge-${i}`}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="text-xs cursor-help">

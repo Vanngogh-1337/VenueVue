@@ -176,7 +176,7 @@ export function BeaconCardV2({
               }
               return (
                 <span
-                  key={i}
+                  key={item}
                   className={`text-[9px] px-1.5 rounded-full ${isDating ? 'bg-pink-500/10 text-pink-300 border border-pink-500/20' : 'bg-muted/50 text-muted-foreground border border-border'}`}
                 >
                   {item}
@@ -193,10 +193,10 @@ export function BeaconCardV2({
           {model.quickChips.map((chip, i) => {
             if (containsPreferNot(chip)) {
               console.error('[BeaconCardV2] "Prefer not" leaked into quick chip:', chip);
-              return <span key={i} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground">—</span>;
+              return <span key={chip} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground">—</span>;
             }
             return (
-              <span key={i} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[80px]">
+              <span key={chip} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[80px]">
                 {chip}
               </span>
             );
@@ -210,7 +210,7 @@ export function BeaconCardV2({
           {model.interestChips.slice(0, 5).map((interest, i) => {
             if (containsPreferNot(interest)) return null;
             return (
-              <span key={i} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[70px]">
+              <span key={interest} className="text-[9px] px-1.5 rounded-full bg-muted/50 border border-border text-muted-foreground truncate max-w-[70px]">
                 {interest}
               </span>
             );

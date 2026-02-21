@@ -1101,7 +1101,7 @@ function AboutMeCard({
       
       <div className="space-y-2.5">
         {fields.map((field, i) => (
-          <div key={i} className="flex items-start gap-3 text-sm">
+          <div key={field.label} className="flex items-start gap-3 text-sm">
             <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
             <span className="text-cyan-300">{field.value}</span>
           </div>

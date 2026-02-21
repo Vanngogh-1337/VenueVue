@@ -156,7 +156,7 @@ export default function CheckoutSuccess() {
             <div className="bg-background/40 rounded-lg p-4 border border-border/50 space-y-3">
               <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">Order Summary</h3>
               {session.items.map((item, i) => (
-                <div key={i} className="flex items-center justify-between text-sm">
+                <div key={`${item.name}-${i}`} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
                     <Package className="w-3.5 h-3.5 text-muted-foreground" />
                     <span className="text-foreground">{item.name}</span>

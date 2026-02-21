@@ -97,7 +97,7 @@ export default function OnboardingModal({ show, onClose }: OnboardingModalProps)
             {steps.map((s, index) => (
               <div
                 key={s.title}
-                className={`h-2 rounded-full transition-all ${
+                className={`h-2 rounded-full transition-[width] ${
                   index === currentStep
                     ? "w-8 bg-primary"
                     : "w-2 bg-gray-200 dark:bg-gray-700"

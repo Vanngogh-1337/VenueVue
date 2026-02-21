@@ -798,7 +798,7 @@ function UIContractValidator() {
               key={layer.layer}
               data-testid={`validator-layer-${layer.layer.toLowerCase()}`}
               onClick={() => scrollToLayer(layer.layer)}
-              className={`vv-glass-v3 vv-glass-card border cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg ${layer.pass 
+              className={`vv-glass-v3 vv-glass-card border cursor-pointer transition-[border-color,box-shadow,transform] duration-300 hover:scale-[1.02] hover:shadow-lg ${layer.pass 
                 ? 'border-green-500/30 hover:border-green-500/50' 
                 : 'border-red-500/30 hover:border-red-500/50'} ${highlightedLayer === layer.layer ? 'ring-2 ring-[var(--neon-cyan)]' : ''}`}
             >
@@ -887,7 +887,7 @@ function UIContractValidator() {
       {/* V1: Golden Modules with DOM Signatures */}
       <div ref={v1Ref}>
         {goldenModules.length > 0 && (
-          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V1' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-[border-color,box-shadow] duration-500 ${highlightedLayer === 'V1' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
           <CardHeader>
             <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
               <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -961,7 +961,7 @@ function UIContractValidator() {
       {/* V2: Style Lock with Detailed Checks */}
       <div ref={v2Ref}>
         {styleResults.length > 0 && (
-          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V2' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-[border-color,box-shadow] duration-500 ${highlightedLayer === 'V2' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
             <CardHeader>
               <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                 <Palette className="h-5 w-5 text-[var(--neon-purple)]" />
@@ -985,7 +985,7 @@ function UIContractValidator() {
                   </TableHeader>
                   <TableBody>
                     {styleResults.map((s, idx) => (
-                      <Collapsible key={idx} open={expandedFailures.has(`v2-${idx}`)} onOpenChange={() => !s.pass && toggleFailureExpand(`v2-${idx}`)}>
+                      <Collapsible key={`${s.module}-${s.property}`} open={expandedFailures.has(`v2-${idx}`)} onOpenChange={() => !s.pass && toggleFailureExpand(`v2-${idx}`)}>
                         <CollapsibleTrigger asChild disabled={s.pass}>
                           <TableRow 
                             data-testid={!s.pass ? `validator-failure-item-${idx}` : undefined}
@@ -1051,7 +1051,7 @@ function UIContractValidator() {
       {/* V3: Coverage Check with Required Counts */}
       <div ref={v3Ref}>
         {coverageResults.length > 0 && (
-          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V3' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-[border-color,box-shadow] duration-500 ${highlightedLayer === 'V3' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
             <CardHeader>
               <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                 <CheckSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
@@ -1096,7 +1096,7 @@ function UIContractValidator() {
                 </p>
                 <div className="space-y-2">
                   {coverageResults.filter(c => !c.pass).map((c, idx) => (
-                    <div key={idx} className="text-xs text-red-300/80">
+                    <div key={c.errorMessage || `coverage-${idx}`} className="text-xs text-red-300/80">
                       {c.errorMessage}
                     </div>
                   ))}
@@ -1111,7 +1111,7 @@ function UIContractValidator() {
       {/* V4: Glass Tablet OS Phase Checks */}
       <div ref={v4Ref}>
         {phaseResults.length > 0 && (
-          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V4' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-[border-color,box-shadow] duration-500 ${highlightedLayer === 'V4' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
             <CardHeader>
               <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                 <Zap className="h-5 w-5 text-[var(--neon-magenta)]" />
@@ -1205,7 +1205,7 @@ function UIContractValidator() {
       {/* V5: Theme Validator Checks */}
       <div ref={v5Ref}>
         {themeResults.length > 0 && (
-          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-all duration-500 ${highlightedLayer === 'V5' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
+          <Card className={`vv-glass-v3 vv-glass-card bg-[var(--surface-2)]/60 border transition-[border-color,box-shadow] duration-500 ${highlightedLayer === 'V5' ? 'border-[var(--neon-cyan)] ring-2 ring-[var(--neon-cyan)]/50' : 'border-[var(--border-soft)]'}`}>
             <CardHeader>
               <CardTitle className="text-[var(--text-1)] text-lg flex items-center gap-2">
                 <Eye className="h-5 w-5 text-[var(--neon-cyan)]" />

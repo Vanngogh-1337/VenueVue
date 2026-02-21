@@ -228,7 +228,7 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
               <button
                 key={preset.label}
                 onClick={() => setActiveCrop(preset.value)}
-                className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                   activeCrop === preset.value
                     ? 'bg-cyan-500/30 text-cyan-200 border border-cyan-400'
                     : 'bg-white/10 text-white/60 hover:bg-white/20'
@@ -244,7 +244,7 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
         <div className="flex border-b border-white/10">
           <button
             onClick={() => setActiveTab('filters')}
-            className={`flex-1 py-3 text-center font-medium transition-all border-b-2 ${
+            className={`flex-1 py-3 text-center font-medium transition-colors border-b-2 ${
               activeTab === 'filters'
                 ? 'text-cyan-400 border-cyan-400'
                 : 'text-white/60 border-transparent hover:text-white/80'
@@ -254,7 +254,7 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
           </button>
           <button
             onClick={() => setActiveTab('presets')}
-            className={`flex-1 py-3 text-center font-medium transition-all border-b-2 ${
+            className={`flex-1 py-3 text-center font-medium transition-colors border-b-2 ${
               activeTab === 'presets'
                 ? 'text-cyan-400 border-cyan-400'
                 : 'text-white/60 border-transparent hover:text-white/80'
@@ -264,7 +264,7 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
           </button>
           <button
             onClick={() => setActiveTab('adjust')}
-            className={`flex-1 py-3 text-center font-medium transition-all border-b-2 ${
+            className={`flex-1 py-3 text-center font-medium transition-colors border-b-2 ${
               activeTab === 'adjust'
                 ? 'text-cyan-400 border-cyan-400'
                 : 'text-white/60 border-transparent hover:text-white/80'
@@ -284,7 +284,7 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
                   <button
                     key={preset.name}
                     onClick={() => applyPreset(preset)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,box-shadow] ${
                       activeFilter === preset.name
                         ? 'border-cyan-400 shadow-lg shadow-cyan-400/20'
                         : 'border-white/10 hover:border-white/30'
@@ -313,10 +313,10 @@ export default function PhotoEditor({ imageFile, onSave, onCancel }: PhotoEditor
                 <button
                   key={preset.id}
                   onClick={() => setActiveV2Filter(preset.id)}
-                  className={`flex-shrink-0 flex flex-col items-center gap-1.5 transition-all`}
+                  className={`flex-shrink-0 flex flex-col items-center gap-1.5 transition-colors`}
                 >
                   <div
-                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,box-shadow] ${
                       activeV2Filter === preset.id
                         ? 'border-cyan-400 shadow-lg shadow-cyan-400/20'
                         : 'border-white/10 hover:border-white/30'

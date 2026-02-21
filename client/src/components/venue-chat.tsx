@@ -396,7 +396,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
               {popupProfile.photoGallery && popupProfile.photoGallery.length > 1 && (
                 <div className="flex gap-1 px-3 pt-3" data-testid="venue-popup-photo-strip">
                   {popupProfile.photoGallery.slice(1, 5).map((url, i) => (
-                    <img key={i} src={url} alt="" className="w-16 h-16 rounded-lg object-cover flex-1" />
+                    <img key={url} src={url} alt="" className="w-16 h-16 rounded-lg object-cover flex-1" />
                   ))}
                 </div>
               )}
@@ -427,7 +427,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Interests</p>
                     <div className="flex flex-wrap gap-1.5">
                       {popupProfile.interests.slice(0, 8).map((interest, i) => (
-                        <span key={i} className="px-2 py-0.5 text-xs rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                        <span key={interest} className="px-2 py-0.5 text-xs rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                           {interest}
                         </span>
                       ))}
@@ -551,13 +551,13 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                           <img 
                             src={msg.senderProfilePictureUrl} 
                             alt="" 
-                            className={`w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
+                            className={`w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-[box-shadow,ring-color] ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
                           />
                         </button>
                       ) : (
                         <button 
                           onClick={() => handleAvatarClick(msg.senderId)}
-                          className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-all bg-muted ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
+                          className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 cursor-pointer ring-2 transition-[box-shadow,ring-color] bg-muted ${isOwnMessage ? 'ring-cyan-400' : 'ring-border'}`}
                           data-testid={`chat-avatar-${msg.senderId}`}
                         >
                           <span className="text-sm font-bold text-cyan-400">
@@ -613,7 +613,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                               <button
                                 key={emoji}
                                 onClick={() => handleReaction(msg.id, emoji)}
-                                className="p-1 text-sm rounded-full transition-all hover:scale-110 bg-muted hover:bg-accent"
+                                className="p-1 text-sm rounded-full transition-transform hover:scale-110 bg-muted hover:bg-accent"
                                 disabled={reactionMutation.isPending}
                                 title={`React with ${emoji}`}
                               >

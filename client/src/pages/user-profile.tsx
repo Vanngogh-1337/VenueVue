@@ -400,7 +400,7 @@ export default function UserProfile() {
             <h3 className="font-semibold text-foreground text-sm mb-4">{t('profile.aboutMe')}</h3>
             <div className="space-y-2.5">
               {aboutFields.map((field, i) => (
-                <div key={i} className="flex items-start gap-3 text-sm">
+                <div key={field.label} className="flex items-start gap-3 text-sm">
                   <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
                   <span className="text-cyan-300">{field.value}</span>
                 </div>
@@ -549,7 +549,7 @@ export default function UserProfile() {
               <div className="grid grid-cols-3 gap-2">
                 {gallery.map((photo, idx) => (
                   <div
-                    key={idx}
+                    key={photo}
                     className="aspect-square rounded-lg overflow-hidden bg-muted relative group cursor-pointer"
                     onClick={() => openPhoto(photo, idx)}
                     data-testid={`gallery-photo-${idx}`}

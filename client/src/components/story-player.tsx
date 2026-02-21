@@ -524,8 +524,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         onTouchEnd={handleTouchEnd}
       >
         <div className="absolute top-0 left-0 right-0 z-30 flex gap-1 px-2 pt-2">
-          {stories.map((_, idx) => (
-            <div key={idx} className="flex-1 h-0.5 rounded-full bg-white/30 overflow-hidden">
+          {stories.map((story, idx) => (
+            <div key={story.id} className="flex-1 h-0.5 rounded-full bg-white/30 overflow-hidden">
               <div
                 className="h-full rounded-full bg-white"
                 style={{

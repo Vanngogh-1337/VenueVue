@@ -304,7 +304,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
                   apiRequest('PUT', '/api/user/profile', { energyTags: updated.slice(0, 5) })
                     .then(() => queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] }));
                 }}
-                className={`px-2 py-0.5 rounded-full text-[10px] border transition-all ${
+                className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${
                   selected
                     ? 'bg-cyan-500/20 text-cyan-400 border-cyan-400/40'
                     : 'bg-white/5 text-muted-foreground border-white/10 hover:bg-white/10'

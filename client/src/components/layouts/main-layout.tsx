@@ -292,7 +292,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <Link
                   href={`/venue/${currentUser.venueId}`}
                   data-testid="checked-in-bubble"
-                  className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-all hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap flex-shrink-0"
+                  className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full bg-cyan-500/20 backdrop-blur-sm border border-cyan-400/40 text-cyan-300 text-sm font-medium transition-[color,background-color,border-color,transform] hover:bg-cyan-500/30 hover:scale-105 press-scale whitespace-nowrap flex-shrink-0"
                 >
                   <MapPin className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
                   <span className="hidden sm:inline">{t('userMenu.checkedIn')}</span>
@@ -359,6 +359,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                     href={item.href} 
                     className={`ps5-desktop-nav-item ${isActive ? 'active vv-neon-bubble' : ''}`}
                     data-nav-item={item.id}
+                    onClick={() => { window.scrollTo({ top: 0 }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; const c = document.querySelector('.app-shell-content'); if (c) c.scrollTop = 0; const r = document.querySelector('.vv-page-root'); if (r) r.scrollTop = 0; }}
                   >
                     <span className="ps5-nav-item-content">
                       <Icon className="ps5-nav-item-icon" />
@@ -398,6 +399,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   href={item.href}
                   className={`ps5-nav-item ${isActive ? 'vv-neon-bubble' : ''}`}
                   data-nav-item={item.id}
+                  onClick={() => { window.scrollTo({ top: 0 }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; const c = document.querySelector('.app-shell-content'); if (c) c.scrollTop = 0; const r = document.querySelector('.vv-page-root'); if (r) r.scrollTop = 0; }}
                 >
                   <Icon className="ps5-nav-icon" />
                   <span className="ps5-nav-label">{item.label}</span>

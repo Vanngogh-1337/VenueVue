@@ -391,14 +391,14 @@ export default function StoryViewerOverlay({
         }}
       >
         <div data-testid="story-progress-bar" className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
-          {stories.map((_, idx) => (
+          {stories.map((story, idx) => (
             <div
-              key={idx}
+              key={story.id}
               className="flex-1 h-0.5 rounded-full overflow-hidden"
               style={{ background: 'rgba(255, 255, 255, 0.2)' }}
             >
               <div
-                className="h-full rounded-full transition-all duration-100"
+                className="h-full rounded-full transition-[width] duration-100"
                 style={{
                   background: 'rgba(255, 255, 255, 0.9)',
                   width: idx < currentIndex ? '100%' : idx === currentIndex ? `${progress}%` : '0%'
@@ -610,7 +610,7 @@ export default function StoryViewerOverlay({
                   handleReaction(emoji);
                 }}
                 disabled={reactionMutation.isPending}
-                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
               >
                 <span className="text-xl">{emoji}</span>
               </button>
@@ -622,7 +622,7 @@ export default function StoryViewerOverlay({
                   e.stopPropagation();
                   setShowGiftTray(!showGiftTray);
                 }}
-                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
               >
                 <Gift className="w-5 h-5 text-pink-400" />
               </button>

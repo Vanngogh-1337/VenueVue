@@ -236,7 +236,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop Left Rail */}
       <aside
         className={cn(
-          "vv-panel-glass-rgb rounded-2xl hidden lg:flex flex-col border-r border-[var(--vv-border)] transition-all duration-300 relative z-10",
+          "vv-panel-glass-rgb rounded-2xl hidden lg:flex flex-col border-r border-[var(--vv-border)] transition-colors duration-300 relative z-10",
           collapsed ? "w-16" : "w-56"
         )}
         data-testid="admin-sidebar"
@@ -264,7 +264,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               <button
                 data-testid={item.testId}
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors",
                   "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
                   isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border border-[var(--neon-cyan)]/30",
                   collapsed && "justify-center"
@@ -349,7 +349,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 data-testid={`admin-mobile-nav-item-${getNavItemKey(item)}`}
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all",
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors",
                   "hover:bg-white/5 text-[var(--vv-text-dim)] hover:text-white",
                   isActive(item.path) && "vv-badge-neon bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]"
                 )}
@@ -397,7 +397,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                       setSectionDropdownOpen(false);
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 transition-all text-left",
+                      "w-full flex items-center gap-3 px-4 py-3 transition-colors text-left",
                       "hover:bg-white/10 text-[var(--vv-text-dim)] hover:text-white",
                       isActive(item.path) && "bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)] border-l-2 border-[var(--neon-cyan)]"
                     )}

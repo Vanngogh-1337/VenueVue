@@ -391,7 +391,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
                 {featureFlags.enableProfileV2 ? (
                   <div className="space-y-0.5">
                     {getModeSnippet(candidate, mode).map((s, i) => (
-                      <p key={i} className="text-[10px] text-muted-foreground truncate">{s.value}</p>
+                      <p key={`${s.label}-${s.value}`} className="text-[10px] text-muted-foreground truncate">{s.value}</p>
                     ))}
                   </div>
                 ) : (

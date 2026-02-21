@@ -70,6 +70,7 @@ export const featureFlags = {
   storyGiftTrayV1: true,
   venueChatEphemeralV2: true,
   venueChatAdminConfigV2: true,
+  taggedMediaJoinV1: true,
 };
 
 if (import.meta.env.DEV) {
@@ -106,12 +107,14 @@ export function getDebugParams(): {
   forceDark: boolean;
   renderAudit: boolean;
   perfAudit: boolean;
+  graphicsQuality: 'low' | 'balanced' | 'high' | null;
 } {
   if (typeof window === 'undefined') {
-    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null, forceLight: false, forceDark: false, renderAudit: false, perfAudit: false };
+    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null, forceLight: false, forceDark: false, renderAudit: false, perfAudit: false, graphicsQuality: null };
   }
   
   const params = new URLSearchParams(window.location.search);
+  const gq = params.get('graphicsQuality');
   return {
     freezeAnimations: params.get('freezeAnimations') === '1',
     uiAudit: params.get('uiAudit') === '1',
@@ -121,6 +124,7 @@ export function getDebugParams(): {
     forceDark: params.get('forceDark') === '1',
     renderAudit: params.get('renderAudit') === '1',
     perfAudit: params.get('perfAudit') === '1',
+    graphicsQuality: gq === 'low' || gq === 'balanced' || gq === 'high' ? gq : null,
   };
 }
 

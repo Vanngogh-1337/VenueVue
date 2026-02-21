@@ -669,7 +669,7 @@ function ControlTowerModeration() {
               <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-3 px-2">Saved Views</div>
               <div className="space-y-1">
                 {savedViews.map((view, i) => (
-                  <button key={i} onClick={() => applySavedView(view)}
+                  <button key={view.label} onClick={() => applySavedView(view)}
                     className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all hover:bg-[var(--border-soft)]", "text-[var(--text-muted)]")}
                     data-testid={`saved-view-${i}`}>
                     {view.icon}<span>{view.label}</span>

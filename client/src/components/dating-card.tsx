@@ -161,7 +161,7 @@ export function DatingCard({ candidate, onSwipe, isTop = true }: DatingCardProps
               <div className="flex flex-wrap gap-1.5">
                 {candidate.interests.slice(0, 4).map((interest, i) => (
                   <span 
-                    key={i}
+                    key={interest}
                     className="px-2.5 py-1 text-xs rounded-full"
                     style={{
                       background: "rgba(45, 226, 230, 0.2)",

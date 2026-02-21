@@ -619,7 +619,7 @@ export default function CheckIn() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-medium text-foreground text-sm">{item.name}</span>
                               {item.tags && Array.isArray(item.tags) && item.tags.map((tag: string, i: number) => (
-                                <span key={i} className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                <span key={tag} className={`text-[10px] px-1.5 py-0.5 rounded-full ${
                                   tag === 'Vegan' ? 'bg-green-500/20 text-green-400' :
                                   tag === 'Vegetarian' ? 'bg-emerald-500/20 text-emerald-400' :
                                   tag === 'Fish' ? 'bg-blue-500/20 text-blue-400' :

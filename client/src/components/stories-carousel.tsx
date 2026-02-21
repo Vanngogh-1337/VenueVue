@@ -222,9 +222,9 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
                 </div>
 
                 <div data-testid="story-progress-bar" className="mt-3 flex gap-1">
-                  {allStoriesFlat.map((_, idx) => (
+                  {allStoriesFlat.map((story, idx) => (
                     <div
-                      key={idx}
+                      key={story.id}
                       className={`h-0.5 flex-1 rounded-full ${
                         idx === selectedStoryIndex
                           ? 'bg-white'
