@@ -201,6 +201,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return { allowed: false, reason: 'Dating mode is not available for minor accounts' };
     }
     
+    if (action === 'business') {
+      return { allowed: false, reason: 'Business mode is not available for minor accounts' };
+    }
+    
     return { allowed: true };
   }
   
@@ -1756,7 +1760,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         orientationPref: 4,
       };
 
-      const SINGLE_FIELDS = ['relationshipStatus'];
+      const SINGLE_FIELDS = ['relationshipStatus', 'genderIdentity'];
 
       for (const field of SINGLE_FIELDS) {
         if (field in profileData && Array.isArray(profileData[field])) {
@@ -1823,6 +1827,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUser(req.user.id);
       if (mode === 'dating') {
         const check = checkMinorRestrictions(user, 'dating');
+        if (!check.allowed) {
+          return res.status(403).json({ message: check.reason });
+        }
+      }
+      if (mode === 'business') {
+        const check = checkMinorRestrictions(user, 'business');
         if (!check.allowed) {
           return res.status(403).json({ message: check.reason });
         }
@@ -1969,6 +1979,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Invalid request', errors: parsed.error.flatten().fieldErrors });
       }
       const { toUserId, mode, action } = parsed.data;
+      
+      const likeUser = await storage.getUser(userId);
+      if (mode === 'dating') {
+        const datingCheck = checkMinorRestrictions(likeUser, 'dating');
+        if (!datingCheck.allowed) {
+          return res.status(403).json({ message: datingCheck.reason });
+        }
+      }
+      if (mode === 'business') {
+        const businessCheck = checkMinorRestrictions(likeUser, 'business');
+        if (!businessCheck.allowed) {
+          return res.status(403).json({ message: businessCheck.reason });
+        }
+      }
+      const beaconLikeCheck = checkMinorRestrictions(likeUser, 'beacon');
+      if (!beaconLikeCheck.allowed) {
+        return res.status(403).json({ message: beaconLikeCheck.reason });
+      }
       
       const existing = await storage.getBeaconLike(userId, toUserId, mode);
       if (existing) {
@@ -5697,13 +5725,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       try {
         if (await isModerationV2Enabled()) {
+          const isMinorStory = storyUser?.isMinor === true;
           await db.update(stories).set({ moderationState: 'pending' }).where(eq(stories.id, story.id));
           await db.insert(moderationJobs).values({
             targetType: 'story',
             targetId: String(story.id),
             status: 'queued',
-            priority: 50,
+            priority: isMinorStory ? 90 : 50,
           });
+          if (isMinorStory) {
+            console.log(`[Moderation] Minor story ${story.id} queued with elevated priority`);
+          }
         }
       } catch (modErr) {
         console.error('[Moderation] Failed to queue story job:', modErr);
@@ -8353,10 +8385,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/gifts/received', requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.id;
-      const gifts = await db.select().from(giftsTransactions)
-        .where(eq(giftsTransactions.receiverId, userId))
-        .orderBy(sql`${giftsTransactions.createdAt} DESC`)
-        .limit(50);
+      const gifts = await db.select({
+        id: giftsTransactions.id,
+        senderId: giftsTransactions.senderId,
+        giftId: giftsTransactions.giftId,
+        costCredits: giftsTransactions.costCredits,
+        createdAt: giftsTransactions.createdAt,
+        conversationId: giftsTransactions.conversationId,
+        senderUsername: users.username,
+        senderDisplayName: users.displayName,
+        senderAvatar: users.profilePictureUrl,
+        giftLabel: giftsCatalog.label,
+        giftEmoji: giftsCatalog.emoji,
+      })
+      .from(giftsTransactions)
+      .leftJoin(users, eq(giftsTransactions.senderId, users.id))
+      .leftJoin(giftsCatalog, eq(giftsTransactions.giftId, giftsCatalog.giftId))
+      .where(eq(giftsTransactions.receiverId, userId))
+      .orderBy(sql`${giftsTransactions.createdAt} DESC`)
+      .limit(50);
       res.json(gifts);
     } catch (error) {
       console.error('Error fetching received gifts:', error);
@@ -12398,7 +12445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           imageUrl: listing.imageUrl,
           priceCents: 999,
         },
-      }).returning();
+      }).onConflictDoNothing().returning();
 
       res.json({ success: true, badge });
     } catch (error) {

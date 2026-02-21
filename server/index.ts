@@ -8,6 +8,7 @@ import { WebhookHandlers } from './webhookHandlers';
 import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
 import { startModerationWorker, isModerationV2Enabled } from './moderation';
 import { startScheduler as startCronOps, runJob } from './cronops/index';
+import { seedE2EFixtures } from './seed-e2e';
 
 const app = express();
 
@@ -137,6 +138,10 @@ app.use((req, res, next) => {
   }
 
   const server = await registerRoutes(app);
+
+  if (process.env.NODE_ENV !== 'production') {
+    seedE2EFixtures().catch(err => console.error('[E2E Seed] Error:', err));
+  }
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

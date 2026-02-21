@@ -202,6 +202,7 @@ export const users = pgTable("users", {
   dislikes: text("dislikes"),
   funFact: text("fun_fact"),
   relationshipStatus: text("relationship_status"), // 'single', 'in_a_relationship', 'married', 'divorced', 'widowed', 'its_complicated', 'prefer_not_to_say'
+  genderIdentity: text("gender_identity"), // 'male', 'female', 'non_binary', 'trans_male', 'trans_female', 'genderqueer', 'genderfluid', 'agender', 'two_spirit', 'prefer_not_to_say'
   // Privacy settings
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
@@ -286,6 +287,7 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   dislikes: true,
   funFact: true,
   relationshipStatus: true,
+  genderIdentity: true,
   followerApprovalRequired: true,
   email: true,
   profileVisibility: true,
@@ -1091,6 +1093,26 @@ export type InsertVenueMedia = z.infer<typeof insertVenueMediaSchema>;
 export type VenueMedia = typeof venueMedia.$inferSelect;
 
 // =====================================================================
+// MEDIA TAGS (storage-safe photo tagging join table)
+// =====================================================================
+export const mediaTags = pgTable("media_tags", {
+  id: serial("id").primaryKey(),
+  mediaId: integer("media_id").notNull(),
+  taggedUserId: integer("tagged_user_id").notNull(),
+  taggedByUserId: integer("tagged_by_user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("media_tags_media_user_idx").on(table.mediaId, table.taggedUserId),
+]);
+
+export const insertMediaTagSchema = createInsertSchema(mediaTags).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertMediaTag = z.infer<typeof insertMediaTagSchema>;
+export type MediaTag = typeof mediaTags.$inferSelect;
+
+// =====================================================================
 // ADMIN AUDIT LOG TABLE - Immutable log for admin actions
 // =====================================================================
 export const adminAuditLog = pgTable("admin_audit_log", {
@@ -1805,7 +1827,9 @@ export const userBadges = pgTable("user_badges", {
   metadata: jsonb("metadata"),
   venueBadgeId: integer("venue_badge_id"),
   source: text("source").default("earned"),
-});
+}, (table) => [
+  uniqueIndex("user_badges_user_badge_idx").on(table.userId, table.badgeKey),
+]);
 
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;

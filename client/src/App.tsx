@@ -56,6 +56,7 @@ import AdminBadges from "@/pages/admin/badges";
 import AdminSupport from "@/pages/admin/support";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
+import GiftBox from "@/pages/gift-box";
 import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancel from "@/pages/checkout-cancel";
 import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
@@ -172,6 +173,12 @@ function Router() {
       <Route path="/store">
         <ProtectedRoute>
           <StorePage />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/gift-box">
+        <ProtectedRoute>
+          <GiftBox />
         </ProtectedRoute>
       </Route>
 

@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useTranslation } from 'react-i18next';
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film, Pencil } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film, Pencil, Gift } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
@@ -398,6 +398,12 @@ export default function Profile() {
                 className="vv-btn-outline flex-1 text-sm py-2"
               >
                 {t('profile.customize')}
+              </button>
+              <button 
+                onClick={() => setLocation('/gift-box')}
+                className="vv-btn-outline flex-1 text-sm py-2"
+              >
+                <Gift className="h-4 w-4" />
               </button>
               <button 
                 onClick={() => setLocation('/inbox')}

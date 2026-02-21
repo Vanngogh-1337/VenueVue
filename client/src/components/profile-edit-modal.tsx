@@ -64,6 +64,7 @@ export default function ProfileEditModal({
     genderPref: [] as string[],
     orientationPref: [] as string[],
     relationshipStatus: '' as string,
+    genderIdentity: '' as string,
     modeProfilePacks: '' as string,
     datingAgeMin: '',
     datingAgeMax: '',
@@ -124,6 +125,7 @@ export default function ProfileEditModal({
         genderPref: normalizeChipValues((currentUser as any).genderPref, 'genderPref'),
         orientationPref: normalizeChipValues((currentUser as any).orientationPref, 'orientationPref'),
         relationshipStatus: normalizeSingleValue((currentUser as any).relationshipStatus, 'relationshipStatus'),
+        genderIdentity: normalizeSingleValue((currentUser as any).genderIdentity, 'genderIdentity'),
         modeProfilePacks: (currentUser as any).modeProfilePacks || '',
         datingAgeMin: (currentUser as any).datingAgeMin?.toString() || '',
         datingAgeMax: (currentUser as any).datingAgeMax?.toString() || '',
@@ -241,6 +243,7 @@ export default function ProfileEditModal({
         genderPref: profileData.genderPref,
         orientationPref: profileData.orientationPref,
         relationshipStatus: profileData.relationshipStatus || undefined,
+        genderIdentity: profileData.genderIdentity || undefined,
         modeProfilePacks: profileData.modeProfilePacks || undefined,
         datingAgeMin: profileData.datingAgeMin ? parseInt(profileData.datingAgeMin) : undefined,
         datingAgeMax: profileData.datingAgeMax ? parseInt(profileData.datingAgeMax) : undefined,
@@ -330,6 +333,15 @@ export default function ProfileEditModal({
                   spec={getFieldSpec('relationshipStatus')!}
                   value={profileData.relationshipStatus}
                   onChange={(val) => handleChipChange('relationshipStatus', val)}
+                />
+              )}
+
+              {/* Gender Identity */}
+              {getFieldSpec('genderIdentity') && (
+                <ChipsEditor
+                  spec={getFieldSpec('genderIdentity')!}
+                  value={profileData.genderIdentity}
+                  onChange={(val) => handleChipChange('genderIdentity', val)}
                 />
               )}
 
