@@ -1840,7 +1840,7 @@
   overflow: visible !important;
   isolation: isolate;
   box-shadow: var(--vv-glow-rgb), 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .vv-btn-glass-rgb::before {
@@ -1944,7 +1944,7 @@
   color: white !important;
   text-shadow: 0 0 8px color-mix(in srgb, var(--neon-cyan) 40%, transparent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--neon-cyan) 20%, transparent), inset 0 1px 0 rgba(255,255,255,0.1);
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 .vv-btn-accent:hover {
   background: linear-gradient(135deg, color-mix(in srgb, var(--neon-cyan) 45%, transparent), color-mix(in srgb, var(--neon-cyan) 30%, transparent)) !important;
@@ -1956,7 +1956,7 @@
   border: 1px solid color-mix(in srgb, var(--neon-cyan) 30%, transparent) !important;
   backdrop-filter: blur(12px) !important;
   color: var(--neon-cyan) !important;
-  transition: all 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 .vv-btn-glass-outline:hover {
   background: color-mix(in srgb, var(--neon-cyan) 10%, transparent) !important;

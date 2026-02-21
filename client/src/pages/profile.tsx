@@ -1006,7 +1006,7 @@ function PhotoGalleryCard({
             
             {legacyPhotos.filter((_, i) => i < Math.max(0, 5 - visibleMedia.length)).map((photo, index) => (
               <button 
-                key={`legacy-${index}`} 
+                key={photo} 
                 className="aspect-square rounded-lg overflow-hidden relative group"
                 onClick={() => onPhotoClick(photo, [...visibleMedia.map(m => m.url), ...legacyPhotos])}
               >

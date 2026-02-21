@@ -110,7 +110,7 @@ export default function OnboardingTour({ show, onClose, onNavigate }: Onboarding
             {isFirstStep && "bullets" in step && (
               <ul className="text-left space-y-2 mt-3 mx-auto max-w-xs">
                 {step.bullets.map((bullet, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <li key={bullet} className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
                     <Check className="h-4 w-4 mt-0.5 text-primary flex-shrink-0" />
                     <span>{bullet}</span>
                   </li>
@@ -124,9 +124,9 @@ export default function OnboardingTour({ show, onClose, onNavigate }: Onboarding
           </div>
 
           <div className="flex items-center gap-2 pt-1">
-            {ONBOARDING_TOUR_STEPS.map((_, index) => (
+            {ONBOARDING_TOUR_STEPS.map((s, index) => (
               <div
-                key={index}
+                key={s.id}
                 className={`h-2 rounded-full ${animationClass} ${
                   index === currentStep
                     ? "w-8 bg-primary"

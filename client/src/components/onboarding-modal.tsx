@@ -94,9 +94,9 @@ export default function OnboardingModal({ show, onClose }: OnboardingModalProps)
           </div>
           
           <div className="flex items-center gap-2">
-            {steps.map((_, index) => (
+            {steps.map((s, index) => (
               <div
-                key={index}
+                key={s.title}
                 className={`h-2 rounded-full transition-all ${
                   index === currentStep
                     ? "w-8 bg-primary"

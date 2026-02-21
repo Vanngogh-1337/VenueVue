@@ -14,6 +14,8 @@ import { X, Plus, MapPin, Globe, Music, ThumbsDown, Sparkles, User as UserIcon, 
 import ImageUpload from "./image-upload";
 import { featureFlags } from '@/lib/featureFlags';
 import { tryAwardProfileBadge } from '@/badges/badgeService';
+import ChipsEditor from './profile/ChipsEditor';
+import { PROFILE_FIELD_SPECS, getFieldSpec } from '@/lib/profile/profileFieldSpec';
 
 interface ProfileEditModalProps {
   show: boolean;
@@ -228,6 +230,10 @@ export default function ProfileEditModal({
     }));
   };
 
+  const handleChipChange = (fieldKey: string, value: string | string[] | null) => {
+    setProfileData(prev => ({ ...prev, [fieldKey]: value ?? (Array.isArray(prev[fieldKey as keyof typeof prev]) ? [] : '') }));
+  };
+
   const getModePackData = (): Record<string, any> => {
     try {
       return profileData.modeProfilePacks ? JSON.parse(profileData.modeProfilePacks) : {};
@@ -360,49 +366,22 @@ export default function ProfileEditModal({
               </div>
 
               {/* Gender Preference */}
-              <div>
-                <Label className="flex items-center mb-2">
-                  <Heart className="h-4 w-4 mr-2 text-pink-500" />
-                  Gender
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  {GENDER_OPTIONS.map((g) => (
-                    <Badge
-                      key={g}
-                      variant={profileData.genderPref.includes(g) ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors ${
-                        profileData.genderPref.includes(g)
-                          ? 'bg-pink-500 hover:bg-pink-600 text-white border-0'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleGenderPref(g)}
-                    >
-                      {g}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              {getFieldSpec('genderPref') && (
+                <ChipsEditor
+                  spec={getFieldSpec('genderPref')!}
+                  value={profileData.genderPref}
+                  onChange={(val) => handleChipChange('genderPref', val)}
+                />
+              )}
 
               {/* Orientation */}
-              <div>
-                <Label className="flex items-center mb-2">Orientation</Label>
-                <div className="flex flex-wrap gap-2">
-                  {ORIENTATION_OPTIONS.map((o) => (
-                    <Badge
-                      key={o}
-                      variant={profileData.orientationPref.includes(o) ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors ${
-                        profileData.orientationPref.includes(o)
-                          ? 'bg-purple-500 hover:bg-purple-600 text-white border-0'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleOrientationPref(o)}
-                    >
-                      {o}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              {getFieldSpec('orientationPref') && (
+                <ChipsEditor
+                  spec={getFieldSpec('orientationPref')!}
+                  value={profileData.orientationPref}
+                  onChange={(val) => handleChipChange('orientationPref', val)}
+                />
+              )}
 
               {/* Basic Info */}
               <div className="grid grid-cols-2 gap-3">
@@ -445,70 +424,31 @@ export default function ProfileEditModal({
               </div>
 
               {/* Profile Modes */}
-              <div>
-                <Label className="flex items-center mb-2">
-                  Profile Modes
-                  <span className="text-xs text-gray-500 ml-2">(What are you here for?)</span>
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  {PROFILE_MODE_OPTIONS.map((mode) => (
-                    <Badge
-                      key={mode.id}
-                      variant={profileData.profileModes.includes(mode.id) ? "default" : "outline"}
-                      className={`cursor-pointer transition-all text-sm py-1.5 px-3 ${
-                        profileData.profileModes.includes(mode.id)
-                          ? 'bg-gradient-to-r from-pink-500 to-orange-500 text-white border-0 hover:opacity-90'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleProfileMode(mode.id)}
-                    >
-                      {mode.emoji} {mode.id}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              {getFieldSpec('profileModes') && (
+                <ChipsEditor
+                  spec={getFieldSpec('profileModes')!}
+                  value={profileData.profileModes}
+                  onChange={(val) => handleChipChange('profileModes', val)}
+                />
+              )}
 
               {/* What I'm Here For */}
-              <div>
-                <Label>What I'm looking for</Label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {LOOKING_FOR_OPTIONS.map((item) => (
-                    <Badge
-                      key={item}
-                      variant={profileData.lookingFor.includes(item) ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors ${
-                        profileData.lookingFor.includes(item)
-                          ? 'bg-primary hover:bg-primary/80'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleLookingFor(item)}
-                    >
-                      {item}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              {getFieldSpec('lookingFor') && (
+                <ChipsEditor
+                  spec={getFieldSpec('lookingFor')!}
+                  value={profileData.lookingFor}
+                  onChange={(val) => handleChipChange('lookingFor', val)}
+                />
+              )}
 
               {/* Interests */}
-              <div>
-                <Label>Interests</Label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {INTEREST_OPTIONS.map((interest) => (
-                    <Badge
-                      key={interest}
-                      variant={profileData.interests.includes(interest) ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors capitalize ${
-                        profileData.interests.includes(interest)
-                          ? 'bg-primary hover:bg-primary/80'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleInterest(interest)}
-                    >
-                      {interest}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+              {getFieldSpec('interests') && (
+                <ChipsEditor
+                  spec={getFieldSpec('interests')!}
+                  value={profileData.interests}
+                  onChange={(val) => handleChipChange('interests', val)}
+                />
+              )}
 
               {/* Occupation */}
               <div className="grid grid-cols-2 gap-3">
@@ -539,26 +479,13 @@ export default function ProfileEditModal({
             <TabsContent value="about" className="space-y-5">
               {/* Languages */}
               <div>
-                <Label className="flex items-center">
-                  <span className="mr-2">🗣️</span>
-                  Languages I Speak
-                </Label>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {COMMON_LANGUAGES.map((language) => (
-                    <Badge
-                      key={language}
-                      variant={profileData.languages.includes(language) ? "default" : "outline"}
-                      className={`cursor-pointer transition-colors ${
-                        profileData.languages.includes(language)
-                          ? 'bg-blue-500 hover:bg-blue-600 text-white'
-                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      onClick={() => toggleLanguage(language)}
-                    >
-                      {language}
-                    </Badge>
-                  ))}
-                </div>
+                {getFieldSpec('languages') && (
+                  <ChipsEditor
+                    spec={getFieldSpec('languages')!}
+                    value={profileData.languages}
+                    onChange={(val) => handleChipChange('languages', val)}
+                  />
+                )}
                 <div className="flex gap-2 mt-2">
                   <Input
                     value={newLanguage}
@@ -711,29 +638,13 @@ export default function ProfileEditModal({
                   </div>
                 </div>
 
-                <div>
-                  <Label className="flex items-center mb-2">
-                    <Zap className="h-4 w-4 mr-2 text-yellow-500" />
-                    Energy / Mood
-                  </Label>
-                  <p className="text-xs text-gray-500 mb-2">How are you feeling? Select your vibe.</p>
-                  <div className="flex flex-wrap gap-2">
-                    {ENERGY_TAG_OPTIONS.map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant={profileData.energyTags.includes(tag) ? "default" : "outline"}
-                        className={`cursor-pointer transition-colors ${
-                          profileData.energyTags.includes(tag)
-                            ? 'bg-yellow-500 hover:bg-yellow-600 text-black border-0'
-                            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                        }`}
-                        onClick={() => toggleEnergyTag(tag)}
-                      >
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
+                {getFieldSpec('energyTags') && (
+                  <ChipsEditor
+                    spec={getFieldSpec('energyTags')!}
+                    value={profileData.energyTags}
+                    onChange={(val) => handleChipChange('energyTags', val)}
+                  />
+                )}
 
                 <div>
                   <Label className="flex items-center mb-2">Relationship Intent</Label>
@@ -979,7 +890,7 @@ export default function ProfileEditModal({
                 {profileData.photoGallery.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mb-4">
                     {profileData.photoGallery.map((photo, index) => (
-                      <div key={index} className="relative aspect-square group">
+                      <div key={photo} className="relative aspect-square group">
                         <img
                           src={photo}
                           alt={`Gallery ${index + 1}`}

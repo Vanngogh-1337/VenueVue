@@ -63,7 +63,7 @@ export default function CommunityGuidelinesModal({ show, onAccept }: CommunityGu
         
         <div className="space-y-3 py-2">
           {guidelines.map((guideline, index) => (
-            <div key={index} className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+            <div key={guideline.title} className="flex items-start gap-3 p-2.5 sm:p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
               <div className="flex-shrink-0 mt-0.5">
                 {guideline.icon}
               </div>

@@ -1743,8 +1743,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           errors: parseResult.error.errors 
         });
       }
+
+      const profileData: Record<string, any> = parseResult.data;
+
+      const MULTI_FIELD_LIMITS: Record<string, number> = {
+        interests: 12,
+        lookingFor: 6,
+        energyTags: 6,
+        languages: 6,
+        profileModes: 4,
+        genderPref: 5,
+        orientationPref: 4,
+      };
+
+      const SINGLE_FIELDS = ['relationshipStatus'];
+
+      for (const field of SINGLE_FIELDS) {
+        if (field in profileData && Array.isArray(profileData[field])) {
+          return res.status(400).json({
+            message: `${field} must be a single value, not an array`,
+            field,
+            rule: 'single_select'
+          });
+        }
+      }
+
+      for (const [field, maxLen] of Object.entries(MULTI_FIELD_LIMITS)) {
+        if (field in profileData && profileData[field] != null) {
+          const val = profileData[field];
+          if (Array.isArray(val)) {
+            if (val.length > maxLen) {
+              return res.status(400).json({
+                message: `${field} allows maximum ${maxLen} selections (got ${val.length})`,
+                field,
+                rule: 'max_selections',
+                max: maxLen,
+              });
+            }
+            const unique = new Set(val);
+            if (unique.size !== val.length) {
+              profileData[field] = Array.from(unique);
+            }
+          }
+        }
+      }
       
-      const updatedUser = await storage.updateUserProfile(req.user.id, parseResult.data);
+      const updatedUser = await storage.updateUserProfile(req.user.id, profileData);
       
       if (!updatedUser) {
         return res.status(404).json({ message: 'User not found' });

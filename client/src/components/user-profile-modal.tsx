@@ -217,7 +217,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Interests</h4>
                 <div className="flex flex-wrap gap-2">
                   {user.interests.map((interest, index) => (
-                    <Badge key={index} variant="secondary" className="text-xs">
+                    <Badge key={interest} variant="secondary" className="text-xs">
                       {interest}
                     </Badge>
                   ))}
@@ -230,7 +230,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Looking For</h4>
                 <div className="flex flex-wrap gap-2">
                   {user.lookingFor.map((item, index) => (
-                    <Badge key={index} variant="outline" className="text-xs border-primary/30 text-primary">
+                    <Badge key={item} variant="outline" className="text-xs border-primary/30 text-primary">
                       {item}
                     </Badge>
                   ))}
@@ -282,7 +282,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 {user.energyTags && user.energyTags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {user.energyTags.map((tag, i) => (
-                      <Badge key={i} variant="secondary" className="text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                      <Badge key={tag} variant="secondary" className="text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20">
                         <Zap className="h-2.5 w-2.5 mr-0.5" /> {tag}
                       </Badge>
                     ))}
@@ -296,7 +296,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Badges</h4>
                 <div className="flex flex-wrap gap-2">
                   {userBadgesData.badges.slice(0, 6).map((badge, index) => (
-                    <Badge key={index} variant="secondary" className="text-xs bg-amber-500/15 text-amber-300 border-amber-400/20">
+                    <Badge key={badge.badgeKey} variant="secondary" className="text-xs bg-amber-500/15 text-amber-300 border-amber-400/20">
                       🏅 {(badge.badgeKey || '').replace(/_/g, ' ')}
                     </Badge>
                   ))}
@@ -314,7 +314,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Professional Badges</h4>
                 <div className="flex flex-wrap gap-2">
                   {proBadgesData.map((badge, index) => (
-                    <Badge key={index} variant="outline" className="text-xs border-cyan-400/30 text-cyan-300">
+                    <Badge key={badge.id} variant="outline" className="text-xs border-cyan-400/30 text-cyan-300">
                       🏢 {badge.badgeName} {badge.issuer ? `· ${badge.issuer}` : ''}
                     </Badge>
                   ))}
@@ -327,7 +327,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Photos</h4>
                 <div className="grid grid-cols-3 gap-2">
                   {user.photoGallery.map((photo, index) => (
-                    <div key={index} className="aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
+                    <div key={photo} className="aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
                       <img
                         src={photo}
                         alt={`Photo ${index + 1}`}

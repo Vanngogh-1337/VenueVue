@@ -60,6 +60,7 @@ import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancel from "@/pages/checkout-cancel";
 import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
 import DevUIAuditOverlay from "@/components/dev/UIAuditOverlay";
+import RenderAuditOverlay from "@/components/dev/RenderAuditOverlay";
 import { useViewportVars } from "@/lib/useViewportVars";
 
 function Router() {
@@ -369,6 +370,7 @@ function App() {
             <VVUIAuditOverlay />
             <I18nDebugOverlay />
             <DevUIAuditOverlay />
+            <RenderAuditOverlay />
           </TooltipProvider>
         </VVThemeProvider>
       </ThemeProvider>
