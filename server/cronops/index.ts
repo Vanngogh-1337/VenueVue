@@ -47,6 +47,7 @@ import './jobs/ip_rate_limit_cleanup';
 import './jobs/invariants_master_sweep';
 import './jobs/referential_integrity_scan';
 import './jobs/index_hint_report';
+import './jobs/venue_chat_epoch_reset';
 
 export {
   startScheduler,
