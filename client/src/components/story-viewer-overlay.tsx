@@ -13,6 +13,7 @@ import { featureFlags } from '@/lib/featureFlags';
 import { tryAwardFollowBadge } from '@/badges/badgeService';
 import StoryPlayer from '@/components/story-player';
 import type { StoryItem } from '@/components/story-player';
+import { useSafeAreaMetrics } from '@/hooks/useSafeAreaMetrics';
 
 interface EnrichedStory extends Story {
   username?: string;
@@ -98,6 +99,7 @@ export default function StoryViewerOverlay({
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const safeArea = useSafeAreaMetrics();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -599,8 +601,8 @@ export default function StoryViewerOverlay({
           </div>
         )}
 
-        <div data-testid="story-reaction-row" className="absolute bottom-4 left-0 right-0 z-20 p-4 space-y-3" style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
-          <div className="flex items-center justify-center gap-3">
+        <div data-testid="story-reaction-row" className="absolute left-0 right-0 z-20 p-4 space-y-3" style={{ bottom: featureFlags.storyViewerSafeAreaFitV1 ? `${safeArea.footerBottomOffset + 8}px` : '16px', paddingBottom: featureFlags.storyViewerSafeAreaFitV1 ? '0.5rem' : 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
+          <div className="flex items-center gap-3 overflow-x-auto no-scrollbar justify-center" data-testid="story-emoji-scroll-row">
             {REACTION_EMOJIS.map((emoji) => (
               <button
                 key={emoji}
@@ -610,7 +612,7 @@ export default function StoryViewerOverlay({
                   handleReaction(emoji);
                 }}
                 disabled={reactionMutation.isPending}
-                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
               >
                 <span className="text-xl">{emoji}</span>
               </button>
@@ -622,7 +624,7 @@ export default function StoryViewerOverlay({
                   e.stopPropagation();
                   setShowGiftTray(!showGiftTray);
                 }}
-                className="vv-neon-bubble w-11 h-11 p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
               >
                 <Gift className="w-5 h-5 text-pink-400" />
               </button>

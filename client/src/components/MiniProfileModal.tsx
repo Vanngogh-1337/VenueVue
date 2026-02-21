@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { useFollowStatus } from '@/hooks/useFollowStatus';
 import { getPublicProfile, type PublicProfile } from '@/lib/api';
@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon, AlertCircle } from 'lucide-react';
+import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon, AlertCircle, Hand, SmilePlus } from 'lucide-react';
+import { featureFlags } from '@/lib/featureFlags';
+import { apiRequest } from '@/lib/queryClient';
 
 interface MiniProfileModalProps {
   userId: number;
@@ -20,7 +22,27 @@ interface MiniProfileModalProps {
 export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalProps) {
   const [_, setLocation] = useLocation();
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [waveSent, setWaveSent] = useState(false);
+  const [hiSent, setHiSent] = useState(false);
   const { relationship, isMutual } = useFollowStatus(userId);
+
+  const waveMutation = useMutation({
+    mutationFn: () => apiRequest({
+      method: 'POST',
+      url: '/api/interactions/wave',
+      data: { targetUserId: userId },
+    }),
+    onSuccess: () => setWaveSent(true),
+  });
+
+  const hiMutation = useMutation({
+    mutationFn: () => apiRequest({
+      method: 'POST',
+      url: '/api/interactions/say-hi',
+      data: { targetUserId: userId },
+    }),
+    onSuccess: () => setHiSent(true),
+  });
 
   const { data: user, isLoading, isError, error } = useQuery<PublicProfile>({
     queryKey: ['/api/users', userId, 'public-profile'],
@@ -209,6 +231,37 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                 </div>
                 <FollowActionButton targetUserId={userId} size="sm" compact />
               </div>
+
+              {featureFlags.peopleHereQuickActionsV1 && (context === 'peopleHere' || context === 'inYourVue') && (
+                <div className="px-4 pt-2 flex items-center gap-2" data-testid="quick-actions-row">
+                  <button
+                    data-testid="wave-btn"
+                    onClick={(e) => { e.stopPropagation(); if (!waveSent) waveMutation.mutate(); }}
+                    disabled={waveSent || waveMutation.isPending}
+                    className={`flex-1 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1.5 transition-colors border ${
+                      waveSent 
+                        ? 'bg-amber-500/20 border-amber-500/30 text-amber-400' 
+                        : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/80'
+                    }`}
+                  >
+                    <Hand className="h-4 w-4" />
+                    {waveSent ? 'Waved!' : 'Wave'}
+                  </button>
+                  <button
+                    data-testid="say-hi-btn"
+                    onClick={(e) => { e.stopPropagation(); if (!hiSent) hiMutation.mutate(); }}
+                    disabled={hiSent || hiMutation.isPending}
+                    className={`flex-1 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1.5 transition-colors border ${
+                      hiSent 
+                        ? 'bg-cyan-500/20 border-cyan-500/30 text-cyan-400' 
+                        : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/80'
+                    }`}
+                  >
+                    <SmilePlus className="h-4 w-4" />
+                    {hiSent ? 'Sent!' : 'Say Hi'}
+                  </button>
+                </div>
+              )}
 
               <div className="max-h-[70vh] overflow-y-auto" style={{ overscrollBehavior: 'contain' }}>
                 <div className="px-4 py-4 space-y-4">

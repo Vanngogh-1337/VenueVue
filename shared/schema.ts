@@ -206,7 +206,7 @@ export const users = pgTable("users", {
   // Privacy settings
   profileVisibility: text("profile_visibility").default("public"), // 'public', 'private', 'hidden'
   ghostMode: boolean("ghost_mode").default(false),
-  followerApprovalRequired: boolean("follower_approval_required").default(false),
+  followerApprovalRequired: boolean("follower_approval_required").default(true),
   // Beacon state (for showing beaconing status to other users)
   beaconEnabled: boolean("beacon_enabled").default(false),
   beaconMode: text("beacon_mode").default("social"), // 'dating', 'business', 'academic', 'social'

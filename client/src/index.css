@@ -3059,3 +3059,16 @@
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
 }
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+body.vv-modal-open .ps5-bottom-nav {
+  pointer-events: none !important;
+  z-index: 0 !important;
+}

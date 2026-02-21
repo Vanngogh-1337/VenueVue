@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -547,6 +547,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Password Reset Rate Limiting (in-memory, per IP, max 5 requests per minute)
   const passwordResetRateLimit: Map<string, { count: number; resetTime: number }> = new Map();
+  const interactionRateLimits = new Map<string, number>();
   
   const checkPasswordResetRateLimit = (ip: string): boolean => {
     const now = Date.now();
@@ -8526,10 +8527,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/gifts/send', requireAuth, async (req: AuthRequest, res) => {
     try {
       const senderId = req.user!.id;
-      const { receiverId, giftId, conversationId } = req.body;
+      const { receiverId, giftId, conversationId, idempotencyKey } = req.body;
 
       if (!receiverId || !giftId) {
         return res.status(400).json({ message: 'receiverId and giftId are required' });
+      }
+
+      if (idempotencyKey) {
+        const [existingKey] = await db.select().from(idempotencyKeys)
+          .where(and(
+            eq(idempotencyKeys.key, idempotencyKey),
+            eq(idempotencyKeys.userId, senderId),
+            eq(idempotencyKeys.route, '/api/gifts/send')
+          ));
+
+        if (existingKey && existingKey.responseJson) {
+          return res.json(existingKey.responseJson);
+        }
       }
 
       const sender = await storage.getUser(senderId);
@@ -8565,7 +8579,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
         costCredits: gift.costCredits,
       }).returning();
 
-      res.json({ success: true, transaction: txn, newBalance: result.newBalance, gift });
+      const [matchingSku] = await db.select().from(storeSkus)
+        .where(or(
+          eq(storeSkus.code, `gift_${giftId}`),
+          eq(storeSkus.code, giftId)
+        ))
+        .limit(1);
+
+      if (matchingSku) {
+        const existingInv = await db.select().from(userInventory)
+          .where(and(eq(userInventory.userId, receiverId), eq(userInventory.skuId, matchingSku.id)))
+          .limit(1);
+
+        if (existingInv.length > 0) {
+          await db.update(userInventory)
+            .set({ qty: sql`${userInventory.qty} + 1`, updatedAt: new Date() })
+            .where(eq(userInventory.id, existingInv[0].id));
+        } else {
+          await db.insert(userInventory).values({
+            userId: receiverId,
+            skuId: matchingSku.id,
+            qty: 1,
+            acquiredVia: 'gift_received',
+          });
+        }
+
+        await db.insert(userInventoryLedger).values({
+          userId: receiverId,
+          skuId: matchingSku.id,
+          deltaQty: 1,
+          reason: 'gift_received',
+          refType: 'gift_transaction',
+          refId: String(txn.id),
+        });
+      }
+
+      const responseBody = { success: true, transaction: txn, newBalance: result.newBalance, gift };
+
+      if (idempotencyKey) {
+        await db.insert(idempotencyKeys).values({
+          key: idempotencyKey,
+          userId: senderId,
+          route: '/api/gifts/send',
+          responseJson: responseBody as any,
+        }).onConflictDoNothing();
+      }
+
+      res.json(responseBody);
     } catch (error) {
       console.error('Error sending gift:', error);
       res.status(500).json({ message: 'Failed to send gift' });
@@ -8612,6 +8672,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching sent gifts:', error);
       res.status(500).json({ message: 'Failed to fetch sent gifts' });
+    }
+  });
+
+  app.get('/api/inventory', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const inventory = await db.select({
+        id: userInventory.id,
+        userId: userInventory.userId,
+        skuId: userInventory.skuId,
+        qty: userInventory.qty,
+        lockedQty: userInventory.lockedQty,
+        acquiredVia: userInventory.acquiredVia,
+        createdAt: userInventory.createdAt,
+        updatedAt: userInventory.updatedAt,
+        title: storeSkus.title,
+        code: storeSkus.code,
+        iconUrl: storeSkus.iconUrl,
+        type: storeSkus.type,
+      })
+      .from(userInventory)
+      .innerJoin(storeSkus, eq(userInventory.skuId, storeSkus.id))
+      .where(and(
+        eq(userInventory.userId, userId),
+        gte(userInventory.qty, 1)
+      ));
+      res.json(inventory);
+    } catch (error) {
+      console.error('Error fetching inventory:', error);
+      res.status(500).json({ message: 'Failed to fetch inventory' });
     }
   });
 
@@ -13345,6 +13435,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, ...result });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/interactions/wave', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const senderId = req.user!.id;
+      const { targetUserId } = req.body;
+      if (!targetUserId) return res.status(400).json({ message: 'targetUserId required' });
+      if (senderId === targetUserId) return res.status(400).json({ message: 'Cannot wave at yourself' });
+
+      const [rel] = await db.select().from(follows)
+        .where(and(
+          or(
+            and(eq(follows.followerId, senderId), eq(follows.followingId, targetUserId)),
+            and(eq(follows.followerId, targetUserId), eq(follows.followingId, senderId))
+          ),
+          eq(follows.status, 'accepted')
+        ))
+        .limit(1);
+      if (!rel) return res.status(403).json({ message: 'Follow relationship required' });
+
+      const rateKey = `wave_${senderId}_${targetUserId}`;
+      const lastSent = interactionRateLimits.get(rateKey) || 0;
+      if (Date.now() - lastSent < 60000) {
+        return res.status(429).json({ message: 'Please wait before sending another interaction' });
+      }
+      interactionRateLimits.set(rateKey, Date.now());
+
+      res.json({ success: true, type: 'wave', targetUserId });
+    } catch (error) {
+      console.error('Wave error:', error);
+      res.status(500).json({ message: 'Failed to send wave' });
+    }
+  });
+
+  app.post('/api/interactions/say-hi', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const senderId = req.user!.id;
+      const { targetUserId } = req.body;
+      if (!targetUserId) return res.status(400).json({ message: 'targetUserId required' });
+      if (senderId === targetUserId) return res.status(400).json({ message: 'Cannot say hi to yourself' });
+
+      const [rel] = await db.select().from(follows)
+        .where(and(
+          or(
+            and(eq(follows.followerId, senderId), eq(follows.followingId, targetUserId)),
+            and(eq(follows.followerId, targetUserId), eq(follows.followingId, senderId))
+          ),
+          eq(follows.status, 'accepted')
+        ))
+        .limit(1);
+      if (!rel) return res.status(403).json({ message: 'Follow relationship required' });
+
+      const rateKey = `say-hi_${senderId}_${targetUserId}`;
+      const lastSent = interactionRateLimits.get(rateKey) || 0;
+      if (Date.now() - lastSent < 60000) {
+        return res.status(429).json({ message: 'Please wait before sending another interaction' });
+      }
+      interactionRateLimits.set(rateKey, Date.now());
+
+      res.json({ success: true, type: 'say-hi', targetUserId });
+    } catch (error) {
+      console.error('Say hi error:', error);
+      res.status(500).json({ message: 'Failed to send greeting' });
     }
   });
 

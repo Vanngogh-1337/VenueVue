@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import SettingsLayout from "@/components/layouts/settings-layout";
+import { useFeatureFlag } from "@/lib/featureFlags";
 import {
   Select,
   SelectContent,
@@ -39,6 +40,7 @@ interface BlockedUserWithDetails extends BlockedUser {
 
 export default function PrivacySettings() {
   const { toast } = useToast();
+  const defaultPrivateAccountsEnabled = useFeatureFlag('defaultPrivateAccountsV1');
   
   const [profileVisibility, setProfileVisibility] = useState<string>("public");
   const [whoCanMessage, setWhoCanMessage] = useState<string>("everyone");
@@ -220,23 +222,25 @@ export default function PrivacySettings() {
           </div>
         </div>
 
-        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
-            <Users className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Followers
-          </h2>
-          
-          <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-white">Require Approval for New Followers</p>
-              <p className="text-xs text-[var(--text-3)]">New followers will need your approval before they can follow you</p>
+        {defaultPrivateAccountsEnabled && (
+          <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+            <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+              <Users className="h-5 w-5 text-[var(--neon-cyan)]" />
+              Account Privacy
+            </h2>
+            
+            <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
+              <div className="flex-1">
+                <p className="text-sm font-medium text-white">Private Account</p>
+                <p className="text-xs text-[var(--text-3)]">When enabled, new followers need your approval</p>
+              </div>
+              <Switch
+                checked={followerApprovalRequired}
+                onCheckedChange={setFollowerApprovalRequired}
+              />
             </div>
-            <Switch
-              checked={followerApprovalRequired}
-              onCheckedChange={setFollowerApprovalRequired}
-            />
           </div>
-        </div>
+        )}
 
         <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl" data-glass="true" data-testid="blocked-users-section">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
