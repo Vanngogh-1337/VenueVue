@@ -1,3 +1,18 @@
+/* Prevent horizontal overflow on mobile */
+@media (max-width: 768px) {
+  [data-admin-page="true"] {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  html:has([data-admin-page="true"]) {
+    overflow-x: hidden;
+  }
+  html:has([data-admin-page="true"]) body {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+}
+
 /* Admin responsive density - DO NOT change desktop */
 @media (max-width: 900px) {
   [data-admin-page="true"] .vv-glass-card {
@@ -21,6 +36,12 @@
   [data-admin-page="true"] .vv-glass-card {
     padding: 10px;
   }
+  /* Prevent horizontal overflow on mobile admin */
+  [data-admin-page="true"] [data-testid="admin-main-scroll"] {
+    padding-left: 12px;
+    padding-right: 12px;
+    overflow-x: hidden;
+  }
 }
 
 /* Table overflow handling inside admin */
@@ -28,8 +49,68 @@
   display: block;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 [data-admin-page="true"] .overflow-x-auto {
   scrollbar-width: thin;
+}
+
+/* Constrain all admin content containers on mobile */
+@media (max-width: 768px) {
+  [data-admin-page="true"] [data-testid="admin-main-scroll"] > * {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  [data-admin-page="true"] [data-testid="admin-users-table"] {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  [data-admin-page="true"] [data-testid="admin-users-table"] table {
+    min-width: 0;
+  }
+}
+
+/* Admin drawer: full width on mobile */
+[data-testid="admin-user-drawer"] {
+  max-width: 100vw !important;
+  width: 100% !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+[data-testid="admin-user-drawer"] * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+[data-testid="admin-user-drawer"] table {
+  max-width: 100%;
+  overflow-x: auto;
+  display: block;
+}
+@media (min-width: 640px) {
+  [data-testid="admin-user-drawer"] {
+    max-width: 540px !important;
+    width: 540px !important;
+  }
+  [data-testid="admin-user-drawer"] * {
+    max-width: none;
+  }
+}
+
+/* Admin drawer content scrolling */
+[data-testid="admin-user-drawer"] [role="tabpanel"] {
+  overflow-x: hidden;
+  word-break: break-word;
+  min-width: 0;
+}
+
+/* iPhone safe area for admin mobile header */
+@supports (padding-top: env(safe-area-inset-top)) {
+  [data-admin-page="true"] > .lg\:hidden:first-of-type {
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+  [data-admin-page="true"] [data-testid="admin-main-panel"] {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

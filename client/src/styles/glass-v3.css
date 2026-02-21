@@ -1567,12 +1567,11 @@
 .vv-glass-menu {
   position: relative;
   border-radius: 20px;
-  background: rgba(10, 14, 26, 0.18) !important;
+  background: rgba(10, 14, 26, 0.92) !important;
   border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(24px) saturate(1.6) brightness(1.05) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.6) brightness(1.05) !important;
   box-shadow: var(--vv-glow-rgb), 0 16px 48px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  overflow: hidden;
   isolation: isolate;
 }
 

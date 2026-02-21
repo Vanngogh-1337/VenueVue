@@ -126,9 +126,12 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   if (!isOpen) return null;
 
   return (
+    <>
+    <div className="fixed inset-0 z-40 bg-black/60 sm:bg-black/40" onClick={onClose} aria-hidden="true" />
     <div
       ref={menuRef}
-      className="fixed right-4 top-[72px] w-80 max-h-[calc(100dvh-88px)] rounded-[20px] shadow-2xl z-50 overflow-y-auto overflow-x-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
+      className="fixed right-2 sm:right-4 top-[72px] w-[calc(100vw-16px)] sm:w-80 max-h-[calc(100dvh-88px)] rounded-[20px] shadow-2xl z-50 overflow-y-auto overflow-x-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
+      style={{ WebkitOverflowScrolling: 'touch' }}
       data-testid="user-settings-dropdown"
       data-golden="true"
       role="menu"
@@ -368,5 +371,6 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
         </button>
       </div>
     </div>
+    </>
   );
 }
