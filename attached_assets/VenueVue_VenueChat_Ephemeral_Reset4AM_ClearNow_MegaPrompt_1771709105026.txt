@@ -1,0 +1,318 @@
+REPLIT MEGA PROMPT (VenueVue) — VENUE CHAT EPHEMERAL V2
+“Clear Now (Proof) + Daily 04:00 Auto-Reset + Join-Based Privacy + Per-Venue Settings + Dev/Prod DB Verification”
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP PHASES.
+DO NOT CLAIM SUCCESS WITHOUT RUNNING THE ACCEPTANCE TESTS AND PRODUCING EVIDENCE.
+
+Generated: 2026-02-21
+
+================================================================================
+0) EXECUTIVE DIRECTIVE (P0 / MUST SHIP)
+================================================================================
+Venue Chat privacy is currently unacceptable:
+- Users are seeing chat history they were not present for.
+- Venue Chat MUST behave like an ephemeral “room” that resets daily (default 04:00 local venue time).
+- New users who check into a venue MUST NOT see messages posted before they checked in.
+
+PROOF OF CONCEPT REQUIREMENT
+- We need “Clear Now” to execute immediately so we can SEE the reset work today.
+- Going forward, the system must auto-clear every day at 04:00 (default) without manual admin action.
+- Venues must be able to customize their reset behavior per venue settings, but default remains 04:00.
+
+IMPORTANT: DO NOT BREAK
+- Existing check-in / presence / shadow place_id configuration.
+- Existing venue page layout and flows (no redesign).
+- Existing admin controls and store/payments.
+This is a backend + query + minimal UI settings job.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+1) No layout redesign. Only add:
+   - Venue chat settings panel (owner/staff only)
+   - “Clear Chat Now” action (owner/staff + admin)
+2) No false-pass. Must include:
+   - DB migrations applied
+   - Server logic in place
+   - UI connected
+   - Automated + manual test evidence
+3) Privacy guarantee:
+   - A user can only see venue chat messages that are BOTH:
+     (a) posted after they “joined” (check-in time), and
+     (b) posted after the venue’s current chat epoch start (daily reset boundary), and
+     (c) not expired (if TTL also used), and
+     (d) not removed/moderated
+4) Per-venue customization:
+   - Default reset = 04:00
+   - Default retention window = 24h (or “until next reset”; whichever is stricter)
+   - Policy for new joiners defaults to “sinceJoinOnly”
+5) Dev + Prod DB:
+   - We must VERIFY which Supabase project/URL is used for dev vs prod.
+   - If dev/prod are truly synced (same project), apply migrations once.
+   - If they are different projects, the migration MUST be applied to BOTH.
+   - Implement a “DB fingerprint” debug readout in uiAudit mode that prints:
+     SUPABASE_URL host + project ref + schema fingerprint.
+   - Do not guess.
+
+FEATURE FLAGS (MUST EXIST)
+- featureFlags.venueChatEphemeralV2 = true (dev ON, prod OFF until verified)
+- featureFlags.venueChatAdminConfigV2 = true (dev ON)
+
+DEBUG MODES (MUST EXIST)
+- ?uiAudit=1 shows venue chat epoch + joined_at + policyBoundary + supabase host fingerprint
+- ?perfAudit=1 shows query timings and message counts
+
+================================================================================
+2) THE MODEL: “EPOCH + JOIN” (THE ONLY SAFE SOLUTION)
+================================================================================
+We implement an epoch reset model:
+- Each venue has a chat_epoch_start timestamp.
+- When the venue “clears chat”, we advance chat_epoch_start to “now” (or to the new epoch boundary).
+- A user has a venue_chat_participants.joined_at (from check-in time or first chat open while checked in).
+- Any chat feed query MUST apply:
+    visible_start = max(venue.chat_epoch_start, participant.joined_at, now - retentionHours)
+- This guarantees:
+  - New joiners never see old messages.
+  - Daily resets hide old messages without destructive deletes.
+  - “Clear Now” is instant and visible immediately.
+
+We may ALSO set expires_at per message for cleanup, but the epoch start filter is the primary privacy gate.
+
+================================================================================
+3) DATABASE MIGRATIONS (SUPABASE SQL) — REQUIRED
+================================================================================
+NOTE: You MUST inspect the current schema. If tables already exist, ALTER them rather than duplicating.
+Create a migration SQL file in repo: /supabase/migrations/YYYYMMDD_venue_chat_ephemeral_v2.sql
+Also paste into Supabase SQL editor if CLI is not used.
+
+3.1 VENUE SETTINGS (add columns — do NOT duplicate venue rows)
+Table: venues (or venue_settings if it exists)
+Add:
+- chat_epoch_start timestamptz NOT NULL default now()
+- chat_retention_hours int NOT NULL default 24
+- chat_reset_local_time text NOT NULL default '04:00'      -- HH:MM
+- chat_timezone text NOT NULL default 'UTC'                -- later set from geo if you have it
+- chat_new_join_policy text NOT NULL default 'sinceJoinOnly' -- enum
+- chat_last_n_minutes int NULL                              -- used if policy=lastNMinutes
+
+Index:
+- create index on venues(chat_epoch_start)
+
+3.2 PARTICIPANTS TABLE (ensure join time tracked)
+Table: venue_chat_participants (create if missing)
+Columns:
+- id uuid pk default gen_random_uuid()
+- venue_id uuid not null references venues(id) on delete cascade
+- user_id uuid not null references profiles(id) on delete cascade (or auth.users mapping)
+- joined_at timestamptz not null default now()
+- left_at timestamptz null
+- last_seen_at timestamptz null
+Constraints:
+- Unique active participant per venue/user:
+  If partial indexes allowed:
+    create unique index vcp_unique_active on venue_chat_participants(venue_id, user_id) where left_at is null;
+  If not, enforce via upsert logic in server.
+
+3.3 MESSAGES TABLE (ensure created_at + moderation + optional expiry)
+Table: venue_chat_messages (create if missing or adapt)
+Columns:
+- id uuid pk default gen_random_uuid()
+- venue_id uuid not null references venues(id) on delete cascade
+- user_id uuid not null references profiles(id) on delete cascade
+- created_at timestamptz not null default now()
+- body text not null
+- kind text not null default 'text'
+- moderation_state text not null default 'allow'  -- allow|flag|remove
+- expires_at timestamptz null                    -- optional TTL cleanup; privacy enforced by epoch+join regardless
+
+Indexes:
+- (venue_id, created_at)
+- (venue_id, moderation_state)
+
+3.4 RLS / SECURITY (MANDATORY)
+- Enforce message reads through server endpoints so we can apply visible_start boundary.
+- RLS can still restrict raw table access but do not rely on RLS for boundary math.
+
+================================================================================
+4) SERVER (EXPRESS) — REQUIRED ENDPOINTS + CRON
+================================================================================
+We implement all chat reads through server endpoints so we can enforce boundary logic consistently.
+
+4.1 DB Fingerprint + Env Verification (MANDATORY)
+At server startup (dev only) and in /api/diagnostics (admin only):
+Return:
+- supabaseUrlHost
+- projectRef (parse host)
+- schemaVersion (from migrations table if present, else hash key columns)
+Expose in uiAudit overlay: “DB: <projectRef>”
+
+This prevents “I thought dev/prod are synced” errors.
+
+4.2 Join/Leave must be tied to CHECK-IN (preferred) + fallback on chat open
+- When user checks in: call POST /api/venue-chat/join with JSON {"venueId":"..."}
+- When user checks out: call POST /api/venue-chat/leave with JSON {"venueId":"..."}
+
+If check-in wiring is not reliable yet:
+- On opening chat, server verifies user is checked into that venue (presence row / check_in table)
+  then joins them.
+
+Endpoints:
+
+POST /api/venue-chat/join
+Body JSON: {"venueId":"<uuid>"}
+- require auth
+- verify user is checked into venue OR is staff/owner/admin
+- upsert participant row with left_at=null, joined_at=now() if new
+- return:
+  - joined_at
+  - venue chat settings
+  - computed policyBoundary
+
+POST /api/venue-chat/leave
+Body JSON: {"venueId":"<uuid>"}
+- require auth
+- set left_at=now()
+
+GET /api/venue-chat/messages?venueId=<uuid>&limit=200
+- require auth
+- verify user is checked in OR staff/owner/admin
+- load venue settings: epoch_start, retention, reset_time, timezone, policy
+- load participant joined_at (if missing, create joined_at=now() and return empty feed)
+- compute:
+    retentionBoundary = now() - chat_retention_hours
+    resetBoundary = venue.chat_epoch_start
+    if policy=sinceJoinOnly:
+        policyBoundary = max(joined_at, resetBoundary, retentionBoundary)
+    if policy=sinceResetOnly:
+        policyBoundary = max(resetBoundary, retentionBoundary)
+    if policy=lastNMinutes:
+        policyBoundary = max(now()-Nmin, resetBoundary, retentionBoundary)
+- query messages:
+    where venue_id=...
+      and moderation_state='allow'
+      and created_at >= policyBoundary
+      and (expires_at is null or expires_at > now())
+    order by created_at asc
+    limit 200
+- return {policyBoundary, epoch_start, joined_at, messages}
+
+POST /api/venue-chat/message
+Body JSON: {"venueId":"<uuid>", "body":"..."}
+- require auth
+- verify checked in OR staff/owner/admin
+- rate limit
+- OPTIONAL expires_at calculation for cleanup
+- insert message
+- broadcast realtime if channel exists; else polling ok
+
+4.3 “CLEAR NOW” (PROOF OF CONCEPT) — REQUIRED
+POST /api/venue-chat/clear-now
+Body JSON: {"venueId":"<uuid>"}
+- require auth
+- require venue owner/staff OR admin
+- set venues.chat_epoch_start = now()
+- return new epoch timestamp
+NOTE: Do NOT delete messages. Epoch shift hides them.
+
+Optional admin-only:
+POST /api/admin/venue-chat/clear-now-all
+- require admin
+- set chat_epoch_start=now() for all venues (use only for PoC)
+
+4.4 Daily 04:00 reset scheduler (MANDATORY)
+We need automatic daily resets. Use ONE scheduler job every 5 minutes:
+- Load venues with settings
+- For each venue:
+    compute local time using venues.chat_timezone
+    compute todayReset = today at venues.chat_reset_local_time in that timezone
+    if nowLocal >= todayReset AND venues.chat_epoch_start < todayResetUTC:
+        update venues.chat_epoch_start = todayResetUTC
+
+Implementation:
+- Use luxon or date-fns-tz
+- Store chat_epoch_start as UTC always
+- Default timezone 'UTC' if unknown
+- Clamp future epoch_start
+
+4.5 Observability
+Log per venue reset:
+- venueId
+- old epoch
+- new epoch
+- timezone/reset time
+
+================================================================================
+5) FRONTEND — MINIMAL UI CHANGES (NO REDESIGN)
+================================================================================
+5.1 Chat feed uses server boundary
+- Chat UI fetches GET /messages and renders ONLY returned messages.
+- Drop any cached older messages when epoch_start changes.
+- Show microcopy: “Chat resets daily at 04:00” (or venue configured time)
+
+5.2 “Clear Chat Now” UI
+- Add in Venue settings (owner/staff): button “Clear chat now”
+- Confirmation modal
+- Calls /clear-now
+- Immediately refetch messages and empty UI
+
+5.3 Venue Chat Settings UI (owner/staff only)
+Add:
+- Reset time (HH:MM)
+- Retention hours (1..168)
+- New join policy dropdown (sinceJoinOnly / sinceResetOnly / lastNMinutes)
+- N minutes input when lastNMinutes selected
+Save to venues table.
+
+5.4 uiAudit overlay
+When ?uiAudit=1 and chat open, display:
+- venueId
+- joined_at
+- epoch_start
+- policyBoundary
+- Supabase host/projectRef fingerprint
+
+================================================================================
+6) TESTS + ACCEPTANCE GATES (NO-FALSE-PASS)
+================================================================================
+6.1 Playwright E2E tests (MANDATORY)
+Test A: Clear Now empties feed
+- Seed venue with messages
+- Join
+- Verify visible
+- Clear-now
+- Verify empty
+- Verify policyBoundary >= epoch_start
+
+Test B: New joiner sees only since join
+- Seed message at T0
+- UserB joins at T1
+- Fetch messages
+- Assert none before joined_at
+
+Test C: Daily reset simulation
+- Set reset time to now+1 minute
+- Trigger cron handler
+- Assert epoch advanced and feed clears
+
+6.2 Manual PoC steps (must be reproducible today)
+1) Pick test venue.
+2) Post 3 messages from UserA.
+3) UserB checks in now and opens chat -> must NOT see prior messages if joined_at is after them.
+4) Press “Clear chat now”.
+5) UserA and UserB must immediately see empty chat.
+6) Post new message -> both see it.
+7) Confirm uiAudit shows updated epoch_start and policyBoundary.
+
+ACCEPTANCE GATES
+- Clear Now works immediately (epoch advances, feed empty).
+- New joiners cannot see old history.
+- Daily 04:00 reset advances epoch automatically.
+- Venue can override reset time/retention/policy.
+- DB fingerprint verifies correct Supabase environment(s) and migrations applied.
+- No regressions to check-in/beacon/shadow venues.
+
+STOP at first failing gate and return:
+- failing gate name
+- screenshot
+- console logs
+- SQL migration diff
+- exact file paths changed

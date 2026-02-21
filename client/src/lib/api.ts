@@ -156,7 +156,8 @@ export async function sendVenueMessage(venueId: number, content: string) {
 export async function getVenueMessages(venueId: number) {
   const res = await fetch(`/api/venue/${venueId}/messages`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch venue messages');
-  return res.json();
+  const data = await res.json();
+  return data.messages || data;
 }
 
 export async function toggleMessageReaction(venueId: number, messageId: number, emoji: string) {

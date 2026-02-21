@@ -351,6 +351,11 @@ export const venues = pgTable("venues", {
   customModulesEnabled: boolean("custom_modules_enabled").default(false),
   // Service buttons config (JSON string)
   serviceButtonsConfig: text("service_buttons_config"),
+  chatEpochStart: timestamp("chat_epoch_start").defaultNow(),
+  chatRetentionHours: integer("chat_retention_hours").default(24),
+  chatResetLocalTime: text("chat_reset_local_time").default('04:00'),
+  chatTimezone: text("chat_timezone").default('UTC'),
+  chatNewJoinPolicy: text("chat_new_join_policy").default('sinceJoinOnly'),
 });
 
 // Feature Flags Table (global system settings)

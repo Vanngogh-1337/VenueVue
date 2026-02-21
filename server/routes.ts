@@ -3326,13 +3326,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(venueId)) {
         return res.status(400).json({ message: 'Invalid ID' });
       }
-      const limit = parseInt(req.query.limit as string) || 50;
+      const userId = req.user!.id;
+      const limitNum = Math.min(parseInt(req.query.limit as string) || 200, 500);
       
-      const messages = await storage.getMessagesByVenue(venueId, limit);
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
       
-      // Enrich messages with sender usernames
+      const sessionId = userId.toString();
+      const checkIn = await storage.getCheckInBySessionId(sessionId);
+      const isStaff = req.user!.isAdmin || false;
+      
+      let joinedAt: Date;
+      if (checkIn && checkIn.venueId === venueId && checkIn.createdAt) {
+        joinedAt = checkIn.createdAt;
+      } else if (isStaff) {
+        joinedAt = new Date(0);
+      } else {
+        joinedAt = new Date();
+      }
+      
+      const epochStart = (venue as any).chatEpochStart ? new Date((venue as any).chatEpochStart) : new Date(0);
+      const retentionHours = (venue as any).chatRetentionHours || 24;
+      const policy = (venue as any).chatNewJoinPolicy || 'sinceJoinOnly';
+      
+      const retentionBoundary = new Date(Date.now() - retentionHours * 60 * 60 * 1000);
+      
+      let policyBoundary: Date;
+      if (policy === 'sinceJoinOnly') {
+        policyBoundary = new Date(Math.max(joinedAt.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
+      } else if (policy === 'sinceResetOnly') {
+        policyBoundary = new Date(Math.max(epochStart.getTime(), retentionBoundary.getTime()));
+      } else if (policy === 'lastNMinutes') {
+        const lastNMin = (venue as any).chatLastNMinutes || 30;
+        const nMinBoundary = new Date(Date.now() - lastNMin * 60 * 1000);
+        policyBoundary = new Date(Math.max(nMinBoundary.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
+      } else {
+        policyBoundary = new Date(Math.max(joinedAt.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
+      }
+      
+      const allMessages = await storage.getMessagesByVenue(venueId, 500);
+      const filteredMessages = allMessages.filter(msg => {
+        if (!msg.createdAt) return false;
+        return msg.createdAt.getTime() >= policyBoundary.getTime();
+      }).slice(0, limitNum);
+      
       const enrichedMessages = await Promise.all(
-        messages.map(async (msg) => {
+        filteredMessages.map(async (msg) => {
           const sender = await storage.getUser(msg.senderId);
           return {
             ...msg,
@@ -3342,7 +3383,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      res.json(enrichedMessages);
+      res.json({
+        messages: enrichedMessages,
+        meta: {
+          policyBoundary: policyBoundary.toISOString(),
+          epochStart: epochStart.toISOString(),
+          joinedAt: joinedAt.toISOString(),
+          policy,
+          retentionHours,
+          resetTime: (venue as any).chatResetLocalTime || '04:00',
+          timezone: (venue as any).chatTimezone || 'UTC',
+        }
+      });
     } catch (error) {
       console.error('Error fetching venue messages:', error);
       res.status(500).json({ message: 'Failed to fetch messages' });
@@ -3387,6 +3439,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error adding reaction:', error);
       res.status(500).json({ message: 'Failed to add reaction' });
+    }
+  });
+
+  app.post('/api/venue-chat/clear-now', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { venueId } = req.body;
+      if (!venueId) {
+        return res.status(400).json({ message: 'venueId is required' });
+      }
+      const vid = parseInt(venueId);
+      if (isNaN(vid)) {
+        return res.status(400).json({ message: 'Invalid venueId' });
+      }
+      
+      const venue = await storage.getVenue(vid);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      const isAdmin = req.user!.isAdmin || false;
+      const isOwner = venue.ownerId === userId;
+      
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Only venue owner/staff or admin can clear chat' });
+      }
+      
+      const newEpoch = new Date();
+      await db.update(venues).set({ chatEpochStart: newEpoch }).where(eq(venues.id, vid));
+      
+      console.log(`[VenueChat] Clear-now: venue=${vid}, oldEpoch=${(venue as any).chatEpochStart}, newEpoch=${newEpoch.toISOString()}`);
+      
+      res.json({ success: true, newEpochStart: newEpoch.toISOString() });
+    } catch (error) {
+      console.error('Error clearing venue chat:', error);
+      res.status(500).json({ message: 'Failed to clear chat' });
+    }
+  });
+
+  app.patch('/api/venue-chat/settings', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { venueId, chatRetentionHours, chatResetLocalTime, chatTimezone, chatNewJoinPolicy } = req.body;
+      if (!venueId) {
+        return res.status(400).json({ message: 'venueId is required' });
+      }
+      const vid = parseInt(venueId);
+      if (isNaN(vid)) {
+        return res.status(400).json({ message: 'Invalid venueId' });
+      }
+      
+      const venue = await storage.getVenue(vid);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      const isAdmin = req.user!.isAdmin || false;
+      const isOwner = venue.ownerId === userId;
+      
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Only venue owner or admin can update chat settings' });
+      }
+      
+      const updates: Record<string, any> = {};
+      if (chatRetentionHours !== undefined) {
+        const hours = parseInt(chatRetentionHours);
+        if (isNaN(hours) || hours < 1 || hours > 168) {
+          return res.status(400).json({ message: 'chatRetentionHours must be 1-168' });
+        }
+        updates.chatRetentionHours = hours;
+      }
+      if (chatResetLocalTime !== undefined) {
+        if (!/^\d{2}:\d{2}$/.test(chatResetLocalTime)) {
+          return res.status(400).json({ message: 'chatResetLocalTime must be HH:MM format' });
+        }
+        updates.chatResetLocalTime = chatResetLocalTime;
+      }
+      if (chatTimezone !== undefined) {
+        updates.chatTimezone = chatTimezone;
+      }
+      if (chatNewJoinPolicy !== undefined) {
+        if (!['sinceJoinOnly', 'sinceResetOnly', 'lastNMinutes'].includes(chatNewJoinPolicy)) {
+          return res.status(400).json({ message: 'Invalid chatNewJoinPolicy' });
+        }
+        updates.chatNewJoinPolicy = chatNewJoinPolicy;
+      }
+      
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ message: 'No valid settings to update' });
+      }
+      
+      await db.update(venues).set(updates).where(eq(venues.id, vid));
+      
+      res.json({ success: true, updated: updates });
+    } catch (error) {
+      console.error('Error updating venue chat settings:', error);
+      res.status(500).json({ message: 'Failed to update chat settings' });
+    }
+  });
+
+  app.get('/api/venue-chat/settings', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.query.venueId as string);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'venueId query param is required' });
+      }
+      
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      res.json({
+        chatEpochStart: (venue as any).chatEpochStart,
+        chatRetentionHours: (venue as any).chatRetentionHours || 24,
+        chatResetLocalTime: (venue as any).chatResetLocalTime || '04:00',
+        chatTimezone: (venue as any).chatTimezone || 'UTC',
+        chatNewJoinPolicy: (venue as any).chatNewJoinPolicy || 'sinceJoinOnly',
+      });
+    } catch (error) {
+      console.error('Error fetching venue chat settings:', error);
+      res.status(500).json({ message: 'Failed to fetch chat settings' });
     }
   });
   
