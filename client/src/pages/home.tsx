@@ -560,11 +560,6 @@ export default function Home() {
                   </a>
                 </div>
               </form>
-              <div className="mt-4">
-                <p className="text-sm text-muted-foreground text-center">
-                  <b>{t('home.demoAccounts')}</b> {t('home.demoAccountsDesc')}
-                </p>
-              </div>
             </TabsContent>
             <TabsContent value="register">
               {registrationType === 'selection' && (
