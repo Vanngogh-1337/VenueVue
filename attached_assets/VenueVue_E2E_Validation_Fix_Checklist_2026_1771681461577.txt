@@ -1,0 +1,166 @@
+VenueVue — E2E Validation & Fix Checklist (2026 Standard)
+Replit Execution Document • Web + Mobile Web + Future Expo Parity
+
+PURPOSE
+Eliminate QA regressions and “false-success” by forcing end-to-end validation of every user + venue interaction with:
+- DB integrity checks (no duplicates, no orphaned refs, storage-safe tagging)
+- Cross-device responsiveness gates
+- Repeatable acceptance criteria + evidence requirements
+
+NON-NEGOTIABLE RULES
+[ ] Do NOT mark PASS without evidence: screenshot/video + console/log excerpt + DB query (when applicable)
+[ ] Run each suite on BOTH Desktop Web and Mobile Web (real devices + Playwright matrix)
+[ ] Future Expo parity must call the same Express/Supabase services and reuse shared/ types
+[ ] No layout redesign; contextual fixes only (responsive hardening, stable keys, delta updates, proper modals)
+[ ] Ship changes behind feature flags, verify with flags ON, then roll out
+
+===============================================================================
+1) ENVIRONMENTS, SECRETS, DB INTEGRITY, AND TEST DATA
+===============================================================================
+
+Environment Checklist
+[ ] Confirm Supabase projects: dev, staging, prod. Document URLs + anon keys + service role usage (server only).
+[ ] Confirm Vite env vars: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_MAPS_API_KEY.
+[ ] Confirm server secrets: SUPABASE_SERVICE_ROLE_KEY, GOOGLE_MAPS_SERVER_KEY, STRIPE keys (if enabled).
+[ ] Run migrations dev → staging → prod with the same order (no manual drift).
+[ ] Verify RLS policies for: profiles, follows, messages, stories, media, orders, venue_staff, shadow_venues, presence_sessions, gifts/inventory.
+[ ] Verify Storage buckets exist + correct visibility:
+    - user_media, story_media, menu_uploads (private), menu_images (public/signed), venue_media.
+
+Seed Fixtures (Required for E2E)
+[ ] Create test users: u_admin, u_venueOwner, u_staff, u_userA, u_userB, u_minor16 (age-restricted).
+[ ] Create test venues: 1 registered venueId + 3 shadow venues (placeId-based) including a Starbucks-like POI.
+[ ] Attach venue photos: include at least one broken image URL to test placeholder recovery.
+[ ] Create a fake menu: 3 sections, 12 items, some with modifiers. Publish it.
+[ ] Create store SKUs: coins, boosts, roses, stickers, drinks, etc. Ensure price + inventory effects.
+
+Integrity Invariants (Must Always Hold)
+[ ] Shadow venues: place_id is UNIQUE. No duplicate rows for same place.
+[ ] Presence: heartbeat stores a valid anchor (venueId OR placeId OR lat/lng). Nearby queries match by mode + anchor.
+[ ] Media: files stored once; DB references point to the same storage object. No duplicate uploads for tagged photos.
+[ ] Badges/trophies: unique per (user_id, badge_id). Awarding is idempotent (no duplicates).
+[ ] Store items: gifting adds inventory ledger entries referencing SKU IDs; no duplicate media/storage.
+
+===============================================================================
+2) IDENTITY, PROFILE, CHIPS, PRIVACY, SAFETY
+===============================================================================
+
+Onboarding / Account Creation
+[ ] Account creation works on Desktop + Mobile Web without layout breaks; dropdowns/radios do not allow invalid multi-select.
+[ ] DOB sets age; minors (<18) are placed into Age-Restricted OU automatically.
+[ ] Minor registration requires guardian email + consent workflow (least-resistance) before enabling full features.
+[ ] Under-18 safety: only Academic/Social beaconing allowed; time window 06:00-22:00; no messaging with adults; parental consent stored.
+
+Profile Fields + Chips (Selection Integrity)
+[ ] Chips Editor exists in Edit Profile/Customize: toggle chips, see remaining counts, save, refresh persists.
+[ ] Single-answer fields cannot store multiple answers (client prevents; server rejects; DB constraints/validation enforced).
+[ ] Relationship status is front-and-center on profile header.
+[ ] Customize/theme changes apply instantly and on Save; theme switching updates all surfaces (no gray/black illegible parts).
+
+Privacy / Anti-stalking
+[ ] Viewing other user profile does NOT reveal live check-in bar/current venue unless mutual match/accepted contact + opt-in.
+[ ] Profile “...” menu includes block/report/unfollow (where appropriate) without breaking layout.
+[ ] Blocked users cannot view, message, wave, follow, or see each other in People Here / In Your VUE.
+
+===============================================================================
+3) DISCOVERY: BEACONING, IN YOUR VUE, PEOPLE HERE, REALTIME UX
+===============================================================================
+
+Beaconing Anchor Priority + Matching
+[ ] Map Venue resolves establishment (placeId + name) and sets beaconStore placeId; no duplicates in shadow_venues.
+[ ] “In Your VUE: <Mode>” uses correct branding and only shows same-mode users.
+[ ] Server filter order: is_beaconing=true → beacon_mode match → anchor match (venueId else placeId else radius) → freshness → stable sort.
+[ ] Two users checked into same venueId see each other; two users at same shadow placeId see each other.
+
+Stable List Updates (No Flicker / No Vanish)
+[ ] RenderAudit shows CTAs/cards do NOT remount during scroll or heartbeat refresh.
+[ ] Presence refresh applies delta updates (add/remove/update) without reshuffling existing cards.
+[ ] When People Here modal is open, freeze list updates to prevent UI jumping under the finger.
+
+People Here Cards + Modal Performance
+[ ] People Here cards stack horizontally like Explore venue tiles (photo, name, mode label, chips, badges).
+[ ] Tap opens fixed modal overlay (portal, body scroll lock). Modal stays fixed while the page behind is locked.
+[ ] Modal TTI < 200ms in perfAudit; no full-screen blur jank.
+[ ] Modal content changes per beacon mode; Like/Pass ONLY in Dating; other modes show relevant summary + actions.
+[ ] Boosted indicator works; sorting is stable (no thrash).
+
+===============================================================================
+4) SOCIAL GRAPH, MESSAGING, NOTIFICATIONS HUD, STORE GIFTS
+===============================================================================
+
+Follow / Request / Permissions
+[ ] Follow transitions: Follow → Requested (if private) → Following after accept. Unfollow reverses state.
+[ ] Recipient receives follow request notification; can accept/deny. Sender sees pending requests list.
+[ ] Following tab mini-card is NOT the Dating beacon card; it is a profile summary modal WITHOUT Like/Pass.
+[ ] View Profile routes correctly and shows full badges/chips/about (except hidden live venue bar per privacy).
+
+Messaging: Direct vs Requests + Safe Reactions
+[ ] Inbox tabs: Direct Messages + Requests. Non-mutual messages go to Requests.
+[ ] Accept request moves thread to Direct; sender retains archive of sent requests.
+[ ] Chat bubbles match VV theme and remain readable.
+[ ] Safe reactions only: ❤️ 🔥 😂 🙌 😊 💯 with rate limits; no layout break.
+
+Notifications HUD
+[ ] HUD counts for likes, waves, messages, matches, gifts (and admin events where applicable).
+[ ] Bell toggles drawer open/close; swipe close works; drawer scrolls if long.
+[ ] Notifications mark read correctly; ticker shows last notification snippet without overlap.
+
+Store: Purchases + Gifting Between Users
+[ ] User inventory ledger exists; purchases add items; gifting decrements sender and increments recipient.
+[ ] Gifting flow exists for roses/stickers/drinks: choose recipient → confirm → send → notify.
+[ ] Gifts do NOT duplicate media; only ledger entries referencing SKU IDs.
+[ ] Recipient Gift Box list exists; optional pin/display.
+
+===============================================================================
+5) MEDIA, STORIES, TAGGING, BADGES/TROPHIES, VENUE OPS, ADMIN
+===============================================================================
+
+Media Uploads (Images + Video)
+[ ] Profile video upload <=120s; story video upload <=60s; clear errors on violations.
+[ ] Auth required for video uploads; error messaging instructs login rather than silent failure.
+[ ] Delete/restore scoped to correct user/media IDs (no restore options under other accounts).
+[ ] Profile gallery supports finger-glide swipe between photos on mobile.
+
+Stories Composer + Viewer (IG-level)
+[ ] Pre-post controls: privacy selector + mute/audio toggle + venue tag + post-to-venue BEFORE posting.
+[ ] Posted story does NOT incorrectly show composer toggles; editing is explicit.
+[ ] Viewer is portal modal: overlays all; fits between safe top and bottom nav; reactions + reply reachable.
+[ ] Hold-to-pause and long-press work; timers correct; auto-advance not too fast.
+[ ] User can delete own stories from profile stories section via “...” menu.
+
+Venue Story vs User Story Rules
+[ ] User story appears on profile/Tonight’s Look; venue story appears on venue page.
+[ ] Tagged story queries: venueId match OR placeId match.
+[ ] Opt-out of venue posting keeps story user-only even if tagged.
+
+Photo Tagging Without Duplication (Storage-safe)
+[ ] Tagging uses join table referencing media_id (no duplicate file).
+[ ] Tagged gallery for user B is join-fed; original remains owned by user A.
+[ ] Removing tag deletes join only; original media not deleted.
+
+Badges/Trophies (No duplicates; badge case editor)
+[ ] Earned badges unique per (user_id, badge_id); awarding idempotent.
+[ ] Badge Case replaces mode toggle; VV signup badge mandatory.
+[ ] “...” editor to choose displayed badges; achievements list shows all earned.
+[ ] Venue-sponsored badges: upload + list $9.99; purchase adds badge; admin kill switch exists.
+[ ] Pro badge imports ($1.99): Sec+, CCNA, etc shown in Business beacon cards.
+
+Venue Ops: Menus, Orders, Accounting
+[ ] Claim shadow venue (placeId) and assign owner/staff roles.
+[ ] Menu ingestion: upload → draft → edit → publish → renders in venue quick actions.
+[ ] Orders: New/Active/Checked Out/Completed + ledger; orders never disappear; user history limited to 7 days.
+[ ] Refunds/cancellations logged; revenue reporting correct if payments enabled.
+
+Admin: Automated Moderation + Safety Control
+[ ] Moderation queue filters/search by venue/user/location/type/status.
+[ ] Automated scanning flags mature/hate content; removes from public view pending review.
+[ ] Age Restricted OU exists; age verification when user turns 18.
+[ ] Admin can delete users, reset passwords, assign admin roles, manage venues/store SKUs, emergency disable dating beaconing.
+[ ] Admin story management correctly maps media to user display names (join by userId).
+
+FINAL RELEASE GATE
+[ ] Playwright device matrix passes (desktop + mobile) with freezeAnimations=1.
+[ ] No flicker/vanish: renderAudit remount counts stable during scroll + refresh.
+[ ] Critical flows PASS:
+    onboarding → profile → beaconing → people here modal → follow → requests → messaging → gifts → stories → venue ops → admin.
+[ ] DB invariants hold: unique placeId, no duplicate trophies, no duplicate tagged media, correct RLS enforcement.

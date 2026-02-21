@@ -1,0 +1,243 @@
+REPLIT ADDENDUM PROMPT — VenueVue “Flicker/Vanish Fix + Profile Chips Toggle UI + Selection Integrity (Single vs Multi) + Cross-Tab Mobile/Web Validation”
+COPY/PASTE THIS ENTIRE ADDENDUM INTO REPLIT AFTER THE LAST “Mobile Web Hardening” PROMPT.
+This addendum does NOT replace prior phases. It EXTENDS them and adds new hard gates.
+Goal: eliminate flickering/vanishing UI elements, add proper chip editing, and enforce selection rules so users cannot set multiple answers where only one is allowed — across ALL tabs on both mobile + desktop.
+
+================================================================================
+A0) NEW TEST GROUP FEEDBACK (REAL DEVICE) — MUST BE ADDRESSED
+================================================================================
+A) Flickering buttons + vanishing elements across various phone models
+- Symptoms: buttons blink / disappear / re-appear during scroll, after heartbeats/polls, or when opening modals.
+- MUST be fixed WITHOUT redesigning layout or changing your glass/PS5 UI.
+
+B) Users cannot toggle/curate their “chips” on profile
+- Users need a clean UI to choose their chips (interests/vibe/looking for/etc.)
+- Chips must render consistently on Profile, In Your VUE, People Here, Following, and mini profile modals.
+
+C) Selection settings are misconfigured
+- Single-answer questions allow multiple answers (ex: user can select multiple genders).
+- Some questions allow conflicting multiple answers where only one should exist.
+- This is both a UX and DATA INTEGRITY problem.
+
+D) Alignment across tabs
+- Replit MUST validate mobile + desktop view for ALL tabs:
+  Explore, Map, Stories, Following, Messages, Profile, Store, Admin.
+- Fixes must be contextual and must not break layout.
+
+NON-NEGOTIABLES
+- DO NOT redesign pages, route structure, or spacing. Only stability + correctness + validation.
+- DO NOT break existing UI formula (glass/PS5 depth + neon trims).
+- All changes behind feature flags:
+  - featureFlags.uiStabilityV1 (ON in dev; OFF in prod)
+  - featureFlags.profileChipsEditorV1 (ON in dev; OFF in prod)
+  - featureFlags.selectionIntegrityV1 (ON in dev; OFF in prod)
+- Must include hard evidence:
+  - Playwright tests
+  - DOM test IDs
+  - Render audit logs that prove no remount flicker
+
+================================================================================
+A1) ELIMINATE FLICKERING / VANISHING UI (ROOT CAUSE FIXES)
+================================================================================
+We treat flicker as a “re-render stability” problem caused by:
+- unstable keys => component remounts (buttons/cards)
+- polling/heartbeat updates rebuilding arrays => DOM reorder => blink
+- visualViewport updates firing too often => layout thrash
+- CSS transition: all => animating layout properties => “flash”
+- heavy full-screen backdrop-filter => GPU redraw spikes
+- state changes from presence refresh while the user is interacting (touch/scroll/modal)
+
+A1.1 Add Render Audit Mode: ?renderAudit=1 (DEV ONLY)
+Add overlay showing live mount/unmount counts for:
+- VenueCard, EventCard
+- PeopleHereCard
+- InYourVUE Beacon card
+- ProfileCardModal (People Here modal)
+- Primary CTA Buttons: Check In / See People / Boost / Follow / Message / Like/Pass
+
+Hard rule:
+- Simple scroll must NOT remount CTAs/cards.
+- Presence refresh must NOT remount CTAs/cards.
+If remount count increases, treat as a FAIL.
+
+A1.2 Enforce STABLE KEYS everywhere (MANDATORY)
+Search + remove:
+- key={index}
+- key={`${id}-${Date.now()}`}
+- key={Math.random()}
+Replace with:
+- venue cards: key=venue.id OR key=venue.placeId (shadow venue)
+- user cards: key=user.id
+- chips: key=chip.value
+- story items: key=story.id
+
+A1.3 “Delta updates” for lists (STOP rebuilding arrays)
+For any list fed by polling (Explore rows, People Here, In Your VUE):
+- Maintain state as Map<id, item> + stable order array of ids.
+- On refresh:
+  - Update existing items in-place
+  - Append truly new ids
+  - Remove ids that genuinely left scope
+  - DO NOT resort the entire list unless sort key changes (boost starts/ends).
+This prevents DOM reshuffle flicker.
+
+A1.4 “Interaction lock” during touch/modal
+When a user opens a modal or is actively interacting:
+- freeze list updates to the visible list so the UI does not change under their finger.
+Implement:
+- if peopleHereModalOpen === true => pause applying presence updates to list state
+- queue updates; apply when modal closes
+This is exactly what modern apps do to avoid UI jumping.
+
+A1.5 Debounce visualViewport updates (mobile)
+visualViewport can fire continuously while address bar changes.
+- Only write CSS vars when delta height >= 8px
+- Throttle to <= 10 updates/sec (rAF + timestamp gate)
+- Never set React state on every viewport event (use refs + CSS vars)
+
+A1.6 Remove “transition: all”
+Search CSS for transition: all and replace with explicit props:
+- transition: opacity 160ms ease, transform 160ms ease, box-shadow 200ms ease
+Never transition layout (height/width/top/left) on core UI elements.
+
+A1.7 Backdrop-filter cost reduction
+Do NOT apply backdrop-filter to full-screen layers that move/scroll.
+- Blur only the modal/panel surface.
+- Overlay background should be a static translucent gradient without blur.
+This reduces GPU spikes that cause lag + flicker.
+
+HARD GATE A1
+- In ?renderAudit=1 mode:
+  - Scroll Explore for 10s: CTA remounts must stay at 0.
+  - Let presence refresh run for 5 cycles: CTA remounts must stay at 0.
+  - Open PeopleHere modal: TTI < 200ms and no remount storm.
+- No “vanishing” elements during refresh or scroll.
+
+================================================================================
+A2) PROFILE CHIPS EDITOR (USER CAN TOGGLE/CURATE CHIPS)
+================================================================================
+We must add a real chip selection UI (modern, clean) so users control what shows.
+
+A2.1 Single Source of Truth: shared/profileFieldSpec.ts
+Create a shared config that defines every profile field and selection rules:
+Each field:
+- key
+- label
+- selectionType: 'single' | 'multi'
+- maxSelections (only for multi)
+- options (static list) OR allowCustom (for free-form tags)
+- affectsCardModes: dating/business/social/academic/following/peopleHere
+- visibility rules: ownerView vs otherUserView (privacy)
+
+MANDATORY fields + rules:
+- relationshipStatus: SINGLE (required) — ALWAYS visible on profile header (transparency)
+- genderIdentity: SINGLE (required for 18+)  // no multiple genders on identity field
+- orientation: SINGLE (optional)  // keep simple
+- age: derived from DOB
+- interests: MULTI max 12
+- vibe: MULTI max 6
+- lookingFor: MULTI max 6
+- languages: MULTI max 6
+Business mode additions:
+- profession: SINGLE text
+- skills: MULTI max 12
+- certifications: MULTI max 10 (ties into pro badges later)
+Academic additions:
+- school/field: SINGLE text
+- studyInterests: MULTI max 10
+
+A2.2 Chips Editor UI (inside Edit Profile / Customize)
+Add “Edit Chips” section with:
+- Single-select fields render as RADIO-LIKE pill group (select exactly one)
+- Multi-select fields render as toggle chips with max limit + counter (“3/12 selected”)
+- Clear field / Reset field buttons
+- Live preview summary card showing what will appear on:
+  - Profile
+  - In Your VUE card (mode-dependent)
+  - People Here card
+  - Following mini modal
+
+A2.3 Persist + display consistently
+After save:
+- Profile shows curated chips
+- In Your VUE shows chips relevant to the active beacon mode
+- People Here shows a curated subset (mode or social default)
+- Following mini modal shows a short “profile summary” chip subset
+No view should “invent” chips.
+
+HARD GATE A2
+- User can toggle chips, save, refresh; chips remain correct.
+- Chip subsets across Profile / In Your VUE / People Here / Following match expectations.
+- No chip UI causes layout drift or overflow on mobile.
+
+================================================================================
+A3) SELECTION INTEGRITY (SINGLE VS MULTI) — FIX MISCONFIGURED SETTINGS
+================================================================================
+We must prevent multiple answers on single-answer questions at ALL layers.
+
+A3.1 Client enforcement (MANDATORY)
+- Any SINGLE field must use radio behavior:
+  selecting a new value automatically de-selects the previous.
+- Prevent “checkbox style” on single fields.
+- For multi fields:
+  enforce maxSelections in UI, disable extra toggles when at limit.
+
+A3.2 Server enforcement (MANDATORY)
+On profile update endpoint:
+- validate payload against profileFieldSpec
+- SINGLE fields must be string | null (never array)
+- MULTI fields must be array of unique strings, <= maxSelections
+- Reject invalid payload with 400 and explicit reason (for QA)
+
+A3.3 DB integrity (MANDATORY where possible)
+- If arrays used: CHECK array_length <= max
+- For single enums: CHECK value IN (...)
+- Run a one-time data cleanup migration:
+  - if genderIdentity stored as array => pick first, log
+  - dedupe arrays
+  - truncate arrays to max
+Provide dev-only admin report: number of profiles fixed.
+
+HARD GATE A3
+- UI cannot select multiple genders for a single-answer genderIdentity field.
+- API rejects multi values on single fields.
+- DB contains only valid values after migration.
+
+================================================================================
+A4) CROSS-TAB MOBILE + DESKTOP VALIDATION (ALL TABS MUST PASS)
+================================================================================
+Replit must stop shipping fixes that only work on one page.
+
+A4.1 Playwright test suites (MANDATORY)
+- Desktop suite: 1280x800
+- Mobile suite: iPhone 12/13 + Galaxy S22
+
+Flow:
+Explore → Map → Stories → Following → Messages → Profile → Store → Admin
+
+Assertions on each route:
+- no horizontal overflow: documentElement.scrollWidth == innerWidth
+- no clipped content inside glass panels (content should expand vertically as needed)
+- dropdown menus scroll and sign-out reachable
+- key CTAs visible and clickable
+- renderAudit shows no remount storms after 3 refresh cycles
+
+A4.2 Dev overflow sentry (uiAudit=1)
+Every 2 seconds:
+- if scrollWidth > innerWidth + 2 => show red banner + print offending element via DOM walk
+This catches regressions early.
+
+HARD GATE A4
+- All tabs pass both suites.
+- No flicker regression (renderAudit stable).
+
+================================================================================
+FINAL ACCEPTANCE (DO NOT CLAIM DONE UNTIL TRUE)
+================================================================================
+- Flickering/vanishing eliminated (stable keys + delta updates + viewport debounce + no remount storms).
+- Users can toggle/curate chips and save them.
+- Single-answer fields cannot accept multiple answers (client+server+DB).
+- All tabs validated on mobile + desktop.
+- NO redesign; glass/PS5 style preserved.
+IMPLEMENT IN ORDER: A1 → A2 → A3 → A4
+STOP if any hard gate fails; report exactly which gate and what failed.
