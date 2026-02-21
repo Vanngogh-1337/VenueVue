@@ -71,6 +71,8 @@ export const featureFlags = {
   venueChatEphemeralV2: true,
   venueChatAdminConfigV2: true,
   taggedMediaJoinV1: true,
+  storyEditorActionScrollV1: true,
+  exploreLiveCountFixV1: true,
 };
 
 if (import.meta.env.DEV) {
