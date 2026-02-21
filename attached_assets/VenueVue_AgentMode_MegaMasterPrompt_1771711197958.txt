@@ -1,0 +1,333 @@
+MEGA MASTER SUMMARY PROMPT — VenueVue “Agent Mode” Recovery + Perfection Pass (Web: React+Vite + Express + Supabase)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE (or your Replit AI tool). DO NOT SUMMARIZE. DO NOT SKIP PHASES.
+THIS IS A STRICT EXECUTION CONTRACT: NO FALSE “PASS” CLAIMS WITHOUT HARD EVIDENCE.
+
+================================================================================
+0) MISSION (WHAT YOU ARE DOING)
+================================================================================
+You are acting as a senior full-stack engineer + QA automation lead for VenueVue.
+Your goal is to “perfect” the app by implementing/fixing all features that repeatedly failed to land in Replit:
+- Prevent regressions, eliminate flicker/vanishing elements, and enforce data integrity.
+- Fix Stories to 2026 IG-level usability (overlay, audio preview, idempotent post, delete controls, gift reactions).
+- Fix Venue Chat privacy (new joiners can’t see old history; daily resets at 04:00 local; per-venue settings; Clear Now PoC).
+- Fix follow/request/messaging permissions and button transitions (Follow → Requested → Following).
+- Fix People Here / In Your VUE behavior and modal UX/perf.
+- Fix chip taxonomy + public rendering + single vs multi selection integrity.
+- Ensure appearance/theme switching applies to the entire app instantly (no “white tint”, no illegible gray/black).
+- Ensure media upload controls, deletion scoping, moderation automation, admin control, store gifting, and badges are correct.
+- Validate across Desktop Web + Mobile Web (the project is WEB FIRST).
+
+You MUST work in a way that Replit cannot “skip” tasks:
+- Implement hard acceptance gates.
+- Add deterministic debug modes and automated tests.
+- Provide evidence artifacts.
+
+================================================================================
+1) REALITY CHECK / ARCHITECTURE (DO NOT MIS-ASSUME)
+================================================================================
+- This is a WEB project: React + Vite in client/, Express in server/, shared/ for types.
+- There may be an apps/mobile stub, but DO NOT assume Expo is the primary implementation unless it exists and is wired.
+- Supabase is the backend for auth, DB, storage, realtime (where used).
+- Google Maps/Places is used for Map Venue and shadow venues (place_id uniqueness is critical).
+- Presence / beaconing exists (heartbeat + nearby).
+
+IF YOU SEE ANY “Expo-only” steps or code: DO NOT apply them to the web UI unless explicitly present.
+Focus on: Mobile Web parity via responsive hardening, safe-area handling, portal modals, stable lists, and device matrix tests.
+
+================================================================================
+2) NON-NEGOTIABLE CONSTRAINTS
+================================================================================
+A) NO LAYOUT REDESIGN
+- Keep route structure, page layout spacing, and component hierarchy the same.
+- Only “contextual fixes”: styling, portal overlays, scroll containers, safe-area, stable keys, delta updates, modals.
+
+B) NO FEATURE REMOVALS
+- Do not “fix” bugs by removing components or disabling features.
+- Use feature flags to isolate new behavior.
+
+C) DATA INTEGRITY IS LAW
+- Enforce single vs multi selection rules at UI + server + DB.
+- Prevent duplicates (stories post, badges, place_id rows, media tags).
+
+D) EVIDENCE REQUIRED
+- Every phase must end with:
+  - Playwright test results
+  - screenshots/video proof (where feasible)
+  - DB invariant query results
+
+If you cannot prove it, do not claim success.
+
+================================================================================
+3) FEATURE FLAGS + DEBUG MODES (MUST EXIST)
+================================================================================
+Create/confirm these feature flags (client/src/lib/featureFlags.ts):
+- mobileWebHardeningV1
+- uiStabilityV1
+- profileChipsEditorV1
+- selectionIntegrityV1 (or V2 if already exists)
+- storyV4
+- storyGiftTrayV1
+- venueChatEphemeralV2
+- venueChatAdminConfigV2
+- taggedMediaJoinV1
+- enablePlaceShadowVenues (existing)
+- notificationTickerV1
+- boostHudV1
+- chatReactionsV1 (safe-only)
+
+Debug query toggles (global):
+- ?uiAudit=1  (shows env fingerprint + key state)
+- ?renderAudit=1 (mount/unmount counters)
+- ?perfAudit=1 (TTI, expensive ops)
+- ?freezeAnimations=1 (pause animations for deterministic screenshots)
+- ?graphicsQuality=low|balanced|high (if you implement)
+
+================================================================================
+4) TOP PRIORITY FIXES (IN ORDER)
+================================================================================
+PHASE 1 — STOP “FLICKER / VANISH” + RESPONSIVE HARDENING (MOBILE WEB)
+PHASE 2 — STORIES V4 (Portal Overlay + Audio Preview + Idempotent Post + Delete + Gifts Tray)
+PHASE 3 — VENUE CHAT EPHEMERAL V2 (Epoch+Join privacy + Clear Now + Daily 04:00 reset + per-venue settings)
+PHASE 4 — FOLLOW/REQUEST/MESSAGE PERMISSIONS (button transitions + requests inbox + view profile gating)
+PHASE 5 — CHIPS V2 (taxonomy + public rendering + single/multi enforcement)
+PHASE 6 — MEDIA + DELETION SCOPE + MODERATION AUTOMATION
+PHASE 7 — BEACONING UX STABILITY (no reshuffle on heartbeat; People Here carousel parity)
+PHASE 8 — ADMIN GOD MODE STABILITY (mobile access + sidebar + functions never break)
+PHASE 9 — STORE GIFTING + ROMANCE CATEGORY + VENUE-ONLY SKUs visible but gated
+
+DO NOT PROCEED to the next phase until current phase gates pass.
+
+================================================================================
+5) PHASE 1 — UI STABILITY + RESPONSIVE HARDENING (MOBILE WEB)
+================================================================================
+GOAL: fix screen-size issues across phone models, prevent layout drift, stop remount flicker.
+
+1) Stable Keys
+- Remove key={index}, Math.random, Date.now in lists:
+  - explore carousels, venue cards, people cards, chips, story items
+  - keys must be stable ids (venue.id/placeId, user.id, story.id, chip.id)
+
+2) Delta Updates (no reorder thrash)
+- Lists fed by polling/heartbeat must update membership without reshuffling:
+  - preserve DOM order
+  - only reorder when sort key truly changes (boost start/end)
+
+3) visualViewport / safe area
+- Implement CSS vars for safe-area + visual viewport height using dvh + visualViewport
+- Debounce writes (ignore <8px changes, throttle <=10/sec)
+
+4) Remove transition: all
+- Replace with explicit transitions (opacity/transform/box-shadow only)
+
+5) Scroll-to-top on route change
+- On navigation, the page must reset scroll to top (no “middle of page” carryover)
+
+HARD GATES PHASE 1
+- No horizontal overflow on device matrix (scrollWidth == innerWidth)
+- renderAudit: CTA/button remounts remain 0 during scroll + refresh cycles
+- nav works on mobile and does not hide tabs; no gaps that break tab count
+- route changes always scroll to top
+
+================================================================================
+6) PHASE 2 — STORIES V4 (THIS MUST FINALLY WORK)
+================================================================================
+GOAL: IG-level stories experience on Mobile Web and Desktop, with full overlay, audio preview, idempotent posting, delete controls, and gift tray.
+
+A) Viewer must be TRUE portal overlay
+- Render via React portal to document.body
+- z-index above nav + HUD
+- body scroll lock
+- reaction bar + reply input always accessible (safe-area padding)
+- overlay must block underlying nav taps
+
+B) Pre-post editor must include audio controls (NOT on posted story)
+- In Filters/Adjust row: add mute toggle + preview play/pause
+- Recorded video audio must preview (handle autoplay restrictions: require user gesture, show prompt if play() rejected)
+- Persist audioMode + volume + optional songId
+
+C) Fix “authentication required for videos”
+- Ensure story video upload uses authenticated Supabase session
+- Ensure server endpoints validate auth and return actionable errors
+
+D) Idempotent Post (NO duplicates)
+- Post button must immediately become “Uploading…” and disable
+- Add client_request_id on stories
+- DB unique constraint: UNIQUE(user_id, client_request_id)
+- Server returns existing row on retry
+
+E) Delete / manage own stories
+- On profile stories list: “…” menu with Delete (and privacy if supported)
+- Delete is soft delete; remove from public view
+
+F) Gift tray in story reactions (store items)
+- In story viewer reaction row: Gift button opens bottom sheet
+- Gifts: roses/stickers/drinks + safe reactions ❤️🔥😂🙌😊💯
+- Gate by permission: mutual follow OR mutual match OR accepted message request
+- Minors: romance gifts disabled if either party under 18
+- Gift sends must use inventory ledger (no duplication), server validated
+
+HARD GATES PHASE 2
+- Story viewer overlays nav; reactions/reply work on iPhone SE size
+- Audio previews in editor (mute/unmute) after user gesture
+- Double tap Post creates ONE DB row
+- Gift tray appears only when permitted and sends one ledger transfer
+- Delete story works and removes story from feed
+
+================================================================================
+7) PHASE 3 — VENUE CHAT EPHEMERAL V2 (PRIVACY SAFE)
+================================================================================
+GOAL: New joiners never see old history; daily reset at 04:00 local; “Clear Now” PoC; per-venue settings.
+
+Implement epoch + join boundary:
+visible_start = max(venue.chat_epoch_start, participant.joined_at, now - retentionHours)
+
+- Add venue settings:
+  chat_epoch_start, chat_reset_local_time default 04:00, chat_timezone, retention_hours default 24,
+  new_join_policy default sinceJoinOnly
+- Add participants table with joined_at/left_at
+- Chat queries MUST apply boundary and never leak old history
+- “Clear Now” moves epoch_start = now (no destructive delete)
+- Cron runs every 5 minutes: if local time passed reset time and epoch < todayReset, advance epoch
+
+HARD GATES PHASE 3
+- Clear Now empties feed immediately for everyone
+- User who joins now cannot see messages before joined_at
+- Daily reset advances epoch automatically
+- uiAudit shows venueId, joined_at, epoch_start, policyBoundary and DB fingerprint
+
+================================================================================
+8) PHASE 4 — FOLLOW / REQUEST / MESSAGE PERMISSIONS
+================================================================================
+GOAL: 2026-standard social graph behavior.
+
+- Follow transitions:
+  Follow → Requested (private) → Following after accept
+- Recipient notified of follow request
+- Sender sees pending requests list
+- Inbox tabs:
+  Direct + Requests
+  - if not accepted contact, messages go to Requests
+  - accept moves thread to Direct
+- Viewing other user profile:
+  - show same profile content (chips, badges, about me)
+  - BUT DO NOT show their live check-in bar (anti-stalking) unless allowed contact
+
+HARD GATES PHASE 4
+- Button transitions correct in UI + DB
+- Notifications created for requests
+- Direct vs Requests inbox works
+- View Profile routes properly and shows correct “viewed user” data
+
+================================================================================
+9) PHASE 5 — CHIPS V2 (CANONICAL TAXONOMY + PUBLIC RENDERING)
+================================================================================
+GOAL: chips selected in edit profile display correctly everywhere (About Me, social view, other user view, mini modals).
+
+- Create canonical taxonomy: groups + single vs multi + max selections
+- Normalize chips on save (dedupe, enforce single)
+- Ensure public profile uses viewed user, not current user
+- Disperse groups correctly: relationship, interests, hobbies, hereFor, vibe, languages, music
+- Relationship status must be visible and single-select enforced
+
+HARD GATES PHASE 5
+- Chips appear in About Me for self and other-user view consistently
+- No duplicates in UI or DB
+- Single-select fields cannot store multiple answers
+
+================================================================================
+10) PHASE 6 — MEDIA / DELETION SCOPE / MODERATION AUTOMATION
+================================================================================
+- Fix video upload controls (profile 120s, story 60s)
+- Fix media deletion restore scoping (restore button only for correct user/media)
+- Add automated moderation:
+  - classify nudity/violence/hate
+  - remove from public view if above threshold
+  - queue for review (false positives recoverable)
+- Admin moderation filters by user/venue/location/status
+
+HARD GATES PHASE 6
+- Uploads work; auth errors actionable
+- Delete/restore scoped correctly
+- Flagged content disappears from public view, appears in moderation queue
+
+================================================================================
+11) PHASE 7 — BEACONING UX STABILITY + PEOPLE HERE PARITY
+================================================================================
+- People Here must be horizontal carousel like venues near you
+- Heartbeat refresh must not reshuffle visible lists
+- Modal must be fixed overlay (not scrolling away with page) and performant
+- Boost HUD countdown bubble near check-in indicator (only when boosting)
+- Notification ticker between logo and toggles (last notification snippet)
+
+HARD GATES PHASE 7
+- No reshuffle flicker during heartbeat
+- People Here UI parity achieved
+- Boost HUD countdown correct
+- Notification ticker visible and stable
+
+================================================================================
+12) PHASE 8 — ADMIN GOD MODE STABILITY
+================================================================================
+- Ensure admin actions truly work:
+  delete user, reset password, assign roles, venue staff assignment, OU for age restricted accounts, etc.
+- Mobile access:
+  - admin sidebar usable on mobile without breaking desktop layout
+  - internal admin content fits container (responsive scaling)
+
+HARD GATES PHASE 8
+- Admin actions pass tests and do not regress after other prompts
+- Mobile admin navigation works
+
+================================================================================
+13) PHASE 9 — STORE: GIFTING + ROMANCE CATEGORY + VENUE-ONLY SKUs
+================================================================================
+- Add “Romance” category
+- Add ~15 new items total (cute and aligned)
+- Venue monetization items visible to all but purchasable by venues only
+- Implement gifting exchange between users and venue follow (if required)
+- Ensure packs show explicit quantities and prices (no vague values)
+
+HARD GATES PHASE 9
+- Gifting works from stories and from profile/messaging contexts
+- Venue-only purchases enforced server-side
+- SKU values show clearly
+
+================================================================================
+14) TESTING + EVIDENCE (NO-FALSE-PASS)
+================================================================================
+You MUST add or update Playwright tests:
+- device matrix (mobile + desktop)
+- overlay blocks nav
+- idempotent story post
+- venue chat join/epoch boundary
+- follow transitions
+- chip rendering for viewed user
+
+Add invariant SQL checks:
+- no duplicate shadow venues by place_id
+- no duplicate badges per user
+- no duplicate media_tags
+- no duplicate story client_request_id per user
+- venue chat epoch/join boundaries respected
+
+Required deliverables in your final output:
+1) List of changed files (paths)
+2) Migration SQL(s) applied
+3) Playwright test run output
+4) DB invariant query results
+5) Screenshots or short recordings (where possible) demonstrating the key fixes
+6) A “Known issues” list if anything remains, with root cause and next steps
+
+STOP CONDITIONS
+- If any hard gate fails, stop and report:
+  - failing gate name
+  - reproduction steps
+  - console/network logs
+  - suspected root cause
+  - exact file(s) to inspect
+
+================================================================================
+15) START NOW
+================================================================================
+Start with Phase 1 and do NOT proceed until Phase 1 gates pass.
+Do not claim “all validations pass” unless you ran the tests and can show the outputs.
