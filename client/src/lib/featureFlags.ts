@@ -73,6 +73,10 @@ export const featureFlags = {
   taggedMediaJoinV1: true,
   storyEditorActionScrollV1: true,
   exploreLiveCountFixV1: true,
+  storyViewerSafeAreaFitV1: true,
+  giftsInventoryEconomyV1: true,
+  peopleHereQuickActionsV1: true,
+  defaultPrivateAccountsV1: true,
 };
 
 if (import.meta.env.DEV) {
