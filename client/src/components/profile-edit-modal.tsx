@@ -25,18 +25,6 @@ interface ProfileEditModalProps {
   onSuccess: () => void;
 }
 
-const INTEREST_OPTIONS = ['music', 'fitness', 'tech', 'art', 'travel', 'nightlife', 'food'];
-const LOOKING_FOR_OPTIONS = ['Dating', 'Networking', 'Partying', 'Exploring', 'Studying'];
-const PROFILE_MODE_OPTIONS = [
-  { id: 'Dating', emoji: '💕' },
-  { id: 'Academic', emoji: '📚' },
-  { id: 'Business', emoji: '💼' },
-  { id: 'Social', emoji: '🎉' },
-];
-const COMMON_LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Chinese', 'Japanese', 'Korean', 'Portuguese', 'Italian', 'Arabic', 'Hindi', 'Russian'];
-const ENERGY_TAG_OPTIONS = ['Chill', 'Hype', 'Curious', 'Flirty', 'Focused', 'Friendly', 'Adventurous', 'Low-key', 'Talkative', 'Introvert-friendly', 'Extrovert-friendly', 'Spontaneous', 'Planner'];
-const GENDER_OPTIONS = ['Women', 'Men', 'Non-binary', 'Trans', 'Everyone', 'Prefer not to say'];
-const ORIENTATION_OPTIONS = ['Straight', 'Gay', 'Lesbian', 'Bisexual', 'Pansexual', 'Queer', 'Asexual', 'Prefer not to say'];
 const RELATIONSHIP_INTENT_OPTIONS = ['Open to anything', 'Casual dating', 'Serious relationship', 'Friends first', 'Just looking'];
 const DATING_VIBE_OPTIONS = ['Chill', 'Adventurous', 'Romantic', 'Spontaneous', 'Intellectual', 'Playful', 'Laid-back'];
 const DATING_ACTIVITY_OPTIONS = ['Coffee', 'Drinks', 'Dinner', 'Nightlife', 'Outdoors', 'Movies', 'Art', 'Music', 'Fitness', 'Travel'];
@@ -75,6 +63,7 @@ export default function ProfileEditModal({
     energyTags: [] as string[],
     genderPref: [] as string[],
     orientationPref: [] as string[],
+    relationshipStatus: '' as string,
     modeProfilePacks: '' as string,
     datingAgeMin: '',
     datingAgeMax: '',
@@ -89,27 +78,52 @@ export default function ProfileEditModal({
   const [newCity, setNewCity] = useState('');
   const [newLanguage, setNewLanguage] = useState('');
 
+  const normalizeSingleValue = (value: string | undefined | null, fieldKey: string): string => {
+    if (!value) return '';
+    const spec = getFieldSpec(fieldKey);
+    if (!spec) return value;
+    const validValues = spec.options.map(o => o.value);
+    if (validValues.includes(value)) return value;
+    const normalized = value.toLowerCase().replace(/[\s-]+/g, '_').replace(/'/g, '');
+    const match = validValues.find(vv => vv === normalized);
+    return match || value;
+  };
+
+  const normalizeChipValues = (values: string[] | undefined | null, fieldKey: string): string[] => {
+    if (!values || values.length === 0) return [];
+    const spec = getFieldSpec(fieldKey);
+    if (!spec) return values;
+    const validValues = spec.options.map(o => o.value);
+    return values.map(v => {
+      if (validValues.includes(v)) return v;
+      const normalized = v.toLowerCase().replace(/[\s-]+/g, '_').replace(/'/g, '');
+      const match = validValues.find(vv => vv === normalized);
+      return match || v;
+    });
+  };
+
   useEffect(() => {
     if (currentUser) {
       setProfileData({
         profilePictureUrl: currentUser.profilePictureUrl || '',
         bio: currentUser.bio || '',
-        interests: currentUser.interests || [],
-        lookingFor: currentUser.lookingFor || [],
+        interests: normalizeChipValues(currentUser.interests, 'interests'),
+        lookingFor: normalizeChipValues(currentUser.lookingFor, 'lookingFor'),
         occupation: currentUser.occupation || '',
         company: currentUser.company || '',
         age: currentUser.age?.toString() || '',
         city: currentUser.city || '',
         photoGallery: currentUser.photoGallery || [],
-        profileModes: currentUser.profileModes || [],
+        profileModes: normalizeChipValues(currentUser.profileModes, 'profileModes'),
         citiesTraveled: currentUser.citiesTraveled || [],
-        languages: currentUser.languages || [],
+        languages: normalizeChipValues(currentUser.languages, 'languages'),
         favoriteMusic: currentUser.favoriteMusic || '',
         dislikes: currentUser.dislikes || '',
         funFact: currentUser.funFact || '',
-        energyTags: (currentUser as any).energyTags || [],
-        genderPref: (currentUser as any).genderPref || [],
-        orientationPref: (currentUser as any).orientationPref || [],
+        energyTags: normalizeChipValues((currentUser as any).energyTags, 'energyTags'),
+        genderPref: normalizeChipValues((currentUser as any).genderPref, 'genderPref'),
+        orientationPref: normalizeChipValues((currentUser as any).orientationPref, 'orientationPref'),
+        relationshipStatus: normalizeSingleValue((currentUser as any).relationshipStatus, 'relationshipStatus'),
         modeProfilePacks: (currentUser as any).modeProfilePacks || '',
         datingAgeMin: (currentUser as any).datingAgeMin?.toString() || '',
         datingAgeMax: (currentUser as any).datingAgeMax?.toString() || '',
@@ -122,42 +136,6 @@ export default function ProfileEditModal({
       });
     }
   }, [currentUser, currentCheckIn]);
-
-  const toggleInterest = (interest: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      interests: prev.interests.includes(interest)
-        ? prev.interests.filter(i => i !== interest)
-        : [...prev.interests, interest]
-    }));
-  };
-
-  const toggleLookingFor = (item: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      lookingFor: prev.lookingFor.includes(item)
-        ? prev.lookingFor.filter(i => i !== item)
-        : [...prev.lookingFor, item]
-    }));
-  };
-
-  const toggleProfileMode = (mode: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      profileModes: prev.profileModes.includes(mode)
-        ? prev.profileModes.filter(m => m !== mode)
-        : [...prev.profileModes, mode]
-    }));
-  };
-
-  const toggleLanguage = (language: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      languages: prev.languages.includes(language)
-        ? prev.languages.filter(l => l !== language)
-        : [...prev.languages, language]
-    }));
-  };
 
   const addPhoto = () => {
     if (newPhotoUrl.trim() && profileData.photoGallery.length < 9) {
@@ -194,7 +172,9 @@ export default function ProfileEditModal({
   };
 
   const addCustomLanguage = () => {
-    if (newLanguage.trim() && !profileData.languages.includes(newLanguage.trim())) {
+    const langSpec = getFieldSpec('languages');
+    const maxLangs = langSpec?.maxSelections ?? 6;
+    if (newLanguage.trim() && !profileData.languages.includes(newLanguage.trim()) && profileData.languages.length < maxLangs) {
       setProfileData(prev => ({
         ...prev,
         languages: [...prev.languages, newLanguage.trim()]
@@ -203,35 +183,13 @@ export default function ProfileEditModal({
     }
   };
 
-  const toggleEnergyTag = (tag: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      energyTags: prev.energyTags.includes(tag)
-        ? prev.energyTags.filter(t => t !== tag)
-        : [...prev.energyTags, tag]
-    }));
-  };
-
-  const toggleGenderPref = (pref: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      genderPref: prev.genderPref.includes(pref)
-        ? prev.genderPref.filter(p => p !== pref)
-        : [...prev.genderPref, pref]
-    }));
-  };
-
-  const toggleOrientationPref = (pref: string) => {
-    setProfileData(prev => ({
-      ...prev,
-      orientationPref: prev.orientationPref.includes(pref)
-        ? prev.orientationPref.filter(p => p !== pref)
-        : [...prev.orientationPref, pref]
-    }));
-  };
-
   const handleChipChange = (fieldKey: string, value: string | string[] | null) => {
-    setProfileData(prev => ({ ...prev, [fieldKey]: value ?? (Array.isArray(prev[fieldKey as keyof typeof prev]) ? [] : '') }));
+    const spec = getFieldSpec(fieldKey);
+    if (spec?.selectionType === 'single') {
+      setProfileData(prev => ({ ...prev, [fieldKey]: value ?? '' }));
+    } else {
+      setProfileData(prev => ({ ...prev, [fieldKey]: value ?? [] }));
+    }
   };
 
   const getModePackData = (): Record<string, any> => {
@@ -266,22 +224,23 @@ export default function ProfileEditModal({
       await updateUserProfile({
         profilePictureUrl: profileData.profilePictureUrl || undefined,
         bio: profileData.bio || undefined,
-        interests: profileData.interests.length > 0 ? profileData.interests : undefined,
-        lookingFor: profileData.lookingFor.length > 0 ? profileData.lookingFor : undefined,
+        interests: profileData.interests,
+        lookingFor: profileData.lookingFor,
         occupation: profileData.occupation || undefined,
         company: profileData.company || undefined,
         age: profileData.age ? parseInt(profileData.age) : undefined,
         city: profileData.city || undefined,
         photoGallery: profileData.photoGallery.length > 0 ? profileData.photoGallery : undefined,
-        profileModes: profileData.profileModes.length > 0 ? profileData.profileModes : undefined,
+        profileModes: profileData.profileModes,
         citiesTraveled: profileData.citiesTraveled.length > 0 ? profileData.citiesTraveled : undefined,
-        languages: profileData.languages.length > 0 ? profileData.languages : undefined,
+        languages: profileData.languages,
         favoriteMusic: profileData.favoriteMusic || undefined,
         dislikes: profileData.dislikes || undefined,
         funFact: profileData.funFact || undefined,
-        energyTags: profileData.energyTags.length > 0 ? profileData.energyTags : undefined,
-        genderPref: profileData.genderPref.length > 0 ? profileData.genderPref : undefined,
-        orientationPref: profileData.orientationPref.length > 0 ? profileData.orientationPref : undefined,
+        energyTags: profileData.energyTags,
+        genderPref: profileData.genderPref,
+        orientationPref: profileData.orientationPref,
+        relationshipStatus: profileData.relationshipStatus || undefined,
         modeProfilePacks: profileData.modeProfilePacks || undefined,
         datingAgeMin: profileData.datingAgeMin ? parseInt(profileData.datingAgeMin) : undefined,
         datingAgeMax: profileData.datingAgeMax ? parseInt(profileData.datingAgeMax) : undefined,
@@ -364,6 +323,15 @@ export default function ProfileEditModal({
                   className="mt-2"
                 />
               </div>
+
+              {/* Relationship Status */}
+              {getFieldSpec('relationshipStatus') && (
+                <ChipsEditor
+                  spec={getFieldSpec('relationshipStatus')!}
+                  value={profileData.relationshipStatus}
+                  onChange={(val) => handleChipChange('relationshipStatus', val)}
+                />
+              )}
 
               {/* Gender Preference */}
               {getFieldSpec('genderPref') && (
