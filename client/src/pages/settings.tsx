@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp, RotateCcw, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -595,6 +595,33 @@ export default function Settings() {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true">
+          <h3 className="text-title flex items-center gap-2 mb-4">
+            <LogOut className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Sign Out
+          </h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Sign out of your account on this device.
+          </p>
+          <Button
+            onClick={async () => {
+              try {
+                const { checkOut } = await import("@/lib/api");
+                await checkOut();
+                await logout();
+                toast({ title: "Signed Out", description: "You have been signed out successfully." });
+              } catch (e) {
+                toast({ title: "Error", description: "Failed to sign out. Please try again.", variant: "destructive" });
+              }
+            }}
+            variant="outline"
+            className="border-red-500/30 text-red-400 hover:bg-red-500/10 press-scale"
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </Button>
         </div>
 
         <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl border border-red-500/30" data-glass="true" data-testid="danger-zone-section">

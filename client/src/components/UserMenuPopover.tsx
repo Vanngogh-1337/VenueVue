@@ -128,7 +128,7 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
   return (
     <div
       ref={menuRef}
-      className="fixed right-4 top-[72px] w-80 rounded-[20px] shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
+      className="fixed right-4 top-[72px] w-80 max-h-[calc(100dvh-88px)] rounded-[20px] shadow-2xl z-50 overflow-y-auto overflow-x-hidden animate-in fade-in slide-in-from-top-2 duration-200 vv-glass-menu"
       data-testid="user-settings-dropdown"
       data-golden="true"
       role="menu"
