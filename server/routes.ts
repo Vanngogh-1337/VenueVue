@@ -3358,22 +3358,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         policyBoundary = new Date(Math.max(joinedAt.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
       } else if (policy === 'sinceResetOnly') {
         policyBoundary = new Date(Math.max(epochStart.getTime(), retentionBoundary.getTime()));
-      } else if (policy === 'lastNMinutes') {
-        const lastNMin = (venue as any).chatLastNMinutes || 30;
-        const nMinBoundary = new Date(Date.now() - lastNMin * 60 * 1000);
-        policyBoundary = new Date(Math.max(nMinBoundary.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
       } else {
         policyBoundary = new Date(Math.max(joinedAt.getTime(), epochStart.getTime(), retentionBoundary.getTime()));
       }
       
-      const allMessages = await storage.getMessagesByVenue(venueId, 500);
-      const filteredMessages = allMessages.filter(msg => {
-        if (!msg.createdAt) return false;
-        return msg.createdAt.getTime() >= policyBoundary.getTime();
-      }).slice(0, limitNum);
-      
+      const allMsgs = await db
+        .select()
+        .from(messages)
+        .where(
+          and(
+            eq(messages.venueId, venueId),
+            gte(messages.createdAt, policyBoundary)
+          )
+        )
+        .orderBy(messages.createdAt)
+        .limit(limitNum);
+
       const enrichedMessages = await Promise.all(
-        filteredMessages.map(async (msg) => {
+        allMsgs.map(async (msg) => {
           const sender = await storage.getUser(msg.senderId);
           return {
             ...msg,
@@ -3520,7 +3522,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updates.chatTimezone = chatTimezone;
       }
       if (chatNewJoinPolicy !== undefined) {
-        if (!['sinceJoinOnly', 'sinceResetOnly', 'lastNMinutes'].includes(chatNewJoinPolicy)) {
+        if (!['sinceJoinOnly', 'sinceResetOnly'].includes(chatNewJoinPolicy)) {
           return res.status(400).json({ message: 'Invalid chatNewJoinPolicy' });
         }
         updates.chatNewJoinPolicy = chatNewJoinPolicy;

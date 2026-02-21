@@ -151,7 +151,6 @@ function ChatSettingsPanel({ venueId, onClose }: { venueId: number; onClose: () 
           >
             <option value="sinceJoinOnly">See msgs since join</option>
             <option value="sinceResetOnly">See msgs since reset</option>
-            <option value="lastNMinutes">Last 30 min only</option>
           </select>
         </div>
       </div>
@@ -630,6 +629,14 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
               </div>
             )}
           </ScrollArea>
+
+          {chatMeta && new URLSearchParams(window.location.search).get('perfAudit') === '1' && (
+            <div className="px-2 py-1 text-[9px] font-mono text-muted-foreground bg-black/30 rounded mt-1 space-y-0.5">
+              <div>epoch: {new Date(chatMeta.epochStart).toLocaleTimeString()}</div>
+              <div>boundary: {new Date(chatMeta.policyBoundary).toLocaleTimeString()}</div>
+              <div>policy: {chatMeta.policy} | retention: {chatMeta.retentionHours}h</div>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 mt-4 rounded-2xl px-3 py-2 bg-muted border border-border">
             <Input

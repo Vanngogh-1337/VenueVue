@@ -41,6 +41,7 @@ Key architectural decisions and features include:
 -   **Minor Safety Hardening**: Enhanced safety checks for minors across various features, including business mode restrictions and elevated moderation priority for content.
 -   **Stories V4**: Improvements to story viewer (full-screen, scroll lock), pre-post audio controls, anti-duplicate posting, and in-viewer gift sending.
 -   **Chips V2**: Renders profile chips consistently on both own and public profile pages.
+-   **Venue Chat Ephemeral V2**: Epoch-based chat reset system with join-based privacy, per-venue settings (retention hours, reset time, timezone, joiner policy), staff "Clear Chat Now" button, settings panel, and CronOps daily auto-reset scheduler.
 
 ## External Dependencies
 -   **Frontend Framework**: React
