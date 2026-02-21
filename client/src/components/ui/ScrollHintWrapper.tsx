@@ -6,9 +6,10 @@ interface ScrollHintWrapperProps {
   children: ReactNode;
   scrollRef: React.RefObject<HTMLElement | null>;
   className?: string;
+  hintTestId?: string;
 }
 
-export function ScrollHintWrapper({ children, scrollRef, className = '' }: ScrollHintWrapperProps) {
+export function ScrollHintWrapper({ children, scrollRef, className = '', hintTestId }: ScrollHintWrapperProps) {
   const { canScrollLeft, canScrollRight } = useScrollHint(scrollRef);
 
   return (
@@ -30,6 +31,7 @@ export function ScrollHintWrapper({ children, scrollRef, className = '' }: Scrol
           style={{
             background: 'linear-gradient(to left, hsla(225, 20%, 8%, 0.8), transparent)',
           }}
+          {...(hintTestId ? { 'data-testid': hintTestId } : {})}
         >
           <ChevronRight className="h-4 w-4 text-white/40 mr-0.5 animate-pulse" />
         </div>

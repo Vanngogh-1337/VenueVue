@@ -422,7 +422,7 @@ export default function CheckIn() {
         <div className="absolute top-4 right-4">
           <div className="bg-gradient-to-r from-pink-500 to-orange-400 text-white text-sm font-bold px-4 py-2 rounded-full flex items-center shadow-lg badge-pulse">
             <Users className="h-4 w-4 mr-2" />
-            <span>{sortedUsers.length} here now</span>
+            <span data-testid="venue-peoplehere-count">{sortedUsers.length} here now</span>
           </div>
         </div>
       </div>

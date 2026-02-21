@@ -1,13 +1,13 @@
 import { Users, QrCode, Heart } from "lucide-react";
 import VibeMeter from "@/components/vibe-meter";
-import { useFeatureFlag } from "@/lib/featureFlags";
+import { useFeatureFlag, featureFlags } from "@/lib/featureFlags";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Venue } from "@shared/schema";
 
-type VenueWithActiveCount = Venue & { activeUserCount?: number };
+type VenueWithActiveCount = Venue & { activeUserCount?: number; liveCheckIns?: number };
 
 interface VenueCardProps {
   venue: VenueWithActiveCount;
@@ -55,9 +55,11 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
     setLocation(`/venue/${venue.id}`);
   };
 
-  const displayUserCount = showActiveCount && venue.activeUserCount !== undefined 
-    ? venue.activeUserCount 
-    : venue.activeUsers;
+  const displayUserCount = featureFlags.exploreLiveCountFixV1
+    ? (venue.liveCheckIns ?? venue.activeUserCount ?? venue.activeUsers)
+    : (showActiveCount && venue.activeUserCount !== undefined 
+        ? venue.activeUserCount 
+        : venue.activeUsers);
 
   return (
     <div className="vv-glass vv-glass-v3 vv-glass-card vv-activity-card vv-focusable flex flex-col h-full press-scale" data-glass="true" data-golden="true">
@@ -80,7 +82,8 @@ export default function VenueCard({ venue, showActiveCount = false, showLikeButt
         <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
           <div data-testid="trending-badge" className="trending-badge vv-badge-neon vv-glass-v3 vv-glass-pill vv-focusable" data-glass="true">
             <Users className="h-4 w-4 mr-1" />
-            <span>{displayUserCount}</span>
+            <span data-testid="explore-venue-livecount">{displayUserCount}</span>
+            <span data-testid="explore-venue-livecount-key" hidden>{venue.id}</span>
           </div>
           {venue.checkInCode && (
             <div className="vv-badge-neon bg-[hsl(225,14%,11%)] backdrop-blur-sm text-[hsl(220,14%,92%)] text-xs font-medium px-2 py-1 rounded-full flex items-center shadow-md border border-[hsl(225,10%,18%)]">

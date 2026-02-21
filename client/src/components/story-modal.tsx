@@ -1,8 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Camera, Upload, X, Sparkles, ImagePlus, Pencil, Film, Loader2, Volume2 } from "lucide-react";
+import { Camera, Upload, X, Sparkles, ImagePlus, Pencil, Film, Loader2, Volume2, Play, Pause } from "lucide-react";
 import { createStory } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
@@ -10,6 +10,7 @@ import { featureFlags } from '@/lib/featureFlags';
 import { validateMedia, isVideoFile, formatDuration, formatFileSize } from '@/lib/mediaUtils';
 import { uploadMedia } from '@/lib/mediaService';
 import PhotoEditor from '@/components/photo-editor';
+import { ScrollHintWrapper } from '@/components/ui/ScrollHintWrapper';
 
 interface StoryModalProps {
   isOpen: boolean;
@@ -31,7 +32,32 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
   const [privacy, setPrivacy] = useState<'public' | 'followers' | 'private'>('public');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const privacyScrollRef = useRef<HTMLDivElement>(null);
+  const audioScrollRef = useRef<HTMLDivElement>(null);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [showPlayPauseIcon, setShowPlayPauseIcon] = useState(false);
   const { toast } = useToast();
+
+  const handleVideoToggle = useCallback(() => {
+    if (!featureFlags.storyEditorActionScrollV1) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play();
+      setIsPlaying(true);
+    } else {
+      vid.pause();
+      setIsPlaying(false);
+    }
+    setShowPlayPauseIcon(true);
+  }, []);
+
+  useEffect(() => {
+    if (!showPlayPauseIcon) return;
+    const t = setTimeout(() => setShowPlayPauseIcon(false), 600);
+    return () => clearTimeout(t);
+  }, [showPlayPauseIcon]);
 
   const validateStoryMedia = (file: File): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -272,14 +298,29 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
           {imagePreview ? (
             <div className="relative">
               {isVideo ? (
-                <video
-                  src={imagePreview}
-                  className="w-full h-64 object-cover rounded-xl"
-                  muted
-                  playsInline
-                  autoPlay
-                  loop
-                />
+                <>
+                  <video
+                    ref={featureFlags.storyEditorActionScrollV1 ? videoRef : undefined}
+                    src={imagePreview}
+                    className="w-full h-64 object-cover rounded-xl"
+                    muted
+                    playsInline
+                    autoPlay
+                    loop
+                    {...(featureFlags.storyEditorActionScrollV1 ? {
+                      'data-testid': 'story-editor-preview-toggle',
+                      onClick: handleVideoToggle,
+                      style: { cursor: 'pointer' },
+                    } : {})}
+                  />
+                  {featureFlags.storyEditorActionScrollV1 && showPlayPauseIcon && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                      <div className="bg-black/50 rounded-full p-3 animate-fade-out">
+                        {isPlaying ? <Play className="h-8 w-8 text-white" /> : <Pause className="h-8 w-8 text-white" />}
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
                 <img
                   src={imagePreview}
@@ -350,35 +391,116 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
           )}
 
           {/* Privacy & Venue Tag Controls */}
-          <div className="space-y-3 p-3 rounded-xl bg-muted/30">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-foreground">Privacy</span>
-              <div className="flex gap-1">
-                {(['public', 'followers', 'private'] as const).map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPrivacy(p)}
-                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                      privacy === p ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
+          {featureFlags.storyEditorActionScrollV1 ? (
+            <ScrollHintWrapper scrollRef={privacyScrollRef as React.RefObject<HTMLElement>} hintTestId="story-editor-action-scrollhint">
+              <div
+                data-testid="story-editor-action-row"
+                className="space-y-3 p-3 rounded-xl bg-muted/30"
+                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-foreground flex-shrink-0">Privacy</span>
+                  <div
+                    ref={privacyScrollRef}
+                    className="flex gap-1 overflow-x-auto overflow-y-hidden scrollbar-hide"
+                    style={{ WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}
                   >
-                    {p === 'public' ? '🌍 Public' : p === 'followers' ? '👥 Followers' : '🔒 Private'}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    {(['public', 'followers', 'private'] as const).map(p => (
+                      <button
+                        key={p}
+                        onClick={() => setPrivacy(p)}
+                        className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+                          privacy === p ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                        }`}
+                      >
+                        {p === 'public' ? '🌍 Public' : p === 'followers' ? '👥 Followers' : '🔒 Private'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {venueId > 0 && (
+                {venueId > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-foreground">Tagged Venue</span>
+                    <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                      Venue #{venueId}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </ScrollHintWrapper>
+          ) : (
+            <div className="space-y-3 p-3 rounded-xl bg-muted/30">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-foreground">Tagged Venue</span>
-                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
-                  Venue #{venueId}
-                </span>
+                <span className="text-sm font-medium text-foreground">Privacy</span>
+                <div className="flex gap-1">
+                  {(['public', 'followers', 'private'] as const).map(p => (
+                    <button
+                      key={p}
+                      onClick={() => setPrivacy(p)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                        privacy === p ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {p === 'public' ? '🌍 Public' : p === 'followers' ? '👥 Followers' : '🔒 Private'}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
 
-          {isVideo && imagePreview && (
+              {venueId > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">Tagged Venue</span>
+                  <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                    Venue #{venueId}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {isVideo && imagePreview && featureFlags.storyEditorActionScrollV1 && (
+            <ScrollHintWrapper scrollRef={audioScrollRef as React.RefObject<HTMLElement>}>
+              <div className="space-y-3 p-3 rounded-xl bg-muted/30">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-foreground flex-shrink-0">Audio</span>
+                  <div
+                    ref={audioScrollRef}
+                    className="flex gap-1 overflow-x-auto overflow-y-hidden scrollbar-hide"
+                    style={{ WebkitOverflowScrolling: 'touch', flexWrap: 'nowrap' }}
+                  >
+                    {(['original', 'muted'] as const).map(mode => (
+                      <button
+                        key={mode}
+                        onClick={() => setAudioMode(mode)}
+                        className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
+                          audioMode === mode ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                        }`}
+                      >
+                        {mode === 'original' ? 'Original' : 'Muted'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {audioMode === 'original' && (
+                  <div className="flex items-center gap-3">
+                    <Volume2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={audioVolume}
+                      onChange={(e) => setAudioVolume(parseInt(e.target.value))}
+                      className="flex-1 h-1 accent-primary cursor-pointer"
+                    />
+                    <span className="text-xs text-muted-foreground w-8 text-right">{audioVolume}%</span>
+                  </div>
+                )}
+              </div>
+            </ScrollHintWrapper>
+          )}
+
+          {isVideo && imagePreview && !featureFlags.storyEditorActionScrollV1 && (
             <div className="space-y-3 p-3 rounded-xl bg-muted/30">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-foreground">Audio</span>
