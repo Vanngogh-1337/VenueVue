@@ -1902,6 +1902,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Shadow POC accounts: additive-only presence mirroring for beacon verification.
+  // These users mirror the requesting user's location/mode so they always appear
+  // in discovery results, proving beaconing works. They never filter, replace,
+  // or re-rank real candidates — they are purely additive to the candidate pool.
+  // targetUsername=null means "mirror for everyone" (original Ava Shadow behavior).
+  // PRODUCTION-ENABLED: runs in all environments for ongoing POC verification.
+  // To disable without a code change, set env SHADOW_MIRROR_DISABLED=1.
+  const SHADOW_PAIRS: Array<{ shadowUsername: string; targetUsername: string | null }> = [
+    { shadowUsername: 'shadow_tester', targetUsername: null },
+    { shadowUsername: 'bmorexbetty', targetUsername: 'vanngogh' },
+    { shadowUsername: 'Paris_pete', targetUsername: 'Asmaa Vann' },
+  ];
+
+  async function mirrorShadowUsers(
+    requestingUserId: number,
+    requestingUsername: string,
+    mode: string,
+    latitude: string | null,
+    longitude: string | null,
+  ): Promise<void> {
+    if (!latitude || !longitude || process.env.SHADOW_MIRROR_DISABLED) return;
+    const applicablePairs = SHADOW_PAIRS.filter(
+      pair => pair.targetUsername === null || pair.targetUsername === requestingUsername
+    );
+    await Promise.all(
+      applicablePairs.map(async (pair) => {
+        try {
+          const shadowUser = await storage.getUserByUsername(pair.shadowUsername);
+          if (shadowUser && shadowUser.id !== requestingUserId) {
+            await storage.updateUserProfile(shadowUser.id, {
+              beaconEnabled: true,
+              beaconMode: mode,
+              latitude,
+              longitude,
+              lastSeenAt: new Date(),
+            } as any);
+          }
+        } catch {}
+      })
+    );
+  }
+
+  async function getShadowCandidateRows(
+    requestingUserId: number,
+    requestingUsername: string,
+    mode: string,
+    lat: number,
+    lng: number,
+  ): Promise<any[]> {
+    if (process.env.SHADOW_MIRROR_DISABLED) return [];
+    const applicablePairs = SHADOW_PAIRS.filter(
+      pair => pair.targetUsername === null || pair.targetUsername === requestingUsername
+    );
+    const rows: any[] = [];
+    for (const pair of applicablePairs) {
+      try {
+        const shadowUser = await storage.getUserByUsername(pair.shadowUsername);
+        if (shadowUser && shadowUser.id !== requestingUserId && shadowUser.beaconEnabled) {
+          rows.push({
+            user_id: String(shadowUser.id),
+            mode,
+            presence: 'here',
+            venue_id: null,
+            lat,
+            lng,
+            boost_active: false,
+            updated_at: new Date().toISOString(),
+          });
+        }
+      } catch {}
+    }
+    return rows;
+  }
+
   // ===================== BEACON DISCOVERY =====================
   app.get('/api/beacon/discover', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -1915,38 +1989,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const mode = user.beaconMode || 'social';
 
-      // Shadow POC accounts: additive-only presence mirroring for beacon verification.
-      // These users mirror the requesting user's location/mode so they always appear
-      // in discovery results, proving beaconing works. They never filter, replace,
-      // or re-rank real candidates — they are purely additive to the candidate pool.
-      // targetUsername=null means "mirror for everyone" (original Ava Shadow behavior).
-      // PRODUCTION-ENABLED: This runs in all environments for ongoing POC verification.
-      // To disable shadow mirroring without a code change, set SHADOW_MIRROR_DISABLED=1.
-      const SHADOW_PAIRS: Array<{ shadowUsername: string; targetUsername: string | null }> = [
-        { shadowUsername: 'shadow_tester', targetUsername: null },
-        { shadowUsername: 'bmorexbetty', targetUsername: 'vanngogh' },
-        { shadowUsername: 'Paris_pete', targetUsername: 'Asmaa Vann' },
-      ];
-
-      if (user.latitude && user.longitude && !process.env.SHADOW_MIRROR_DISABLED) {
-        const mirrorPromises = SHADOW_PAIRS
-          .filter(pair => pair.targetUsername === null || pair.targetUsername === user.username)
-          .map(async (pair) => {
-            try {
-              const shadowUser = await storage.getUserByUsername(pair.shadowUsername);
-              if (shadowUser && shadowUser.id !== userId) {
-                await storage.updateUserProfile(shadowUser.id, {
-                  beaconEnabled: true,
-                  beaconMode: mode,
-                  latitude: user.latitude,
-                  longitude: user.longitude,
-                  lastSeenAt: new Date(),
-                } as any);
-              }
-            } catch {}
-          });
-        await Promise.all(mirrorPromises);
-      }
+      await mirrorShadowUsers(userId, user.username!, mode, user.latitude, user.longitude);
       const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.DEFAULT_RADIUS_METERS;
       const seed = req.query.seed ? parseInt(req.query.seed as string) : null;
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
@@ -2429,6 +2472,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     if (error) {
       return res.json({ candidates: [], rawCount: 0, error });
+    }
+
+    const user = await storage.getUser(userId);
+    if (user && user.username) {
+      await mirrorShadowUsers(userId, user.username, mode, user.latitude, user.longitude);
+      const effectiveLat = hasGeo ? lat : (user.latitude ? parseFloat(user.latitude) : 0);
+      const effectiveLng = hasGeo ? lng : (user.longitude ? parseFloat(user.longitude) : 0);
+      const shadowRows = await getShadowCandidateRows(userId, user.username, mode, effectiveLat, effectiveLng);
+      const existingUserIds = new Set(rows.map((r: any) => r.user_id));
+      for (const sr of shadowRows) {
+        if (!existingUserIds.has(sr.user_id)) {
+          rows.push(sr);
+        }
+      }
     }
 
     const exclusionReasons = { MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0 };
