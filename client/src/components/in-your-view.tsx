@@ -87,7 +87,18 @@ function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: stri
 
 function presenceToCandidates(nearby: NearbyCandidate[], viewerUserId?: number | null): BeaconCandidate[] {
   const candidates = nearby
-    .filter(n => n.profile && (!viewerUserId || n.profile.id !== viewerUserId))
+    .filter(n => {
+      if (!n.profile) return false;
+      if (viewerUserId && n.profile.id === viewerUserId) {
+        console.warn('[IYV] Self-exclusion: filtered self by profile.id', viewerUserId);
+        return false;
+      }
+      if (viewerUserId && String(n.user_id) === String(viewerUserId)) {
+        console.warn('[IYV] Self-exclusion: filtered self by user_id', viewerUserId);
+        return false;
+      }
+      return true;
+    })
     .map(n => ({
       id: n.profile!.id,
       username: n.profile!.username,
@@ -183,7 +194,12 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
       const placeId = effectiveShadowVenues ? currentPlace?.placeId : undefined;
       const contextVenueId = venueId ?? undefined;
       const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat!, loc.lng!, radiusMeters, placeId, contextVenueId);
-      return { candidates: presenceToCandidates(nearby, viewerId) };
+      const filteredNearby = nearby.filter(n => {
+        if (viewerId && n.user_id === String(viewerId)) return false;
+        if (viewerId && n.profile?.id === viewerId) return false;
+        return true;
+      });
+      return { candidates: presenceToCandidates(filteredNearby, viewerId) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
     refetchInterval: 12000,
@@ -205,6 +221,14 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   // Stable order reducer: prevents heartbeat reshuffle.
   const stableContextKey = `beacon:${mode}:${usePresenceBackend ? 'presence' : 'legacy'}`;
   const { items: stableCandidates, leaving: leavingSet, meta } = useStableRealtimeList(mergedCandidates, stableContextKey);
+
+  const safeCandidates = stableCandidates.filter(c => {
+    if (viewerId && c.id === viewerId) {
+      console.warn('[IYV] RENDER self-exclusion caught self', viewerId);
+      return false;
+    }
+    return true;
+  });
 
   // Track new arrivals
   const newArrivalsRef = useRef<Map<number, number>>(new Map());
@@ -236,7 +260,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
 
   const modeConfig = MODE_CONFIG[mode] || MODE_CONFIG.social;
   const ModeIcon = modeConfig.icon;
-  const candidates = stableCandidates;
+  const candidates = safeCandidates;
   const cardWidth = useV2Card ? 'w-[220px]' : 'w-[160px]';
 
   const scrollRail = (direction: 'left' | 'right') => {

@@ -62,6 +62,7 @@ import {
   menuItems, type MenuItem, type InsertMenuItem,
   supportTickets, type SupportTicket, type InsertSupportTicket,
   supportTicketReplies, type SupportTicketReply, type InsertSupportTicketReply,
+  datingPasses,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -523,6 +524,11 @@ export interface IStorage {
   updateSupportTicket(id: number, data: Partial<SupportTicket>): Promise<SupportTicket | undefined>;
   createSupportTicketReply(data: InsertSupportTicketReply): Promise<SupportTicketReply>;
   getSupportTicketReplies(ticketId: number): Promise<SupportTicketReply[]>;
+
+  createDatingPass(fromUserId: number, toUserId: number): Promise<any>;
+  getDatingPassesForUser(userId: number): Promise<any[]>;
+  deleteDatingPass(fromUserId: number, toUserId: number): Promise<boolean>;
+  cleanExpiredDatingPasses(): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -2456,6 +2462,10 @@ export class MemStorage implements IStorage {
   async updateSupportTicket(): Promise<SupportTicket | undefined> { return undefined; }
   async createSupportTicketReply(data: InsertSupportTicketReply): Promise<SupportTicketReply> { throw new Error('Not implemented'); }
   async getSupportTicketReplies(): Promise<SupportTicketReply[]> { return []; }
+  async createDatingPass(): Promise<any> { return {}; }
+  async getDatingPassesForUser(): Promise<any[]> { return []; }
+  async deleteDatingPass(): Promise<boolean> { return true; }
+  async cleanExpiredDatingPasses(): Promise<number> { return 0; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5231,6 +5241,39 @@ export class DatabaseStorage implements IStorage {
 
   async getSupportTicketReplies(ticketId: number): Promise<SupportTicketReply[]> {
     return await db.select().from(supportTicketReplies).where(eq(supportTicketReplies.ticketId, ticketId)).orderBy(asc(supportTicketReplies.createdAt));
+  }
+
+  async createDatingPass(fromUserId: number, toUserId: number): Promise<any> {
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const [pass] = await db.insert(datingPasses).values({
+      fromUserId,
+      toUserId,
+      expiresAt,
+    }).returning();
+    return pass;
+  }
+
+  async getDatingPassesForUser(userId: number): Promise<any[]> {
+    return db.select().from(datingPasses)
+      .where(and(
+        eq(datingPasses.fromUserId, userId),
+        sql`${datingPasses.expiresAt} > NOW()`
+      ));
+  }
+
+  async deleteDatingPass(fromUserId: number, toUserId: number): Promise<boolean> {
+    await db.delete(datingPasses)
+      .where(and(
+        eq(datingPasses.fromUserId, fromUserId),
+        eq(datingPasses.toUserId, toUserId)
+      ));
+    return true;
+  }
+
+  async cleanExpiredDatingPasses(): Promise<number> {
+    await db.delete(datingPasses)
+      .where(sql`${datingPasses.expiresAt} <= NOW()`);
+    return 0;
   }
 }
 

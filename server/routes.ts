@@ -1902,6 +1902,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  function deriveDatingTargets(user: any): string[] {
+    if (user.datingTargets && Array.isArray(user.datingTargets) && user.datingTargets.length > 0) {
+      return user.datingTargets.map((t: string) => t.toLowerCase().trim());
+    }
+
+    if (user.genderPref && Array.isArray(user.genderPref) && user.genderPref.length > 0) {
+      return user.genderPref.map((p: string) => p.toLowerCase().replace('_only', '').trim());
+    }
+
+    const orientation = (user.orientationLabel || '').toLowerCase().trim();
+    const gender = (user.genderIdentity || '').toLowerCase().trim();
+
+    switch (orientation) {
+      case 'straight':
+        if (gender === 'male') return ['female'];
+        if (gender === 'female') return ['male'];
+        return ['female', 'male', 'nonbinary', 'other'];
+      case 'gay':
+        if (gender === 'male') return ['male'];
+        if (gender === 'female') return ['female'];
+        return ['female', 'male', 'nonbinary', 'other'];
+      case 'lesbian':
+        if (gender === 'female') return ['female'];
+        if (gender === 'male') return ['male'];
+        return ['female', 'male', 'nonbinary', 'other'];
+      case 'bisexual':
+        return ['female', 'male'];
+      case 'pansexual':
+        return ['female', 'male', 'nonbinary', 'other'];
+      default:
+        return ['female', 'male', 'nonbinary', 'other'];
+    }
+  }
+
+  function normalizeGenderIdentity(raw: string | null | undefined): string {
+    if (!raw) return '';
+    const lower = raw.toLowerCase().trim();
+    if (lower === 'non_binary' || lower === 'non-binary') return 'nonbinary';
+    if (lower === 'prefer_not_to_say') return 'prefer_not';
+    return lower;
+  }
+
   // Shadow POC accounts: additive-only presence mirroring for beacon verification.
   // These users mirror the requesting user's location/mode so they always appear
   // in discovery results, proving beaconing works. They never filter, replace,
@@ -2010,11 +2052,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (mode === 'dating' && candidates.length > 0) {
+        const viewerTargets = deriveDatingTargets(user);
+        const viewerGender = normalizeGenderIdentity(user.genderIdentity);
         const ageMin = user.datingAgeMin ?? 18;
         const ageMax = user.datingAgeMax ?? 99;
+        const viewerIncludePreferNot = user.datingIncludePreferNot ?? false;
+
         candidates = candidates.filter(c => {
-          if (!c.age) return false;
-          return c.age >= ageMin && c.age <= ageMax;
+          if ((c as any).datingEnabled === false) return false;
+
+          if ((c.age && c.age < 18) || (user.age && user.age < 18)) return false;
+
+          if (c.age) {
+            if (c.age < ageMin || c.age > ageMax) return false;
+          } else {
+            return false;
+          }
+
+          const candidateGender = normalizeGenderIdentity((c as any).genderIdentity);
+          if (candidateGender) {
+            if ((candidateGender === 'prefer_not' || candidateGender === 'prefer_not_to_say') && !viewerIncludePreferNot) {
+              return false;
+            }
+            if (viewerTargets.length > 0 && !viewerTargets.includes('any') && !viewerTargets.includes(candidateGender)) {
+              return false;
+            }
+          }
+
+          if (viewerGender) {
+            const candidateTargets = deriveDatingTargets(c);
+            if (candidateTargets.length > 0 && !candidateTargets.includes('any') && !candidateTargets.includes(viewerGender)) {
+              return false;
+            }
+          }
+
+          return true;
         });
       }
       
@@ -2064,7 +2136,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lastSeenAt: (c as any).lastSeenAt || null,
       }));
       
-      res.json({ candidates: result, mode, radiusMeters });
+      const safeResult = result.filter(c => c.id !== userId);
+      
+      res.json({ candidates: safeResult, mode, radiusMeters });
     } catch (error) {
       console.error('Error in beacon discover:', error);
       res.status(500).json({ message: 'Failed to fetch beacon candidates' });
@@ -2571,7 +2645,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       rows = [];
     }
 
-    const exclusionReasons: Record<string, number> = { SELF: 0, MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0, BLOCKED: 0, PREF_FILTERED: 0 };
+    const exclusionReasons: Record<string, number> = { SELF: 0, MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0, BLOCKED: 0, PREF_FILTERED: 0, PREF_GENDER_TARGET: 0, PREF_MUTUAL_TARGET: 0, PREF_AGE: 0, PREF_DATING_DISABLED: 0, MINOR_RULE: 0, PASS_TTL: 0 };
     const rawCount = rows.length;
 
     const filtered = rows.filter(row => {
@@ -2632,45 +2706,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
             energyTags: user.energyTags || [],
             relationshipStatus: user.relationshipStatus || null,
             favoriteMusic: user.favoriteMusic || null,
+            orientationLabel: user.orientationLabel || null,
+            datingTargets: user.datingTargets || [],
+            datingEnabled: user.datingEnabled ?? true,
+            datingIncludePreferNot: user.datingIncludePreferNot ?? false,
           };
         }
       } catch {}
     }
 
     if (mode === 'dating' && user) {
-      const viewerGenderPrefs: string[] = Array.isArray(user.genderPref) ? user.genderPref : [];
-      if (viewerGenderPrefs.length > 0 && !viewerGenderPrefs.includes('any')) {
-        const prefFiltered: any[] = [];
+      const activePasses = await storage.getDatingPassesForUser(userId);
+      const passedUserIds = new Set(activePasses.map(p => p.toUserId));
+      if (passedUserIds.size > 0) {
         withDistance = withDistance.filter(row => {
           const uid = parseInt(row.user_id);
-          const profile = profiles[uid];
-          if (!profile) return true;
-          const candidateGender = (profile.genderIdentity || '').toLowerCase().trim();
-          if (!candidateGender || candidateGender === 'prefer_not_to_say') return true;
-          const normalizedPrefs = viewerGenderPrefs.map((p: string) => p.toLowerCase().replace('_only', '').trim());
-          if (normalizedPrefs.includes(candidateGender)) return true;
-          prefFiltered.push(row);
-          return false;
+          if (passedUserIds.has(uid)) {
+            exclusionReasons.PASS_TTL = (exclusionReasons.PASS_TTL || 0) + 1;
+            return false;
+          }
+          return true;
         });
-        exclusionReasons.PREF_FILTERED = prefFiltered.length;
       }
+
+      const viewerTargets = deriveDatingTargets(user);
+      const viewerGender = normalizeGenderIdentity(user.genderIdentity);
+      const viewerAgeMin = user.datingAgeMin ?? 18;
+      const viewerAgeMax = user.datingAgeMax ?? 99;
+      const viewerIncludePreferNot = user.datingIncludePreferNot ?? false;
+
+      withDistance = withDistance.filter(row => {
+        const uid = parseInt(row.user_id);
+        const profile = profiles[uid];
+        if (!profile) return true;
+
+        if (profile.datingEnabled === false) {
+          exclusionReasons.PREF_DATING_DISABLED = (exclusionReasons.PREF_DATING_DISABLED || 0) + 1;
+          return false;
+        }
+
+        if ((profile.age && profile.age < 18) || (user.age && user.age < 18)) {
+          exclusionReasons.MINOR_RULE = (exclusionReasons.MINOR_RULE || 0) + 1;
+          return false;
+        }
+
+        if (profile.age) {
+          if (profile.age < viewerAgeMin || profile.age > viewerAgeMax) {
+            exclusionReasons.PREF_AGE = (exclusionReasons.PREF_AGE || 0) + 1;
+            return false;
+          }
+        }
+
+        const candidateGender = normalizeGenderIdentity(profile.genderIdentity);
+        if (candidateGender) {
+          if ((candidateGender === 'prefer_not' || candidateGender === 'prefer_not_to_say') && !viewerIncludePreferNot) {
+            exclusionReasons.PREF_GENDER_TARGET = (exclusionReasons.PREF_GENDER_TARGET || 0) + 1;
+            return false;
+          }
+
+          if (viewerTargets.length > 0 && !viewerTargets.includes('any') && !viewerTargets.includes(candidateGender)) {
+            exclusionReasons.PREF_GENDER_TARGET = (exclusionReasons.PREF_GENDER_TARGET || 0) + 1;
+            return false;
+          }
+        }
+
+        if (viewerGender) {
+          const candidateTargets = deriveDatingTargets(profile);
+          if (candidateTargets.length > 0 && !candidateTargets.includes('any') && !candidateTargets.includes(viewerGender)) {
+            exclusionReasons.PREF_MUTUAL_TARGET = (exclusionReasons.PREF_MUTUAL_TARGET || 0) + 1;
+            return false;
+          }
+        }
+
+        return true;
+      });
     }
 
-    const candidates = withDistance.map(row => ({
-      user_id: row.user_id,
-      mode: row.mode,
-      presence: row.presence,
-      venue_id: row.venue_id,
-      lat: row.lat,
-      lng: row.lng,
-      boost_active: row.boost_active,
-      distance_m: Math.round(row.distance_m),
-      updated_at: row.updated_at,
-      _scope: row._scope || 'geo',
-      profile: profiles[parseInt(row.user_id)] || null,
-    }));
+    const candidates = withDistance.map(row => {
+      const uid = parseInt(row.user_id);
+      if (uid === userId) return null;
+      const profile = profiles[uid] || null;
+      if (profile && profile.id === userId) return null;
+      return {
+        user_id: row.user_id,
+        mode: row.mode,
+        presence: row.presence,
+        venue_id: row.venue_id,
+        lat: row.lat,
+        lng: row.lng,
+        boost_active: row.boost_active,
+        distance_m: Math.round(row.distance_m),
+        updated_at: row.updated_at,
+        _scope: row._scope || 'geo',
+        profile,
+      };
+    }).filter(Boolean);
 
-    res.json({ candidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters, primaryScope });
+    const safeCandidates = candidates.filter(c => {
+      const candidateUid = parseInt(c!.user_id);
+      if (candidateUid === userId || String(c!.user_id) === String(userId)) {
+        console.warn(`[PRESENCE SELF-EXCLUSION] Blocked self (userId=${userId}) from appearing in nearby results`);
+        exclusionReasons.SELF = (exclusionReasons.SELF || 0) + 1;
+        return false;
+      }
+      return true;
+    });
+
+    res.json({ candidates: safeCandidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters, primaryScope });
   });
 
   app.get('/api/presence/diag/self', requireAuth, async (req: AuthRequest, res) => {
@@ -2772,9 +2914,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const counters: Record<string, number> = {
       SELF: 0, NO_LOCATION: 0, STALE: 0, BEACON_OFF: 0, MODE_MISMATCH: 0,
       SCOPE_MISMATCH: 0, OUT_OF_RADIUS: 0, BLOCKED: 0, MINOR_RULE: 0, PREF_FILTERED: 0,
+      PREF_GENDER_TARGET: 0, PREF_MUTUAL_TARGET: 0, PREF_AGE: 0, PREF_DATING_DISABLED: 0, PASS_TTL: 0,
     };
 
-    const annotated = rows.map(row => {
+    let passedUserIds: Set<number> = new Set();
+    if (mode === 'dating') {
+      const activePasses = await storage.getDatingPassesForUser(userId);
+      passedUserIds = new Set(activePasses.map(p => p.toUserId));
+    }
+
+    const viewerTargets = mode === 'dating' && viewer ? deriveDatingTargets(viewer) : [];
+    const viewerGender = mode === 'dating' && viewer ? normalizeGenderIdentity(viewer.genderIdentity) : '';
+    const viewerAgeMin = viewer?.datingAgeMin ?? 18;
+    const viewerAgeMax = viewer?.datingAgeMax ?? 99;
+    const viewerIncludePreferNot = viewer?.datingIncludePreferNot ?? false;
+
+    const annotated: any[] = [];
+    for (const row of rows) {
       const reasons: string[] = [];
       const uid = parseInt(row.user_id);
 
@@ -2793,7 +2949,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (mode === 'dating') { reasons.push('MINOR_RULE'); counters.MINOR_RULE++; }
       }
 
-      return {
+      if (mode === 'dating' && viewer) {
+        const candidateProfile = await storage.getUser(uid);
+        if (candidateProfile) {
+          if (candidateProfile.datingEnabled === false) {
+            reasons.push('PREF_DATING_DISABLED');
+            counters.PREF_DATING_DISABLED = (counters.PREF_DATING_DISABLED || 0) + 1;
+          }
+
+          if (candidateProfile.age && (candidateProfile.age < viewerAgeMin || candidateProfile.age > viewerAgeMax)) {
+            reasons.push('PREF_AGE');
+            counters.PREF_AGE = (counters.PREF_AGE || 0) + 1;
+          }
+
+          const candidateGender = normalizeGenderIdentity(candidateProfile.genderIdentity);
+          if (candidateGender) {
+            if ((candidateGender === 'prefer_not' || candidateGender === 'prefer_not_to_say') && !viewerIncludePreferNot) {
+              reasons.push('PREF_GENDER_TARGET');
+              counters.PREF_GENDER_TARGET = (counters.PREF_GENDER_TARGET || 0) + 1;
+            } else if (viewerTargets.length > 0 && !viewerTargets.includes('any') && !viewerTargets.includes(candidateGender)) {
+              reasons.push('PREF_GENDER_TARGET');
+              counters.PREF_GENDER_TARGET = (counters.PREF_GENDER_TARGET || 0) + 1;
+            }
+          }
+
+          if (viewerGender) {
+            const candidateTargets = deriveDatingTargets(candidateProfile);
+            if (candidateTargets.length > 0 && !candidateTargets.includes('any') && !candidateTargets.includes(viewerGender)) {
+              reasons.push('PREF_MUTUAL_TARGET');
+              counters.PREF_MUTUAL_TARGET = (counters.PREF_MUTUAL_TARGET || 0) + 1;
+            }
+          }
+        }
+
+        if (passedUserIds.has(uid)) {
+          reasons.push('PASS_TTL');
+          counters.PASS_TTL = (counters.PASS_TTL || 0) + 1;
+        }
+      }
+
+      annotated.push({
         user_id: row.user_id,
         mode: row.mode,
         venue_id: row.venue_id,
@@ -2806,8 +3001,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         exclusionReasons: reasons,
         included: reasons.length === 0,
         distance_m: hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null,
-      };
-    });
+      });
+    }
 
     res.json({
       viewerScopeKey,
@@ -3741,6 +3936,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.post('/api/dating/pass', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { toUserId } = req.body;
+      if (!toUserId) return res.status(400).json({ error: 'toUserId required' });
+      
+      const pass = await storage.createDatingPass(userId, toUserId);
+      res.json({ success: true, pass, expiresAt: pass.expiresAt });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/dating/pass', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const toUserId = parseInt(req.query.toUserId as string);
+      if (!toUserId) return res.status(400).json({ error: 'toUserId required' });
+      
+      await storage.deleteDatingPass(userId, toUserId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/dating/passes', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const passes = await storage.getDatingPassesForUser(req.user!.id);
+      res.json({ passes });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Venue messaging routes
   app.post('/api/venue/:venueId/messages', requireAuth, async (req: AuthRequest, res) => {
     try {
@@ -14023,6 +14253,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Say hi error:', error);
       res.status(500).json({ message: 'Failed to send greeting' });
+    }
+  });
+
+  app.post('/api/qa/set-profile', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const requestingUser = await storage.getUser(req.user!.id);
+      const isDev = process.env.NODE_ENV !== 'production';
+      const isAdmin = requestingUser?.role === 'admin' || requestingUser?.isAdmin === true;
+
+      if (!isDev && !isAdmin) {
+        return res.status(403).json({ error: 'QA endpoints are admin/dev only' });
+      }
+
+      const { username, ...profileFields } = req.body;
+      if (!username) {
+        return res.status(400).json({ error: 'username is required' });
+      }
+
+      const targetUser = await storage.getUserByUsername(username);
+      if (!targetUser) {
+        return res.status(404).json({ error: `User '${username}' not found` });
+      }
+
+      const updated = await storage.updateUserProfile(targetUser.id, profileFields);
+      if (!updated) {
+        return res.status(500).json({ error: 'Failed to update profile' });
+      }
+
+      const { password, ...safeUser } = updated;
+      res.json({ success: true, user: safeUser });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || 'Internal error' });
+    }
+  });
+
+  app.post('/api/qa/ensure-shadow-users', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const requestingUser = await storage.getUser(req.user!.id);
+      const isDev = process.env.NODE_ENV !== 'production';
+      const isAdmin = requestingUser?.role === 'admin' || requestingUser?.isAdmin === true;
+
+      if (!isDev && !isAdmin) {
+        return res.status(403).json({ error: 'QA endpoints are admin/dev only' });
+      }
+
+      const shadowAccounts = [
+        { username: 'bmorexbetty', displayName: 'Betty Shadow', genderIdentity: 'female', orientationLabel: 'straight', datingTargets: ['male'], age: 26, datingEnabled: true },
+        { username: 'Paris_pete', displayName: 'Pete Shadow', genderIdentity: 'male', orientationLabel: 'straight', datingTargets: ['female'], age: 28, datingEnabled: true },
+        { username: 'shadow_tester', displayName: 'Shadow Tester', genderIdentity: 'nonbinary', datingEnabled: true, age: 25 },
+      ];
+
+      const results: any[] = [];
+
+      for (const account of shadowAccounts) {
+        const existing = await storage.getUserByUsername(account.username);
+        if (existing) {
+          const updated = await storage.updateUserProfile(existing.id, {
+            genderIdentity: account.genderIdentity,
+            orientationLabel: account.orientationLabel || null,
+            datingTargets: account.datingTargets || [],
+            age: account.age,
+            datingEnabled: account.datingEnabled,
+            displayName: account.displayName,
+          } as any);
+          results.push({ username: account.username, action: 'updated', id: existing.id });
+        } else {
+          const created = await storage.createUser({
+            username: account.username,
+            password: 'shadow_test_pass_2026!',
+          } as any);
+          if (created) {
+            await storage.updateUserProfile(created.id, {
+              genderIdentity: account.genderIdentity,
+              orientationLabel: account.orientationLabel || null,
+              datingTargets: account.datingTargets || [],
+              age: account.age,
+              datingEnabled: account.datingEnabled,
+              displayName: account.displayName,
+            } as any);
+            results.push({ username: account.username, action: 'created', id: created.id });
+          }
+        }
+      }
+
+      res.json({ success: true, shadowAccounts: results });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || 'Internal error' });
     }
   });
 

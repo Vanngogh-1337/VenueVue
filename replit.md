@@ -58,6 +58,7 @@ Key architectural decisions and features include:
 - 2026-02-22: QA Hardening Mega Pass — bulletinBoardV1 flag, idempotency hardening (follow/wave/boost), profile viewer privacy mode, romance gift blocking for minors, debug toggle dbAudit, city fallback for bulletin board
 - 2026-02-22: Story Viewer Safe-Area Fit V1, Gifts/Inventory Economy V1, People Here Quick Actions V1, Default Private Accounts V1 — all implemented and Playwright tested
 - 2026-02-22: Published to production
+- 2026-02-22: Self-Exclusion Mega Fix — 5-layer self-exclusion (server final filter, legacy safety net, client presenceToCandidates, presenceQuery queryFn, render safeCandidates). Dating Semantics V1 — schema fields (orientationLabel, datingTargets, datingIncludePreferNot), deriveDatingTargets helper with orientation fallback, bidirectional mutual target matching, age range filtering, datingEnabled check, minor safety, 72-hour pass system (datingPasses table with TTL). QA test harness (/api/qa/set-profile, /api/qa/ensure-shadow-users). Diag/nearby extended with PREF_GENDER_TARGET, PREF_MUTUAL_TARGET, PREF_AGE, PREF_DATING_DISABLED, PASS_TTL exclusion reasons.
 
 ## External Dependencies
 -   **Frontend Framework**: React

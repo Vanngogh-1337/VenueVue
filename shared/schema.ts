@@ -221,6 +221,9 @@ export const users = pgTable("users", {
   energyTags: text("energy_tags").array(), // mood/energy chips: chill, hype, curious, etc.
   genderPref: text("gender_pref").array(), // dating preference: inclusive gender options
   orientationPref: text("orientation_pref").array(), // dating preference: inclusive orientation options
+  orientationLabel: text("orientation_label"), // 'straight', 'gay', 'lesbian', 'bisexual', 'pansexual', 'asexual', 'queer', 'questioning', 'prefer_not'
+  datingTargets: text("dating_targets").array(), // who you want to see: ['female','male','nonbinary','other']
+  datingIncludePreferNot: boolean("dating_include_prefer_not").default(false), // include 'prefer_not' gender in dating
   modeProfilePacks: text("mode_profile_packs"), // JSONB string: { dating: {...}, business: {...}, academic: {...}, social: {...} }
   isBanned: boolean("is_banned").default(false), // Admin hardening: ban status
   banReason: text("ban_reason"), // Admin hardening: reason for ban
@@ -304,6 +307,9 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   energyTags: true,
   genderPref: true,
   orientationPref: true,
+  orientationLabel: true,
+  datingTargets: true,
+  datingIncludePreferNot: true,
   modeProfilePacks: true,
   dob: true,
   isMinor: true,
@@ -2536,5 +2542,21 @@ export const insertSupportTicketReplySchema = createInsertSchema(supportTicketRe
   id: true,
   createdAt: true,
 });
+
+export const datingPasses = pgTable("dating_passes", {
+  id: serial("id").primaryKey(),
+  fromUserId: integer("from_user_id").notNull(),
+  toUserId: integer("to_user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const insertDatingPassSchema = createInsertSchema(datingPasses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDatingPass = z.infer<typeof insertDatingPassSchema>;
+export type DatingPass = typeof datingPasses.$inferSelect;
 export type InsertSupportTicketReply = z.infer<typeof insertSupportTicketReplySchema>;
 export type SupportTicketReply = typeof supportTicketReplies.$inferSelect;
