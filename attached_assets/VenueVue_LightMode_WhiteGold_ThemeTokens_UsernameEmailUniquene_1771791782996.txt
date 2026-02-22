@@ -1,0 +1,273 @@
+REPLIT MEGA PROMPT — LIGHT MODE BALANCE (WHITE+GOLD) + THEME TOKENIZATION + INSTANT APPLY + USERNAME/EMAIL UNIQUENESS (NO EMAIL VERIFICATION CHANGE)
+Project: VenueVue (Web-first React+Vite + Express + Supabase)
+Generated: 2026-02-22
+
+COPY/PASTE INTO REPLIT AGENT MODE. DO NOT SUMMARIZE. DO NOT SKIP.
+NO FALSE PASS: provide evidence + tests + file list.
+
+================================================================================
+0) WHAT WE ARE FIXING
+================================================================================
+A) Light mode is visually “off”: low contrast, gray/black leftovers, and inconsistent token application.
+We need a human-friendly light mode that feels like VenueVue:
+- White + gold premium
+- still glassy, still PS5 depth, but readable
+- no “dirty gray” inner panels
+- all components flip correctly (admin included)
+
+B) Identity uniqueness:
+- Usernames must be unique (case-insensitive), no duplicates.
+- Emails must not be re-usable for new signups (already true in Supabase Auth), but our UI/flow must clearly
+  handle Supabase “obfuscated/fake user” behavior when email confirmations are enabled.
+- We do NOT add email verification requirements right now (do NOT introduce mandatory verification steps).
+We only enforce uniqueness + clearer error handling + safe preflight checks (dev gated).
+
+================================================================================
+1) NON‑NEGOTIABLES
+================================================================================
+- Do NOT redesign routes or layouts. Only styling/tokenization + validation logic.
+- Must preserve “glass + PS5 halo” design language.
+- Theme must apply instantly on selection AND on Save (no partial update).
+- All new work behind flags:
+  - featureFlags.themeLightGoldV1
+  - featureFlags.usernameUniquenessV1
+  - featureFlags.emailUniquenessUXV1
+  - featureFlags.strictEmailPreflightDevOnlyV1 (DEV ONLY; OFF in prod)
+
+================================================================================
+2) INDUSTRY STANDARDS (REFERENCE THESE IN IMPLEMENTATION)
+================================================================================
+- Material 3: use correct color roles (container vs content “on-*”) to preserve contrast. 
+  Android dev docs stress using onPrimary/onSurface etc to avoid mismatch.
+- WCAG contrast: normal text should meet 4.5:1; large text 3:1.
+- Supabase Auth signUp behavior: with email confirmations enabled, signUp on an existing confirmed user can return an obfuscated/fake user instead of an error; with confirmations disabled, it returns “User already registered”.
+  We must handle this safely in UX.
+
+References (include these in your Replit response):
+- Material 3 guidance (contrast + color roles): https://developer.android.com/develop/ui/compose/designsystems/material3
+- WCAG contrast minimum (W3C): https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum
+- Supabase Auth signUp (JS): https://supabase.com/docs/reference/javascript/v1/auth-signup
+
+================================================================================
+3) PHASE 1 — MAKE THE THEME SYSTEM SEMANTIC (NO MORE HARD-CODED COLORS)
+================================================================================
+Goal: Every visible color must come from semantic CSS variables (tokens), not raw hex values in components.
+Approach: 2-layer tokens:
+- “Base palette” tokens (raw colors)
+- “Semantic role” tokens (surface, onSurface, outline, accent, glassFill, etc.)
+
+3.1 Create tokens file (single source of truth)
+Create/extend:
+- client/src/styles/tokens.css (or existing tokens file)
+
+Define SEMANTIC TOKENS (minimum set; add as needed):
+--vv-bg
+--vv-bg-elevated
+--vv-surface-0 (page surface)
+--vv-surface-1 (cards)
+--vv-surface-2 (sheets/modals)
+--vv-border
+--vv-border-strong
+--vv-text
+--vv-text-muted
+--vv-icon
+--vv-icon-muted
+--vv-accent
+--vv-accent-2
+--vv-accent-contrast (text on accent)
+--vv-glass-fill
+--vv-glass-blur
+--vv-shadow-low
+--vv-shadow-med
+--vv-shadow-high
+--vv-halo-gradient (for RGB trim, tuned)
+--vv-danger
+--vv-on-danger
+
+3.2 Theme palettes
+Implement (example structure, use your existing dark values mapped into roles):
+:root[data-theme="dark"] { /* map existing dark palette into semantic roles */ }
+
+:root[data-theme="light"] {
+  LIGHT MODE TARGET (VenueVue White+Gold, premium, non-clutter):
+
+  Background:
+    --vv-bg: #FFF7E8;
+    --vv-bg-elevated: #FFFFFF;
+
+  Text:
+    --vv-text: #0B0F14;
+    --vv-text-muted: rgba(11,15,20,0.68);
+
+  Borders:
+    --vv-border: rgba(11,15,20,0.08);
+    --vv-border-strong: rgba(11,15,20,0.14);
+
+  Glass (“milk glass”):
+    --vv-glass-fill: rgba(255,255,255,0.72);
+    --vv-glass-blur: 14px; /* cards */
+    /* sheets/modals can use 20px via a modifier class */
+
+  Accent:
+    --vv-accent: #D4AF37;
+    --vv-accent-2: #B88A1E;
+    --vv-accent-contrast: #0B0F14;
+
+  Shadows:
+    --vv-shadow-low: 0 6px 18px rgba(11,15,20,0.10);
+    --vv-shadow-med: 0 14px 36px rgba(11,15,20,0.16);
+    --vv-shadow-high: 0 24px 60px rgba(11,15,20,0.22);
+
+  Halo:
+    --vv-halo-gradient: conic-gradient(from 180deg, #2EC7FF, #6F7CFF, #B06CFF, #FF4FD8, #2EC7FF);
+}
+
+3.3 Ensure glass does NOT wash out text
+Rules:
+- Text always uses --vv-text or --vv-text-muted (never inherits accidental gray).
+- Any text over an image must have a scrim gradient behind it.
+- Placeholders must be readable; do not ship low-contrast placeholders.
+
+3.4 Replace hardcoded colors
+Search for hardcoded:
+- #fff, #000, #111827, #0B0F14, rgba(255,255,255,...) in component styles
+Replace with semantic tokens.
+Exceptions:
+- media scrims can remain rgba, but should reference tokens and pass contrast.
+
+HARD GATE PHASE 1:
+- A grep shows no repeated theme hex values in components except token files.
+
+================================================================================
+4) PHASE 2 — INSTANT THEME APPLY (NO PARTIAL SWITCH)
+================================================================================
+Problem: theme changes are not taking instantly or not fully applying after Save.
+We must centralize theme state.
+
+4.1 Implement ThemeManager
+Create: client/src/lib/themeManager.ts
+Responsibilities:
+- Read saved prefs from localStorage:
+  vv_theme (light|dark)
+  vv_accent (primary accent)
+  vv_glassTint (optional)
+- Apply to DOM immediately:
+  document.documentElement.dataset.theme = 'light'|'dark'
+  set CSS vars for accent sliders in real time (no reload)
+- Provide subscribe() so components can re-render if needed (or rely on CSS vars only).
+
+4.2 Appearance settings behavior
+- Selecting options updates DOM immediately (preview).
+- Save persists to localStorage + DB (if user prefs stored).
+- Reset restores last saved.
+- Save/Reset buttons MUST be at bottom.
+
+HARD GATE PHASE 2:
+- Switching theme flips ALL components instantly:
+  Profile, Chat, Stories overlay, Admin console, Venue ops.
+
+================================================================================
+5) PHASE 3 — FIX LIGHT MODE “BAD CONTRAST / INVISIBLE PARTS”
+================================================================================
+5.1 Add automated contrast audit (Playwright)
+Implement a test or audit utility that:
+- grabs computed text color and background color for key selectors
+- calculates contrast ratio
+- asserts >= 4.5:1 for normal text, >= 3:1 for large headings (WCAG)
+
+Key screens:
+- Explore
+- Profile
+- Messages thread
+- Stories viewer overlay
+- Admin dashboard
+- Venue Ops
+
+5.2 Explicitly fix known problem areas
+- Admin “inner window” gray: must use --vv-glass-fill and correct text roles.
+- Check-in chip / boost chip: must flip correctly (border + text).
+- Chat bubbles: ensure bubble background + text uses vv roles; no bright-on-bright.
+- Icon-only controls: ensure icons visible on light background.
+- Any “hardcoded dark overlay” must have light-mode alternative.
+
+HARD GATE PHASE 3:
+- No component remains dark-gray/black in light mode unless intentionally “inverse surface”.
+- Contrast tests pass.
+
+================================================================================
+6) PHASE 4 — USERNAME + EMAIL UNIQUENESS (NO EMAIL VERIFICATION CHANGE)
+================================================================================
+We need DB-level uniqueness + UX that avoids confusion.
+
+6.1 USERNAME UNIQUENESS (MANDATORY)
+Implement a unique handle for user profiles:
+- profiles.username_display (original casing)
+- profiles.username_norm (lowercased normalized)
+Normalization rules:
+- trim
+- lowercase
+- remove leading '@'
+- collapse spaces to '_'
+- NFKC normalize if library available (prevent lookalikes)
+
+DB Migration (Supabase SQL):
+- add column username_norm text
+- backfill username_norm for existing users
+- add UNIQUE INDEX on username_norm
+- add CHECK: char_length(username_norm) >= 3
+
+Server:
+- POST /api/profile/username-reserve (auth required)
+  - attempts to set username_display + username_norm atomically
+  - relies on unique index to prevent race conditions
+  - returns 409 if taken
+
+Client:
+- On signup/profile edit:
+  - debounced availability check
+  - on submit, handle 409 gracefully
+
+6.2 EMAIL UNIQUENESS (SUPABASE AUTH REALITY)
+Supabase prevents multiple accounts owning same email, BUT:
+- With email confirmations enabled, signUp() for an existing confirmed email can return an obfuscated/fake user object rather than an error.
+We are NOT changing verification policy now.
+
+Required UX:
+- If signUp returns user but session is null:
+  show: “Check your email to finish signup — or sign in if you already have an account.”
+  Provide CTAs:
+    - Sign In
+    - Forgot Password
+This avoids confusing testers while keeping anti-enumeration behavior.
+
+DEV‑ONLY strict preflight (optional, gated):
+If featureFlags.strictEmailPreflightDevOnlyV1 is ON AND env is dev:
+- Add server endpoint /api/auth/preflight-email
+  - uses Supabase Admin API (service role) to check if email exists
+  - if exists, return 409 “Email already registered”
+  - else ok
+WARNING: Keep OFF in prod to avoid email enumeration.
+
+6.3 Venue differentiation (as requested)
+- Users: username unique across all users.
+- Venues: allow duplicate display names, but require unique venue slug:
+  venues.slug_norm unique, derived from name + city; add suffix on collision.
+- Shadow venues: place_id unique is primary identity.
+
+HARD GATE PHASE 4:
+- Two users cannot share username (case-insensitive).
+- Attempting signup with an existing confirmed email does not create a new account; UI guides user to sign in (no broken flow).
+
+================================================================================
+7) REQUIRED EVIDENCE / OUTPUT
+================================================================================
+Replit must provide:
+- File list changed
+- Supabase migration SQL
+- Proof of instant theme switching across: Profile, Admin, Stories, Chat
+- Playwright contrast test results for light mode
+- Username uniqueness test (duplicate -> 409)
+- Email UX proof (session null path -> CTA shown)
+- References included (Material 3, WCAG, Supabase Auth docs)
+
+START NOW. Implement tokens + theme manager first, then fix light mode visuals, then uniqueness constraints.

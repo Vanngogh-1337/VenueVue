@@ -1,0 +1,160 @@
+REPLIT MEGA PROMPT — FIX DM “BACK ROUTES TO DATING/MATCH PAGE” BUG + GIVE MATCHBOX A REAL HOME + NOTIFICATION ROUTE-HINT NAVIGATION (2026 STANDARD)
+Project: VenueVue (Web-first React+Vite + Express + Supabase)
+Generated: 2026-02-22
+
+COPY/PASTE INTO REPLIT AGENT MODE. DO NOT SUMMARIZE. DO NOT SKIP.
+DO NOT CLAIM SUCCESS UNTIL ACCEPTANCE GATES PASS WITH EVIDENCE.
+Do NOT redesign layouts; minimal UI additions only where required to prevent confusion.
+
+================================================================================
+0) CURRENT BUGS + UX FAILURES
+================================================================================
+BUG A (critical):
+- When user opens a DM thread and then exits (Back arrow or browser back), the app routes to a hidden “Dating/Match page” route.
+- This makes users feel like they hit an error page or a page they can’t access.
+- Root cause is almost certainly incorrect routing stack / fallback route / history replacement / nested route index behavior.
+
+BUG B (discoverability):
+- The Dating/Match (Matchbox) page exists but has no clear home. It is “hidden behind sending DMs.”
+- Users need a logical, non-cluttery entry point consistent with our UI formula.
+
+BUG C (notifications rerouting):
+- Notifications HUD shows events, but clicking does not route to the correct target.
+- Requirement: each notification must have a route hint and clicking it navigates to the relevant screen:
+  - Follow request → Following page (Requests tab) OR Followers management view
+  - Inbox/DM → Inbox or the specific thread
+  - Trophy unlocked → Trophy/Achievements page (NOT badge case)
+  - Gift received → Inventory/Store (or Gifts drawer)
+  - Match created → Matchbox page (or match thread start)
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+- Do NOT redesign the app layout or routes.
+- Fix routing behavior and add minimal navigation entry points.
+- Keep bottom nav overflow solution (“More” sheet) intact if implemented.
+- All new logic behind feature flags:
+  - featureFlags.matchboxNavV1
+  - featureFlags.notificationRouteHintsV1
+- Must preserve privacy/safety rules.
+
+================================================================================
+2) PART 1 — FIX THE DM BACK NAV BUG (NO MORE “BACK GOES TO MATCH PAGE”)
+================================================================================
+2.1 Identify the faulty route behavior
+Scan routing logic in client:
+- Find DM thread route: e.g. /messages/:threadId (or similar).
+- Find “match page” route: e.g. /dating, /matchbox, /matches, /dating/match
+- Determine why back() leads to match page:
+  Common causes:
+  A) DM thread is opened via navigate(...) with replace:true from match page, so history lacks the correct prior route.
+  B) DM thread is opened inside nested route outlet whose index route is match page.
+  C) A global “post-DM close” handler pushes match route.
+  D) A “back” button is hardcoded to navigate('/dating').
+
+2.2 Correct behavior spec (must implement)
+When exiting a DM thread:
+- Primary: return to the last Messages context page:
+  - If user came from Inbox list → return to /messages (inbox)
+  - If user came from profile modal / in-your-vue / venue page → return to where they were,
+    but NEVER to matchbox unless they came from matchbox explicitly.
+- Implement deterministic return tracking:
+  - When navigating into /messages/:threadId, pass location.state.returnTo = current pathname
+    OR append ?returnTo=/messages (encoded) where safe.
+- Back button behavior:
+  - If returnTo exists and is internal: navigate(returnTo)
+  - Else: navigate('/messages') (safe default)
+- Ensure browser back also behaves:
+  - Do not use replace:true unless intentionally.
+  - If you must replace (for modals), still store returnTo.
+
+2.3 Hard enforcement tests
+- Add Playwright:
+  - Navigate to /messages, open thread, exit → returns to /messages.
+  - Navigate from InYourVUE card action “Message” directly into thread, exit → returns to original page OR /messages if no state.
+  - Ensure it never routes to /matchbox unless user came from /matchbox.
+
+Acceptance Gate DM:
+- It is impossible to land on matchbox via back navigation unless user explicitly came from matchbox.
+
+================================================================================
+3) PART 2 — GIVE MATCHBOX (DATING/MATCH PAGE) A REAL HOME (NON-CLUTTERY)
+================================================================================
+We need a comfortable home consistent with our nav philosophy and overflow sheet.
+
+3.1 Industry standard placement options (choose one; implement cleanly)
+Option A (recommended):
+- Put “Matchbox” as a sub-tab inside Messages/Inbox:
+  - Tabs: Direct | Requests | Matchbox
+  - Matchbox appears only if user has any matches OR if dating mode enabled.
+  - This matches user expectation: matches are messaging-adjacent.
+
+Option B:
+- Put “Matchbox” inside Profile under a small “Dating” section:
+  - only visible if dating enabled
+  - includes “View Matches” button
+
+Option C:
+- Put “Matchbox” in the “More” overflow sheet in bottom nav:
+  - visible if dating enabled
+  - keeps nav uncluttered
+
+Implement Option A by default, and optionally add Option C as a shortcut.
+
+3.2 Matchbox behavior spec
+- Matchbox shows list of matched users (dating mode only).
+- Clicking a match opens the conversation thread.
+- If no thread exists, create it and open.
+- Matchbox must not appear as an accidental fallback page.
+
+Acceptance Gate Matchbox:
+- Users can find Matchbox intentionally (not by bug).
+- Matchbox is never shown as a “mystery page” after exiting DMs.
+
+================================================================================
+4) PART 3 — NOTIFICATION ROUTE HINTS (CLICK → GO TO THE RIGHT PLACE)
+================================================================================
+4.1 Notification schema extension
+Every notification row must include:
+- type (enum): follow_request, follow_accepted, dm_request, dm_message, match_created, trophy_unlocked, gift_received, venue_event, story_mention, etc.
+- route_hint (string): internal route to navigate to (e.g., /following?tab=requests)
+- entity refs (json): threadId, userId, matchId, trophyId, venueId
+
+4.2 Notification router rules
+On click of notification in HUD dropdown OR ticker:
+- If notification.route_hint exists and is a safe internal path:
+  - navigate(route_hint)
+- Else route by type:
+  - follow_request → /following?tab=requests
+  - dm_message or dm_request → /messages (or /messages/:threadId if provided)
+  - trophy_unlocked → /profile/achievements (trophies page)
+  - gift_received → /store?tab=inventory (or /profile/badgecase?tab=inventory if that’s where inventory lives)
+  - match_created → /messages?tab=matchbox (or /matchbox)
+- Mark notification as read (read_at set) AFTER navigation succeeds.
+
+4.3 Trophy page requirement
+- Ensure there is a dedicated “Trophies/Achievements” page (earned + locked).
+- Notification must route there, not to badge case editor.
+
+4.4 Tests
+- Create Playwright tests that click each notification type and assert pathname changes correctly.
+- Ensure notifications can be toggled open/close via bell, and panel scroll remains usable.
+
+Acceptance Gate Notifications:
+- Clicking a notification reliably routes to correct target and marks it read.
+- Trophy notifications route to the trophies page.
+
+================================================================================
+5) REQUIRED OUTPUT / EVIDENCE
+================================================================================
+Replit must output:
+- File list changed
+- Which Matchbox placement option implemented (must be A by default)
+- Routing fix explanation (what caused back→matchbox and how fixed)
+- DB migration (if notification schema changed)
+- Playwright results proving:
+  - DM exit never routes to matchbox
+  - Matchbox is reachable intentionally
+  - Notifications route correctly
+
+START NOW. Fix DM routing first, then implement Matchbox home, then notification route hints.

@@ -1,0 +1,222 @@
+REPLIT MEGA PROMPT — VENUE MANAGEMENT STRUCTURE + “POST AS” IDENTITY SWITCHER + NAV BAR OVERFLOW (INDUSTRY STANDARD) + MOBILE HARDENING
+Project: VenueVue (Web-first React+Vite + Express + Supabase)
+Generated: 2026-02-22
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS UNTIL ALL ACCEPTANCE GATES PASS WITH EVIDENCE.
+This prompt:
+- Fixes nav overflow the industry-standard way (no scrollable bottom nav hacks).
+- Implements a correct “post as: me vs venue” system for venue owners/employees (like Page/Profile switching).
+- Hardens admin/venue ops mobile view without changing desktop layout.
+
+================================================================================
+0) NON‑NEGOTIABLES
+================================================================================
+- DO NOT redesign routes, page layouts, or spacing. Pixel positioning must remain as-is.
+- DO NOT remove any features. Only fix and harden behavior + permissions + responsiveness.
+- Any UI change must be minimal and only to prevent overflow/access issues.
+- All new logic behind feature flags:
+  - featureFlags.navOverflowV1
+  - featureFlags.venueActorV1
+  - featureFlags.venueOpsMobileV1
+  - featureFlags.adminMobileNavV1
+- Must preserve privacy rules: viewers cannot see another user’s current check-in venue unless permitted.
+
+================================================================================
+1) INDUSTRY STANDARD NAVIGATION: WHY OUR CURRENT APPROACH FAILS
+================================================================================
+Problem:
+- Bottom nav has too many destinations; “Venue Ops” + “Admin” overflow/spill.
+- Attempted horizontal scroll on bottom nav is not recommended and didn’t implement well.
+
+Industry standards:
+- Material guidance: bottom navigation is meant for ~3–5 top destinations; avoid >5; don’t make bottom nav scrollable; use drawer/other access for extras.
+- Android guidance: navigation bar holds 3–5; if more, use a navigation drawer.
+- iOS HIG: use 3–5 tabs on iPhone; “More” exists but should be used sparingly and only for overflow.
+
+We will implement a standards-compliant pattern:
+- Keep 5 primary tabs fixed and stable.
+- Add a “More” destination (or convert the 5th to “More”) that opens a glass overflow sheet.
+- Move “Admin” and “Venue Ops” into that overflow (role gated), not into the primary bar.
+- No scrollable tab bar.
+
+================================================================================
+2) NAV SOLUTION V1 (NO REDESIGN, JUST OVERFLOW MANAGEMENT)
+================================================================================
+2.1 Primary bottom nav must always fit (no overflow):
+Choose EXACTLY 5 primary destinations (keep your current favorites; do not change their pages).
+Recommended stable set for compact screens:
+1) Explore
+2) Map
+3) Stories
+4) Messages
+5) Profile  (or “More” if Profile is accessible elsewhere consistently)
+
+2.2 Overflow (“More”) glass sheet / drawer
+If you must keep more than 5 destinations (Following, Venue Ops, Admin, Settings):
+- Add a “More” entry that opens a bottom sheet (glass) listing secondary destinations:
+  - Following
+  - Venue Ops (only if user has any venue_staff membership)
+  - Admin Dashboard (only if user has admin role)
+  - Settings / Appearance
+  - Help / Report
+- This does NOT change the existing pages; it changes only navigation access.
+
+2.3 Role-gated destinations
+- Venue Ops should only be visible in overflow if user is venue_staff for at least one venue.
+- Admin should only be visible in overflow if user has admin role.
+- If user loses role, hide entry (but keep stable primary 5 tabs unchanged).
+
+2.4 Desktop behavior unchanged
+- On desktop / wide view, you can optionally show additional shortcuts in header/side rail, BUT:
+  - DO NOT remove existing nav behavior.
+  - This prompt only fixes mobile overflow reliably.
+
+2.5 Hard checks (nav)
+- On narrow screens (320px wide): bottom nav shows exactly 5 tiles, no overlap, no spacing gaps, no clipped icons.
+- “More” sheet scrolls if needed and can be closed.
+
+================================================================================
+3) VENUE MANAGEMENT STRUCTURE (OWNERS, EMPLOYEES, MULTI-ACTOR ACTIONS)
+================================================================================
+We must support the concept of “actors” (who is performing an action):
+- Personal actor: the user account (vanngogh / Asmaa)
+- Venue actor: a venue entity (Leali coworking space)
+A venue owner must be able to post as:
+- themselves (personal)
+- the venue (official venue post)
+AND choose per post.
+
+This prevents the current bug:
+- Asmaa is venue owner; when posting story it only posts as venue.
+Correct behavior:
+- Default can be “venue” when inside Venue Ops, but MUST OFFER “Post as: Me” toggle.
+- Default can be “me” when inside personal Story composer, but MUST OFFER “Post as: Venue” if authorized.
+
+3.1 Roles & permissions (server truth)
+We need a strict venue_staff model:
+- venue_staff: (venue_id, user_id, role enum: owner|manager|employee)
+Permissions:
+- owner/manager: can post venue stories, edit venue profile, manage staff, view analytics
+- employee: can post venue stories if allowed (optional permission flag), can respond to messages, cannot manage staff unless granted
+
+3.2 “ActingAs” context (client + server)
+Add a global “ActorContext” in client:
+- actingAs: {{ type: 'user' }} OR {{ type: 'venue', venueId: '...' }}
+Rules:
+- actingAs defaults to 'user' globally.
+- entering Venue Ops can suggest switching to actingAs venue (soft prompt), but user can override.
+- store actingAs in localStorage so it persists across refresh.
+- show actingAs chip in HUD (small) for transparency: “Posting as: Leali” or “Posting as: vanngogh”.
+
+Server must NOT trust client blindly:
+- if action requests actingAs venue, server verifies user is venue_staff for that venue.
+
+3.3 Audit trail (mandatory)
+Every venue-authored action must include:
+- acting_venue_id
+- acting_user_id (the real person)
+So you can always know “who posted for the venue”.
+
+================================================================================
+4) STORIES: “POST AS ME / POST AS VENUE” (FIX THE OWNER LIMITATION)
+================================================================================
+4.1 Data model changes (if needed)
+Stories table must support author type:
+- author_type enum('user','venue')
+- author_user_id nullable
+- author_venue_id nullable
+- posted_by_user_id NOT NULL (the authenticated actor for audit)
+- venue_tag_id nullable (for location tag)
+Invariant:
+- If author_type='user' => author_user_id set, author_venue_id null
+- If author_type='venue' => author_venue_id set, author_user_id null
+- posted_by_user_id always set
+
+4.2 Story composer UI (no redesign)
+Add a minimal control near the top of pre-post screen:
+- “Post as” dropdown/pill:
+  - default: Me (user)
+  - options: Me + each venue where I am staff (role gated)
+In Venue Ops story composer:
+- default selected = that venue
+- still must allow switching to Me
+
+4.3 Server endpoint contract
+POST /api/stories/create (or existing)
+Body includes:
+- author_type
+- author_venue_id (optional)
+- media references
+Server behavior:
+- derive posted_by_user_id from auth
+- if author_type='venue':
+  verify posted_by_user_id has venue_staff membership for author_venue_id
+- write story row accordingly
+
+4.4 Acceptance story tests
+- Asmaa owner of Leali:
+  - From Venue Ops: can choose Post as Venue OR Post as Me
+  - From personal Stories: can choose Post as Me (default) OR Post as Leali (if staff)
+- Confirm in DB that venue story has author_type='venue' and posted_by_user_id=Asmaa
+- Confirm personal story has author_type='user'
+
+================================================================================
+5) ADMIN + VENUE OPS MOBILE FIT (HARDEN WITHOUT DESKTOP CHANGE)
+================================================================================
+5.1 Admin side panel missing on mobile
+- On small widths, convert admin side panel into:
+  - a hamburger icon that opens a glass drawer overlay listing sections
+- Desktop remains identical.
+
+5.2 Content overflow in admin “main square”
+- Do NOT resize layout drastically.
+- Make the inner content container scrollable or slightly reduce internal text size (only inside admin content area) so it fits.
+- Ensure no gray/white tint regressions; maintain dark glass.
+
+5.3 Venue Ops layout
+- Ensure panels scroll properly and do not clip buttons.
+- Ensure “Post as” control visible and not pushed off-screen.
+
+================================================================================
+6) TESTS + HARD GATES (NO FALSE PASS)
+================================================================================
+6.1 Nav overflow tests (Playwright)
+- Emulate 320px width mobile viewport:
+  - bottom nav has exactly 5 visible tabs
+  - “More” opens sheet with scrollable list
+  - Venue Ops/Admin appear only when role present
+
+6.2 Actor tests (Playwright + seed)
+- Seed: user Asmaa with venue_staff owner to Leali
+- Open story composer:
+  - assert “Post as” contains Me + Leali
+  - select Leali => submit => DB row author_type='venue', posted_by_user_id=Asmaa
+  - select Me => submit => DB row author_type='user', posted_by_user_id=Asmaa
+
+6.3 Regression checks
+- No changes to Explore/Home layout positions (bounding box test if already used).
+- No broken beaconing or story viewer overlay.
+
+================================================================================
+7) REFERENCES (MUST INCLUDE IN YOUR REPLIT RESPONSE)
+================================================================================
+Include these links in your Replit summary (do not omit):
+- Material bottom navigation (3–5 destinations; avoid >5; use drawer for more): https://m1.material.io/components/bottom-navigation.html
+- Android navigation patterns (navigation bar 3–5; drawer for more): https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns
+- iOS tab bar guidance (3–5 tabs; More tab exists but should be minimal): https://codershigh.github.io/guidelines/ios/human-interface-guidelines/ui-bars/tab-bars/index.html
+- Facebook “switch into your Page” pattern (identity separation model): https://www.facebook.com/help/123930246348340/
+
+================================================================================
+8) REQUIRED REPLIT OUTPUT
+================================================================================
+When done, Replit must provide:
+- Files changed list
+- DB migrations SQL
+- New/updated endpoints contracts
+- Screenshots (mobile viewport) proving nav no overflow
+- Proof of Post-as behavior (DB rows)
+- Playwright test results
+- The references above attached in the response
+
+START NOW. Implement NavOverflowV1 first, then VenueActorV1, then AdminMobileNavV1, then tests.

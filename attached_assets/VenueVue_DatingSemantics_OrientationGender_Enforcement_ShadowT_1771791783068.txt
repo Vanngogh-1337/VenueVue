@@ -1,0 +1,278 @@
+REPLIT MEGA PROMPT — DATING SEMANTICS (GENDER / ORIENTATION / RELATIONSHIP) + BEACONING DATING FILTER FIX + SHADOW USERS TEST HARNESS + SELF EXCLUSION + ONE-WAY VISIBILITY DIAGNOSTICS
+Project: VenueVue (React+Vite client, Express server, Supabase db/storage/auth)
+Generated: 2026-02-22
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS UNTIL ALL ACCEPTANCE GATES PASS WITH EVIDENCE.
+
+================================================================================
+0) WHY THIS PROMPT EXISTS (CURRENT FAILURES)
+================================================================================
+Current symptoms:
+- vanngogh sometimes sees Asmaa in Social mode but NOT in Dating mode -> dating filters are mismatching or over-restricting.
+- vanngogh still sees HIMSELF in In Your VUE (incorrect).
+- Sometimes A sees B but B cannot see A -> asymmetric filtering or scope mismatch; we need visibility diagnostics.
+- We already stabilized heartbeat / card rotation, but Dating pool must remain fresh and accurate (no stale objects; janitor must not delete active rows; pass TTL must not block unexpectedly).
+
+Hard requirement:
+- Dating mode must enforce preferences correctly (gender/orientation/age) without filtering everyone out by accident.
+- Must be consistent with “how the world works” while staying inclusive and technically correct.
+
+Important correction for correct matchmaking:
+- “Straight male only sees straight female” is NOT generally correct in real life (bisexual females could be compatible).
+- The correct compatibility check is:
+  (1) viewer is attracted to candidate’s gender AND
+  (2) candidate is attracted to viewer’s gender
+This ensures mutual possibility without policing identity labels.
+We will implement this “mutual target genders” model, while still honoring strict “female-only” preferences.
+
+================================================================================
+1) CORE DATING CONCEPTS (IMPLEMENTATION MODEL — USE THESE DEFINITIONS)
+================================================================================
+We model 4 things separately:
+
+A) genderIdentity (what you are)
+- enum: 'female' | 'male' | 'nonbinary' | 'other' | 'prefer_not'
+
+B) orientationLabel (how you self-identify, optional)
+- enum: 'straight' | 'gay' | 'lesbian' | 'bisexual' | 'pansexual' | 'asexual' | 'queer' | 'questioning' | 'prefer_not'
+
+C) datingTargets (who you want to see) — THIS DRIVES FILTERING
+- array/set of target genders: ['female','male','nonbinary','other']
+- plus an explicit boolean includePreferNot (default false)
+- plus “any” shortcut (stored as full set, or stored as 'any' that expands)
+
+D) relationshipStatus (transparency)
+- enum: 'single' | 'taken' | 'married' | 'open' | 'complicated' | 'prefer_not'
+
+Key rule:
+- orientationLabel is a *label*, but matching uses datingTargets (and mutual compatibility via candidateTargets).
+
+We still allow users to edit datingTargets directly in “Dating Preferences” so they can override the derived mapping.
+
+================================================================================
+2) REQUIRED PROFILE FIELDS + SELECTION INTEGRITY (NO MULTI-SELECT CORRUPTION)
+================================================================================
+2.1 Add/confirm these fields (Supabase user_profiles or user_settings):
+- gender_identity (enum)
+- orientation_label (enum)
+- relationship_status (enum)
+- dating_enabled (bool)
+- dating_targets (text[] or jsonb array of enums)  -- e.g., ['female']
+- dating_include_prefer_not (bool default false)
+- dating_age_min (int default 18)
+- dating_age_max (int default 99)
+
+2.2 Single-select integrity
+- gender_identity is SINGLE SELECT: exactly one value.
+- orientation_label SINGLE SELECT: exactly one value.
+- relationship_status SINGLE SELECT: exactly one value.
+Enforce BOTH client and server:
+- client UI cannot save multiple values
+- server validates payload and normalizes to one value (reject if invalid)
+
+2.3 Derivation rule (only if user has not customized targets)
+If user never customized dating_targets:
+- derive initial targets from orientation_label + gender_identity as follows:
+
+Mapping (default, can be overridden by user editing targets):
+- straight:
+  male -> targets ['female']
+  female -> targets ['male']
+  nonbinary/other -> targets ['female','male','nonbinary','other'] (prompt user to choose; default broad)
+- gay:
+  male -> targets ['male']
+  female -> targets ['female'] (if user selects 'gay' and gender=female, treat as lesbian-equivalent)
+- lesbian:
+  female -> targets ['female']
+  male -> targets ['male'] (if male chooses lesbian label, treat as gay-equivalent; keep functional)
+- bisexual:
+  targets ['female','male'] (+ optionally nonbinary/other if user toggles)
+- pansexual:
+  targets ['female','male','nonbinary','other']
+- asexual:
+  targets are user-defined; default broad (do NOT block dating unless user disables dating)
+- prefer_not / questioning / queer:
+  default broad but encourage user to choose targets
+
+IMPORTANT STRICTNESS:
+- If viewer selects “female only” (dating_targets=['female']), ONLY candidates whose gender_identity == 'female' may appear.
+- Candidates with gender_identity='prefer_not' must NOT appear unless viewer.dating_include_prefer_not=true.
+
+================================================================================
+3) MATCHING COMPATIBILITY (THE “WORLD WORKS LIKE THIS” PART)
+================================================================================
+For Dating mode, we require MUTUAL POSSIBILITY unless you explicitly choose “show everyone”:
+
+Candidate appears for Viewer if ALL are true:
+D1) Candidate is beaconing Dating mode and active and same scope (venue/place/geo)
+D2) Candidate user_id != viewer user_id (self excluded)
+D3) Candidate age within [viewer.dating_age_min, viewer.dating_age_max]
+D4) Candidate.gender_identity is in viewer.dating_targets (strict)
+D5) Mutual compatibility: viewer.gender_identity is in candidate.dating_targets
+    - If candidate has not set dating_targets, derive from candidate orientation/gender same mapping
+D6) Both have dating_enabled=true
+D7) Minors: if either <18, Dating mode is disallowed (no candidates)
+
+Relationship Status filter (optional):
+- By default, do NOT filter out “open” or “complicated” unless viewer chooses “only single”.
+- relationship_status must be shown clearly on the dating profile card for transparency.
+
+================================================================================
+4) SERVER ENFORCEMENT (MUST BE SERVER-SIDE; CLIENT IS NOT TRUSTED)
+================================================================================
+4.1 DO NOT TRUST client viewer_user_id or candidate ids.
+- viewer_user_id derived from Supabase auth session on server.
+- /api/presence/nearby must exclude self: WHERE user_id <> viewer_user_id.
+
+4.2 Dating filtering pipeline inside /api/presence/nearby (mode=dating)
+Order:
+(1) active + is_beaconing
+(2) mode match (dating)
+(3) scope match (venueId/placeId/geo)
+(4) exclude self
+(5) exclude blocked users
+(6) exclude pass TTL (72-hour pass rule) — PASS_TTL reason in diag
+(7) fetch candidate profiles in batch (single query)
+(8) apply D3–D7 filters (age, gender targets, mutual targets, dating_enabled)
+(9) sort stable (boosted, distance, last_seen, userId)
+(10) return candidates
+
+4.3 DIAGNOSTICS MUST EXPLAIN ASYMMETRY
+Update /api/presence/diag/nearby to return per-candidate exclusionReasons including:
+- SELF
+- PASS_TTL
+- PREF_AGE
+- PREF_GENDER_TARGET
+- PREF_MUTUAL_TARGET
+- PREF_DATING_DISABLED
+- MINOR_RULE
+If vanngogh sees Asmaa but Asmaa doesn’t see vanngogh:
+- diag from Asmaa’s perspective MUST explain which rule excluded vanngogh.
+
+================================================================================
+5) FIX THE TWO REMAINING BUGS (MUST DO NOW)
+================================================================================
+5.1 BUG: vanngogh seeing himself in In Your VUE
+Root fixes:
+- Server: enforce self exclusion by auth-derived viewer_user_id; ignore any query/body viewer id
+- Client: filter any candidate with userId==currentUserId and log uiAudit warning
+Evidence: diag shows SELF exclusion count >0, and final candidates never include self.
+
+5.2 BUG: One-way visibility (A sees B, B does not see A)
+This is ALWAYS one of:
+- different scopeKey (venueId/placeId mismatch)
+- one side not in dating_enabled
+- age mismatch
+- gender target mismatch
+- mutual target mismatch (candidate targets do not include viewer gender)
+- pass TTL exists on one side
+- block exists
+- stale presence / janitor removing active row by mistake
+We will make this impossible to guess:
+- Implement diag/nearby for each viewer and require it to output exclusion reason.
+- Ensure janitor does not delete active rows:
+  presenceJanitor deletes only rows last_seen_at < now - 10 minutes (or freshnessWindow*3).
+
+================================================================================
+6) SHADOW USERS TEST HARNESS (MUST TEST LAST TWO PROMPTS)
+================================================================================
+We will test:
+(A) Beaconing stability + self exclusion + asymmetric bug elimination
+(B) 72-hour pass rule
+(C) Dating gender/orientation correctness using shadow users
+
+6.1 Ensure fixture accounts exist (idempotent seed script)
+- bmorexbetty = Ava shadow (female)
+- paris_pete = Asmaa shadow (male)
+Mark is_test_account=true; show only to admins/test cohort/dev.
+
+6.2 Add an admin/dev-only “QA Toggle Panel”
+Endpoint (dev/admin only):
+POST /api/qa/set-profile
+Body example:
+  {{
+    "username": "bmorexbetty",
+    "gender_identity": "male",
+    "orientation_label": "straight",
+    "dating_targets": ["female"],
+    "dating_enabled": true,
+    "age": 28
+  }}
+- Allows toggling shadow users without changing main account prefs.
+
+6.3 Required test scenarios (MUST RUN AND SHOW RESULTS)
+Scenario S1: Straight male + straight female mutual
+- vanngogh: gender male, orientation straight -> targets ['female']
+- Asmaa: gender female, orientation straight -> targets ['male']
+Expected: In Dating mode, they see each other (age ok, no pass/block).
+
+Scenario S2: Toggle shadow gender to prove strictness
+- vanngogh unchanged (male, targets female)
+- bmorexbetty female => should appear
+- toggle bmorexbetty to male (QA endpoint) WITHOUT changing vanngogh
+Expected: bmorexbetty disappears for vanngogh with reason PREF_GENDER_TARGET.
+
+Scenario S3: Mutual target enforcement
+- paris_pete male straight (targets female)
+- vanngogh male straight (targets female)
+Expected: vanngogh should NOT see paris_pete (gender mismatch). diag shows PREF_GENDER_TARGET.
+
+Scenario S4: Bisexual compatibility
+- bmorexbetty female bisexual (targets male,female)
+- vanngogh male straight
+Expected: bmorexbetty appears (mutual target includes male).
+
+Scenario S5: 72-hour pass rule validation
+- vanngogh sees bmorexbetty in Dating
+- vanngogh presses Pass
+Expected:
+- bmorexbetty disappears immediately
+- /api/dating/passes shows active row expires_at=now+72h
+- /api/presence/diag/nearby shows PASS_TTL exclusion
+- after forced expiry in dev, bmorexbetty can appear again.
+
+Scenario S6: Asymmetric bug reproduction and proof of elimination
+- If vanngogh sees Asmaa but Asmaa does not see vanngogh:
+  run diag/nearby for both and print exclusion reason for the missing direction.
+Fix until both see each other (or diag shows legitimate exclusion like pass/block).
+
+================================================================================
+7) UI OUTPUT REQUIREMENTS (NO REDESIGN, JUST CORRECT DATA DISPLAY)
+================================================================================
+Dating beacon cards must show:
+- name, age, city
+- relationship_status (front and center)
+- key chips (interests)
+- do NOT show “prefer not” unless explicitly chosen and relevant
+- 4 photos in the LARGE modal (not the small tile)
+
+================================================================================
+8) ACCEPTANCE GATES (NO CLAIMS WITHOUT PROOF)
+================================================================================
+A) SELF EXCLUSION PASS
+- /api/presence/diag/nearby shows SELF exclusion counted
+- final list never includes viewer user_id
+
+B) MUTUAL DATING PASS
+- vanngogh and Asmaa see each other in Dating when compatible defaults set (S1)
+
+C) STRICT FEMALE ONLY PASS
+- vanngogh female-only never shows male/nonbinary/prefer_not candidates unless includePreferNot enabled
+
+D) ASYMMETRY EXPLAINED OR FIXED
+- If A sees B but B not A, diag must explain exactly why
+- after fixes, with compatible settings, both see each other
+
+E) PASS TTL PASS
+- pass row created with expires_at 72h
+- excluded in dating for 72h
+- janitor cleans expired rows
+
+Artifacts required:
+- uiAudit screenshots from both phones showing scopeKey + mode + candidates
+- diag/nearby outputs for both viewers
+- DB proof for pass row
+- list of changed files + tests output
+
+START NOW. Do not move on until dating visibility is symmetric when it should be, and diagnostics explain every exclusion.

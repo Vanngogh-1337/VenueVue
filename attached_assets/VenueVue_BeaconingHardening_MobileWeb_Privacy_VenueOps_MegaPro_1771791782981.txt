@@ -1,0 +1,271 @@
+REPLIT MEGA PROMPT — BEACONING HARDENING “ROCK SOLID” + MOBILE WEB (PWA) HARDENING + PRIVACY SETTINGS V2 + VENUE OPS PER-VENUE LINKING (CRITICAL)
+Project: VenueVue (Web-first React+Vite + Express + Supabase; repo MAY contain apps/mobile Expo stub)
+Generated: 2026-02-22
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS UNTIL ALL ACCEPTANCE GATES PASS WITH PROOF ARTIFACTS.
+
+================================================================================
+0) PRIME DIRECTIVE / NON-NEGOTIABLES
+================================================================================
+- DO NOT redesign routes or layouts. Preserve existing UI structure and spacing.
+- DO NOT remove any feature. Only harden/fix/extend.
+- Beaconing is foundational and MUST NOT REGRESS (including Shadow Venues place_id logic).
+- All new logic behind feature flags (dev ON, prod OFF until verified):
+  - featureFlags.beaconingHardeningV1
+  - featureFlags.mobileWebHardeningV2
+  - featureFlags.privacySettingsV2
+  - featureFlags.venueOpsLinkingV2
+  - featureFlags.uiAuditV1 (must remain available)
+- “No false pass” enforcement:
+  - Every phase MUST include: (a) code changes, (b) DB migration/SQL if needed,
+    (c) Playwright checks, (d) uiAudit/diag output pasted as evidence.
+
+================================================================================
+1) REQUIRED INDUSTRY REFERENCES (MUST ATTACH IN YOUR REPLIT RESPONSE)
+================================================================================
+(Use these to guide “industry standard” implementation choices.)
+- CSS viewport units (use dvh, avoid iOS 100vh bugs): https://developer.mozilla.org/en-US/docs/Web/CSS/length#viewport-relative_lengths
+- iOS safe-area env vars: https://developer.mozilla.org/en-US/docs/Web/CSS/env
+- PWA basics (mobile web app feel): https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps
+- WCAG contrast minimum (light mode + readability): https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum
+- Material bottom nav guidance (3–5 items; overflow via sheet/drawer): https://m1.material.io/components/bottom-navigation.html
+
+================================================================================
+2) WHAT WE MUST ACHIEVE (HIGH LEVEL)
+================================================================================
+A) BEACONING HARDENING (FOUNDATIONAL)
+- Deterministic presence writes: ONE row per user_id, never overwritten by another user.
+- Deterministic discovery: stable results, server-side self exclusion, no one-way visibility without a diagnosable reason.
+- UI stability: heartbeat refresh MUST NOT reshuffle visible cards (stable-merge).
+- Diagnostics: every “why didn’t I see them?” must have an explicit exclusion reason.
+- Self-healing: janitors clean stale presence + expired pass TTL + anomaly logging.
+- MUST NOT break:
+  - Shadow Venues (place_id uniqueness; no duplicate DB rows per place_id)
+  - Dating semantics (mutual targets + strict “female-only/male-only”)
+  - Pass TTL 72h
+  - Minors safety rules
+  - Boost sorting / HUD logic
+
+B) MOBILE WEB (PWA) HARDENING (PHONE SIZING / FIT)
+- Ensure layout fits across common phone sizes WITHOUT clipping/overflow.
+- Fix “pop-down window does not scroll” so users can always reach sign out.
+- Ensure stories overlay fits “between” HUD and bottom nav (react bar never hidden).
+- Safe-area padding for iPhone notch + bottom home bar.
+- Auto-scroll-to-top on route change is consistent and never confusing.
+
+C) PRIVACY SETTINGS V2 (LEGAL / SAFE DEFAULTS BUT PLUG-AND-PLAY)
+- Out-of-box defaults safe and fun:
+  - accountPrivate = true by default (follow requests required)
+  - location privacy: never show another user’s current venue/check-in name unless permitted contact
+  - story privacy options: followers-only default, mutuals-only optional, public optional (if permitted), private
+- Keep controls minimal and comprehensible; no “legal wall” UX.
+
+D) VENUE OPS LINKING V2 (CRITICAL BUSINESS FUNCTION)
+- Every venue must have its own Venue Ops page.
+- Venue owners/managers/employees MUST see their venues (no “no venue found” for owners).
+- Example failure to fix: Asmaa is owner of Layali coworking, but Venue Ops shows no venue found.
+- This requires correct DB schema + staff mapping + RLS + endpoints + UI routing.
+
+================================================================================
+3) PHASE 0 — VERIFY THE CURRENT “WORKING BEACONING” BASELINE (DO NOT CHANGE YET)
+================================================================================
+Before modifying anything, prove current behavior and reveal the truth:
+3.1 uiAudit=1 overlay must show:
+- env (dev/prod)
+- db fingerprint (supabase url fragment)
+- current userId
+- current scopeKey (venueId or placeId or geo)
+- last heartbeat payload sent (mode, isBeaconing, venueId, placeId, lat, lng, radius, boostUntil)
+- last /api/presence/nearby params + response counts
+
+3.2 Server diag endpoints MUST exist (or implement first):
+- GET /api/presence/diag/self
+- GET /api/presence/diag/dump?scope=venue:<id>|place:<id>|geo
+- GET /api/presence/diag/nearby?mode=<mode>  (viewer auth-derived)
+
+3.3 Baseline proof to paste in Replit response:
+- diag/self output for BOTH devices/users
+- diag/dump output for same scope showing 2 concurrent presence rows (two unique user_id)
+
+If this fails, STOP and fix Phase 1 invariants before any mobile/privacy/venue ops work.
+
+================================================================================
+4) PHASE 1 — BEACONING HARDENING V1 (LOCK IT IN)
+================================================================================
+4.1 Presence invariants (server + DB)
+- presence table MUST be PK(user_id). Upserts must be ON CONFLICT (user_id).
+- Server must derive viewer_user_id from auth (NEVER trust user_id in body).
+- Heartbeat must write canonical scopeKey:
+  - if checked into venue => venue_id set
+  - else if shadow place resolved => place_id set
+  - else geo scope requires lat/lng + radius_m
+
+4.2 Discovery invariants (server)
+- /api/presence/nearby MUST:
+  - exclude self server-side: WHERE user_id <> viewer_user_id
+  - apply scopeKey match correctly:
+    venue scope => candidate.venue_id == viewer.venue_id
+    place scope => candidate.place_id == viewer.place_id
+    geo scope => distance <= radius
+  - apply mode match (no leakage between Dating/Social/Business/Academic)
+  - enforce dating semantics:
+    - STRICT: candidate.gender_identity ∈ viewer.dating_targets
+    - MUTUAL: viewer.gender_identity ∈ candidate.dating_targets
+    - age bounds
+    - dating_enabled on both
+  - enforce PASS TTL 72h exclusion (viewer->candidate)
+  - enforce block/report exclusions
+
+4.3 One-way visibility MUST be explainable
+Upgrade diag/nearby to return exclusion reason counts and per-candidate reasons:
+SELF, STALE, BEACON_OFF, MODE_MISMATCH, SCOPE_MISMATCH, OUT_OF_RADIUS,
+PASS_TTL, PREF_GENDER_TARGET, PREF_MUTUAL_TARGET, PREF_AGE, PREF_DATING_DISABLED,
+BLOCKED, MINOR_RULE, MISSING_PROFILE_FIELDS
+
+4.4 UI stability (no shake)
+Client must use stable-merge updates:
+- keep prior ordering for still-present users
+- add newcomers without full list replacement
+- remove only after missing N consecutive polls (N=2) to avoid transient flicker
+Server should return stable sort keys:
+(boosted desc, distance asc, last_seen desc, user_id asc)
+
+4.5 Self-healing broker jobs (safe)
+- PresenceJanitor: delete presence rows last_seen_at < now() - 10 minutes
+- PassTTLJanitor: delete user_dating_passes where expires_at <= now()
+- AnomalyWatchdog: logs invalid rows (e.g., is_beaconing true but mode null; place scope but place_id null)
+All jobs must use pg_advisory_lock to run only once.
+
+4.6 Regression gates (Playwright required)
+Add tests that MUST FAIL on regression:
+- Self exclusion never returns viewer in results
+- Two users same placeId + same mode see each other
+- Dating female-only strict works
+- Mutual targets enforce symmetry
+- Pass TTL excludes candidate for viewer
+- Stable merge doesn’t reorder existing items (freezeAnimations=1)
+
+ACCEPTANCE GATE PHASE 1:
+- Two physical devices in same scope/mode see each other simultaneously for 60s; no alternating; no self.
+- If not, diag/nearby explains EXACTLY why.
+
+================================================================================
+5) PHASE 2 — MOBILE WEB HARDENING V2 (PWA / PHONE FIT)
+================================================================================
+IMPORTANT: This is a web-first project. Expo/React Native parity is OPTIONAL and only if apps/mobile exists.
+
+5.1 Universal sizing rules (web)
+- Use 100dvh for full-height panels; avoid 100vh on iOS.
+- Apply safe area padding:
+  padding-top: env(safe-area-inset-top)
+  padding-bottom: env(safe-area-inset-bottom)
+- Ensure bottom nav + top HUD do not overlay content:
+  - main content gets padding-bottom = navHeight + safeAreaBottom
+  - story overlay fits between HUD and bottom nav (react bar visible)
+
+5.2 Fix “pop-down not scrolling”
+All dropdowns/sheets must have:
+- max-height: calc(100dvh - topHUDHeight - bottomNavHeight)
+- overflow: auto
+Sign-out must always be reachable.
+
+5.3 Auto-scroll-to-top on route change
+Implement a global route change effect:
+- on pathname change, scroll main content container to top
+- do not carry scroll position across pages
+- do not break modal scroll containment
+
+5.4 Stories overlay fit (repeat hard requirement)
+- story viewer overlay highest z-index
+- reaction bar + reply ALWAYS visible (never behind nav)
+
+5.5 Mobile viewport test matrix (Playwright)
+Run at minimum:
+- 320x568
+- 360x800
+- 390x844 (iPhone 12)
+- 412x915 (Pixel)
+Verify:
+- no clipped nav items
+- all sheets scroll
+- story reaction bar visible
+- no horizontal overflow
+
+ACCEPTANCE GATE PHASE 2:
+- On all viewports, UI remains fully usable. No clipped CTAs. Sign out reachable. Story react bar visible.
+
+5.6 OPTIONAL Phase 2B — Expo / React Native parity (ONLY IF apps/mobile exists)
+IF repo contains apps/mobile:
+- Do not redesign UI, only apply:
+  - SafeAreaView wrappers
+  - consistent tab bar sizing / no gaps
+  - admin access route (role-gated)
+If apps/mobile does NOT exist, say so and skip.
+
+================================================================================
+6) PHASE 3 — PRIVACY SETTINGS V2 (SAFE DEFAULTS, SIMPLE UX)
+================================================================================
+6.1 Default safety rules (server enforced)
+- account_private = true by default (follow requests required)
+- location privacy:
+  - DO NOT show another user’s current venue/check-in name unless PERMITTED_CONTACT
+  - PERMITTED_CONTACT = mutual follow accepted OR DM request accepted OR dating match
+- story privacy:
+  - default followers-only
+  - options: private / followers-only / mutuals-only / public (if allowed)
+- block/report overrides everything: removed from discovery/messages/stories (server enforced)
+
+6.2 Minimal settings UI
+Add Privacy page controls:
+- Account privacy toggle (Private/Public) with short explanation
+- Story privacy dropdown
+- “Show my check-in to” dropdown (default mutuals only)
+- “Allow DMs from” dropdown (default requests or mutuals depending on policy)
+
+ACCEPTANCE GATE PHASE 3:
+- Defaults are safe; toggles work; server enforces visibility; no stalking leaks.
+
+================================================================================
+7) PHASE 4 — VENUE OPS LINKING V2 (PER-VENUE, ROLE-BASED, FIX “NO VENUE FOUND”)
+================================================================================
+7.1 Canonical schema (must exist)
+- venues (id, name, slug_norm unique, place_id nullable unique, owner_user_id optional, created_at, ...)
+- venue_staff (venue_id, user_id, role owner|manager|employee, created_at, ...)
+Constraints:
+- unique(venue_id, user_id)
+RLS:
+- users can read their venue_staff rows
+- owners/managers can manage staff
+
+7.2 Fix root cause of “no venue found”
+Hard rule:
+- When venue is created/claimed, ALWAYS create venue_staff row role=owner.
+Backfill:
+- if venues.owner_user_id exists AND no venue_staff row => insert owner staff row.
+
+7.3 Venue Ops routing (per venue)
+Venue Ops main page:
+- list “Your Venues” (cards)
+- each card routes to /venue-ops/:venueId
+Each venue has unique ops console.
+
+7.4 Tests
+- Seed: Asmaa owner of Layali coworking
+- Venue Ops must show Layali (no empty state)
+- Open Layali ops route
+
+ACCEPTANCE GATE PHASE 4:
+- Owners/managers/employees reliably see and access the correct venue ops console per venue.
+
+================================================================================
+8) REQUIRED FINAL OUTPUT (REPLIT MUST PROVIDE)
+================================================================================
+- File list changed
+- DB migrations SQL (and backfill SQL/scripts)
+- Playwright results for phases 1–4
+- uiAudit screenshots proving beaconing stability
+- mobile viewport screenshots proving no clipping/overflow
+- confirmation whether apps/mobile exists and what was done
+
+END.
