@@ -58,6 +58,10 @@ function getClient(): SupabaseClient | null {
   return _client;
 }
 
+export function getPresenceClient(): SupabaseClient | null {
+  return getClient();
+}
+
 export function getPresenceInitError(): string | null {
   if (!_client) getClient();
   return _initError;

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered, getPresenceClient } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { isModerationV2Enabled } from './moderation';
@@ -28,6 +28,8 @@ import { CAP_LIMITS } from '@shared/schema';
 import { mobileAuthMiddleware, signToken } from './mobileAuth';
 import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, type VideoProbeResult } from './videoProcessing';
 import path from "path";
+import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, sendPushToUser, isWebPushEnabled } from './webPush';
+import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
 
 async function enrichUserForMatch(userId: number): Promise<{
   id: number;
@@ -92,6 +94,8 @@ declare module 'express-session' {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
+  
+  initWebPush();
   
   app.set('trust proxy', 1);
   
@@ -183,6 +187,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
+  async function broadcastNotification(userId: number, notification: any) {
+    try {
+      const client = getPresenceClient();
+      if (!client) return;
+      const channel = client.channel(`notifications:${userId}`);
+      await channel.subscribe();
+      await channel.send({
+        type: 'broadcast',
+        event: 'new_notification',
+        payload: notification,
+      });
+      setTimeout(() => channel.unsubscribe(), 1000);
+    } catch (err) {
+      console.error('[NotificationBroadcast] Error:', err);
+    }
+  }
+
   function checkMinorRestrictions(user: any, action: string): { allowed: boolean; reason?: string } {
     if (!user?.isMinor) return { allowed: true };
     
@@ -210,6 +231,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Mobile auth: Bearer token support alongside sessions
   app.use(mobileAuthMiddleware);
+
+  app.use(requestLoggerMiddleware());
 
   async function getUserMaxStories(userId: number): Promise<number> {
     const BASE_STORIES = 5;
@@ -2231,20 +2254,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const currentUser = await storage.getUser(userId);
           const targetUser = await storage.getUser(toUserId);
           if (currentUser && targetUser) {
-            await storage.createNotification({
+            const notif1 = await storage.createNotification({
               userId: toUserId,
               type: 'match',
               title: notifTitle,
               message: `You ${isDating ? 'matched' : 'connected'} with ${currentUser.displayName || currentUser.username}!`,
               payload: JSON.stringify({ matchedUserId: userId, mode, matchId: createdMatchId }),
             });
-            await storage.createNotification({
+            try { broadcastNotification(toUserId, notif1); } catch {}
+            const notif2 = await storage.createNotification({
               userId,
               type: 'match',
               title: notifTitle,
               message: `You ${isDating ? 'matched' : 'connected'} with ${targetUser.displayName || targetUser.username}!`,
               payload: JSON.stringify({ matchedUserId: toUserId, mode, matchId: createdMatchId }),
             });
+            try { broadcastNotification(userId, notif2); } catch {}
           }
         }
       }
@@ -3802,13 +3827,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           notificationMessage = `${fromUserName} interacted with you!`;
       }
       
-      await storage.createNotification({
+      const reactionNotif = await storage.createNotification({
         userId: receiverUserId,
         type: 'reaction',
         title: notificationTitle,
         message: notificationMessage,
         payload: JSON.stringify({ fromUserId: senderId, reactionType, venueId })
       });
+      try { broadcastNotification(receiverUserId, reactionNotif); } catch {}
       
       res.status(201).json(reaction);
     } catch (error) {
@@ -4408,9 +4434,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: msgCheck.reason });
       }
       
-      // Sanitize message content
       const sanitizedContent = sanitizeInput(content);
-      
+
+      if (sanitizedContent) {
+        try {
+          const { analyzeText } = await import('./moderation/providers/liteheuristic');
+          const textResult = analyzeText(sanitizedContent);
+          if (textResult.score >= 0.95) {
+            return res.status(403).json({
+              message: 'Message contains content that violates our community guidelines'
+            });
+          }
+        } catch (textModErr) {
+          console.error('[Moderation] Text analysis failed for DM:', textModErr);
+        }
+      }
+
       if (!toUserId || typeof toUserId !== 'number') {
         return res.status(400).json({ message: 'Target user ID is required' });
       }
@@ -5276,13 +5315,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Notify venue operator if exists
       if (venue.ownerId) {
-        await storage.createNotification({
+        const resNotif = await storage.createNotification({
           userId: venue.ownerId,
           type: 'RESERVATION_REQUEST',
           title: '📅 New Reservation Request',
           message: `${userName} has requested a reservation for ${partySize} people on ${new Date(reservation.date).toLocaleDateString()}`,
           payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
         });
+        try { broadcastNotification(venue.ownerId, resNotif); } catch {}
       }
       
       // Notify all admin users
@@ -5290,13 +5330,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const adminUsers = allUsers.filter(u => u.isAdmin);
       
       for (const admin of adminUsers) {
-        await storage.createNotification({
+        const adminResNotif = await storage.createNotification({
           userId: admin.id,
           type: 'RESERVATION_REQUEST',
           title: '📅 Reservation Request at ' + venue.name,
           message: `${userName} requested a reservation at ${venue.name} for ${partySize} people`,
           payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
         });
+        try { broadcastNotification(admin.id, adminResNotif); } catch {}
       }
       
       res.status(201).json(reservation);
@@ -6187,13 +6228,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ? `Your reservation at ${venue?.name || 'the venue'} has been confirmed for ${new Date(updatedReservation.date).toLocaleDateString()}`
             : `Your reservation at ${venue?.name || 'the venue'} has been cancelled`;
           
-          await storage.createNotification({
+          const resStatusNotif = await storage.createNotification({
             userId: user.id,
             type: status === 'confirmed' ? 'RESERVATION_CONFIRMED' : 'RESERVATION_CANCELLED',
             title: notificationTitle,
             message: notificationMessage,
             payload: JSON.stringify({ reservationId: updatedReservation.id, venueId: updatedReservation.venueId })
           });
+          try { broadcastNotification(user.id, resStatusNotif); } catch {}
         }
       }
       
@@ -6591,7 +6633,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
-      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec, clientRequestId } = req.body;
+      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec } = req.body;
+      const clientRequestId = req.body.clientRequestId || req.headers['x-client-request-id'];
 
       if (clientRequestId) {
         const existing = await db.select().from(stories).where(
@@ -6602,7 +6645,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ).limit(1);
         if (existing.length > 0) {
           console.log(`[Stories] Idempotent hit: clientRequestId=${clientRequestId} already exists as story ${existing[0].id}`);
-          return res.status(200).json(existing[0]);
+          return res.json({ success: true, story: existing[0], deduplicated: true });
         }
       }
       
@@ -6753,6 +6796,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         posterUrl,
         clientRequestId: clientRequestId || null,
       });
+
+      try {
+        await db.insert(mediaAssets).values({
+          userId: req.user.id,
+          type: finalMediaType === 'video' ? 'video' : 'image',
+          status: 'ready',
+          originalUrl: story.imageUrl,
+          processedUrl: story.imageUrl,
+          thumbnailUrl: posterUrl || null,
+          metadata: JSON.stringify({ storyId: story.id, mediaType: finalMediaType }),
+        });
+      } catch (mediaErr) {
+        console.error('[MediaAssets] Failed to track media:', mediaErr);
+      }
+
+      if (sanitizedCaption && sanitizedCaption.trim().length > 0) {
+        try {
+          const { analyzeText } = await import('./moderation/providers/liteheuristic');
+          const textResult = analyzeText(sanitizedCaption);
+          if (textResult.score >= 0.85) {
+            await storage.updateStory(story.id, {
+              moderationState: 'flagged',
+              moderationLabels: textResult.labels,
+              moderationReasons: textResult.reasons,
+              moderationConfidence: textResult.score,
+            });
+            console.log(`[Moderation] Story ${story.id} auto-flagged by text analysis (score: ${textResult.score})`);
+          }
+        } catch (textModErr) {
+          console.error('[Moderation] Text analysis failed for story caption:', textModErr);
+        }
+      }
 
       try {
         if (await isModerationV2Enabled()) {
@@ -7789,21 +7864,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       try {
         if (followStatus === 'pending') {
-          await storage.createNotification({
+          const followNotif = await storage.createNotification({
             userId: targetUserId,
             type: 'follow_request',
             title: 'New Follow Request',
             message: `${req.user.username} wants to follow you`,
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
           });
+          try { broadcastNotification(targetUserId, followNotif); } catch {}
         } else {
-          await storage.createNotification({
+          const followerNotif = await storage.createNotification({
             userId: targetUserId,
             type: 'new_follower',
             title: 'New Follower',
             message: `${req.user.username} is now following you`,
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
           });
+          try { broadcastNotification(targetUserId, followerNotif); } catch {}
         }
       } catch (notifError) {
         console.error('Error creating follow notification:', notifError);
@@ -9009,6 +9086,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.get('/api/admin/observability/logs', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const logs = getRecentLogs(limit);
+      res.json({ logs, count: logs.length });
+    } catch (error) {
+      console.error('Error fetching logs:', error);
+      res.status(500).json({ message: 'Failed to fetch logs' });
+    }
+  });
+
+  app.get('/api/admin/observability/stats', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const stats = getLogStats();
+      res.json(stats);
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+      res.status(500).json({ message: 'Failed to fetch stats' });
+    }
+  });
+
   // Admin System Services endpoints
   app.get('/api/admin/services', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -11782,12 +11880,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             toUserId: u.id,
             content: trimmedMessage,
           });
-          await storage.createNotification({
+          const broadcastMsgNotif = await storage.createNotification({
             userId: u.id,
             type: 'message',
             title: 'VenueVue',
             message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
           });
+          try { broadcastNotification(u.id, broadcastMsgNotif); } catch {}
           sentCount++;
         } catch {}
       }
@@ -13374,12 +13473,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, alreadyEarned: true });
       }
       try {
-        await storage.createNotification({
+        const badgeNotif = await storage.createNotification({
           userId,
           type: 'badge_earned',
           title: 'Trophy Earned',
           message: `🏆 You earned the "${badgeKey}" trophy!`,
         });
+        try { broadcastNotification(userId, badgeNotif); } catch {}
       } catch (e) {
         console.error('[Badge] Notification creation failed:', e);
       }
@@ -13767,6 +13867,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // =====================================================================
   // TEST HELPER ENDPOINTS - Development Only
   // =====================================================================
+  app.get('/api/config/public', (req, res) => {
+    res.json({
+      supabaseUrl: process.env.SUPABASE_URL || null,
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
+      vapidPublicKey: getVapidPublicKey(),
+    });
+  });
+
+  app.post('/api/push/subscribe', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user?.id) return res.status(401).json({ message: 'Authentication required' });
+      const { subscription } = req.body;
+      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+        return res.status(400).json({ message: 'Invalid subscription data' });
+      }
+      const result = await saveSubscription(req.user.id, subscription);
+      res.json({ ok: true, id: result.id });
+    } catch (error) {
+      console.error('Error saving push subscription:', error);
+      res.status(500).json({ message: 'Failed to save subscription' });
+    }
+  });
+
+  app.post('/api/push/unsubscribe', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { endpoint } = req.body;
+      if (!endpoint) return res.status(400).json({ message: 'Endpoint required' });
+      await removeSubscription(endpoint);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Error removing push subscription:', error);
+      res.status(500).json({ message: 'Failed to remove subscription' });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     // Test health endpoint
     app.get('/test/health', (req, res) => {
@@ -14714,6 +14849,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('[Admin] presence health error:', error);
       res.status(500).json({ ok: false, error: error.message || 'Internal error' });
+    }
+  });
+
+  // Places cache proxy endpoint
+  app.get('/api/places/details/:placeId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { placeId } = req.params;
+      if (!placeId) return res.status(400).json({ message: 'Place ID required' });
+      
+      const { getCachedOrFetch } = await import('./placesCache');
+      
+      const details = await getCachedOrFetch(`place:${placeId}`, async () => {
+        // Check local database first
+        const localPlace = await storage.getPlaceByPlaceId(placeId);
+        if (localPlace) return localPlace;
+        
+        // If not in DB, return null (Google API call would go here)
+        return null;
+      }, 24 * 60 * 60 * 1000);
+      
+      if (!details) {
+        return res.status(404).json({ message: 'Place not found' });
+      }
+      
+      res.json(details);
+    } catch (error) {
+      console.error('Error fetching place details:', error);
+      res.status(500).json({ message: 'Failed to fetch place details' });
     }
   });
 

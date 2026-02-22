@@ -3,7 +3,9 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import type { Notification } from "@shared/schema";
 import { getCategoryForType, type NotificationCategory } from "@/lib/notifications";
-import { useMemo } from "react";
+import { useMemo, useEffect, useRef } from "react";
+import { subscribeToNotifications, unsubscribeFromNotifications } from "@/lib/realtimeNotifications";
+import { featureFlags } from "@/lib/featureFlags";
 
 export interface UseNotificationsOptions {
   filter?: NotificationCategory;
@@ -11,8 +13,28 @@ export interface UseNotificationsOptions {
 }
 
 export function useNotifications(options: UseNotificationsOptions = {}) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { filter = 'all', limit = 50 } = options;
+  const realtimeSetup = useRef(false);
+
+  useEffect(() => {
+    if (!featureFlags.realtimeNotificationsV1 || !isAuthenticated || !user?.id) {
+      return;
+    }
+
+    if (realtimeSetup.current) return;
+    realtimeSetup.current = true;
+
+    subscribeToNotifications(user.id, () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications/count'] });
+    });
+
+    return () => {
+      realtimeSetup.current = false;
+      unsubscribeFromNotifications();
+    };
+  }, [isAuthenticated, user?.id]);
 
   const { data: notifications = [], isLoading, refetch } = useQuery<Notification[]>({
     queryKey: ['/api/notifications'],

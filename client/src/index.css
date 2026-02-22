@@ -3079,3 +3079,27 @@ body.vv-modal-open {
 body.vv-modal-open .ps5-bottom-nav {
   display: none !important;
 }
+
+/* PWA Safe Area Support */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+.pwa-safe-top {
+  padding-top: var(--sat);
+}
+
+.pwa-safe-bottom {
+  padding-bottom: var(--sab);
+}
+
+.fixed-bottom-nav {
+  padding-bottom: max(var(--sab), 8px);
+}
+
+.scroll-top-reset {
+  scroll-behavior: smooth;
+}

@@ -529,6 +529,12 @@ export interface IStorage {
   getDatingPassesForUser(userId: number): Promise<any[]>;
   deleteDatingPass(fromUserId: number, toUserId: number): Promise<boolean>;
   cleanExpiredDatingPasses(): Promise<number>;
+
+  // Places operations
+  getPlaceByPlaceId(placeId: string): Promise<any | undefined>;
+  getPlaces(): Promise<any[]>;
+  createPlace(place: any): Promise<any>;
+  updatePlace(id: number, place: Partial<any>): Promise<any | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -2466,6 +2472,22 @@ export class MemStorage implements IStorage {
   async getDatingPassesForUser(): Promise<any[]> { return []; }
   async deleteDatingPass(): Promise<boolean> { return true; }
   async cleanExpiredDatingPasses(): Promise<number> { return 0; }
+
+  async getPlaceByPlaceId(placeId: string): Promise<any | undefined> {
+    throw new Error('Not implemented in MemStorage');
+  }
+
+  async getPlaces(): Promise<any[]> {
+    throw new Error('Not implemented in MemStorage');
+  }
+
+  async createPlace(place: any): Promise<any> {
+    throw new Error('Not implemented in MemStorage');
+  }
+
+  async updatePlace(id: number, place: Partial<any>): Promise<any | undefined> {
+    throw new Error('Not implemented in MemStorage');
+  }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5274,6 +5296,42 @@ export class DatabaseStorage implements IStorage {
     await db.delete(datingPasses)
       .where(sql`${datingPasses.expiresAt} <= NOW()`);
     return 0;
+  }
+
+  async getPlaceByPlaceId(placeId: string): Promise<any | undefined> {
+    return db.query.places.findFirst({
+      where: eq(places.placeId, placeId)
+    });
+  }
+
+  async getPlaces(): Promise<any[]> {
+    return db.query.places.findMany();
+  }
+
+  async createPlace(place: any): Promise<any> {
+    // Check for existing place_id to prevent duplicates
+    if (place.placeId) {
+      const existing = await this.getPlaceByPlaceId(place.placeId);
+      if (existing) {
+        // Update lastSeenAt timestamp for existing place
+        const [updated] = await db.update(places)
+          .set({ lastSeenAt: new Date() })
+          .where(eq(places.placeId, place.placeId))
+          .returning();
+        return updated;
+      }
+    }
+    
+    const [newPlace] = await db.insert(places).values(place).returning();
+    return newPlace;
+  }
+
+  async updatePlace(id: number, place: Partial<any>): Promise<any | undefined> {
+    const [updated] = await db.update(places)
+      .set(place)
+      .where(eq(places.id, id))
+      .returning();
+    return updated;
   }
 }
 

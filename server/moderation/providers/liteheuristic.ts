@@ -49,6 +49,68 @@ const DRUGS_PATTERNS: Array<{ pattern: RegExp; category: string; weight: number 
   { pattern: /\b(buy|sell)\s+(guns?|firearms?|ammo|ammunition)\b/i, category: 'drugs_weapons', weight: 0.80 },
 ];
 
+const PROHIBITED_PHRASES = [
+  'kill yourself', 'kys', 'go die', 'drink bleach',
+  'n-word', 'f-word',
+  'bomb threat', 'school shooting', 'mass shooting',
+];
+
+const HATE_SPEECH_ANALYZE_PATTERNS = [
+  /\b(hate|kill|murder|destroy)\s+(all|every)\s+\w+/i,
+  /\b(go\s+back\s+to|get\s+out\s+of)\s+(your\s+)?country/i,
+  /\bterrorist\b/i,
+];
+
+const SPAM_ANALYZE_PATTERNS = [
+  /(.)\1{10,}/i,
+  /https?:\/\/\S+/gi,
+  /(buy|sell|discount|offer|click here|free money)/gi,
+];
+
+export function analyzeText(text: string): { score: number; labels: string[]; reasons: string[] } {
+  if (!text) return { score: 0, labels: [], reasons: [] };
+
+  const labels: string[] = [];
+  const reasons: string[] = [];
+  let score = 0;
+
+  const lower = text.toLowerCase();
+
+  for (const phrase of PROHIBITED_PHRASES) {
+    if (lower.includes(phrase)) {
+      score = Math.max(score, 0.95);
+      if (!labels.includes('prohibited_phrase')) labels.push('prohibited_phrase');
+      reasons.push('Contains prohibited phrase');
+    }
+  }
+
+  for (const pattern of HATE_SPEECH_ANALYZE_PATTERNS) {
+    if (pattern.test(text)) {
+      score = Math.max(score, 0.85);
+      if (!labels.includes('hate_speech')) labels.push('hate_speech');
+      reasons.push('Matches hate speech pattern');
+    }
+  }
+
+  for (const pattern of SPAM_ANALYZE_PATTERNS) {
+    const matches = text.match(pattern);
+    if (matches && matches.length > 2) {
+      score = Math.max(score, 0.6);
+      if (!labels.includes('spam')) labels.push('spam');
+      reasons.push('Potential spam content');
+    }
+  }
+
+  const capsRatio = (text.match(/[A-Z]/g)?.length || 0) / Math.max(text.length, 1);
+  if (capsRatio > 0.7 && text.length > 10) {
+    score = Math.max(score, 0.3);
+    labels.push('excessive_caps');
+    reasons.push('Excessive use of capital letters');
+  }
+
+  return { score, labels, reasons };
+}
+
 const ALL_PATTERNS = [
   ...SLUR_PATTERNS,
   ...THREAT_PATTERNS,
@@ -84,6 +146,25 @@ export class LiteHeuristicProvider implements IModerationProvider {
     const repeatedChars = /(.)\1{4,}/g;
     if (repeatedChars.test(text)) {
       scores.spam_scam = Math.max(scores.spam_scam, 0.25);
+    }
+
+    const textAnalysis = analyzeText(text);
+    if (textAnalysis.score > 0) {
+      for (const label of textAnalysis.labels) {
+        if (!labels.includes(label)) labels.push(label);
+      }
+      if (textAnalysis.labels.includes('prohibited_phrase')) {
+        scores.hate_speech = Math.max(scores.hate_speech, textAnalysis.score);
+      }
+      if (textAnalysis.labels.includes('hate_speech')) {
+        scores.hate_speech = Math.max(scores.hate_speech, textAnalysis.score);
+      }
+      if (textAnalysis.labels.includes('spam')) {
+        scores.spam_scam = Math.max(scores.spam_scam, textAnalysis.score);
+      }
+      if (textAnalysis.labels.includes('excessive_caps')) {
+        scores.bullying = Math.max(scores.bullying, textAnalysis.score);
+      }
     }
 
     if (labels.length === 0) {
