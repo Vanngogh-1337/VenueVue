@@ -113,7 +113,7 @@ export default function UIAuditOverlay() {
       ))}
       <div style={{ marginTop: 4, borderTop: '1px solid #333', paddingTop: 4 }}>
         <span style={{ color: '#888' }}>flags:</span>
-        {['mobileWebHardeningV1', 'storyComposerV2', 'storyViewerV2', 'peopleHereModalPerfV1'].map(f => (
+        {['harmonyBrokerV1', 'datingSemanticsV1', 'presenceDiagV1', 'discoveryStableMergeV1', 'mobileWebHardeningV1'].map(f => (
           <div key={f} style={{ color: (featureFlags as any)[f] ? '#0f0' : '#f00' }}>
             {f}: {String((featureFlags as any)[f])}
           </div>

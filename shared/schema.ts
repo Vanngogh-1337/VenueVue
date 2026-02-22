@@ -2560,3 +2560,21 @@ export type InsertDatingPass = z.infer<typeof insertDatingPassSchema>;
 export type DatingPass = typeof datingPasses.$inferSelect;
 export type InsertSupportTicketReply = z.infer<typeof insertSupportTicketReplySchema>;
 export type SupportTicketReply = typeof supportTicketReplies.$inferSelect;
+
+export const presenceAnomalies = pgTable("presence_anomalies", {
+  id: serial("id").primaryKey(),
+  anomalyType: text("anomaly_type").notNull(),
+  userId: text("user_id"),
+  details: jsonb("details"),
+  detectedAt: timestamp("detected_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const vvEventsOutbox = pgTable("vv_events_outbox", {
+  id: serial("id").primaryKey(),
+  type: text("type").notNull(),
+  payload: jsonb("payload"),
+  dedupeKey: text("dedupe_key").unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  processedAt: timestamp("processed_at"),
+});

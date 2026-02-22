@@ -152,6 +152,14 @@ export default function CheckIn() {
         queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
         queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
         queryClient.invalidateQueries({ queryKey: ['/api/venue', result.venue.id, 'users'] });
+
+        const { useBeaconStore } = await import("@/lib/beaconStore");
+        const beaconState = useBeaconStore.getState();
+        beaconState.setVenueId(result.venue.id);
+        if (result.venue.placeId) {
+          beaconState.setPlaceId(result.venue.placeId);
+        }
+
         toast({
           title: "Checked In!",
           description: `You're now checked in to ${result.venue.name}`,
@@ -935,6 +943,7 @@ export default function CheckIn() {
         onClose={() => setShowCheckInModal(false)}
         venueId={venueId}
         venueName={venue.name}
+        placeId={(venue as any).placeId}
         onSuccess={handleCheckInSuccess}
       />
 

@@ -79,6 +79,13 @@ export const featureFlags = {
   defaultPrivateAccountsV1: true,
   bulletinBoardV1: true,
   proBadgesV1: true,
+  harmonyBrokerV1: true,
+  uiAuditV1: true,
+  presenceDiagV1: true,
+  discoveryStableMergeV1: true,
+  datingSemanticsV1: true,
+  datingPassTTL72hV1: true,
+  shadowFixtureAccountsV1: true,
 };
 
 if (import.meta.env.DEV) {

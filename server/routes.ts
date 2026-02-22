@@ -2538,6 +2538,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(getSweeperStats());
   });
 
+  app.get('/api/presence/diag/broker-status', requireAuth, async (req: any, res) => {
+    const { getHarmonyBrokerStatus } = await import('./broker/harmonyBroker');
+    res.json(getHarmonyBrokerStatus());
+  });
+
   app.get('/api/presence/nearby', requireAuth, async (req: AuthRequest, res) => {
     if (!isPresenceAvailable()) {
       return res.json({ candidates: [], rawCount: 0, exclusionReasons: {} });
@@ -2671,10 +2676,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return { ...row, distance_m: 0 };
     });
 
-    withDistance.sort((a, b) => {
-      if (a.boost_active && !b.boost_active) return -1;
-      if (!a.boost_active && b.boost_active) return 1;
-      return a.distance_m - b.distance_m;
+    withDistance.sort((a: any, b: any) => {
+      if ((b.boost_active ? 1 : 0) !== (a.boost_active ? 1 : 0)) return (b.boost_active ? 1 : 0) - (a.boost_active ? 1 : 0);
+      if (a.distance_m !== b.distance_m) return a.distance_m - b.distance_m;
+      const aTime = new Date(a.updated_at).getTime();
+      const bTime = new Date(b.updated_at).getTime();
+      if (aTime !== bTime) return bTime - aTime;
+      return parseInt(a.user_id) - parseInt(b.user_id);
     });
 
     const userIds = withDistance.map(r => parseInt(r.user_id)).filter(id => !isNaN(id));
@@ -2810,6 +2818,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return false;
       }
       return true;
+    });
+
+    safeCandidates.sort((a: any, b: any) => {
+      if ((b.boost_active ? 1 : 0) !== (a.boost_active ? 1 : 0)) return (b.boost_active ? 1 : 0) - (a.boost_active ? 1 : 0);
+      if (a.distance_m !== b.distance_m) return a.distance_m - b.distance_m;
+      const aTime = new Date(a.updated_at).getTime();
+      const bTime = new Date(b.updated_at).getTime();
+      if (aTime !== bTime) return bTime - aTime;
+      return parseInt(a.user_id) - parseInt(b.user_id);
     });
 
     res.json({ candidates: safeCandidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters, primaryScope });

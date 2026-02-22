@@ -4,7 +4,7 @@ import { useRemoteFlagsStore, useEffectivePlaceShadowVenues } from '@/lib/remote
 import { usePlaceStore } from '@/lib/placeStore';
 import { useGraphicsQualityStore } from '@/lib/graphicsQuality';
 import { useBeaconStore } from '@/lib/beaconStore';
-import { getPresenceDebugState } from '@/lib/presenceService';
+import { getPresenceDebugState, getPresenceAuditInfo } from '@/lib/presenceService';
 import { tryAwardCheckInBadges, tryAwardWelcomeBadge, tryAwardWaveBadge, tryAwardDMBadge, tryAwardMatchBadge } from '@/badges/badgeService';
 
 interface VVGlassCheck {
@@ -65,6 +65,7 @@ export function UIAuditOverlay() {
   const gfxQuality = useGraphicsQualityStore();
   const beaconState = useBeaconStore();
   const [presenceDebug, setPresenceDebug] = useState(() => getPresenceDebugState());
+  const [auditInfo, setAuditInfo] = useState(() => getPresenceAuditInfo());
 
   useEffect(() => {
     const params = getDebugParams();
@@ -87,6 +88,7 @@ export function UIAuditOverlay() {
 
     const presenceTimer = setInterval(() => {
       setPresenceDebug(getPresenceDebugState());
+      setAuditInfo(getPresenceAuditInfo());
     }, 5000);
     
     return () => {
@@ -295,6 +297,66 @@ export function UIAuditOverlay() {
           <span className="text-white/60">stablePresenceV1:</span>
           <span className={featureFlags.presenceGroupingV2 ? 'text-green-400' : 'text-red-400'}>
             {featureFlags.presenceGroupingV2 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-2 pt-2 border-t border-white/10 space-y-1.5">
+        <div className="text-white/60 font-semibold text-[10px] mb-1">Harmony Broker / Nearby</div>
+        <div className="flex justify-between">
+          <span className="text-white/60">env:</span>
+          <span className="text-cyan-300">{auditInfo.buildEnv}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">selfFilter:</span>
+          <span className={auditInfo.selfFilterApplied ? 'text-green-400' : 'text-red-400'}>
+            {auditInfo.selfFilterApplied ? 'YES' : 'NO'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">nearbyCandidates:</span>
+          <span className="text-cyan-300">{auditInfo.lastNearbyCandidateCount}</span>
+        </div>
+        {auditInfo.lastHeartbeatPayload && (
+          <>
+            <div className="flex justify-between">
+              <span className="text-white/60">hb.mode:</span>
+              <span className="text-cyan-300">{auditInfo.lastHeartbeatPayload.mode}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">hb.sentAt:</span>
+              <span className="text-cyan-300 text-[10px]">
+                {auditInfo.lastHeartbeatPayload.sentAt ? new Date(auditInfo.lastHeartbeatPayload.sentAt).toLocaleTimeString() : 'n/a'}
+              </span>
+            </div>
+          </>
+        )}
+        {auditInfo.lastNearbyParams && (
+          <div className="flex justify-between">
+            <span className="text-white/60">nearby.reqAt:</span>
+            <span className="text-cyan-300 text-[10px]">
+              {auditInfo.lastNearbyParams.requestedAt ? new Date(auditInfo.lastNearbyParams.requestedAt).toLocaleTimeString() : 'n/a'}
+            </span>
+          </div>
+        )}
+        {presenceDebug.exclusionReasons && (
+          <div className="mt-1">
+            <span className="text-white/60 text-[10px]">exclusions: </span>
+            <span className="text-yellow-300 text-[10px]">
+              {Object.entries(presenceDebug.exclusionReasons).filter(([,v]) => v > 0).map(([k,v]) => `${k}:${v}`).join(' ') || 'none'}
+            </span>
+          </div>
+        )}
+        <div className="flex justify-between">
+          <span className="text-white/60">harmonyBrokerV1:</span>
+          <span className={featureFlags.harmonyBrokerV1 ? 'text-green-400' : 'text-red-400'}>
+            {(featureFlags as any).harmonyBrokerV1 ? 'ON' : 'OFF'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">datingSemanticsV1:</span>
+          <span className={featureFlags.datingSemanticsV1 ? 'text-green-400' : 'text-red-400'}>
+            {(featureFlags as any).datingSemanticsV1 ? 'ON' : 'OFF'}
           </span>
         </div>
       </div>
