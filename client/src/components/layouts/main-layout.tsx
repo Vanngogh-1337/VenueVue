@@ -6,6 +6,7 @@ import { getCurrentUser, checkOut, getUnreadMessageCount, getUnreadNotificationC
 import { LogOut, Heart, User, UserCheck, Settings, Sun, Moon, Inbox, Map, Camera, LayoutDashboard, MapPin, Compass, ShoppingBag, Rocket, MoreHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HudBar } from "@/components/hud/HudBar";
+import { BoostHudBubble } from "@/components/BoostActivator";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -268,6 +269,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             />
           </Link>
 
+          {isAuthenticated && <BoostHudBubble />}
           {isAuthenticated && <HudBar />}
           
           {isAuthenticated && (

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -3800,7 +3800,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const userId = req.user.id;
-      const { clientRequestId } = req.body;
+      const { clientRequestId, skuSlug } = req.body;
+      const boostSlug = skuSlug || 'boost_basic_30m';
 
       if (clientRequestId) {
         const [existing] = await db.select().from(idempotencyKeys)
@@ -3821,22 +3822,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Not checked in' });
       }
 
+      // Look up boost product from store
+      const [boostProduct] = await db.select().from(storeProducts)
+        .where(and(eq(storeProducts.slug, boostSlug), eq(storeProducts.active, true), eq(storeProducts.category, 'boost')));
+      
+      if (!boostProduct) {
+        return res.status(404).json({ message: 'Boost package not found' });
+      }
+
+      const boostMeta = boostProduct.metadata ? JSON.parse(boostProduct.metadata) : {};
+      const durationMinutes = boostMeta.duration_minutes || 30;
+      const coinCost = boostProduct.coinPrice || 50;
+      const tier = boostMeta.tier || 'basic';
+
       // Check cap
       const capCheck = await paymentManager.walletService.checkCap(userId, 'boost');
       if (!capCheck.allowed) {
-        return res.status(429).json({ message: `Daily boost limit reached (${CAP_LIMITS.boost.daily}/day). Resets tomorrow.`, remaining: 0 });
+        return res.status(429).json({ message: `Daily boost limit reached. Resets tomorrow.`, remaining: 0 });
       }
 
-      // Debit coins for boost
-      const result = await paymentManager.walletService.debitCoins(userId, 10, 'purchase', 'boost', 'dev_stub', 'boost_5min');
+      // Debit coins for boost using server-enforced price
+      const result = await paymentManager.walletService.debitCoins(userId, coinCost, 'purchase', 'boost', 'coins', boostSlug);
       if (!result.success) {
         return res.status(400).json({ message: result.error });
       }
 
       await paymentManager.walletService.incrementCap(userId, 'boost');
       
-      const boostedCheckIn = await storage.boostCheckIn(checkIn.id);
-      const responsePayload = { ...boostedCheckIn, walletBalance: result.newBalance };
+      // Set boost with correct duration
+      const now = new Date();
+      const boostExpiry = new Date(now.getTime() + durationMinutes * 60 * 1000);
+      
+      await db.update(checkIns).set({
+        boosted: true,
+        boostExpiry,
+      }).where(eq(checkIns.id, checkIn.id));
+
+      // Log purchase
+      try {
+        await db.insert(purchases).values({
+          userId,
+          productSlug: boostSlug,
+          productName: boostProduct.name,
+          priceCents: 0,
+          currency: 'USD',
+          provider: 'coins',
+          coinAmount: coinCost,
+          clientRequestId: clientRequestId || null,
+          status: 'completed',
+          fulfilledAt: now,
+          metadata: JSON.stringify({ tier, durationMinutes }),
+        });
+      } catch (logErr: any) {
+        if (!logErr.message?.includes('unique')) {
+          console.error('[Boost] Failed to log purchase:', logErr);
+        }
+      }
+
+      const responsePayload = { 
+        success: true,
+        boosted: true,
+        boostExpiry: boostExpiry.toISOString(),
+        tier,
+        durationMinutes,
+        walletBalance: result.newBalance
+      };
 
       if (clientRequestId) {
         await db.insert(idempotencyKeys).values({
@@ -3854,6 +3904,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // GET /api/boost/packages - Get available boost packages
+  app.get('/api/boost/packages', async (req, res) => {
+    try {
+      const boostProducts = await db.select().from(storeProducts)
+        .where(and(eq(storeProducts.category, 'boost'), eq(storeProducts.active, true)));
+      
+      const packages = boostProducts.map(p => {
+        const meta = p.metadata ? JSON.parse(p.metadata) : {};
+        return {
+          slug: p.slug,
+          name: p.name,
+          description: p.description,
+          coinPrice: p.coinPrice,
+          usdPriceCents: p.usdPrice,
+          durationMinutes: meta.duration_minutes || 30,
+          tier: meta.tier || 'basic',
+          visibilityPriority: meta.visibility_priority || 0,
+          ringStyle: meta.ringStyle,
+          haloIntensity: meta.haloIntensity,
+        };
+      }).sort((a, b) => a.visibilityPriority - b.visibilityPriority);
+
+      res.json({ success: true, packages });
+    } catch (error) {
+      console.error('Error fetching boost packages:', error);
+      res.status(500).json({ message: 'Failed to fetch boost packages' });
+    }
+  });
+
   app.post('/api/reaction', requireAuth, async (req: AuthRequest, res) => {
     try {
       if (!req.user || !req.user.id) {
@@ -9503,11 +9582,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: result.error });
       }
 
+      // Log purchase for audit trail
+      try {
+        await db.insert(purchases).values({
+          userId,
+          productSlug: product.slug,
+          productName: product.name,
+          priceCents: product.coinPrice ? 0 : (product.usdPrice || 0),
+          currency: 'USD',
+          provider: provider.name || 'coins',
+          coinAmount: product.coinPrice || 0,
+          clientRequestId: req.body.clientRequestId || null,
+          status: 'completed',
+          fulfilledAt: new Date(),
+          metadata: JSON.stringify({ category: product.category }),
+        });
+      } catch (purchaseLogErr: any) {
+        // Don't fail the purchase if logging fails (unique constraint = already logged)
+        if (!purchaseLogErr.message?.includes('unique')) {
+          console.error('[Purchase] Failed to log purchase:', purchaseLogErr);
+        }
+      }
+
       const wallet = await paymentManager.walletService.getOrCreateWallet(userId);
       res.json({ success: true, ledgerEntryId: result.ledgerEntryId, newBalance: wallet.balance, provider: provider.name });
     } catch (error) {
       console.error('Error processing purchase:', error);
       res.status(500).json({ message: 'Failed to process purchase' });
+    }
+  });
+
+  // GET /api/purchases/history - Get purchase history for current user
+  app.get('/api/purchases/history', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const userPurchases = await db.select().from(purchases)
+        .where(eq(purchases.userId, userId))
+        .orderBy(desc(purchases.createdAt))
+        .limit(limit);
+      res.json({ success: true, purchases: userPurchases });
+    } catch (error) {
+      console.error('Error fetching purchase history:', error);
+      res.status(500).json({ message: 'Failed to fetch purchase history' });
     }
   });
 
@@ -10009,6 +10126,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.id.toString();
       if (session.metadata?.userId !== userId) {
         return res.status(403).json({ message: 'Session does not belong to this user' });
+      }
+
+      // Trigger fulfillment if session is paid (handles polling-based fulfillment)
+      if (session.payment_status === 'paid' && session.metadata?.productSlug) {
+        try {
+          const [existingPurchase] = await db.select().from(purchases)
+            .where(eq(purchases.stripeSessionId, sessionId));
+          if (!existingPurchase) {
+            // Dynamic import to avoid circular deps
+            const { default: fulfillFromSession } = await import('./webhookHandlers').then(m => ({ default: null }));
+            // Simple fulfillment: credit coins if coin_pack
+            const productSlug = session.metadata.productSlug;
+            const [product] = await db.select().from(storeProducts)
+              .where(eq(storeProducts.slug, productSlug));
+            if (product) {
+              const meta = product.metadata ? JSON.parse(product.metadata) : {};
+              await db.insert(purchases).values({
+                userId: parseInt(userId),
+                productSlug,
+                productName: product.name,
+                priceCents: session.amount_total || product.usdPrice || 0,
+                currency: (session.currency || 'usd').toUpperCase(),
+                provider: 'stripe',
+                stripeSessionId: sessionId,
+                stripePaymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
+                status: 'completed',
+                fulfilledAt: new Date(),
+                metadata: JSON.stringify({ category: product.category }),
+              });
+
+              if (product.category === 'coin_pack' && meta.coin_amount) {
+                await paymentManager.walletService.creditCoins(
+                  parseInt(userId), meta.coin_amount, 'purchase', 'stripe', sessionId
+                );
+                console.log(`[Checkout Poll] Credited ${meta.coin_amount} coins to user ${userId}`);
+              }
+            }
+          }
+        } catch (fulfillErr: any) {
+          if (!fulfillErr.message?.includes('unique')) {
+            console.error('[Checkout Poll] Fulfillment error:', fulfillErr);
+          }
+        }
       }
 
       const lineItems = session.line_items?.data || [];

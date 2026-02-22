@@ -515,7 +515,13 @@ export default function StorePage() {
                 const canBuy = product.coinPrice !== null && (wallet?.balance ?? 0) >= product.coinPrice;
                 
                 return (
-                  <div key={product.id} className="vv-glass-card p-4 rounded-xl flex flex-col">
+                  <div key={product.id}
+                    data-boost-tier={product.category === 'boost' ? meta.tier : undefined}
+                    className={`vv-glass-card p-4 rounded-xl flex flex-col ${
+                    product.category === 'boost' && meta.tier === 'super' ? 'ring-1 ring-amber-500/30' :
+                    product.category === 'boost' && meta.tier === 'plus' ? 'ring-1 ring-purple-500/20' :
+                    ''
+                  }`}>
                     <div className="flex items-start justify-between mb-3">
                       <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${gradient} flex items-center justify-center`}>
                         {meta.emoji ? (
@@ -533,11 +539,23 @@ export default function StorePage() {
                     {meta.duration_minutes && (
                       <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.duration_minutes} min</Badge>
                     )}
+                    {meta.tier && (
+                      <Badge 
+                        variant="outline" 
+                        className={`text-[9px] w-fit mt-1 ${
+                          meta.tier === 'super' ? 'border-amber-500/50 text-amber-400' :
+                          meta.tier === 'plus' ? 'border-purple-500/50 text-purple-400' :
+                          'border-cyan-500/50 text-cyan-400'
+                        }`}
+                      >
+                        {meta.tier.toUpperCase()} TIER
+                      </Badge>
+                    )}
                     {meta.story_count && (
                       <Badge variant="outline" className="text-[9px] w-fit mt-1">{meta.story_count} stories</Badge>
                     )}
-                    <div className="mt-3">
-                      {product.coinPrice !== null ? (
+                    <div className="mt-3 space-y-1.5">
+                      {product.coinPrice !== null && (
                         <>
                           <Button
                             size="sm"
@@ -548,42 +566,33 @@ export default function StorePage() {
                             <Coins className="w-3 h-3 mr-1 text-amber-400" />
                             {purchaseMutation.isPending ? 'Purchasing...' : `${product.coinPrice} coins`}
                           </Button>
-                          {!canBuy && (
+                          {!canBuy && product.coinPrice !== null && !product.usdPrice && (
                             <p className="text-[9px] text-red-400 mt-1 text-center">Insufficient balance</p>
                           )}
                         </>
-                      ) : product.usdPrice ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full text-xs"
-                            disabled={!product.stripePriceId || stripeCheckoutMutation.isPending}
-                            onClick={() => {
-                              if (product.stripePriceId) {
-                                stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
-                              }
-                            }}
-                          >
-                            <CreditCard className="w-3 h-3 mr-1" />
-                            {stripeCheckoutMutation.isPending
-                              ? 'Redirecting...'
-                              : formatLocalPrice(product.usdPrice)}
-                          </Button>
-                          {!product.stripePriceId && (
-                            <p className="text-[9px] text-muted-foreground mt-1 text-center">Coming soon</p>
-                          )}
-                          {getLocalCurrency() !== 'USD' && product.stripePriceId && (
-                            <p className="text-[9px] text-muted-foreground mt-1 text-center">Charged in USD</p>
-                          )}
-                        </>
-                      ) : (
+                      )}
+                      {product.usdPrice ? (
                         <Button
                           size="sm"
-                          variant="outline"
-                          className="w-full text-xs opacity-60"
-                          disabled
+                          variant={product.coinPrice !== null ? "outline" : "default"}
+                          className="w-full text-xs"
+                          disabled={!product.stripePriceId || stripeCheckoutMutation.isPending}
+                          onClick={() => {
+                            if (product.stripePriceId) {
+                              stripeCheckoutMutation.mutate({ priceId: product.stripePriceId, productType: product.category });
+                            }
+                          }}
                         >
+                          <CreditCard className="w-3 h-3 mr-1" />
+                          {stripeCheckoutMutation.isPending
+                            ? 'Redirecting...'
+                            : product.coinPrice !== null
+                              ? `or ${formatLocalPrice(product.usdPrice)}`
+                              : formatLocalPrice(product.usdPrice)}
+                        </Button>
+                      ) : null}
+                      {product.coinPrice === null && !product.usdPrice && (
+                        <Button size="sm" variant="outline" className="w-full text-xs opacity-60" disabled>
                           Price TBD
                         </Button>
                       )}
