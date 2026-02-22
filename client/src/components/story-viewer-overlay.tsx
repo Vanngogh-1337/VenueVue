@@ -601,7 +601,7 @@ export default function StoryViewerOverlay({
           </div>
         )}
 
-        <div data-testid="story-reaction-row" className="absolute left-0 right-0 z-20 p-4 space-y-3" style={{ bottom: featureFlags.storyViewerSafeAreaFitV1 ? `${safeArea.footerBottomOffset + 8}px` : '16px', paddingBottom: featureFlags.storyViewerSafeAreaFitV1 ? '0.5rem' : 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
+        <div data-testid="story-reaction-row" className="absolute left-0 right-0 z-20 p-4 space-y-3" style={{ bottom: featureFlags.storyViewerSafeAreaFitV1 ? `${Math.max(safeArea.footerBottomOffset + 8, safeArea.safeAreaBottom + 20, 20)}px` : '16px', paddingBottom: featureFlags.storyViewerSafeAreaFitV1 ? '0.5rem' : 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
           <div className="flex items-center gap-3 overflow-x-auto no-scrollbar justify-center" data-testid="story-emoji-scroll-row">
             {REACTION_EMOJIS.map((emoji) => (
               <button

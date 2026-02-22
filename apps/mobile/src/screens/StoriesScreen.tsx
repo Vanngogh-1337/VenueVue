@@ -5,6 +5,8 @@ import GlassCard from '../components/GlassCard';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 import api from '../api';
 
+const REACTION_EMOJIS = ['🔥', '😍', '😂', '😮', '👏'];
+
 interface Story {
   id: number;
   userId: number;
@@ -79,6 +81,19 @@ export default function StoriesScreen() {
                     {story.caption && <Text style={styles.storyCaption} numberOfLines={2}>{story.caption}</Text>}
                     <Text style={styles.storyTimer}>{timeLeft(story.expiresAt)}</Text>
                   </View>
+                  <View style={styles.reactionRow}>
+                    {REACTION_EMOJIS.map((emoji) => (
+                      <TouchableOpacity
+                        key={emoji}
+                        style={styles.reactionBtn}
+                        onPress={() => {
+                          api.post(`/api/stories/${story.id}/react`, { reaction: emoji }).catch(() => {});
+                        }}
+                      >
+                        <Text style={styles.reactionEmoji}>{emoji}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 </View>
               </GlassCard>
             </TouchableOpacity>
@@ -103,4 +118,7 @@ const styles = StyleSheet.create({
   storyAuthor: { fontSize: typography.fontSize.base, fontWeight: '600', color: colors.text.primary },
   storyCaption: { fontSize: typography.fontSize.sm, color: colors.text.secondary },
   storyTimer: { fontSize: typography.fontSize.xs, color: colors.neon.magenta, fontWeight: '500' },
+  reactionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, justifyContent: 'center' },
+  reactionBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', justifyContent: 'center', alignItems: 'center' },
+  reactionEmoji: { fontSize: 20 },
 });

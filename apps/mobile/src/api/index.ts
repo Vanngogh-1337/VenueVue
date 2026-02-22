@@ -178,6 +178,85 @@ class ApiClient {
   async sendDirectMessage(toUserId: number, content: string): Promise<unknown> {
     return this.post('/api/dm', { toUserId, content });
   }
+
+  // Follow system
+  async followUser(userId: number, clientRequestId?: string): Promise<unknown> {
+    return this.post(`/api/follow/${userId}`, clientRequestId ? { clientRequestId } : undefined);
+  }
+
+  async unfollowUser(userId: number): Promise<unknown> {
+    return this.delete(`/api/follow/${userId}`);
+  }
+
+  async getFollowStatus(userId: number): Promise<unknown> {
+    return this.get(`/api/follow/status/${userId}`);
+  }
+
+  async blockUser(userId: number): Promise<unknown> {
+    return this.post(`/api/follow/block/${userId}`);
+  }
+
+  // Beaconing
+  async updateBeaconState(enabled: boolean, mode: string): Promise<unknown> {
+    return this.put('/api/user/beacon', { enabled, mode });
+  }
+
+  async getBeaconDiscovery(params?: { mode?: string; lat?: number; lng?: number }): Promise<unknown> {
+    return this.get('/api/beacon/discover', params as any);
+  }
+
+  // Presence
+  async sendHeartbeat(data: { mode: string; lat?: number; lng?: number; venueId?: number }): Promise<unknown> {
+    return this.put('/api/presence/heartbeat', data);
+  }
+
+  // Stories reactions
+  async reactToStory(storyId: number, reaction: string): Promise<unknown> {
+    return this.post(`/api/stories/${storyId}/react`, { reaction });
+  }
+
+  // Bulletin Board
+  async getBulletins(region: string): Promise<unknown> {
+    return this.get('/api/bulletins', { region });
+  }
+
+  // Gifts
+  async sendGift(receiverId: number, giftId: number, idempotencyKey?: string): Promise<unknown> {
+    return this.post('/api/gifts/send', { receiverId, giftId, idempotencyKey });
+  }
+
+  async getInventory(): Promise<unknown> {
+    return this.get('/api/inventory');
+  }
+
+  // Interactions
+  async sendWave(targetUserId: number, clientRequestId?: string): Promise<unknown> {
+    return this.post('/api/interactions/wave', { targetUserId, clientRequestId });
+  }
+
+  // Profile
+  async getUserProfile(userId: number): Promise<unknown> {
+    return this.get(`/api/users/${userId}/public-profile`);
+  }
+
+  async updateProfile(data: Record<string, unknown>): Promise<unknown> {
+    return this.put('/api/user/profile', data);
+  }
+
+  // Notifications
+  async getNotifications(): Promise<unknown> {
+    return this.get('/api/notifications');
+  }
+
+  // Store
+  async getStoreItems(): Promise<unknown> {
+    return this.get('/api/store/items');
+  }
+
+  // Boost
+  async startBoost(clientRequestId?: string): Promise<unknown> {
+    return this.post('/api/boost', clientRequestId ? { clientRequestId } : undefined);
+  }
 }
 
 export class ApiError extends Error {
