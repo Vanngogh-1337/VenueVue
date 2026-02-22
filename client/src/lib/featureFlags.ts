@@ -86,6 +86,15 @@ export const featureFlags = {
   datingSemanticsV1: true,
   datingPassTTL72hV1: true,
   shadowFixtureAccountsV1: true,
+  messagingV2: true,
+  realtimeNotificationsV1: true,
+  webPushV1: false,
+  storiesV5: true,
+  mediaTranscodeV1: true,
+  moderationAutoFlagV1: true,
+  searchRecosV1: true,
+  observabilityV1: true,
+  pwaHardeningV1: true,
 };
 
 if (import.meta.env.DEV) {

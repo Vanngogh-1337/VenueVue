@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -4652,6 +4652,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       await storage.markMessagesAsRead(fromUserId, req.user.id);
+      
+      // Create read receipt notification for the other user
+      try {
+        await storage.createNotification({
+          userId: fromUserId,
+          type: 'read_receipt',
+          title: 'Messages Read',
+          message: `${req.user.username || 'Someone'} read your messages`,
+          payload: JSON.stringify({ readBy: req.user.id, conversationWith: fromUserId }),
+        });
+      } catch (notifErr) {
+        // Non-critical, don't fail the request
+        console.error('Failed to create read receipt notification:', notifErr);
+      }
+      
       res.json({ success: true });
     } catch (error) {
       console.error('Error marking messages as read:', error);
@@ -14076,8 +14091,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, message: 'messageId and emoji required' });
       }
       
-      if (!SAFE_REACTION_EMOJIS.includes(emoji)) {
-        return res.status(400).json({ success: false, message: 'Invalid reaction emoji. Only safe reactions allowed.' });
+      if (!SAFE_REACTION_EMOJIS.includes(emoji) || !SAFE_REACTIONS.includes(emoji as any)) {
+        return res.status(400).json({ success: false, message: 'Invalid reaction emoji. Only safe reactions are allowed.' });
       }
       
       // Check server-side rate limiting
@@ -14128,6 +14143,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('[DM Reactions] Batch error:', error);
       res.status(500).json({ success: false, message: 'Failed to get reactions' });
+    }
+  });
+
+  // Typing indicator endpoint (V2 messaging)
+  app.post('/api/dm/:userId/typing', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      const toUserId = parseInt(req.params.userId);
+      if (isNaN(toUserId)) {
+        return res.status(400).json({ message: 'Invalid user ID' });
+      }
+      // Just acknowledge - the client will use Supabase Realtime for actual typing broadcast
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Error with typing indicator:', error);
+      res.status(500).json({ message: 'Failed to send typing indicator' });
+    }
+  });
+
+  // Conversations V2 endpoint with kind tracking
+  app.get('/api/conversations/v2', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      const userId = req.user.id;
+      const rawConversations = await storage.getConversations(userId);
+      const SYSTEM_USER_ID = 20;
+      
+      const conversations = await Promise.all(
+        rawConversations.map(async (conv) => {
+          const otherUser = await storage.getUser(conv.userId);
+          const isSystem = conv.userId === SYSTEM_USER_ID;
+          const hasAccepted = await storage.hasAcceptedMessageRequest(userId, conv.userId);
+          const match = await storage.getMatchByUsers(userId, conv.userId);
+          const isDatingMatch = match && match.status === 'matched';
+          const userFollows = await storage.isFollowing(userId, conv.userId);
+          const otherFollows = await storage.isFollowing(conv.userId, userId);
+          const isMutualFollow = userFollows && otherFollows;
+          
+          let kind: 'direct' | 'request' | 'system' = 'request';
+          if (isSystem) kind = 'system';
+          else if (isDatingMatch || isMutualFollow || hasAccepted) kind = 'direct';
+          
+          return {
+            id: conv.userId,
+            otherUserId: conv.userId,
+            otherUsername: otherUser?.username || `User #${conv.userId}`,
+            otherProfilePicture: otherUser?.profilePictureUrl || null,
+            lastMessage: conv.lastMessage.content,
+            lastMessageAt: conv.lastMessage.createdAt,
+            unreadCount: conv.unreadCount,
+            kind,
+            isPinned: req.user!.isAdmin && isSystem,
+            isSystemThread: isSystem,
+          };
+        })
+      );
+      
+      if (req.user.isAdmin) {
+        const hasSystemThread = conversations.some(c => c.otherUserId === SYSTEM_USER_ID);
+        if (!hasSystemThread) {
+          const systemUser = await storage.getUser(SYSTEM_USER_ID);
+          conversations.unshift({
+            id: SYSTEM_USER_ID,
+            otherUserId: SYSTEM_USER_ID,
+            otherUsername: systemUser?.username || 'VenueVue',
+            otherProfilePicture: systemUser?.profilePictureUrl || null,
+            lastMessage: 'VenueVue Broadcast',
+            lastMessageAt: new Date(),
+            unreadCount: 0,
+            kind: 'system' as const,
+            isPinned: true,
+            isSystemThread: true,
+          });
+        }
+      }
+      
+      conversations.sort((a, b) => {
+        if (a.isPinned && !b.isPinned) return -1;
+        if (!a.isPinned && b.isPinned) return 1;
+        return new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime();
+      });
+      
+      res.json(conversations);
+    } catch (error) {
+      console.error('Error fetching v2 conversations:', error);
+      res.status(500).json({ message: 'Failed to fetch conversations' });
     }
   });
 
