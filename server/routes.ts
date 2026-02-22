@@ -14379,7 +14379,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const shadowAccounts = [
         { username: 'bmorexbetty', displayName: 'Betty Shadow', genderIdentity: 'female', orientationLabel: 'straight', datingTargets: ['male'], age: 26, datingEnabled: true },
         { username: 'Paris_pete', displayName: 'Pete Shadow', genderIdentity: 'male', orientationLabel: 'straight', datingTargets: ['female'], age: 28, datingEnabled: true },
-        { username: 'shadow_tester', displayName: 'Shadow Tester', genderIdentity: 'nonbinary', datingEnabled: true, age: 25 },
+        { username: 'shadow_tester', displayName: 'Ava Shadow', genderIdentity: 'female', orientationLabel: 'straight', datingTargets: ['male'], age: 25, datingEnabled: true },
       ];
 
       const results: any[] = [];

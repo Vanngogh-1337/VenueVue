@@ -128,7 +128,10 @@ export async function seedEssentialData() {
         age: 25,
         city: 'New York',
         beaconEnabled: true,
-        beaconMode: 'business',
+        beaconMode: 'dating',
+        genderIdentity: 'female',
+        orientationLabel: 'straight',
+        datingTargets: ['male'],
       },
     ];
 
