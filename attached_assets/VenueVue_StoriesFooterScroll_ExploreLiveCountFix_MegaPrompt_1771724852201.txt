@@ -1,0 +1,247 @@
+REPLIT MEGA PROMPT (VenueVue) — PATCH: Story Editor Action Bar Scroll + Accurate Explore Live Count (Unify with People Here)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP STEPS.
+DO NOT CLAIM SUCCESS UNTIL ACCEPTANCE GATES PASS WITH EVIDENCE.
+
+Generated: 2026-02-21
+
+================================================================================
+0) CONTEXT (WHAT WORKED + WHAT IS STILL BROKEN)
+================================================================================
+- Stories V4 overlay + Sound toggle now works (confirmed by screenshots).
+- NEW BUG: On mobile widths, the Story pre-post editor footer/action row is clipped.
+  The “play/recording control” ends up hidden off-screen (right side) and cannot be accessed.
+  Desired fix: make the footer/action row horizontally scrollable, with a subtle “more to the right” hint,
+  so no controls are hidden on small devices.
+
+- BUG: Venue “People Here” live count is correct, but Explore card mini “people count” is incorrect.
+  Explore mini count MUST match the same definition and source as the Venue People Here count:
+  “active users currently checked-in to that venue (or placeId shadow venue) within freshness window”.
+
+We must fix both without redesigning layouts or breaking existing glass UI.
+
+================================================================================
+1) NON-NEGOTIABLES
+================================================================================
+- Do NOT redesign pages. Only fix:
+  A) Story editor footer/action row overflow behavior
+  B) Explore mini live-count data source + filtering
+- Must work on Desktop Web AND Mobile Web.
+- Must not introduce flicker / remount thrash.
+- Add test IDs and hard acceptance tests.
+
+Feature Flags:
+- featureFlags.storyEditorActionScrollV1 = true (dev ON)
+- featureFlags.exploreLiveCountFixV1 = true (dev ON)
+
+Debug:
+- ?uiAudit=1 must show:
+  - current viewport width
+  - story editor action row scrollLeft/scrollWidth
+  - explore count source + key used (venueId/placeId)
+  - freshness threshold used for “active”
+
+================================================================================
+2) PART A — STORIES: FIX THE PRE-POST EDITOR FOOTER/ACTION ROW (HORIZONTAL SCROLL)
+================================================================================
+Goal:
+- In the pre-post story editor (Filters / Adjust / Sound row + any additional buttons),
+  the action row must never clip controls.
+- On narrow phones, row becomes horizontally scrollable (finger glide).
+- Provide a subtle right-edge fade/chevron hint when overflow exists.
+- Ensure safe-area padding so buttons aren’t under phone UI.
+
+Implementation Requirements:
+A1) Locate the Story pre-post editor component
+- Find the component where the bottom row contains:
+  [Filters] [Adjust] [Sound] (and any other buttons)
+- This is the row currently being clipped on mobile.
+
+A2) Make only that row scrollable (NOT the whole screen)
+- Wrap the action buttons in a container:
+  - display: flex
+  - gap: 10–12px
+  - overflow-x: auto
+  - overflow-y: hidden
+  - -webkit-overflow-scrolling: touch
+  - scroll-snap-type: x proximity (optional)
+  - padding-inline: 12–16px
+  - padding-bottom: calc(env(safe-area-inset-bottom) + 8px)
+- Each button must be:
+  - flex: 0 0 auto
+  - min-width: max-content
+- Hide scrollbars but keep scrolling:
+  - scrollbar-width: none
+  - ::-webkit-scrollbar { display: none; }
+
+A3) Add a “more to the right” affordance (very subtle)
+- If scrollWidth > clientWidth:
+  - show right-edge gradient fade overlay (pointer-events: none)
+  - optionally a small chevron icon or “⋯” at far right
+- Hide the hint once the user has scrolled near the end.
+
+A4) Add required test IDs
+- data-testid="story-editor-action-row"
+- data-testid="story-editor-action-scrollhint" (only visible when overflow exists)
+
+A5) IMPORTANT: Don’t rely on scroll to expose PLAY
+Even though the immediate fix is scrolling, ensure playback control is never “mystery hidden”.
+- If there is a “play/pause preview” control, ensure it is:
+  - either visible in the row OR
+  - also available by tapping the video preview itself (preferred UX)
+- Add:
+  data-testid="story-editor-preview-toggle"
+- If play is currently a tiny icon on the right, keep it, but ALSO support “tap video to play/pause”.
+
+A6) Mobile layout guardrails
+- Ensure the row does NOT overlap the iOS bottom gesture bar:
+  - safe-area padding applied
+- Ensure action row does NOT push “Use” button off-screen.
+- If needed, “Use” remains anchored and only the lower “tools row” scrolls.
+
+HARD GATES — STORIES FOOTER
+1) On iPhone SE width (~375px) and smaller:
+   - All tool buttons are reachable by horizontal swipe.
+   - No clipping/cut-off at right edge.
+   - Scroll hint appears only if overflow exists.
+2) User can play/pause preview reliably without hunting for the button (tap video works).
+3) No vertical scroll hijack: horizontal swipe should not scroll the page vertically.
+
+Evidence Required:
+- Screenshot showing hint + partially hidden buttons before scroll
+- Screenshot after horizontal scroll showing previously hidden control visible
+- Short screen recording preferred
+
+================================================================================
+3) PART B — EXPLORE MINI COUNT IS WRONG: UNIFY “LIVE COUNT” SOURCE WITH PEOPLE HERE
+================================================================================
+Goal:
+- Explore card mini people-count MUST equal the Venue “People Here” count definition.
+- Definition: users currently “active” AND associated with that venue:
+  - active = last_seen_at within freshness window (e.g., <= 120s or <= 180s)
+  - associated = presence.venueId == venue.id OR presence.placeId == venue.placeId (shadow venues)
+  - checked in status must be true (or presence state indicates inVenue)
+- Fix must not break shadow location / place_id uniqueness.
+
+Root Cause (likely):
+- Explore count currently uses a broader nearby query, or cached value, or wrong key,
+  inflating/deflating counts compared to People Here list.
+
+Implementation Steps:
+B1) Identify current Explore mini count source
+- Find where Explore venue cards render the small “people” bubble number.
+- Identify what data powers it:
+  - is it coming from the venue record?
+  - is it from /presence/nearby?
+  - is it computed locally from a global list?
+
+B2) Create a single canonical “LiveCount” function/hook used by BOTH:
+- Explore card count bubble
+- Venue People Here header count
+They must share the same logic + freshness thresholds.
+
+Create: client/src/lib/presence/useVenueLiveCount.ts (or similar)
+Inputs:
+- venueId?: string
+- placeId?: string
+Return:
+- liveCount: number
+- lastUpdatedAt
+- source: 'presenceCountsEndpoint' | 'nearbyDerived' | 'fallback'
+- debugKey: venue:<venueId> or place:<placeId>
+
+B3) Add server endpoint to batch counts (recommended)
+Create/extend Express route:
+GET /api/presence/counts?keys=venue:<id>,place:<placeId>,...
+Returns:
+{ counts: { [key: string]: number }, freshnessSeconds: number, computedAt: string }
+
+Server computation MUST:
+- count distinct userId
+- only include rows with:
+  - last_seen_at >= now - freshnessSeconds
+  - (venue_id matches) OR (place_id matches)
+  - and check-in state indicates inVenue (if tracked)
+- exclude users that are checked out / inactive
+- if both venueId and placeId exist, ensure you pick the correct association (no double count)
+
+B4) Wire Explore card bubble to use canonical hook
+- Replace whatever count source Explore uses with:
+  useVenueLiveCount({ venueId, placeId })
+- Ensure it updates without flicker:
+  - do not re-mount the card
+  - just update the number
+
+B5) Wire Venue People Here count to same hook (even if already “correct”)
+- This ensures both always match.
+- If People Here is already computed from list length, keep list but compute header count from hook.
+- Verify the hook result equals list length in uiAudit mode; if not, log discrepancy.
+
+B6) Add uiAudit debug overlay for counts
+When ?uiAudit=1 on Explore:
+- show each card’s:
+  - key used (venueId/placeId)
+  - liveCount
+  - freshnessSeconds
+  - computedAt
+
+HARD GATES — LIVE COUNT CONSISTENCY
+1) Pick a test venue with 5 active users:
+   - Venue People Here shows “5 active”
+   - Explore mini bubble shows “5”
+2) If user checks out or goes inactive:
+   - both counts drop consistently within the freshness window
+3) No inflated counts (no counting users in radius not in that venue)
+4) Shadow venue placeId case:
+   - two users at same Starbucks (shadow) show correct count via placeId key
+   - no duplicate venue rows created for the same placeId
+
+Evidence Required:
+- Screenshot showing Explore bubble and Venue People Here header match for same venue
+- uiAudit overlay screenshot showing the exact key used + freshness window
+
+================================================================================
+4) TESTS (NO-FALSE-PASS)
+================================================================================
+Add required data-testids:
+Stories:
+- story-editor-action-row
+- story-editor-action-scrollhint
+- story-editor-preview-toggle
+
+Explore:
+- explore-venue-livecount
+- explore-venue-livecount-key
+Venue:
+- venue-peoplehere-count
+
+Playwright Tests (minimum):
+T1 Stories action row overflow
+- set viewport to small mobile width
+- open story editor
+- assert action row exists
+- assert scrollWidth > clientWidth (in at least one scenario with many buttons)
+- programmatically scroll action row right
+- assert a button previously out of view becomes visible/clickable
+
+T2 Live count consistency
+- seed presence rows for venueId with last_seen_at = now
+- open Explore and Venue page
+- assert Explore livecount equals Venue PeopleHere count
+
+================================================================================
+5) DELIVERABLES
+================================================================================
+- Updated story editor footer CSS + scroll hint logic
+- Canonical live count hook + (recommended) /api/presence/counts endpoint
+- Explore card count wired to hook
+- uiAudit debug overlays for both systems
+- Playwright tests passing
+
+STOP at first failing gate and report:
+- failing gate
+- reproduction steps
+- console logs
+- file paths changed
+- screenshots
+
+START NOW. DO NOT SKIP TO OTHER TASKS.

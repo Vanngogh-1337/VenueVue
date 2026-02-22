@@ -1,0 +1,341 @@
+REPLIT MEGA PROMPT (VenueVue) — STORIES V4 “True Full Overlay + Audio Preview Toggle + Anti-Duplicate Posting + Gift/Reactions Tray” (WEB + MOBILE WEB)
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT. DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS WITHOUT PASSING THE TEST SUMMARY AT THE END.
+
+Generated: 2026-02-21
+
+================================================================================
+0) CONTEXT + NON-NEGOTIABLES
+================================================================================
+We have live testers on multiple phone models. Stories is still failing 2026 expectations.
+
+Current symptoms (from screenshots):
+- Story viewer is NOT at highest z-index. Bottom nav stays visible and blocks interaction with reactions/reply.
+- Viewer does not behave like an IG portal overlay; it’s not consuming the full interaction layer.
+- Pre-post story editing screen is missing the audio toggle/mute control. Users cannot reliably preview audio.
+- Audio does NOT play back after recording a video story.
+- Users can accidentally create multiple story posts because “Post” is not idempotent and not transitioning to Uploading/disabled.
+- Reactions exist but are hidden / not accessible.
+- We also want gifting (roses, etc.) inside Story Viewer reactions tray (gated by follow/match/privacy rules).
+- We must NOT redesign the layout. Only fix overlay mechanics, controls, gating, idempotency, and stability.
+
+ABSOLUTE RULES
+1) DO NOT redesign routes, page layout, spacing, or design system tokens. Keep current VV glass aesthetic.
+2) Fix must be cross-device: Desktop Web + Mobile Web (real phone browsers) and must not regress other tabs.
+3) All changes behind flags:
+   - featureFlags.storyV4 = true (default ON in dev, OFF in prod until verified)
+   - featureFlags.storyGiftTrayV1 = true (dev on)
+4) No “false pass”: you MUST implement and then run the “Two-Page Test Summary” at bottom with evidence.
+5) Avoid performance regressions: do NOT apply heavy full-screen blur; only blur the story card itself.
+
+================================================================================
+1) REQUIRED OUTCOME (WHAT “DONE” LOOKS LIKE)
+================================================================================
+A) STORY VIEWER IS A TRUE PORTAL OVERLAY
+- Must render via React Portal to document.body (NOT nested inside page containers).
+- Must sit at the highest z-index, ABOVE bottom nav, ABOVE HUD, ABOVE everything.
+- Must lock background scroll and prevent pointer events on the underlying app.
+- Must fit safely on mobile: respects safe-area insets AND ensures the reaction bar and reply input remain tappable.
+
+B) PRE-POST STORY COMPOSER HAS AUDIO PREVIEW + MUTE TOGGLE
+- In the pre-post editor screen (where Filters/Adjust are), add:
+  - A Mute toggle button (speaker icon) next to Filters/Adjust (same row).
+  - A Preview toggle to play/pause and confirm audio (if you prefer one control, Mute + Play/Pause is OK).
+  - Audio must work for recorded videos AND selected gallery videos.
+- These controls must live PRE-POST only (NOT on posted story playback UI).
+
+C) POST BUTTON IS IDEMPOTENT (NO DUPLICATES)
+- “Post” must transition to “Uploading…” immediately, disable further taps, and be idempotent server-side.
+- Even if the user taps multiple times or the network retries, we must create ONLY ONE story row.
+
+D) STORY VIEWER REACTION TRAY + GIFT TRAY
+- Reaction tray must ALWAYS be visible and tappable (not behind nav).
+- Add a “Gift” button in the story viewer reaction row that opens a small glass bottom sheet tray
+  (still inside story overlay) to send:
+  - Roses / Stickers / Drinks (store items) + safe-only reactions (❤️ 🔥 😂 🙌 😊 💯)
+- Gating (privacy + follower/match rules):
+  - If viewer has NO allowed contact permission, hide gift tray and hide “Send gift”.
+  - Allowed contact = one of:
+    1) Mutual follow (accepted contact)
+    2) Mutual match in Dating mode (match exists)
+    3) Explicit message request accepted (thread accepted)
+  - For minors: romance gifts disabled. If either party is under 18, disable Romance category gifts entirely.
+- Gift sending must use inventory ledger; no duplication; server validates.
+
+================================================================================
+2) IMPLEMENTATION PLAN (DO NOT DEVIATE)
+================================================================================
+PHASE 1 — STORY VIEWER OVERLAY FIX (Z-INDEX + SAFE AREA + SCROLL LOCK)
+PHASE 2 — PRE-POST AUDIO TOGGLE + PLAYBACK FIX (mobile autoplay-safe)
+PHASE 3 — ANTI-DUPLICATE POSTING (CLIENT + SERVER IDEMPOTENCY)
+PHASE 4 — REACTION BAR ALWAYS AVAILABLE + GIFT TRAY + PERMISSION GATING
+PHASE 5 — PLAYWRIGHT + MANUAL TEST SUMMARY PASS (EVIDENCE REQUIRED)
+
+Do not proceed to next phase until the current phase gates pass.
+
+================================================================================
+3) PHASE 1 — STORY VIEWER OVERLAY FIX (CRITICAL)
+================================================================================
+3.1 Create a single StoryOverlay rendered via Portal
+Create: client/src/ui/stories/StoryOverlay.tsx (or adapt existing)
+Requirements:
+- createPortal(<Overlay/>, document.body)
+- Overlay root:
+  - position: fixed
+  - inset: 0
+  - z-index: 999999 (must exceed nav + HUD)
+  - background: rgba(0,0,0,0.65)  (NO full-screen blur)
+- Inner story “card” retains VV glass (blur on card only):
+  - backdrop-filter blur(16–22px) on the card, NOT on the overlay root
+
+3.2 Background scroll lock + pointer isolation
+On open:
+- document.body.style.overflow = 'hidden'
+- add class 'vv-modal-open' to body:
+  - overscroll-behavior: contain
+- ensure the underlying app root has aria-hidden=true while overlay open
+- ensure pointer events are blocked behind overlay
+
+3.3 SAFE AREA + BOTTOM NAV (this is your main failure)
+Choose ONE strategy and implement consistently:
+
+Strategy A (recommended): overlay covers nav + HUD, reactions live inside overlay safe area
+- Keep overlay full screen (inset:0)
+- Inside overlay, the reaction bar + input are anchored to bottom with:
+  - padding-bottom: env(safe-area-inset-bottom) + 10px
+- Underlying nav remains rendered but is unclickable and visually behind overlay.
+
+Strategy B: viewer fits between top and bottom nav
+- Use CSS var --vv-bottom-nav-h (measured at runtime)
+- viewer content height = calc(100dvh - var(--vv-bottom-nav-h))
+- reaction bar anchored above nav
+
+DO NOT ship unless reactions + input are always tappable on mobile.
+
+3.4 Kill stacking-context bugs
+- Do NOT mount overlay inside any parent with transform/filter.
+- Must be portal to body.
+- Validate z-index by ensuring overlay is the last child in <body> (or in dedicated #modal-root at end of body).
+
+3.5 Required test IDs
+- data-testid="story-overlay"
+- data-testid="story-overlay-close"
+- data-testid="story-reaction-row"
+- data-testid="story-reply-input"
+
+PHASE 1 HARD GATES
+- Mobile: open story -> bottom nav must NOT overlap reaction row and must NOT be tappable.
+- Reply input + reactions visible without scrolling.
+- Closing overlay restores scroll and focus.
+
+================================================================================
+4) PHASE 2 — PRE-POST AUDIO TOGGLE + PLAYBACK FIX (CRITICAL)
+================================================================================
+Your screenshots show the correct editor screen (Filters/Adjust), but missing audio control + audio preview.
+
+4.1 Add audio controls to pre-post editor toolbar (same row as Filters/Adjust)
+- Add speaker icon toggle (Mute/Unmute) next to Filters/Adjust
+- Add Play/Pause preview control OR allow tapping the video to play
+- Keep it VV glass pill styling
+
+Required:
+- data-testid="story-audio-mute"
+- data-testid="story-audio-play"
+- data-testid="story-editor-toolbar"
+
+4.2 Fix “audio not playing” (mobile autoplay restrictions)
+Mobile browsers block autoplay with sound until user gesture. Implement:
+- Editor loads with video paused.
+- On Play click (user gesture), do:
+  video.playsInline = true
+  video.muted = isMuted
+  video.volume = volume(0..1)
+  await video.play()
+If play() rejects:
+- show toast: “Tap video to enable audio preview”
+- attach one-time click handler to video container to call play()
+
+4.3 Persist audio choice into StoryDraft BEFORE posting
+- audioMode: original|muted|song
+- audioVolume: 0..100
+- songId nullable
+Send in createStory payload; store in DB.
+
+4.4 Song mode (royalty-free stub only)
+- Provide 10 sample tracks in DB table story_audio_tracks (id, title, preview_url)
+- Allow preview + selection
+- Persist songId on story row
+(Actual muxing can be later; selection must exist now.)
+
+PHASE 2 HARD GATES
+- Recorded video preview plays with sound (when unmuted) after user presses play.
+- Mute toggles instantly.
+- AudioMode persists in story create payload and is visible in story metadata.
+
+================================================================================
+5) PHASE 3 — ANTI-DUPLICATE STORY POSTING (CLIENT + SERVER IDEMPOTENCY)
+================================================================================
+This is causing users to upload multiple stories by accident.
+
+5.1 Client-side hard lock + UI transition
+- On Post button press:
+  - set posting=true synchronously
+  - disable Post button immediately
+  - label -> “Uploading…” + spinner
+  - ignore additional clicks until resolved
+- Also disable any “Use”->“Post” chain to prevent double event triggers.
+
+5.2 Server-side idempotency key (MANDATORY)
+Add to stories table:
+- client_request_id text NULL
+Unique constraint:
+- UNIQUE(user_id, client_request_id) WHERE client_request_id IS NOT NULL
+
+Client:
+- Generate UUID requestId when composer starts (one per draft)
+- Send client_request_id with /api/stories/create
+
+Server:
+- If a row already exists for (user_id, client_request_id):
+  - RETURN that row, do NOT insert new
+This must also prevent duplicate storage uploads:
+- If you upload media first, story create still idempotent.
+- If story create happens first, uploads must be keyed to story_id.
+
+PHASE 3 HARD GATES
+- Double tap Post -> only ONE DB row and only ONE visible story.
+- Slow network retry -> still one row.
+- Button state clearly shows Uploading and can’t be tapped.
+
+================================================================================
+6) PHASE 4 — REACTION ROW ALWAYS AVAILABLE + GIFT TRAY
+================================================================================
+6.1 Reaction row must be pinned inside overlay and never hidden by nav
+- Reaction row anchored to bottom within overlay safe area.
+- NOT inside scroll container.
+
+6.2 Add gift tray
+- Add Gift button to reaction row (data-testid="story-gift-button")
+- Opens glass bottom sheet (data-testid="story-gift-tray") inside overlay (not behind nav)
+Tray includes:
+- Roses / Stickers / Drinks (store items)
+- Safe reactions: ❤️ 🔥 😂 🙌 😊 💯
+- If no inventory: show “Get more” -> Store
+
+6.3 Permission + privacy gating (server AND client)
+Compute canInteract based on:
+- mutualFollow OR mutualMatch OR acceptedThread
+If cannot:
+- Hide gift button + hide reply input OR show “Connect to interact” but DO NOT allow send.
+Minor rule:
+- If either party under 18:
+  - Romance gifts disabled
+  - Only safe reactions permitted
+Server must enforce these rules regardless of UI.
+
+6.4 Gift send = inventory ledger transfer (no duplication)
+On send gift:
+- server validates permission
+- decrement sender inventory
+- increment recipient inventory
+- create notification event
+- return updated balances
+UI:
+- toast “Sent 🌹”
+- update counts without rerender flicker
+
+PHASE 4 HARD GATES
+- Gift tray opens and is usable on mobile.
+- Gifts only send when allowed; blocked otherwise.
+- Ledger transfer occurs once.
+
+================================================================================
+7) PHASE 5 — QA / EVIDENCE (NO-FALSE-PASS)
+================================================================================
+You MUST run tests and provide evidence. No “it works” without artifacts.
+
+Required test IDs:
+- story-overlay
+- story-reaction-row
+- story-reply-input
+- story-gift-button
+- story-gift-tray
+- story-post-button
+- story-posting-state
+- story-audio-mute
+- story-audio-play
+- story-editor-toolbar
+
+Playwright minimum:
+A) Overlay blocks nav:
+- Open story -> attempt click bottom nav -> must not navigate
+- reaction row clickable
+B) Audio controls exist pre-post:
+- Open editor -> mute toggles video.muted
+- play() resolves after user gesture
+C) Idempotency:
+- click Post twice -> only one row created (assert via API/DB stub)
+D) Gift gating:
+- non-contact -> no gift button
+- contact -> gift button + tray works
+
+DELIVERABLES
+- featureFlags.storyV4 + storyGiftTrayV1
+- DB migration for stories.client_request_id + unique constraint
+- StoryOverlay portal with safe area + scroll lock
+- Pre-post audio mute/play controls
+- Gift tray with permission gating
+- Playwright tests + screenshots/logs
+
+STOP at first failing gate and return:
+- failing gate name
+- screenshot
+- console logs
+- file path / component
+
+================================================================================
+TWO-PAGE TEST SUMMARY — STORIES (2026 IG-LEVEL) — MANUAL + AUTOMATED
+================================================================================
+Run on Desktop Chrome + Android Chrome + iOS Safari.
+
+A) OVERLAY / Z-INDEX / NAV BLOCK
+1) Open story -> overlay covers everything.
+   EXPECT: reaction row + reply input visible and tappable. Bottom nav not tappable.
+   Evidence: screen recording with attempted nav taps failing.
+
+2) Background scroll lock
+   EXPECT: underlying page cannot scroll while story open.
+   Evidence: recording.
+
+3) Close overlay
+   EXPECT: scroll restored, returns to previous list state.
+
+B) PRE-POST AUDIO
+4) Record video story -> open editor (Filters/Adjust screen)
+   EXPECT: Mute toggle exists, Play preview exists, audio previews after user gesture.
+   Evidence: recording showing mute toggle + play.
+
+5) Upload gallery video -> open editor
+   EXPECT: same audio controls and audio preview works.
+
+C) ANTI-DUPLICATE POSTING
+6) Throttle network, double-tap Post
+   EXPECT: button immediately becomes Uploading/disabled; only one DB row created.
+   Evidence: screenshot of Uploading state + DB query showing one row.
+
+D) REACTIONS + GIFTS
+7) Allowed contact:
+   EXPECT: gift button visible; send rose works; ledger transfer once; notification created.
+
+8) Not allowed:
+   EXPECT: gift hidden/blocked; reply hidden/blocked.
+
+9) Minors:
+   EXPECT: romance gifts disabled; only safe reactions permitted.
+
+E) DELETE / MANAGE
+10) Profile story list “…” menu -> Delete story
+    EXPECT: story removed from feed; DB soft delete.
+
+F) REGRESSION
+11) HUD bell + bottom nav behave normally after overlay close.
+12) No flicker/vanish on other tabs after story changes.

@@ -1,0 +1,309 @@
+VENUEVUE — “NO BULLSHIT” 2026 QA HARD TEST + HARD FIX + RETEST MEGA-DOCUMENT (WEB: React+Vite+Express+Supabase)
+VERSION: v1.0 (living spec) | GENERATED: 2026-02-22
+PURPOSE: This document is a SINGLE COPY/PASTE “agent prompt + legal/safety compliance spec + exhaustive test matrix + implementation scaffolding” intended to make Replit execute correctly without skipping. It is written to remove ambiguity, prevent false-pass “success,” and harden VenueVue’s end-to-end ecosystem (web + mobile web + prod/test DB alignment). It is not legal advice; it is an engineering-grade compliance implementation guide.
+
+0) READ FIRST: ABSOLUTE RULES (NO EXCEPTIONS)
+0.1 No redesign: Do NOT change routes, page layouts, or visual spacing. Fix behavior, missing controls, state wiring, performance, and logic. Visual changes only when required to fix accessibility/readability or to make controls reachable (e.g., story viewer safe-area fit).
+0.2 No feature removal: You may not “fix” by deleting features/components. Fix root causes.
+0.3 No false pass: You must provide evidence: Playwright tests, uiAudit screenshots, DB sanity proofs. If a gate is not met, you must mark it FAILED and continue until PASS.
+0.4 Preserve Shadow Venues: Google Places “Shadow Venues” using place_id must not break. No duplicate rows by place_id. Presence must work with place_id and venueId.
+0.5 Privacy-first default: Avoid stalking vectors. Do not reveal a user’s current check-in to non-permitted viewers. Minors safety is mandatory.
+0.6 Idempotency everywhere: All “POST” actions that can be double-tapped (story post, gift send, follow request, wave, boost start, menu upload) must be idempotent server-side using client_request_id (UUID) + unique constraints.
+
+1) WHAT THIS DOCUMENT COVERS (CATEGORIES + SCENARIOS)
+1.1 Core social graph + permissions: follow vs requested vs following vs blocked; message requests vs direct messages; mutual match gating; wave/say hi; report user; unfollow; block; privacy defaults; location visibility rules.
+1.2 Beaconing (“In Your VUE”): modes (Dating/Business/Academic/Social/Networking), strict same-mode visibility, proximity/radius, stable ordering (no reshuffle), boost priority, mode-specific beacon cards, match-to-message transitions, minors restrictions, and no stalking leakage.
+1.3 Stories (“IG-level”): create/edit/upload (photo+video), pre-post audio/mute + privacy, thumbnails/cover frame, timers, hold-to-pause, viewer overlay safe-area fit above nav, reactions + reply, gifts in reaction tray, delete/edit own stories, venue vs user stories, Tonight’s Look, venue tag rules, double-post protection.
+1.4 People Here + Venues: venue page People Here, People Here in Explore, horizontal carousel tile parity with venues, accurate live counts, card performance (no lag), quick actions, profile modal stability.
+1.5 Store + Economy + Gamification: coins, packs with explicit counts, boosts (package selector BEFORE boosting), gifts exchangeable (stories + inbox + match), inventory counts, Romance category, venue-only items visible but gated, receipts/ledger/audit, “digital roses/drinks/stickers,” “professional badge imports” ($1.99), venue-sponsored badges ($9.99), Badge Case (PS5 trophy/scout style) ~50 earnable badges, no duplicate badge awards, “...” editor (VV signup badge mandatory).
+1.6 Admin God Mode + Moderation: role gating, user/venue management, owner/employee assignment, content + story management, automated flagging pipeline (text + image/video), moderation filters (by venue/user/location/time/status), audit logs, revenue analytics, age-restricted OU, emergency kill-switches, no regressions after other updates.
+1.7 Bulletin Board (NEW CRITICAL FEATURE): city-level “hot events / last-minute” feed on Explore. Not venue-specific. Order by most recent. All venues can post. Moderation + reporting. Expiration rules. Region matching. Testing + seeds.
+1.8 Shadow Venues / Map Venue: resolve establishment name (not street only), place_id uniqueness, cached server proxy resolve, presence grouping at unregistered venues, “Map Venue” route + selection flow.
+1.9 Media + Storage: Supabase storage buckets + policies; video auth errors; upload limits; thumbnails; deletion + restore scoped; no “restore under every account” bug.
+1.10 Cross-device UI hardening: responsive scaling, safe areas, no vanishing icons, no flicker, no unscrollable popdowns (sign out), auto-scroll-to-top on route change.
+1.11 Data integrity across environments: DB fingerprint in uiAudit, migrations, RLS enabled, dev/prod consistency checks, nightly jobs, cleanup jobs, and self-healing cron plan.
+
+2) PLATFORM ASSUMPTIONS (CURRENT VENUEVUE)
+2.1 This is a WEB-FIRST project: React + Vite client, Express server, Supabase for auth/db/storage.
+2.2 Mobile experience currently is “mobile web” (PWA-like). If/when true native is added later, it must reuse server/shared types and be parity-driven; do not assume Expo features exist unless present in repo/apps/mobile.
+2.3 Presence/beaconing uses server /api/presence/* endpoints and client presence/beacon stores. Shadow venues use /api/places/resolve + place_id caching.
+
+3) FEATURE FLAGS + DEBUG TOGGLES (MANDATORY)
+3.1 Add/confirm in client/src/lib/featureFlags.ts (dev default ON unless noted):
+- storyViewerSafeAreaFitV1: ON dev, OFF prod
+- giftsInventoryEconomyV1: ON dev, OFF prod
+- peopleHereQuickActionsV1: ON dev, OFF prod
+- defaultPrivateAccountsV1: ON dev, OFF prod
+- bulletinBoardV1: ON dev, OFF prod
+- badgeCaseV1: ON dev, OFF prod
+- venueBadgesV1: ON dev, OFF prod
+- proBadgesV1: ON dev, OFF prod
+- venueChatEpochV1: ON dev, OFF prod (ephemeral chat reset)
+- notificationTickerV1: ON dev, OFF prod
+- boostHudV1: ON dev, OFF prod
+
+3.2 Debug query toggles:
+- ?uiAudit=1: fixed overlay: env, db fingerprint, userId, role, flags; presence payload; story safe metrics; counts metrics; last notification; boost timer; check-in status.
+- ?freezeAnimations=1: pause CSS animations + stop UI rAF loops. Must stabilize screenshot tests.
+- ?perfAudit=1: render counts for Story viewer, PeopleHere carousel, Profile modal, Inbox thread.
+- ?dbAudit=1: read-only DB checks: table existence; RLS enabled; bucket policies; migrations status (if tracked).
+
+4) “LEGAL/SAFETY COMPLIANCE” ENGINEERING SPEC (NOT LEGAL ADVICE)
+4.1 Privacy & stalking prevention:
+- A viewer MUST NOT see another user’s live current checked-in venue unless permission is granted:
+  PERMITTED_CONTACT := mutual follow accepted OR accepted message request OR mutual match.
+- Even if user is beaconing, “In Your VUE” cannot reveal current venue unless PERMITTED_CONTACT. Use coarse “nearby” only; do not show venue name.
+- Profile rendering must switch to “viewer mode” (same profile UI, but hides sensitive check-in bar).
+4.2 Minors protection:
+- If user age < 18:
+  - beacon modes restricted to Academic + Social only.
+  - time window restricted to 06:00–22:00 local.
+  - Social mode: minors cannot DM adults; adults cannot DM minors; no romance gifts; no dating match; no romantic interactions.
+  - registration requires guardian email consent flow (low friction). Store guardian email and consent timestamp; restrict features until consent.
+- “Age Restricted Accounts” OU in Admin; users move out after age verification at 18+.
+4.3 Content moderation:
+- Automated screening on upload:
+  - text: hate speech, harassment, threats (thresholded).
+  - image/video: nudity/explicit content/violence (thresholded).
+- Auto-hide from public feed when above removal threshold; send to moderation queue; allow admin restore if false positive.
+- Provide a spectrum: “blocked,” “review,” “allowed” with logs.
+4.4 Commerce integrity:
+- Digital goods and gifts must be auditable: ledger entries, idempotency, refunds/admin adjustments, clear SKU pricing and coin values.
+4.5 Data retention:
+- Venue chat ephemeral: new joiners cannot see messages prior to their join time; daily reset default 04:00 venue local; configurable per venue.
+- User order history (if enabled) stored 7 days (per earlier spec) for user; venues keep longer for accounting (venue choice).
+4.6 Reporting & blocking:
+- Report user button after contact accepted (and in story viewer). Block + unfollow accessible via “...” menu.
+- Blocking must sever permissions immediately (DM, follow visibility, gifts, waves).
+
+5) DATABASE & API: TABLES + RPC (IMPLEMENTATION SCAFFOLDING)
+NOTE: You must adapt names to existing schema to avoid duplicates, but you must implement equivalent constraints.
+
+5.1 Identity & settings:
+- user_settings(user_id PK, is_private bool default true, allow_dating bool default true, allow_social bool default true, allow_business bool default true, allow_academic bool default true, guardian_email text null, guardian_consent_at timestamptz null, birthday date, age_cached int, updated_at)
+- RLS: user can read/write own; admin can read all.
+
+5.2 Follows & requests:
+- follows(follower_id, followee_id, created_at) UNIQUE(follower_id, followee_id)
+- follow_requests(requester_id, target_id, status enum('pending','accepted','declined'), created_at, updated_at) UNIQUE(requester_id, target_id)
+Rules:
+- If target is_private => create follow_requests pending; do NOT create follows until accepted.
+- Notifications generated on create + accept.
+
+5.3 Messaging:
+- threads(id, type enum('dm','venue'), venue_id null, created_at)
+- thread_members(thread_id, user_id, joined_at, role enum('member','moderator','owner'), last_read_at)
+- messages(id, thread_id, sender_id, kind enum('text','wave','gift','system'), body text, payload jsonb, created_at)
+DM rules:
+- If not mutually permitted, message goes to requests:
+  message_requests(id, from_user_id, to_user_id, status enum('pending','accepted','declined'), created_at) UNIQUE(from_user_id,to_user_id,status pending)
+- Only after accepted does DM thread become visible in main inbox.
+
+5.4 Presence / beaconing:
+- presence(user_id PK, lat, lng, updated_at, beacon_mode enum('dating','business','academic','social','networking'), is_beaconing bool, radius_m int, venue_id null, place_id text null, boost_until timestamptz null, last_seen timestamptz)
+Server endpoints:
+- POST /api/presence/heartbeat: upsert presence with venue_id/place_id set correctly
+- GET /api/presence/nearby?mode=&lat=&lng=&radius=&venueId?=&placeId?=
+Filtering:
+- strict same beacon_mode
+- within radius
+- exclude blocked users
+- minors restrictions
+- apply stable ordering
+IMPORTANT: Keep Shadow Venues logic: place_id uniqueness & resolve path.
+
+5.5 Matching (dating vs non-dating):
+- dating_likes(liker_id, liked_id, created_at) UNIQUE(liker_id, liked_id)
+- matches(user_a, user_b, mode enum('dating','business','academic','social'), created_at) UNIQUE(least, greatest, mode)
+Rules:
+- Dating match only if both like.
+- Non-dating “match” can be a “connect” acceptance (age-based, no sexual preference). Keep flexible.
+
+5.6 Store economy / inventory / gifts:
+- store_skus(id, slug unique, name, category, price_usd, price_coins, is_giftable bool, is_romance bool, is_venue_only bool, media_url, active bool)
+- user_wallet(user_id PK, coins_balance int)
+- user_inventory(user_id, sku_id, qty int, updated_at) UNIQUE(user_id, sku_id)
+- inventory_ledger(id, created_at, from_user_id null, to_user_id null, to_venue_id null, sku_id, qty, kind, context_type, context_id, client_request_id) UNIQUE(from_user_id, client_request_id) where from_user_id not null
+- gifts(id, sender_user_id, recipient_user_id null, recipient_venue_id null, sku_id, qty, status, context_type, context_id, created_at)
+RPC (atomic + idempotent):
+- rpc_send_gift(sender, recipient_user_id|recipient_venue_id, sku_id, qty, context_type, context_id, client_request_id)
+Enforce:
+- permission gating
+- minors restrictions
+- inventory decrement/increment
+- ledger insert
+
+5.7 Badges/trophies:
+- badges(id, slug unique, name, rarity, icon_url, is_mandatory bool default false, is_venue_sponsored bool default false, price_usd null)
+- user_badges(user_id, badge_id, earned_at, source text, unique(user_id,badge_id))
+- user_badge_display(user_id PK, display_badge_ids uuid[] (ordered), updated_at) (VV mandatory badge must always be present)
+Venue-sponsored badges:
+- venue_badge_skus(venue_id, badge_id, price_usd=9.99 fixed, active bool)
+Professional badge imports:
+- pro_badge_skus(badge_id, price_usd=1.99 fixed, active bool)
+
+5.8 Venue operations:
+- venues(id, name, city, region, owner_user_id, place_id null unique, created_at)
+- venue_staff(venue_id, user_id, role enum('owner','manager','employee'), created_at) UNIQUE(venue_id,user_id)
+- venue_settings(venue_id PK, chat_reset_time '04:00', chat_timezone, chat_retention_hours int, chat_policy enum('sinceJoinOnly','epochOnly','retentionOnly','combined'), updated_at)
+- venue_events(id, venue_id, title, start_at, end_at, details, media_url, created_at, updated_at)
+- venue_menus(id, venue_id, source_type enum('pdf','image','manual'), source_url, parsed_json jsonb null, created_at)
+Orders (if enabled):
+- orders(id, venue_id, user_id, status, items jsonb, total, created_at, updated_at)
+- order_history retention: user-visible 7 days; venue longer
+
+5.9 Bulletin Board (CITY-LEVEL HOT EVENTS) — NEW
+Tables:
+- bulletin_posts(id, city text, region text, venue_id, title, body, media_url, starts_at null, ends_at null, created_at, updated_at, status enum('active','hidden','removed'), flags jsonb)
+Rules:
+- Shown on Explore as “Bulletin Board” section.
+- NOT venue-specific; it’s city/region feed.
+- Ordered by created_at DESC (most recent first).
+- “First come first serve” means no ranking other than recency.
+- Expiration: if ends_at passed OR created_at older than X hours (default 72h) => auto-hide.
+- Moderation: flagged posts auto-hide above threshold; visible again if admin restores.
+
+6) FRONTEND UX REQUIREMENTS (NO LAYOUT CHANGES, PURE BEHAVIOR HARDENING)
+6.1 Auto-scroll-to-top on navigation:
+- On route change, scroll container to top (except if modal open).
+- Must fix “landing mid-page” issue.
+
+6.2 Horizontal vs vertical scroll rules:
+- Explore page scrolls vertically (one continuous page).
+- Each category row/carousel scrolls horizontally (venues near, trending, people here, bulletin board).
+- Add subtle “scroll hint” (fade edge + arrow) to indicate more content to the right.
+
+6.3 Story viewer safe-area fit:
+- Viewer overlay must fit BETWEEN HUD and bottom nav.
+- Reaction bar MUST NEVER be behind nav.
+- When overlay open, bottom nav should not be interactive (pointer-events none).
+
+6.4 People Here parity:
+- People Here carousel must stack horizontally like Explore venue tiles.
+- Count badges must be correct (Explore “live count” matches venue People Here count logic).
+- People Here card taps open stable modal (not scrolling away with page).
+- Quick actions present: Wave, Say Hi, Follow/Request, View Profile (if permitted).
+
+6.5 Profile viewer mode:
+- Viewing another user’s profile shows the same content (badges/chips/about/photos) BUT hides sensitive “currently checked in” bar unless PERMITTED_CONTACT.
+- Use the “...” menu on profile cards to include: block, unfollow, report (when contact accepted), mute.
+
+6.6 Chip/selection integrity:
+- Single-choice questions MUST NOT allow multiple selected values (gender/orientation, relationship status).
+- Multi-choice chips must have limits (e.g., interests max N).
+- UI must clearly show selected vs not selected and allow toggling.
+- Persist correctly; no flicker; no duplicates.
+
+6.7 Boost UX:
+- Boost button must show package selector BEFORE boosting (dropdown caret).
+- Boost timer appears in HUD bubble only while active.
+- Explore page Boost Now button uses rgb trim attention effect.
+- Boosted users sorted to front (stable ordering).
+
+7) PERFORMANCE / NO-RESHUFFLE PRESENCE RULES
+7.1 Heartbeat refresh rules:
+- Heartbeat can update membership (add/remove users) and counts.
+- It MUST NOT reshuffle the visible list while the user is interacting.
+Implementation:
+- Keep stable ordering key.
+- Maintain previous order for users still present (stable merge).
+- Only reorder if boost status changes or explicit user sort changes.
+
+7.2 Modal performance:
+- People Here modal and beacon card modal must be portal-based, fixed, not scroll with background.
+- Avoid re-render storms: memoize heavy components; use virtualization if necessary.
+
+8) TESTING: PLAYWRIGHT “HARD GATES” (NO FALSE PASS)
+8.1 Required test suites (desktop + mobile emulation):
+- explore.spec.ts: vertical scroll, horizontal carousels, bulletin board present
+- peoplehere.spec.ts: horizontal stack, open modal, wave/say hi triggers notification
+- stories.spec.ts: create photo story, create video story, pre-post audio toggle, privacy selector, no double post, view story overlay footer above nav
+- follow.spec.ts: follow private user => requested, recipient sees request, accept => following; DM permissions update
+- beaconing.spec.ts: two users beaconing same mode see each other; cross-mode hidden; stable ordering on heartbeat
+- store.spec.ts: buy coins pack shows explicit qty; inventory updates; send gift idempotent; romance disabled for minors
+- admin.spec.ts: admin pages accessible; critical admin actions callable; moderation filters; age-restricted OU visible; venue staff assignment
+- shadowvenues.spec.ts: map venue resolve uses place_id; no duplicates; presence works at unregistered place
+- regression.spec.ts: smoke test every route + uiAudit toggles + freezeAnimations
+
+8.2 Mandatory evidence outputs:
+- /playwright-artifacts/baseline/ and /playwright-artifacts/final/
+- screenshots for each gate
+- console logs
+- DB audit overlay screenshots (db project ref)
+
+9) IMPLEMENTATION INSTRUCTIONS FOR REPLIT AGENT (HOW TO EXECUTE)
+9.1 Work order:
+- Implement in phases with commits per phase.
+- After each phase: run tests relevant to that phase.
+- If failing: fix, re-run, do NOT proceed until pass.
+
+9.2 Prevent “feature flag doesn’t exist” failures:
+- If you mention a flag, you must create it in featureFlags.ts and wire it.
+- Default dev ON, prod OFF unless specified.
+
+9.3 DB migrations:
+- Provide supabase SQL migration files in /supabase/migrations/ (or your current location).
+- Never apply schema changes only in local memory; must be in repo.
+
+10) BULLETIN BOARD (DETAILED FEATURE SPEC)
+10.1 Where:
+- Explore page, above Trending or between In Your VUE and Trending, as a distinct section “Bulletin Board”
+- Must be city/region-based:
+  - Determine user city/region from:
+    (a) profile city OR
+    (b) last known presence city (place resolve) OR
+    (c) fallback to device locale city (if available)
+10.2 What it shows:
+- Last-minute venue posts: “Tonight DJ set,” “Happy hour,” “Open mic,” “2-for-1,” “Special guests”
+- Each card shows: venue name, short title, timestamp (“posted 10m ago”), optional start time, optional photo, CTA: “View Venue”
+10.3 Ordering:
+- Strictly created_at DESC. No ranking. That’s “first come first serve.”
+10.4 Posting:
+- Venues can post via Venue Ops:
+  - create/edit/delete bulletin post
+  - choose city/region auto from venue profile; cannot spoof other city unless admin
+10.5 Expiration:
+- Default 72h maximum visibility unless ends_at earlier.
+- Auto-hide after ends_at or older than max.
+10.6 Moderation:
+- Auto flag text/hate; auto hide above threshold.
+- Users can report post; admin queue shows flagged bulletins.
+
+11) FINAL “NO GAPS” SCENARIO BANK (REPLIT MUST WALK THROUGH THESE)
+11.1 User onboarding:
+- user registers, is_private=true by default
+- selects chips (relationship status single choice, orientation/gender integrity)
+- sees Explore with In Your VUE hidden unless beaconing enabled
+- sees Bulletin Board based on city
+11.2 Follow request:
+- A follows B (private) => Requested
+- B receives notification in HUD panel
+- B accepts => A becomes Following and can now view B profile (still no location bar unless contact accepted rules allow; for mutual follow acceptance qualifies)
+11.3 People Here:
+- At venue, People Here shows horizontal user tiles
+- Tap user tile => modal with quick actions; wave creates notification; say hi opens request DM
+11.4 Stories:
+- User records video story, pre-post:
+  - audio preview works, mute toggles, privacy set, cover frame chosen
+  - post button disables while uploading; no double posts
+- Viewing story:
+  - overlay fits between HUD and nav; react bar visible; gift tray accessible
+11.5 Beaconing:
+- two users beaconing Dating at same venue: see each other in In Your VUE
+- like/pass works; mutual like => match => message unlocked
+- boosted user appears first but list does not reshuffle every heartbeat
+11.6 Store gifts:
+- user buys roses pack (explicit qty), inventory increases
+- sends rose on story; inventory decrements; ledger entry created once
+- recipient sees gift as notification and in inventory
+11.7 Venue ops:
+- venue owner adds employee; employee posts menu PDF; menu visible in venue page quick actions
+- venue posts bulletin board announcement; appears in city feed
+11.8 Admin:
+- admin sees flagged content auto-hidden; can restore
+- age-restricted OU lists minors
+- can ban/unban user; remove venue staff; kill-switch dating beacon if needed
+
+END OF DOCUMENT.
+
+ACTION: Implement this entire spec as a single “master QA hardening pass” with phased commits, test gating, and proof artifacts. Start with Phase 0 baseline snapshots and uiAudit instrumentation, then proceed in order.
