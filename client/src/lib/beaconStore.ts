@@ -265,17 +265,17 @@ export const useBeaconStore = create<BeaconState>()(
         const newMode = (beaconMode as BeaconMode) ?? 'social';
         const newUserId = userId ?? null;
 
-        if (current.userId === newUserId &&
-            current.enabled === newEnabled &&
-            current.mode === newMode) {
-          return;
-        }
+        const stateChanged = current.userId !== newUserId ||
+            current.enabled !== newEnabled ||
+            current.mode !== newMode;
 
-        set({
-          enabled: newEnabled,
-          mode: newMode,
-          userId: newUserId,
-        });
+        if (stateChanged) {
+          set({
+            enabled: newEnabled,
+            mode: newMode,
+            userId: newUserId,
+          });
+        }
 
         const updated = get();
         if (featureFlags.enablePresenceBackendV1 && updated.enabled && updated.userId) {
