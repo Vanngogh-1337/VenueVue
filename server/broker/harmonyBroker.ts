@@ -5,9 +5,21 @@ const ANOMALY_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const PASS_JANITOR_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const ADVISORY_LOCK_ANOMALY = 8675310;
 
+const HEALTH_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+
 let _anomalyTimer: ReturnType<typeof setInterval> | null = null;
 let _passJanitorTimer: ReturnType<typeof setInterval> | null = null;
+let _healthCheckTimer: ReturnType<typeof setInterval> | null = null;
 let _isRunning = false;
+let _lastHealthCheck: {
+  timestamp: string;
+  warnings: string[];
+  totalActive: number;
+  staleSessions: number;
+  nullCoordsNoVenue: number;
+  stalePercent: number;
+  shadowUserStatus: { username: string; beaconEnabled: boolean; hasActiveSession: boolean }[];
+} | null = null;
 
 async function tryAdvisoryLock(lockId: number): Promise<boolean> {
   try {
@@ -95,12 +107,91 @@ export async function writeOutboxEvent(type: string, payload: any, dedupeKey?: s
   } catch {}
 }
 
+async function runHealthCheck() {
+  try {
+    const totalActiveResult = await pool.query(
+      `SELECT COUNT(*) as count FROM presence_sessions_cache WHERE beacon_on = true`
+    ).catch(() => ({ rows: [{ count: '0' }] }));
+    const totalActive = parseInt(totalActiveResult.rows[0]?.count || '0');
+
+    const staleResult = await pool.query(
+      `SELECT COUNT(*) as count FROM presence_sessions_cache WHERE beacon_on = true AND updated_at < NOW() - INTERVAL '3 minutes'`
+    ).catch(() => ({ rows: [{ count: '0' }] }));
+    const staleSessions = parseInt(staleResult.rows[0]?.count || '0');
+
+    const nullCoordsResult = await pool.query(
+      `SELECT COUNT(*) as count FROM presence_sessions_cache WHERE beacon_on = true AND (lat IS NULL OR lng IS NULL) AND venue_id IS NULL`
+    ).catch(() => ({ rows: [{ count: '0' }] }));
+    const nullCoordsNoVenue = parseInt(nullCoordsResult.rows[0]?.count || '0');
+
+    const stalePercent = totalActive > 0 ? Math.round((staleSessions / totalActive) * 100) : 0;
+    const warnings: string[] = [];
+
+    if (stalePercent > 50) {
+      const msg = `${stalePercent}% of active sessions are stale (${staleSessions}/${totalActive})`;
+      warnings.push(msg);
+      console.warn(`[HarmonyBroker] WARNING: ${msg}`);
+    }
+    if (nullCoordsNoVenue > 0) {
+      warnings.push(`${nullCoordsNoVenue} sessions have no GPS coordinates and no venue`);
+    }
+
+    const shadowUsernames = ['bmorexbetty', 'Paris_pete', 'shadow_tester'];
+    const shadowUserStatus: { username: string; beaconEnabled: boolean; hasActiveSession: boolean }[] = [];
+
+    for (const username of shadowUsernames) {
+      try {
+        const userResult = await pool.query(
+          `SELECT id, beacon_enabled FROM users WHERE username = $1`, [username]
+        );
+        if (userResult.rows.length > 0) {
+          const user = userResult.rows[0];
+          const beaconEnabled = user.beacon_enabled === true;
+          let hasActiveSession = false;
+          if (beaconEnabled) {
+            const sessionResult = await pool.query(
+              `SELECT COUNT(*) as count FROM presence_sessions_cache WHERE user_id = $1 AND beacon_on = true`,
+              [String(user.id)]
+            );
+            hasActiveSession = parseInt(sessionResult.rows[0]?.count || '0') > 0;
+            if (!hasActiveSession) {
+              console.log(`[HarmonyBroker] NOTICE: Shadow user '${username}' has beacon_enabled=true but no active presence session (normal if not mirroring)`);
+            }
+          }
+          shadowUserStatus.push({ username, beaconEnabled, hasActiveSession });
+        } else {
+          shadowUserStatus.push({ username, beaconEnabled: false, hasActiveSession: false });
+        }
+      } catch {
+        shadowUserStatus.push({ username, beaconEnabled: false, hasActiveSession: false });
+      }
+    }
+
+    _lastHealthCheck = {
+      timestamp: new Date().toISOString(),
+      warnings,
+      totalActive,
+      staleSessions,
+      nullCoordsNoVenue,
+      stalePercent,
+      shadowUserStatus,
+    };
+  } catch (err: any) {
+    console.error(`[HarmonyBroker] Health check error: ${err.message}`);
+  }
+}
+
+export function getLastHealthCheck() {
+  return _lastHealthCheck;
+}
+
 export function getHarmonyBrokerStatus() {
   return {
     isRunning: _isRunning,
     sweeper: getSweeperStats(),
     anomalyWatchdogActive: _anomalyTimer !== null,
     passJanitorActive: _passJanitorTimer !== null,
+    lastHealthCheck: _lastHealthCheck,
   };
 }
 
@@ -116,7 +207,10 @@ export function startHarmonyBroker() {
   _passJanitorTimer = setInterval(runPassJanitor, PASS_JANITOR_INTERVAL_MS);
   setTimeout(() => runPassJanitor(), 15000);
 
-  console.log('[HarmonyBroker] Started — sweeper + anomaly watchdog + pass janitor');
+  _healthCheckTimer = setInterval(runHealthCheck, HEALTH_CHECK_INTERVAL_MS);
+  setTimeout(() => runHealthCheck(), 20000);
+
+  console.log('[HarmonyBroker] Started — sweeper + anomaly watchdog + pass janitor + health check');
 }
 
 export function stopHarmonyBroker() {
@@ -124,5 +218,6 @@ export function stopHarmonyBroker() {
   stopPresenceSweeper();
   if (_anomalyTimer) { clearInterval(_anomalyTimer); _anomalyTimer = null; }
   if (_passJanitorTimer) { clearInterval(_passJanitorTimer); _passJanitorTimer = null; }
+  if (_healthCheckTimer) { clearInterval(_healthCheckTimer); _healthCheckTimer = null; }
   console.log('[HarmonyBroker] Stopped');
 }

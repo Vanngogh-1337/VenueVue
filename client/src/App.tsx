@@ -54,6 +54,7 @@ import AdminModeration from "@/pages/admin/moderation";
 import AdminVenueBoosts from "@/pages/admin/venue-boosts";
 import AdminBadges from "@/pages/admin/badges";
 import AdminSupport from "@/pages/admin/support";
+import AdminPresenceHealth from "@/pages/admin/presence-health";
 import SearchPage from "@/pages/search";
 import StorePage from "@/pages/store";
 import GiftBox from "@/pages/gift-box";
@@ -280,6 +281,12 @@ function Router() {
       <Route path="/admin/support">
         <AdminLayout>
           <AdminSupport />
+        </AdminLayout>
+      </Route>
+
+      <Route path="/admin/presence-health">
+        <AdminLayout>
+          <AdminPresenceHealth />
         </AdminLayout>
       </Route>
 

@@ -68,6 +68,7 @@ import {
   Zap,
   Award,
   Headphones,
+  HeartPulse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,7 @@ const navItems: NavItem[] = [
   { path: "/admin/reports", label: "Reports", icon: <Flag className="h-5 w-5" />, testId: "admin-nav-reports" },
   { path: "/admin/audit", label: "Audit", icon: <FileText className="h-5 w-5" />, testId: "admin-nav-audit" },
   { path: "/admin/system", label: "System", icon: <Activity className="h-5 w-5" />, testId: "admin-nav-system" },
+  { path: "/admin/presence-health", label: "Presence", icon: <HeartPulse className="h-5 w-5" />, testId: "admin-nav-presence-health" },
   { path: "/admin/validator", label: "Validator", icon: <CheckSquare className="h-5 w-5" />, testId: "admin-nav-validator" },
   { path: "/admin/badges", label: "Badges", icon: <Award className="h-5 w-5" />, testId: "admin-nav-badges" },
   { path: "/admin/support", label: "Support", icon: <Headphones className="h-5 w-5" />, testId: "admin-nav-support" },

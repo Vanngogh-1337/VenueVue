@@ -2792,11 +2792,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
 
+    const userInterests: string[] = (user?.interests as string[]) || [];
+    const userEnergyTags: string[] = (user?.energyTags as string[]) || [];
+
     const candidates = withDistance.map(row => {
       const uid = parseInt(row.user_id);
       if (uid === userId) return null;
       const profile = profiles[uid] || null;
       if (profile && profile.id === userId) return null;
+      const scope = row._scope || 'geo';
+      const dist = Math.round(row.distance_m);
+      let confidenceScore: number;
+      if (scope === 'venue') confidenceScore = 1.0;
+      else if (scope === 'place') confidenceScore = 0.85;
+      else if (scope === 'shadow') confidenceScore = 0.7;
+      else confidenceScore = 0.5 + (1 - dist / radiusMeters) * 0.3;
+      confidenceScore = Math.max(0, Math.min(1, confidenceScore));
+
+      let connectionSignals = {
+        sharedInterests: [] as string[],
+        sharedInterestCount: 0,
+        energyTagOverlap: [] as string[],
+        compatibilityScore: 0,
+      };
+      if (profile) {
+        const candidateInterests: string[] = (profile.interests as string[]) || [];
+        const candidateEnergyTags: string[] = (profile.energyTags as string[]) || [];
+        const sharedInterests = userInterests.filter(i => candidateInterests.includes(i));
+        const energyTagOverlap = userEnergyTags.filter(t => candidateEnergyTags.includes(t));
+        const rawScore = sharedInterests.length * 15 + energyTagOverlap.length * 10;
+        connectionSignals = {
+          sharedInterests,
+          sharedInterestCount: sharedInterests.length,
+          energyTagOverlap,
+          compatibilityScore: Math.min(rawScore, 100),
+        };
+      }
+
       return {
         user_id: row.user_id,
         mode: row.mode,
@@ -2805,10 +2837,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lat: row.lat,
         lng: row.lng,
         boost_active: row.boost_active,
-        distance_m: Math.round(row.distance_m),
+        distance_m: dist,
         updated_at: row.updated_at,
-        _scope: row._scope || 'geo',
+        _scope: scope,
+        confidenceScore,
         profile,
+        connectionSignals,
       };
     }).filter(Boolean);
 
@@ -2823,12 +2857,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     safeCandidates.sort((a: any, b: any) => {
-      if ((b.boost_active ? 1 : 0) !== (a.boost_active ? 1 : 0)) return (b.boost_active ? 1 : 0) - (a.boost_active ? 1 : 0);
-      if (a.distance_m !== b.distance_m) return a.distance_m - b.distance_m;
-      const aTime = new Date(a.updated_at).getTime();
-      const bTime = new Date(b.updated_at).getTime();
-      if (aTime !== bTime) return bTime - aTime;
-      return parseInt(a.user_id) - parseInt(b.user_id);
+      if (a.boost_active !== b.boost_active) return a.boost_active ? -1 : 1;
+      const confA = a.confidenceScore || 0.5;
+      const confB = b.confidenceScore || 0.5;
+      if (Math.abs(confA - confB) > 0.1) return confB - confA;
+      if (Math.abs(a.distance_m - b.distance_m) > 50) return a.distance_m - b.distance_m;
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
 
     console.log(`[Presence/nearby] userId=${userId} mode=${mode} scope=${primaryScope} rawFromSupabase=${rawCount} afterFiltering=${safeCandidates.length} exclusions=${JSON.stringify(exclusionReasons)}`);
@@ -3066,6 +3100,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      const diagScope = row._scope || 'geo';
+      const diagDist = hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null;
+      let diagConfidence: number;
+      if (diagScope === 'venue') diagConfidence = 1.0;
+      else if (diagScope === 'place') diagConfidence = 0.85;
+      else if (diagScope === 'shadow') diagConfidence = 0.7;
+      else diagConfidence = diagDist !== null ? 0.5 + (1 - diagDist / radiusMeters) * 0.3 : 0.5;
+      diagConfidence = Math.max(0, Math.min(1, diagConfidence));
       annotated.push({
         user_id: row.user_id,
         mode: row.mode,
@@ -3075,10 +3117,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lng: row.lng,
         boost_active: row.boost_active,
         updated_at: row.updated_at,
-        _scope: row._scope || 'geo',
+        _scope: diagScope,
+        confidenceScore: diagConfidence,
         exclusionReasons: reasons,
         included: reasons.length === 0,
-        distance_m: hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null,
+        distance_m: diagDist,
       });
     }
 
@@ -13212,6 +13255,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/venues/:id/popularity', async (req, res) => {
+    try {
+      const venueId = parseInt(req.params.id);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const hourCounts = new Array(24).fill(0);
+      const dayCounts = new Array(7).fill(0);
+
+      const [hourRows, dayRows] = await Promise.all([
+        pool.query(
+          `SELECT EXTRACT(HOUR FROM created_at)::int as hour, COUNT(*)::int as count
+           FROM check_ins WHERE venue_id = $1
+           GROUP BY EXTRACT(HOUR FROM created_at)`,
+          [venueId]
+        ),
+        pool.query(
+          `SELECT EXTRACT(DOW FROM created_at)::int as dow, COUNT(*)::int as count
+           FROM check_ins WHERE venue_id = $1
+           GROUP BY EXTRACT(DOW FROM created_at)`,
+          [venueId]
+        ),
+      ]);
+
+      for (const row of hourRows.rows) {
+        hourCounts[row.hour] = row.count;
+      }
+      for (const row of dayRows.rows) {
+        dayCounts[row.dow] = row.count;
+      }
+
+      const totalCheckIns = hourCounts.reduce((a: number, b: number) => a + b, 0);
+      const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
+      const peakDay = dayCounts.indexOf(Math.max(...dayCounts));
+
+      let currentCount = 0;
+      try {
+        const presenceResult = await pool.query(
+          `SELECT COUNT(*)::int as count FROM presence_sessions_cache WHERE venue_id = $1::text AND beacon_on = true`,
+          [String(venueId)]
+        );
+        currentCount = presenceResult.rows[0]?.count || 0;
+      } catch {}
+
+      res.json({
+        venueId,
+        hourCounts,
+        dayCounts,
+        currentCount,
+        peakHour,
+        peakDay,
+        totalCheckIns,
+      });
+    } catch (error) {
+      console.error('Error fetching venue popularity:', error);
+      res.status(500).json({ message: 'Failed to fetch venue popularity' });
+    }
+  });
+
   // =====================================================================
   // BADGE CASE V1 ROUTES
   // =====================================================================
@@ -14418,6 +14521,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, shadowAccounts: results });
     } catch (error: any) {
       res.status(500).json({ error: error.message || 'Internal error' });
+    }
+  });
+
+  app.get('/api/admin/presence/health', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { pool } = await import('./db');
+
+      let activeByMode: { mode: string; count: number }[] = [];
+      try {
+        const result = await pool.query(
+          `SELECT mode, COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true GROUP BY mode`
+        );
+        activeByMode = result.rows.map((r: any) => ({ mode: r.mode || 'unknown', count: parseInt(r.count) }));
+      } catch {}
+
+      let staleSessions = 0;
+      try {
+        const result = await pool.query(
+          `SELECT COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true AND updated_at < NOW() - INTERVAL '3 minutes'`
+        );
+        staleSessions = parseInt(result.rows[0]?.count || '0');
+      } catch {}
+
+      let totalActive = 0;
+      try {
+        const result = await pool.query(
+          `SELECT COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true`
+        );
+        totalActive = parseInt(result.rows[0]?.count || '0');
+      } catch {}
+
+      let recentAnomalies: any[] = [];
+      try {
+        const result = await pool.query(
+          `SELECT * FROM presence_anomalies ORDER BY detected_at DESC LIMIT 10`
+        );
+        recentAnomalies = result.rows;
+      } catch {}
+
+      const shadowUsernames = ['bmorexbetty', 'Paris_pete', 'shadow_tester'];
+      const shadowVerification: any[] = [];
+      for (const username of shadowUsernames) {
+        try {
+          const userResult = await pool.query(
+            `SELECT id, username, beacon_enabled, last_seen_at, gender_identity, dating_targets FROM users WHERE username = $1`,
+            [username]
+          );
+          if (userResult.rows.length > 0) {
+            const u = userResult.rows[0];
+            shadowVerification.push({
+              username: u.username,
+              exists: true,
+              beacon_enabled: u.beacon_enabled === true,
+              last_seen_at: u.last_seen_at,
+              gender_identity: u.gender_identity,
+              dating_targets: u.dating_targets,
+            });
+          } else {
+            shadowVerification.push({ username, exists: false, beacon_enabled: false, last_seen_at: null, gender_identity: null, dating_targets: null });
+          }
+        } catch {
+          shadowVerification.push({ username, exists: false, beacon_enabled: false, last_seen_at: null, gender_identity: null, dating_targets: null });
+        }
+      }
+
+      const { getHarmonyBrokerStatus } = await import('./broker/harmonyBroker');
+      const brokerStatus = getHarmonyBrokerStatus();
+
+      const { getSweeperStats } = await import('./presenceSweeper');
+      const sweeperStats = getSweeperStats();
+
+      res.json({
+        ok: true,
+        timestamp: new Date().toISOString(),
+        presence: {
+          activeByMode,
+          staleSessions,
+          totalActive,
+          stalePercent: totalActive > 0 ? Math.round((staleSessions / totalActive) * 100) : 0,
+        },
+        recentAnomalies,
+        shadowVerification,
+        brokerStatus,
+        sweeperStats,
+      });
+    } catch (error: any) {
+      console.error('[Admin] presence health error:', error);
+      res.status(500).json({ ok: false, error: error.message || 'Internal error' });
     }
   });
 

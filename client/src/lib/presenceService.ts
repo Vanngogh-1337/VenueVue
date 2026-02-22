@@ -74,6 +74,11 @@ let _lastHeartbeatPayload: any = null;
 let _lastNearbyParams: any = null;
 let _lastNearbyCandidateCount: number = 0;
 let _selfFilterApplied = false;
+let _backgroundHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let _isBackgrounded = false;
+let _currentBoostActive = false;
+let _visibilityHandler: (() => void) | null = null;
+let _beforeUnloadHandler: (() => void) | null = null;
 
 function createDefaultDebugState(): PresenceDebugState {
   return {
@@ -373,6 +378,79 @@ function stopSelfRepair() {
   }
 }
 
+function setupVisibilityHandler() {
+  teardownVisibilityHandler();
+
+  _visibilityHandler = () => {
+    if (!_debugState.userId) return;
+    const userId = parseInt(_debugState.userId);
+    const mode = _debugState.beaconMode;
+    const presence = _debugState.presenceState;
+    const venueId = _debugState.venueId ? parseInt(_debugState.venueId) : null;
+    const boostActive = _currentBoostActive;
+    const placeId = _debugState.placeId;
+
+    if (document.hidden) {
+      _isBackgrounded = true;
+      if (_heartbeatTimer) {
+        clearInterval(_heartbeatTimer);
+        _heartbeatTimer = null;
+      }
+      _backgroundHeartbeatTimer = setInterval(() => {
+        doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
+      }, 30000);
+      logPresence('HEARTBEAT_BACKGROUND', { interval: '30s' });
+    } else {
+      _isBackgrounded = false;
+      if (_backgroundHeartbeatTimer) {
+        clearInterval(_backgroundHeartbeatTimer);
+        _backgroundHeartbeatTimer = null;
+      }
+      doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
+      _heartbeatTimer = setInterval(() => {
+        doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
+      }, 10000);
+      logPresence('HEARTBEAT_FOREGROUND', { interval: '10s' });
+    }
+  };
+
+  _beforeUnloadHandler = () => {
+    if (!_debugState.userId) return;
+    const payload = {
+      mode: _debugState.beaconMode,
+      presence: _debugState.presenceState,
+      venue_id: _debugState.venueId,
+      lat: _currentLat,
+      lng: _currentLng,
+      accuracy_m: _currentAccuracy,
+      boost_active: _currentBoostActive,
+      place_id: _debugState.placeId,
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    navigator.sendBeacon('/api/presence/heartbeat', blob);
+    logPresence('HEARTBEAT_BEACON_SENT');
+  };
+
+  document.addEventListener('visibilitychange', _visibilityHandler);
+  window.addEventListener('beforeunload', _beforeUnloadHandler);
+}
+
+function teardownVisibilityHandler() {
+  if (_visibilityHandler) {
+    document.removeEventListener('visibilitychange', _visibilityHandler);
+    _visibilityHandler = null;
+  }
+  if (_beforeUnloadHandler) {
+    window.removeEventListener('beforeunload', _beforeUnloadHandler);
+    _beforeUnloadHandler = null;
+  }
+  if (_backgroundHeartbeatTimer) {
+    clearInterval(_backgroundHeartbeatTimer);
+    _backgroundHeartbeatTimer = null;
+  }
+  _isBackgrounded = false;
+}
+
 export function startHeartbeat(userId: number, mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
   if (!featureFlags.enablePresenceBackendV1) return;
 
@@ -385,6 +463,7 @@ export function startHeartbeat(userId: number, mode: string, presence: string, v
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
   _debugState.placeId = placeId;
+  _currentBoostActive = boostActive;
   _consecutiveFailures = 0;
   _lastSuccessfulHeartbeat = 0;
 
@@ -394,8 +473,9 @@ export function startHeartbeat(userId: number, mode: string, presence: string, v
     doHeartbeat(userId, mode, presence, venueId, boostActive, placeId);
   }, 10000);
 
+  setupVisibilityHandler();
   startSelfRepair();
-  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '10s', selfRepair: 'enabled' });
+  logPresence('HEARTBEAT_STARTED', { userId, mode, interval: '10s', selfRepair: 'enabled', backgroundSurvival: 'enabled' });
 }
 
 export function updateHeartbeatParams(mode: string, presence: string, venueId: number | null, boostActive: boolean, placeId: string | null) {
@@ -403,15 +483,16 @@ export function updateHeartbeatParams(mode: string, presence: string, venueId: n
   _debugState.presenceState = presence;
   _debugState.venueId = venueId ? String(venueId) : null;
   _debugState.placeId = placeId;
+  _currentBoostActive = boostActive;
 
-  if (_heartbeatTimer && _debugState.userId) {
+  if ((_heartbeatTimer || _backgroundHeartbeatTimer) && _debugState.userId) {
     stopHeartbeat();
     startHeartbeat(parseInt(_debugState.userId), mode, presence, venueId, boostActive, placeId);
   }
 }
 
 export function isHeartbeatRunning(): boolean {
-  return _heartbeatTimer !== null;
+  return _heartbeatTimer !== null || _backgroundHeartbeatTimer !== null;
 }
 
 export function stopHeartbeat() {
@@ -420,6 +501,7 @@ export function stopHeartbeat() {
     _heartbeatTimer = null;
     logPresence('HEARTBEAT_STOPPED');
   }
+  teardownVisibilityHandler();
   stopSelfRepair();
   _debugState.beaconOn = false;
   _consecutiveFailures = 0;
@@ -475,6 +557,7 @@ export function getPresenceAuditInfo() {
     beaconOn: _debugState.beaconOn,
     beaconMode: _debugState.beaconMode,
     locationAvailable: !!_currentLat && !!_currentLng,
+    isBackgrounded: _isBackgrounded,
   };
 }
 
