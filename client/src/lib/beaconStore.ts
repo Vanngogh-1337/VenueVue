@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { updateBeaconState } from './api';
-import { startHeartbeat, stopHeartbeat, startLocationWatch, stopLocationWatch, updateHeartbeatParams } from './presenceService';
+import { startHeartbeat, stopHeartbeat, startLocationWatch, stopLocationWatch, updateHeartbeatParams, isHeartbeatRunning } from './presenceService';
 import { featureFlags } from './featureFlags';
 import { normalizeBeaconMode, normalizePresenceState } from './presenceNormalize';
 
@@ -279,8 +279,10 @@ export const useBeaconStore = create<BeaconState>()(
 
         const updated = get();
         if (featureFlags.enablePresenceBackendV1 && updated.enabled && updated.userId) {
-          startLocationWatch();
-          startPresenceHeartbeat(updated);
+          if (stateChanged || !isHeartbeatRunning()) {
+            startLocationWatch();
+            startPresenceHeartbeat(updated);
+          }
         }
       },
 

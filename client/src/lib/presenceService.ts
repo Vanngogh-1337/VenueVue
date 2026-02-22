@@ -410,6 +410,10 @@ export function updateHeartbeatParams(mode: string, presence: string, venueId: n
   }
 }
 
+export function isHeartbeatRunning(): boolean {
+  return _heartbeatTimer !== null;
+}
+
 export function stopHeartbeat() {
   if (_heartbeatTimer) {
     clearInterval(_heartbeatTimer);

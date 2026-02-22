@@ -7,6 +7,9 @@ let _tableOk = false;
 let _tableLastCheckTime = 0;
 const TABLE_RECHECK_INTERVAL_MS = 5 * 60 * 1000;
 
+const SAFE_COLUMNS = 'user_id, beacon_on, mode, presence, venue_id, lat, lng, accuracy_m, boost_active, updated_at';
+const SAFE_COLUMNS_WITH_PLACE = 'user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at';
+
 export interface PresenceRow {
   user_id: string;
   beacon_on: boolean;
@@ -117,6 +120,49 @@ export function isPresenceTableAvailable(): boolean {
   return _tableOk;
 }
 
+async function resilientSelect(
+  client: SupabaseClient,
+  queryBuilder: (cols: string) => any
+): Promise<{ data: any[]; error?: string }> {
+  const { data, error } = await queryBuilder(SAFE_COLUMNS_WITH_PLACE);
+  if (!error) return { data: data || [] };
+
+  const errMsg = (error.message || '').toLowerCase();
+  if (errMsg.includes('column') || errMsg.includes('place_id')) {
+    console.warn(`[Presence] Column error in select, retrying without place_id: ${error.message}`);
+    const retry = await queryBuilder(SAFE_COLUMNS);
+    if (retry.error) {
+      return { data: [], error: retry.error.message };
+    }
+    return { data: (retry.data || []).map((r: any) => ({ ...r, place_id: null })) };
+  }
+
+  return { data: [], error: error.message };
+}
+
+function retryWithoutMissingColumn(error: any, row: Record<string, any>): string | null {
+  const errLower = (error.message || '').toLowerCase();
+  if (errLower.includes("could not find") && errLower.includes("column")) {
+    const colMatch = error.message.match(/'(\w+)' column/i);
+    const missingCol = colMatch?.[1];
+    if (missingCol && row[missingCol] !== undefined) {
+      console.warn(`[Presence] Column '${missingCol}' missing from presence_sessions, retrying without it`);
+      delete row[missingCol];
+      return missingCol;
+    }
+  }
+  if (errLower.includes("column") && errLower.includes("does not exist")) {
+    const colMatch = error.message.match(/column\s+"?(\w+)"?/i);
+    const missingCol = colMatch?.[1];
+    if (missingCol && row[missingCol] !== undefined) {
+      console.warn(`[Presence] Column '${missingCol}' does not exist in presence_sessions, retrying without it`);
+      delete row[missingCol];
+      return missingCol;
+    }
+  }
+  return null;
+}
+
 export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: boolean; error?: string; serverUpdatedAt?: string; tableNotConfigured?: boolean }> {
   const client = getClient();
   if (!client) return { ok: false, error: _initError || 'No Supabase client' };
@@ -147,23 +193,27 @@ export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: 
     .single();
 
   if (error) {
-    const errLower = (error.message || '').toLowerCase();
-    if (errLower.includes("could not find") && errLower.includes("column")) {
-      const colMatch = error.message.match(/'(\w+)' column/i);
-      const missingCol = colMatch?.[1];
-      if (missingCol && row[missingCol] !== undefined) {
-        console.warn(`[Presence] Column '${missingCol}' missing from presence_sessions, retrying without it`);
-        delete row[missingCol];
-        const retry = await client
-          .from('presence_sessions')
-          .upsert(row, { onConflict: 'user_id' })
-          .select('updated_at')
-          .single();
-        if (retry.error) {
-          return { ok: false, error: retry.error.message };
+    const removed = retryWithoutMissingColumn(error, row);
+    if (removed) {
+      const retry = await client
+        .from('presence_sessions')
+        .upsert(row, { onConflict: 'user_id' })
+        .select('updated_at')
+        .single();
+      if (retry.error) {
+        const removed2 = retryWithoutMissingColumn(retry.error, row);
+        if (removed2) {
+          const retry2 = await client
+            .from('presence_sessions')
+            .upsert(row, { onConflict: 'user_id' })
+            .select('updated_at')
+            .single();
+          if (retry2.error) return { ok: false, error: retry2.error.message };
+          return { ok: true, serverUpdatedAt: retry2.data?.updated_at };
         }
-        return { ok: true, serverUpdatedAt: retry.data?.updated_at };
+        return { ok: false, error: retry.error.message };
       }
+      return { ok: true, serverUpdatedAt: retry.data?.updated_at };
     }
     return { ok: false, error: error.message };
   }
@@ -181,36 +231,40 @@ export async function getNearbyPresence(params: {
 
   const cutoff = new Date(Date.now() - params.ttlSeconds * 1000).toISOString();
 
-  const { data, error } = await client
-    .from('presence_sessions')
-    .select('*')
-    .eq('beacon_on', true)
-    .eq('mode', params.mode)
-    .gte('updated_at', cutoff)
-    .neq('user_id', params.excludeUserId);
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('beacon_on', true)
+      .eq('mode', params.mode)
+      .gte('updated_at', cutoff)
+      .neq('user_id', params.excludeUserId)
+  );
 
-  if (error) {
-    return { rows: [], error: error.message };
+  if (result.error) {
+    return { rows: [], error: result.error };
   }
 
-  return { rows: (data || []) as PresenceRow[] };
+  return { rows: result.data as PresenceRow[] };
 }
 
 export async function getOwnPresence(userId: string): Promise<{ row: PresenceRow | null; error?: string }> {
   const client = getClient();
   if (!client) return { row: null, error: _initError || 'No Supabase client' };
 
-  const { data, error } = await client
-    .from('presence_sessions')
-    .select('*')
-    .eq('user_id', userId)
-    .single();
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('user_id', userId)
+      .single()
+  );
 
-  if (error && error.code !== 'PGRST116') {
-    return { row: null, error: error.message };
+  if (result.error && !result.error.includes('PGRST116')) {
+    return { row: null, error: result.error };
   }
 
-  return { row: data as PresenceRow | null };
+  return { row: (result.data?.[0] ?? result.data) as PresenceRow | null };
 }
 
 export async function clearPresence(userId: string): Promise<{ ok: boolean; error?: string }> {
@@ -236,20 +290,43 @@ export async function clearPresence(userId: string): Promise<{ ok: boolean; erro
     .upsert(row, { onConflict: 'user_id' });
 
   if (error) {
-    const errLower = (error.message || '').toLowerCase();
-    if (errLower.includes("could not find") && errLower.includes("column")) {
-      const colMatch = error.message.match(/'(\w+)' column/i);
-      const missingCol = colMatch?.[1];
-      if (missingCol && row[missingCol] !== undefined) {
-        delete row[missingCol];
-        const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
-        if (retry.error) return { ok: false, error: retry.error.message };
-        return { ok: true };
+    const removed = retryWithoutMissingColumn(error, row);
+    if (removed) {
+      const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
+      if (retry.error) {
+        const removed2 = retryWithoutMissingColumn(retry.error, row);
+        if (removed2) {
+          const retry2 = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
+          if (retry2.error) return { ok: false, error: retry2.error.message };
+          return { ok: true };
+        }
+        return { ok: false, error: retry.error.message };
       }
+      return { ok: true };
     }
     return { ok: false, error: error.message };
   }
   return { ok: true };
+}
+
+export async function clearAllPresence(): Promise<{ ok: boolean; clearedCount: number; error?: string }> {
+  const client = getClient();
+  if (!client) return { ok: false, clearedCount: 0, error: _initError || 'No Supabase client' };
+
+  const { data: allRows } = await client
+    .from('presence_sessions')
+    .select('user_id')
+    .eq('beacon_on', true);
+
+  const count = allRows?.length || 0;
+
+  const { error } = await client
+    .from('presence_sessions')
+    .update({ beacon_on: false, updated_at: new Date().toISOString() })
+    .eq('beacon_on', true);
+
+  if (error) return { ok: false, clearedCount: 0, error: error.message };
+  return { ok: true, clearedCount: count };
 }
 
 export async function getPresenceByPlaceId(params: {
@@ -264,17 +341,19 @@ export async function getPresenceByPlaceId(params: {
   const { placeId, mode, excludeUserId, ttlSeconds = 90 } = params;
   const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
   
-  const { data, error } = await client
-    .from('presence_sessions')
-    .select('*')
-    .eq('place_id', placeId)
-    .eq('mode', mode)
-    .eq('beacon_on', true)
-    .neq('user_id', excludeUserId)
-    .gte('updated_at', cutoff);
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('place_id', placeId)
+      .eq('mode', mode)
+      .eq('beacon_on', true)
+      .neq('user_id', excludeUserId)
+      .gte('updated_at', cutoff)
+  );
   
-  if (error) return { rows: [], error: error.message };
-  return { rows: (data || []) as PresenceRow[] };
+  if (result.error) return { rows: [], error: result.error };
+  return { rows: result.data as PresenceRow[] };
 }
 
 export async function getPresenceByVenueId(params: {
@@ -289,30 +368,34 @@ export async function getPresenceByVenueId(params: {
   const { venueId, mode, excludeUserId, ttlSeconds = 90 } = params;
   const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
   
-  const { data, error } = await client
-    .from('presence_sessions')
-    .select('*')
-    .eq('venue_id', venueId)
-    .eq('mode', mode)
-    .eq('beacon_on', true)
-    .neq('user_id', excludeUserId)
-    .gte('updated_at', cutoff);
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('venue_id', venueId)
+      .eq('mode', mode)
+      .eq('beacon_on', true)
+      .neq('user_id', excludeUserId)
+      .gte('updated_at', cutoff)
+  );
   
-  if (error) return { rows: [], error: error.message };
-  return { rows: (data || []) as PresenceRow[] };
+  if (result.error) return { rows: [], error: result.error };
+  return { rows: result.data as PresenceRow[] };
 }
 
 export async function getAllPresenceRows(): Promise<{ rows: PresenceRow[]; error?: string }> {
   const client = getClient();
   if (!client) return { rows: [], error: _initError || 'No Supabase client' };
 
-  const { data, error } = await client
-    .from('presence_sessions')
-    .select('*')
-    .eq('beacon_on', true);
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('beacon_on', true)
+  );
 
-  if (error) return { rows: [], error: error.message };
-  return { rows: (data || []) as PresenceRow[] };
+  if (result.error) return { rows: [], error: result.error };
+  return { rows: result.data as PresenceRow[] };
 }
 
 export async function refreshPresenceRow(userId: string, lat: number, lng: number, mode: string): Promise<{ ok: boolean; error?: string }> {
@@ -333,16 +416,11 @@ export async function refreshPresenceRow(userId: string, lat: number, lng: numbe
     .upsert(row, { onConflict: 'user_id' });
 
   if (error) {
-    const errLower = (error.message || '').toLowerCase();
-    if (errLower.includes("could not find") && errLower.includes("column")) {
-      const colMatch = error.message.match(/'(\w+)' column/i);
-      const missingCol = colMatch?.[1];
-      if (missingCol && row[missingCol] !== undefined) {
-        delete row[missingCol];
-        const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
-        if (retry.error) return { ok: false, error: retry.error.message };
-        return { ok: true };
-      }
+    const removed = retryWithoutMissingColumn(error, row);
+    if (removed) {
+      const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
+      if (retry.error) return { ok: false, error: retry.error.message };
+      return { ok: true };
     }
     return { ok: false, error: error.message };
   }
@@ -365,9 +443,13 @@ export async function markPresenceInactive(userId: string): Promise<{ ok: boolea
 export async function getAllPresenceRowsUnfiltered(): Promise<{ rows: PresenceRow[]; error?: string }> {
   const client = getClient();
   if (!client) return { rows: [], error: _initError || 'No Supabase client' };
-  const { data, error } = await client.from('presence_sessions').select('*');
-  if (error) return { rows: [], error: error.message };
-  return { rows: (data || []) as PresenceRow[] };
+
+  const result = await resilientSelect(client, (cols) =>
+    client.from('presence_sessions').select(cols)
+  );
+
+  if (result.error) return { rows: [], error: result.error };
+  return { rows: result.data as PresenceRow[] };
 }
 
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {

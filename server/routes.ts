@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { isModerationV2Enabled } from './moderation';
@@ -2032,7 +2032,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const mode = user.beaconMode || 'social';
 
       await mirrorShadowUsers(userId, user.username!, mode, user.latitude, user.longitude);
-      const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS);
+      const defaultDiscoverRadius = mode === 'dating' ? BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS : BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS;
+      const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || defaultDiscoverRadius);
       const seed = req.query.seed ? parseInt(req.query.seed as string) : null;
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
       
@@ -2552,7 +2553,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const mode = normalizeBeaconMode(req.query.mode as string);
     const lat = parseFloat(req.query.lat as string);
     const lng = parseFloat(req.query.lng as string);
-    const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS);
+    const defaultRadius = mode === 'dating' ? BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS : BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS;
+    const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || defaultRadius);
 
     const placeIdQuery = req.query.place_id as string | undefined;
     const venueIdQuery = req.query.venue_id as string | undefined;
@@ -2829,7 +2831,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return parseInt(a.user_id) - parseInt(b.user_id);
     });
 
+    console.log(`[Presence/nearby] userId=${userId} mode=${mode} scope=${primaryScope} rawFromSupabase=${rawCount} afterFiltering=${safeCandidates.length} exclusions=${JSON.stringify(exclusionReasons)}`);
+
     res.json({ candidates: safeCandidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters, primaryScope });
+  });
+
+  app.post('/api/admin/presence/clear-stale', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      if (!isPresenceAvailable()) {
+        return res.status(503).json({ ok: false, error: 'Presence system not available' });
+      }
+      const keepUserIds: string[] = req.body.keepUserIds || [];
+      if (keepUserIds.length > 0) {
+        const allRows = await getAllPresenceRowsUnfiltered();
+        let cleared = 0;
+        for (const row of allRows.rows) {
+          if (!keepUserIds.includes(String(row.user_id))) {
+            await clearPresence(String(row.user_id));
+            cleared++;
+          }
+        }
+        console.log(`[Admin] Cleared ${cleared} stale presence rows (kept ${keepUserIds.length} users)`);
+        return res.json({ ok: true, clearedCount: cleared, keptCount: keepUserIds.length });
+      } else {
+        const result = await clearAllPresence();
+        console.log(`[Admin] Cleared all presence rows: ${result.clearedCount}`);
+        return res.json({ ok: result.ok, clearedCount: result.clearedCount, error: result.error });
+      }
+    } catch (err: any) {
+      console.error('[Admin] clear-stale error:', err);
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  });
+
+  app.post('/api/admin/presence/force-heartbeat', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      if (!isPresenceAvailable()) {
+        return res.status(503).json({ ok: false, error: 'Presence system not available' });
+      }
+      const { userId: targetUserId, mode, lat, lng, venueId, placeId } = req.body;
+      if (!targetUserId || !mode) {
+        return res.status(400).json({ ok: false, error: 'userId and mode are required' });
+      }
+      const result = await upsertPresence({
+        user_id: String(targetUserId),
+        beacon_on: true,
+        mode: mode || 'dating',
+        presence: 'here',
+        venue_id: venueId || null,
+        place_id: placeId || null,
+        lat: lat ? parseFloat(lat) : null,
+        lng: lng ? parseFloat(lng) : null,
+        accuracy_m: null,
+        boost_active: false,
+      });
+      console.log(`[Admin] Force heartbeat for userId=${targetUserId} mode=${mode} result=${JSON.stringify(result)}`);
+      return res.json(result);
+    } catch (err: any) {
+      console.error('[Admin] force-heartbeat error:', err);
+      return res.status(500).json({ ok: false, error: err.message });
+    }
   });
 
   app.get('/api/presence/diag/self', requireAuth, async (req: AuthRequest, res) => {
