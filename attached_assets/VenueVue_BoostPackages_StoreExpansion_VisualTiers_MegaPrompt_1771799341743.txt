@@ -1,0 +1,296 @@
+REPLIT MEGA PROMPT (VenueVue) — BOOST PACKAGES V1.3 “INDUSTRY STANDARD” + STORE +20% (USER + VENUE) + VISUAL DIFFERENTIATION (PS5 RGB) + HARD GATES
+Project: VenueVue (Web-first React+Vite + Express + Supabase)
+Generated: 2026-02-22
+
+COPY/PASTE INTO REPLIT AGENT MODE. DO NOT SUMMARIZE. DO NOT SKIP.
+NO FALSE PASS: Every phase must include hard checks + Playwright + uiAudit proof.
+We are NOT redesigning the app. We are finishing boost monetization + store expansion + visual differentiation.
+
+================================================================================
+0) GOAL (WHAT “FINISH OUR BOOST PACKAGE” MEANS)
+================================================================================
+We already have payments foundation. Now we must:
+A) Make boosts clearly tiered and “worth paying for” via VISUAL + FUNCTIONAL differentiation.
+B) Ensure the boost selection dropdown appears BEFORE boosting (everywhere).
+C) Add HUD boost countdown bubble next to check-in indicator (only while boosted).
+D) Expand the Store catalog by ~20% with high-value, low-risk items:
+   - User items (icons, stickers, romance, gifts, reactions)
+   - Venue-only packages (venue boosts, venue sponsored badges, bulletin/event boosts)
+E) Enforce correctness and legal safety:
+   - fixed prices enforced server-side
+   - SKU definitions are authoritative
+   - no client-only trust
+F) Preserve performance + accessibility:
+   - prefers-reduced-motion disables heavy animations
+   - freezeAnimations=1 pauses animations for tests
+   - graphicsQuality tiers respected (low/balanced/high)
+
+================================================================================
+1) NON‑NEGOTIABLES
+================================================================================
+- DO NOT change route structure, component hierarchy, or page layout spacing.
+- DO NOT remove existing features.
+- All changes behind flags:
+  - featureFlags.boostPackagesV1_3
+  - featureFlags.storeCatalogV1_3
+  - featureFlags.boostHudV2
+  - featureFlags.boostVisualTiersV1
+  - featureFlags.venueStoreV1_3
+  - featureFlags.uiAuditV1 (must exist)
+  - featureFlags.graphicsQualityV1 (if exists; otherwise add)
+- Server must enforce:
+  - price
+  - duration
+  - eligibility (user vs venue role)
+  - anti-double purchase idempotency
+- No layout drift: bounding boxes for key areas must remain within 1px.
+
+================================================================================
+2) INDUSTRY STANDARD PATTERNS TO APPLY (TRANSLATE INTO CODE)
+================================================================================
+(These are implementation patterns; do NOT overcomplicate.)
+- Tiering clarity: each tier must have:
+  - a distinct name
+  - distinct duration
+  - distinct UI treatment
+  - distinct sorting priority
+- “Earned visibility” rules:
+  - boosted users appear earlier but do not break privacy or safety
+- “Before you activate” selection:
+  - you always choose package first, then activate (Call of Duty / battle pass style selection)
+- Strong anti-duplicate:
+  - buy click must disable & show “purchasing…”
+  - server uses idempotency keys + unique constraints
+- Accessibility:
+  - prefers-reduced-motion => no hue rotation / no particles
+  - maintain readable contrast
+
+References (include in your final Replit response):
+- prefers-reduced-motion: https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion
+- Apple App Review Guidelines (clarity around paid features): https://developer.apple.com/app-store/review/guidelines/
+- Google Play billing transparency: https://support.google.com/googleplay/android-developer/answer/9858738
+- WCAG contrast minimum: https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum
+
+================================================================================
+3) PHASE 0 — AUDIT CURRENT STATE (NO CHANGES YET)
+================================================================================
+Before coding:
+- List existing store SKU model + where it lives (files + DB tables).
+- List existing boost logic:
+  - where boost_until is stored
+  - where sorting by boost happens
+  - where boost buttons exist (HUD + home + in your vue + venue)
+- Identify why dropdown appears only after boosting (current bug):
+  - likely dropdown state depends on boostActive instead of being always visible.
+
+Deliverable: “Boost/Store Map” with file paths and data flow.
+
+================================================================================
+4) PHASE 1 — CANONICAL DATA MODEL FOR BOOST TIERS + STORE SKUS (SERVER‑TRUTH)
+================================================================================
+4.1 Add/confirm canonical SKUs table (or typed config file)
+We need a single source of truth for SKUs (server validated):
+Option A (recommended): DB table store_skus (authoritative)
+Option B: server-side config file + DB mirror
+Pick A unless existing system dictates otherwise.
+
+Minimum fields:
+- sku_id (text pk) e.g. BOOST_BASIC_30M, BOOST_PLUS_2H, BOOST_SUPER_24H
+- sku_type enum: boost_user | boost_venue | badge_venue | gift_user | sticker_user | icon_user | reaction_user | bulletin_venue
+- title
+- description_short
+- price_cents (fixed; enforced server-side)
+- currency
+- duration_seconds (only for boosts)
+- tier enum: basic | plus | super (for boosts)
+- visibility_priority int (affects sorting)
+- is_active bool
+- role_gate enum: user | venue_staff | admin (who can purchase)
+- metadata jsonb (for visuals: ringStyle, haloIntensity, etc.)
+- created_at, updated_at
+
+Constraints:
+- price_cents NOT NULL
+- duration_seconds NOT NULL for boost skus
+- is_active default true
+
+4.2 User boost state
+Ensure boost state is stored per user:
+Preferred: user_boosts table for audit:
+- user_id pk
+- active_sku_id
+- boost_until timestamptz
+- last_activated_at
+- activation_count
+- updated_at
+Server computes boostActive = now < boost_until.
+
+4.3 Venue boost state
+Venue boosts separate from user boosts:
+- venue_boosts table:
+  - venue_id pk
+  - active_sku_id
+  - boost_until
+  - updated_at
+
+4.4 Enforce idempotency
+For purchases and activations:
+- require client_request_id (uuid) passed to server
+- enforce unique(user_id, client_request_id) in purchases table
+- server returns existing result if repeated
+
+Hard Gate Phase 1:
+- Server rejects spoofed price/duration.
+- Unit test confirms role gating works.
+
+================================================================================
+5) PHASE 2 — BOOST UX: PACKAGE SELECTOR BEFORE BOOSTING + HUD TIMER
+================================================================================
+5.1 Package selector visible BEFORE boost
+Every boost entry point uses the same component: <BoostActivator />
+
+BoostActivator requirements:
+- shows current selected package (default = best eligible)
+- dropdown caret “^” always visible
+- user can select from eligible boost SKUs (based on inventory/coins/entitlements)
+- CTA: “Boost Now” (disabled if none)
+- Must NOT depend on boostActive to show dropdown
+- After activating, show countdown and tier badge.
+
+Apply to:
+- Home (Explore)
+- In Your VUE mini menu
+- Venue page
+- Profile (if boost exists there)
+
+5.2 HUD boost countdown bubble
+Next to existing check-in indicator:
+- Only visible if boostActive
+- Shows remaining time
+- Uses same attention effect as venue counter (smooth PS5 RGB trim)
+- respects prefers-reduced-motion and freezeAnimations=1
+- Clicking opens a small glass panel:
+  - active tier + time left
+  - “Extend” opens BoostActivator
+
+5.3 Sorting rules
+Boost affects ordering but preserves stable merge:
+- boosted before non-boosted
+- within boosted: super > plus > basic, then distance, last_seen
+
+Hard Gate Phase 2:
+- Dropdown appears BEFORE boosting everywhere.
+- HUD bubble appears only while boosted and counts down correctly.
+- Sorting respects tier order.
+
+================================================================================
+6) PHASE 3 — VISUAL DIFFERENTIATION (SUPER BOOST MUST LOOK SUPER)
+================================================================================
+Tier visuals (no layout drift):
+- Basic:
+  thin cyan halo, low intensity, slow hue rotate (14s)
+- Plus:
+  thicker halo, brighter, faint shimmer (optional)
+- Super:
+  distinct ring style (flame or crown), premium glow, higher elevation
+  “SUPER” badge with animated gradient edge
+  optional subtle particles only when graphicsQuality=high
+
+Constraints:
+- CSS pseudo-elements + conic-gradient + hue-rotate
+- no heavy full-screen blur
+- prefers-reduced-motion => static gradient
+- freezeAnimations=1 => pause animations
+
+Hard Gate Phase 3:
+- Tier identity obvious in 0.5 seconds.
+- No FPS collapse on mobile; low quality disables extras.
+
+================================================================================
+7) PHASE 4 — STORE EXPANSION +20% + ROMANCE + VENUE PACKAGES + INVENTORY
+================================================================================
+Increase SKU count by ~20% from current baseline (report before/after).
+Maintain Store tabs:
+- User Purchases
+- Venue Purchases (visible to all; purchasable only by venue_staff)
+
+7.1 Add “Romance” category (User)
+- ROSE_SINGLE
+- ROSE_BOUQUET_12
+- CHOCOLATE_BOX
+- DIGITAL_DRINK
+- LOVE_NOTE_STICKER_PACK
+- HEARTBURST_REACTION_PACK
+
+7.2 Add “Icons & Stickers” category (User)
+- Profile icon frames
+- Chat sticker packs
+- Story sticker packs
+
+7.3 Venue packages (Venue tab; role-gated)
+- VENUE_BOOST_SLOW_HOUR_2H
+- VENUE_BOOST_WEEKEND_6H
+- BULLETIN_BOARD_EVENT_PIN_24H
+- VENUE_BADGE_CREATE_9_99 (upload image, fixed price, admin kill switch)
+
+7.4 Inventory visibility + sendability
+Add Inventory panel:
+- user inventory counts gifts/stickers/icons
+- venue inventory shows active packages + badge listings
+Inventory is used in:
+- story reactions
+- inbox gift sends
+- match flow gifts
+
+Hard Gate Phase 4:
+- SKU count +20% verified
+- Romance visible
+- Venue packages visible but purchase blocked for non-venue users
+- Inventory decrements on send
+
+================================================================================
+8) PHASE 5 — TRANSACTION SAFETY
+================================================================================
+- Server enforces prices + role gating + duration.
+- Purchases logged in purchases table with amount + provider + sku_id.
+- Anti-double purchase (idempotency) enforced.
+
+Hard Gate Phase 5:
+- Spoof attempt fails.
+- Purchases log correctly.
+
+================================================================================
+9) TESTS / ACCEPTANCE (MANDATORY)
+================================================================================
+Playwright:
+- Boost selector visible pre-boost on all entry points
+- Activate each tier:
+  - HUD bubble appears + countdown correct
+  - tier ring style present (data-testid)
+- Store:
+  - Romance category present
+  - venue packages visible but not purchasable for non-venue role
+  - inventory decrements after sending rose
+- Sorting:
+  - boosted users appear first in In Your VUE
+- freezeAnimations=1 pauses animations
+
+uiAudit must display:
+- active boost sku + boost_until
+- selected package
+- tier
+- before/after SKU counts
+
+================================================================================
+10) REQUIRED REPLIT OUTPUT
+================================================================================
+- Phase 0 Boost/Store Map with file paths
+- DB migrations SQL
+- endpoint contracts
+- file list changed
+- Playwright outputs + screenshots
+- uiAudit screenshots showing HUD boost bubble + tier styles
+- before/after SKU counts proving +20%
+
+START NOW.
+END.

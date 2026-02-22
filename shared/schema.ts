@@ -2297,6 +2297,33 @@ export const insertIdempotencyKeySchema = createInsertSchema(idempotencyKeys).om
 export type InsertIdempotencyKey = z.infer<typeof insertIdempotencyKeySchema>;
 export type IdempotencyKey = typeof idempotencyKeys.$inferSelect;
 
+export const purchases = pgTable("purchases", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  productSlug: text("product_slug").notNull(),
+  productName: text("product_name").notNull(),
+  priceCents: integer("price_cents").notNull(),
+  currency: text("currency").notNull().default("USD"),
+  provider: text("provider").notNull(), // 'stripe', 'coins', 'dev_stub'
+  stripeSessionId: text("stripe_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  clientRequestId: text("client_request_id"),
+  status: text("status").notNull().default("completed"), // 'pending', 'completed', 'refunded', 'failed'
+  coinAmount: integer("coin_amount"), // coins debited if coin purchase
+  fulfilledAt: timestamp("fulfilled_at"),
+  metadata: text("metadata"), // JSON for extra data
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("purchases_user_client_req_idx").on(table.userId, table.clientRequestId),
+]);
+
+export const insertPurchaseSchema = createInsertSchema(purchases).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPurchase = z.infer<typeof insertPurchaseSchema>;
+export type Purchase = typeof purchases.$inferSelect;
+
 export const venueFollows = pgTable("venue_follows", {
   id: serial("id").primaryKey(),
   followerType: text("follower_type").notNull(),
