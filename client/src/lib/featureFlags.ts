@@ -99,6 +99,8 @@ export const featureFlags = {
   venueActorV1: true,
   venueOpsMobileV1: true,
   adminMobileNavV1: true,
+  matchboxNavV1: true,
+  notificationRouteHintsV1: true,
 };
 
 if (import.meta.env.DEV) {

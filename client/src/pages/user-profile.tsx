@@ -383,7 +383,7 @@ export default function UserProfile() {
               <FollowActionButton targetUserId={userId} size="sm" className="flex-1" />
               {canMessage && (
                 <button
-                  onClick={() => setLocation(`/chat/${userId}`)}
+                  onClick={() => setLocation(`/chat/${userId}?returnTo=/profile`)}
                   className="vv-btn-outline flex-1 text-sm py-2 flex items-center justify-center gap-1.5"
                 >
                   <MessageCircle className="h-4 w-4" />

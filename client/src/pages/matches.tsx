@@ -94,7 +94,7 @@ export default function Matches() {
   const handleSendMessage = () => {
     if (matchData.matchedUser) {
       setShowMatchModal(false);
-      setLocation(`/chat/${matchData.matchedUser.id}`);
+      setLocation(`/chat/${matchData.matchedUser.id}?returnTo=/matches`);
     }
   };
 
@@ -258,7 +258,7 @@ export default function Matches() {
                           </span>
                         </div>
                         <button 
-                          onClick={() => setLocation(`/chat/${otherUserId}`)}
+                          onClick={() => setLocation(`/chat/${otherUserId}?returnTo=/matches`)}
                           className="vv-btn-outline text-sm flex items-center gap-1"
                         >
                           <MessageCircle className="h-4 w-4" /> Chat

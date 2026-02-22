@@ -358,7 +358,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                     className="flex-1 bg-primary hover:bg-primary/90 text-white"
                     onClick={() => {
                       onClose();
-                      setLocation(`/chat/${userId}`);
+                      setLocation(`/chat/${userId}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
                     }}
                   >
                     <MessageCircle className="h-4 w-4 mr-2" />

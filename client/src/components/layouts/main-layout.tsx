@@ -207,7 +207,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   const conditionalNavItems = [
     { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
+    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matchbox') || 'Matchbox', badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
     ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];
@@ -226,7 +226,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   const mobileOverflowItems = [
     { id: 'settings', href: '/settings', icon: Settings, label: t('nav.settings') || 'Settings' },
-    ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
+    ...(user?.datingMode ? [{ id: 'matchbox', href: '/inbox?tab=matchbox', icon: Heart, label: t('nav.matchbox') || 'Matchbox', badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
     ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];

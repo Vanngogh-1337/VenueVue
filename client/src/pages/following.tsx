@@ -28,7 +28,16 @@ const VENUE_CATEGORIES = [
 export default function Following() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabType>('people');
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab && ['people', 'venues'].includes(tab)) {
+        return tab as TabType;
+      }
+    }
+    return 'people';
+  });
   const [venueCategory, setVenueCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);

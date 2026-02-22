@@ -727,6 +727,7 @@ export const notifications = pgTable("notifications", {
   title: text("title").notNull(),
   message: text("message").notNull(),
   payload: text("payload"), // JSON string for extra data
+  routeHint: text("route_hint"),
   read: boolean("read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -735,6 +736,8 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
   id: true,
   createdAt: true,
   read: true,
+}).extend({
+  routeHint: z.string().optional(),
 });
 
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;

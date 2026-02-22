@@ -66,6 +66,9 @@ Key architectural decisions and features include:
 -   **Venue Actor V1**: "Post as Me / Post as Venue" identity switcher with ActorContext provider, localStorage persistence, server-side venue_staff verification, and audit trail (posted_by_user_id). Stories support author_type='user'|'venue' with author_venue_id.
 -   **Admin Mobile Nav V1**: Mobile-hardened admin layout with safe-area insets, scrollable content containers, and proper viewport constraints.
 -   **Venue Ops Mobile V1**: Mobile-hardened venue ops/dashboard pages with scrollable panels, flex-shrink buttons, and responsive padding.
+-   **DM Back Nav Fix**: Deterministic return tracking via `?returnTo=` query params on `/chat/:userId` route. Back button returns to origin page (inbox, profile, matches) instead of hardcoded `/matches`.
+-   **Matchbox Nav V1**: Matchbox as sub-tab in Inbox (Direct|Requests|Matchbox tabs). URL param `?tab=matchbox` for deep-linking. "More" overflow sheet shortcut when dating mode active.
+-   **Notification Route Hints V1**: `route_hint` column on notifications table. Click-to-navigate routing based on notification type (follow→following, DM→inbox, match→matchbox, trophy→achievements, gift→inventory). Server-side route hints on all `createNotification` calls.
 
 ## External Dependencies
 -   **Frontend Framework**: React

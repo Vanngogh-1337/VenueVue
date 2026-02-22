@@ -90,7 +90,16 @@ export default function InboxPage() {
   const { user } = useAuth();
   const [_, setLocation] = useLocation();
   const { toast } = useToast();
-  const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const [activeFilter, setActiveFilter] = useState<FilterType>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab && ['all', 'unread', 'requests', 'sent', 'matchbox'].includes(tab)) {
+        return tab as FilterType;
+      }
+    }
+    return 'all';
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [isMobileThreadView, setIsMobileThreadView] = useState(false);
@@ -281,6 +290,76 @@ export default function InboxPage() {
   const handleNotificationClick = (notification: Notification) => {
     if (!notification.read) {
       markReadMutation.mutate(notification.id);
+    }
+    
+    if (featureFlags.notificationRouteHintsV1) {
+      const payload = notification.payload ? (() => { try { return JSON.parse(notification.payload); } catch { return {}; } })() : {};
+      const routeHint = (notification as any).routeHint;
+      
+      if (routeHint && routeHint.startsWith('/')) {
+        setLocation(routeHint);
+        return;
+      }
+      
+      switch (notification.type) {
+        case 'follow_request':
+        case 'follow_accepted':
+          setLocation('/following?tab=people');
+          break;
+        case 'dm_message':
+        case 'dm_request':
+        case 'message':
+          if (payload.threadId || payload.userId) {
+            setLocation(`/chat/${payload.threadId || payload.userId}?returnTo=/inbox`);
+          } else {
+            setLocation('/inbox');
+          }
+          break;
+        case 'match':
+        case 'match_created':
+          setLocation('/inbox?tab=matchbox');
+          break;
+        case 'trophy_unlocked':
+          setLocation('/profile/achievements');
+          break;
+        case 'gift_received':
+          setLocation('/store?tab=inventory');
+          break;
+        case 'reaction':
+        case 'story_mention':
+          setLocation('/stories');
+          break;
+        case 'profile_view':
+          setLocation('/profile');
+          break;
+        case 'new_follower':
+          setLocation('/following?tab=people');
+          break;
+        case 'badge_earned':
+          setLocation('/profile/achievements');
+          break;
+        case 'read_receipt':
+          if (payload.userId) {
+            setLocation(`/chat/${payload.userId}?returnTo=/inbox`);
+          } else {
+            setLocation('/inbox');
+          }
+          break;
+        case 'story_posted':
+          setLocation('/stories');
+          break;
+        case 'RESERVATION_REQUEST':
+        case 'RESERVATION_CONFIRMED':
+        case 'RESERVATION_CANCELLED':
+        case 'rsvp':
+          setLocation('/venues');
+          break;
+        case 'boost_expiry':
+          setLocation('/store');
+          break;
+        default:
+          break;
+      }
     }
   };
 

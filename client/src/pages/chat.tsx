@@ -38,6 +38,15 @@ export default function Chat() {
   const { user } = useAuth();
   const [match, params] = useRoute("/chat/:userId");
   const [_, setLocation] = useLocation();
+
+  const returnTo = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const rt = params.get('returnTo');
+      if (rt && rt.startsWith('/')) return rt;
+    }
+    return '/inbox';
+  }, []);
   const [message, setMessage] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -128,7 +137,7 @@ export default function Chat() {
     mutationFn: () => blockUser(userId),
     onSuccess: () => {
       toast({ title: "User Blocked", description: "You have blocked this user" });
-      setLocation("/matches");
+      setLocation(returnTo);
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to block user", variant: "destructive" });
@@ -280,7 +289,7 @@ export default function Chat() {
   };
 
   if (!match) {
-    setLocation("/matches");
+    setLocation(returnTo);
     return null;
   }
 
@@ -295,7 +304,7 @@ export default function Chat() {
           data-glass="true"
         >
           <div className="flex items-center space-x-3">
-            <Button variant="ghost" size="icon" onClick={() => setLocation("/matches")}>
+            <Button variant="ghost" size="icon" onClick={() => setLocation(returnTo)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex items-center text-lg font-semibold text-foreground">

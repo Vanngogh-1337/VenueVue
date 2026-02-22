@@ -2263,6 +2263,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               title: notifTitle,
               message: `You ${isDating ? 'matched' : 'connected'} with ${currentUser.displayName || currentUser.username}!`,
               payload: JSON.stringify({ matchedUserId: userId, mode, matchId: createdMatchId }),
+              routeHint: '/inbox?tab=matchbox',
             });
             try { broadcastNotification(toUserId, notif1); } catch {}
             const notif2 = await storage.createNotification({
@@ -2271,6 +2272,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               title: notifTitle,
               message: `You ${isDating ? 'matched' : 'connected'} with ${targetUser.displayName || targetUser.username}!`,
               payload: JSON.stringify({ matchedUserId: toUserId, mode, matchId: createdMatchId }),
+              routeHint: '/inbox?tab=matchbox',
             });
             try { broadcastNotification(userId, notif2); } catch {}
           }
@@ -3835,7 +3837,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         type: 'reaction',
         title: notificationTitle,
         message: notificationMessage,
-        payload: JSON.stringify({ fromUserId: senderId, reactionType, venueId })
+        payload: JSON.stringify({ fromUserId: senderId, reactionType, venueId }),
+        routeHint: '/stories',
       });
       try { broadcastNotification(receiverUserId, reactionNotif); } catch {}
       
@@ -4703,6 +4706,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           title: 'Messages Read',
           message: `${req.user.username || 'Someone'} read your messages`,
           payload: JSON.stringify({ readBy: req.user.id, conversationWith: fromUserId }),
+          routeHint: `/chat/${req.user.id}?returnTo=/inbox`,
         });
       } catch (notifErr) {
         // Non-critical, don't fail the request
@@ -5323,7 +5327,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: 'RESERVATION_REQUEST',
           title: '📅 New Reservation Request',
           message: `${userName} has requested a reservation for ${partySize} people on ${new Date(reservation.date).toLocaleDateString()}`,
-          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
+          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id }),
+          routeHint: `/venues`,
         });
         try { broadcastNotification(venue.ownerId, resNotif); } catch {}
       }
@@ -5338,7 +5343,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: 'RESERVATION_REQUEST',
           title: '📅 Reservation Request at ' + venue.name,
           message: `${userName} requested a reservation at ${venue.name} for ${partySize} people`,
-          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id })
+          payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id }),
+          routeHint: `/venues`,
         });
         try { broadcastNotification(admin.id, adminResNotif); } catch {}
       }
@@ -6236,7 +6242,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type: status === 'confirmed' ? 'RESERVATION_CONFIRMED' : 'RESERVATION_CANCELLED',
             title: notificationTitle,
             message: notificationMessage,
-            payload: JSON.stringify({ reservationId: updatedReservation.id, venueId: updatedReservation.venueId })
+            payload: JSON.stringify({ reservationId: updatedReservation.id, venueId: updatedReservation.venueId }),
+            routeHint: '/venues',
           });
           try { broadcastNotification(user.id, resStatusNotif); } catch {}
         }
@@ -6882,6 +6889,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ? `Your video story at ${locationLabel} is being processed and will appear shortly.`
             : `Your story at ${locationLabel} is now live for 24 hours.`,
           payload: JSON.stringify({ storyId: story.id, venueId: resolvedVenueId }),
+          routeHint: '/stories',
         });
       } catch (notifErr) {
         console.error('[Stories] Notification creation failed:', notifErr);
@@ -7894,6 +7902,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             title: 'New Follow Request',
             message: `${req.user.username} wants to follow you`,
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
+            routeHint: '/following?tab=people',
           });
           try { broadcastNotification(targetUserId, followNotif); } catch {}
         } else {
@@ -7903,6 +7912,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             title: 'New Follower',
             message: `${req.user.username} is now following you`,
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
+            routeHint: '/following?tab=people',
           });
           try { broadcastNotification(targetUserId, followerNotif); } catch {}
         }
@@ -11909,6 +11919,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type: 'message',
             title: 'VenueVue',
             message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
+            routeHint: '/inbox',
           });
           try { broadcastNotification(u.id, broadcastMsgNotif); } catch {}
           sentCount++;
@@ -13502,6 +13513,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: 'badge_earned',
           title: 'Trophy Earned',
           message: `🏆 You earned the "${badgeKey}" trophy!`,
+          routeHint: '/profile/achievements',
         });
         try { broadcastNotification(userId, badgeNotif); } catch {}
       } catch (e) {
