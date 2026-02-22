@@ -1,9 +1,17 @@
 {
-  "commit": "6b25f1c9327cd6bc117f74cbf1a0d35566ac93a8",
-  "short": "6b25f1c",
-  "date": "2026-02-20T16:20:57Z",
-  "message": "Update platform to ensure consistent user data and prevent duplicate matches",
+  "app": "VenueVue",
+  "commit": "bc366f3141397daa0756588e3ba4c08c34993abe",
+  "date": "2026-02-22",
   "branch": "main",
-  "buildTime": "2026-02-20T16:30:00Z",
-  "version": "1.0.0-beta"
+  "version": "1.0.0-qa-hardening-v2",
+  "environment": "production",
+  "deployed_url": "https://venuevue.replit.app",
+  "node_version": "v20.20.0",
+  "api_routes_count": 386,
+  "db_tables_estimate": "90+",
+  "feature_flags_count": 82,
+  "qa_tests_total": 158,
+  "qa_tests_pass": 153,
+  "qa_tests_na": 5,
+  "qa_tests_fail": 0
 }

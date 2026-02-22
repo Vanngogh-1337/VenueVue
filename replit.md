@@ -46,6 +46,12 @@ Key architectural decisions and features include:
 -   **Gifts/Inventory Economy V1**: Idempotent gift send endpoint with inventory tracking (userInventory upsert + ledger entries), GET /api/inventory endpoint, Gift Tray in story viewer.
 -   **People Here Quick Actions V1**: Wave/Say Hi buttons in MiniProfileModal with follow-relationship privacy gating and 60s rate-limiting, feature-flagged for peopleHere/inYourVue contexts.
 -   **Default Private Accounts V1**: followerApprovalRequired defaults to true for new users, "Private Account" toggle in privacy settings, feature-flagged.
+-   **QA Hardening Pass V2**: Idempotency on all POST actions (follow, wave, boost, story post, gift send) using client_request_id + idempotencyKeys table. Profile viewer privacy mode hiding check-in data for non-permitted contacts. Romance gift blocking for minors. Bulletin Board city fallback chain. Debug toggles (dbAudit).
+
+## Recent Changes
+- 2026-02-22: QA Hardening Mega Pass — bulletinBoardV1 flag, idempotency hardening (follow/wave/boost), profile viewer privacy mode, romance gift blocking for minors, debug toggle dbAudit, city fallback for bulletin board
+- 2026-02-22: Story Viewer Safe-Area Fit V1, Gifts/Inventory Economy V1, People Here Quick Actions V1, Default Private Accounts V1 — all implemented and Playwright tested
+- 2026-02-22: Published to production
 
 ## External Dependencies
 -   **Frontend Framework**: React

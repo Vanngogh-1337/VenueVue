@@ -1,0 +1,258 @@
+VENUEVUE — UI POLISH + MOTION + RESPONSIVE HARDENING MEGA-DOCUMENT (NON-DESTRUCTIVE, NO REDESIGN)
+VERSION: v1.0 | GENERATED: 2026-02-22
+PURPOSE: This is a UI-only hardening/polish spec for Replit to follow. It MUST NOT reconfigure routes, layouts, spacing, or previously-established UI improvements. It MAY ONLY: (a) fix responsiveness, safe-areas, scrolling, swipe controls, and component containment; (b) refine glass sparkle/shine/texture + RGB halos; (c) ensure all “Coming soon” placeholders are removed by implementing or properly gating them; (d) improve badge visuals and consistency; (e) add modern AR-style overlay filters in a safe, modular, opt-in way.
+
+IMPORTANT SAFETY / ETHICS:
+- No destructive changes. If a change breaks layout, revert.
+- No invasive tracking or privacy violations.
+- No face recognition or biometric identification. (AR filters are purely visual effects applied client-side.)
+- All filters must be optional and clearly labeled.
+- Respect minors protections: AR filters must be safe and not sexualized; disable romance effects for minors; provide report path.
+
+================================================================================
+0) NON-NEGOTIABLES
+================================================================================
+0.1 DO NOT redesign: Keep layout, routes, spacing, and component hierarchy as-is.
+0.2 DO NOT “optimize” away glass: Maintain the PS5/Material glass direction already established.
+0.3 DO NOT create regressions: after every patch, run UI regression suite (Playwright) with freezeAnimations.
+0.4 All new UI polish must be behind feature flags:
+- enableGlassV3 (polish-only; default ON dev, OFF prod)
+- enableMotionV2 (swipes/scroll fixes; ON dev)
+- enableBadgeVisualV2 (badge visuals; ON dev)
+- enableARFiltersV1 (overlay filters; OFF prod until validated)
+- uiNoComingSoonV1 (enforces no “Coming soon” visible; ON dev)
+
+================================================================================
+1) UI POLISH COVERAGE (WHAT REPLIT MUST CHECK)
+================================================================================
+A) Screen resizing & responsive behavior (all breakpoints, all phones)
+B) Scroll containers, safe areas, and overlay z-index (stories, modals, notifications)
+C) Swipe controls: photo glide gallery, story navigation, modals dismiss gestures
+D) Glass effects: blur, specular highlight, noise grain, bloom, edge gradients, RGB halo polish
+E) Badge designs: consistent sizing, rarity styling, badge case layout, vendor badge framing
+F) “Coming soon” purge: scan app for any “Coming soon” UI and convert to:
+   - fully implemented, OR
+   - feature-flag gated and hidden from users, OR
+   - replaced with a disabled control and “Not available yet” tooltip (dev-only), never visible in prod
+G) Modern overlay filters: safe AR-like effects (non-biometric), integrated into story capture/edit flow
+
+================================================================================
+2) SYSTEM-WIDE UI AUDIT + FIX MATRIX (MANDATORY)
+================================================================================
+2.1 Add UI Audit overlay (if not already):
+- ?uiAudit=1 shows: active theme, accent hue, glass tint, halo intensity, bubble RGB speed, blur radii, safe-area metrics, device breakpoint category
+- show counts of any elements that are overflow-clipped (detected by ResizeObserver + debug list)
+- show “ComingSoonCounter” (must be 0)
+
+2.2 Add UI “Overflow Sentinel” (dev-only):
+Create a small dev-only utility that attaches a ResizeObserver to key cards and logs:
+- elements where scrollHeight > clientHeight and overflow hidden (content clipped)
+- elements where width overflow causes horizontal scroll unexpectedly
+Expose this list in ?uiAudit=1 panel as clickable entries that highlight the offending node.
+
+2.3 Add “Motion Determinism” mode:
+- ?freezeAnimations=1 pauses all CSS animations and motion, and disables transition durations (set to 0ms) so tests are deterministic.
+
+================================================================================
+3) RESPONSIVE + RESIZING HARDENING (NO LAYOUT CHANGES)
+================================================================================
+3.1 Global rules:
+- All main page containers must use min-height: 0 when inside flex parents to prevent overflow bugs.
+- All modals must be portal-based and fixed; must not scroll away with background.
+- All vertically dependent containers must grow with content (no clipping). If content can be long, internal scrolling must exist.
+- Maintain the “floating depth” gutters and do not let cards touch edges.
+
+3.2 Mobile nav & safe areas:
+- Bottom nav must account for safe-area inset bottom (env(safe-area-inset-bottom)).
+- All full-screen overlays must fit between HUD and bottom nav, not behind them.
+- Ensure the Stories viewer footer stays above nav (already mostly fixed) and apply same logic to any other overlay (profile mini cards, notifications panel).
+
+3.3 Auto-scroll-to-top on route change:
+- Must be consistent across all routes. Fix any exceptions.
+
+================================================================================
+4) SWIPE + GESTURE CONTROLS (MOTION V2)
+================================================================================
+4.1 Profile gallery finger-glide:
+- Implement horizontal swipe for profile photo gallery (4-photo strip and full gallery view).
+- Use pointer events for web: pointerdown/move/up with velocity threshold.
+- Must not conflict with vertical scroll: lock axis after 8–12px movement.
+- Provide “scroll hint” chevrons/fade edges to indicate more photos.
+
+4.2 Story viewer gestures:
+- Tap left/right to prev/next
+- Hold to pause
+- Swipe down to close viewer (optional if not already)
+- Must not cause nav to capture gestures under overlay.
+
+4.3 Modal close gestures:
+- Notifications dropdown: swipe up/down to close (already requested)
+- Profile mini-card: swipe down to close (optional)
+All gesture closers must respect accessibility: close button always present.
+
+4.4 Performance:
+- All gestures must be passive listeners where possible; avoid scroll jank.
+- Use requestAnimationFrame for transform updates; keep GPU layers minimal.
+
+================================================================================
+5) GLASSIER OVERLAY + SPARKLE/SHINE (GLASS V3 — POLISH ONLY)
+================================================================================
+Goal: “Spatial Glass” that reads premium and consistent across the app, without whitening/tint bugs or readability loss.
+
+5.1 Tokens (single source of truth):
+Create/extend tokens:
+- --glass-bg, --glass-bg-strong
+- --glass-border, --glass-border-strong
+- --glass-blur, --glass-blur-strong
+- --glass-shadow, --glass-inset
+- --specular-top, --specular-side
+- --noise-opacity (cap 0.05)
+- --bloom-opacity (cap 0.12)
+- --halo-opacity (cap 0.55)
+
+5.2 Layers (must be consistent):
+Every primary surface uses:
+Layer 1: base glass fill (rgba) + subtle gradient
+Layer 2: specular highlight (inset linear gradient)
+Layer 3: noise grain (subtle)
+Optional Layer 4: bloom behind focused cards (not global blur)
+
+5.3 “White tint” regression prevention (Admin especially):
+- Enforce dark-mode glass to never exceed brightness threshold.
+- Add a dev-only computed-style checker that flags any surface with:
+  background-color luminance > a threshold when theme=dark.
+This prevents gray/white panels reappearing in Admin.
+
+5.4 RGB halo polish (PS5 rotation):
+- Use conic-gradient + hue-rotate filter
+- Duration 10–14s linear infinite
+- Reduced motion disables rotation
+Apply ONLY where already intended:
+Trending badge, story rings, boost indicators, selected focus states.
+No cheap neon. Keep saturation controlled.
+
+5.5 Edge hints:
+- For horizontal carousels, add subtle right-edge gradient fade and optional small chevron icon (non-intrusive).
+
+================================================================================
+6) BADGE VISUAL SYSTEM V2 (DESIGN CONSISTENCY)
+================================================================================
+6.1 Badge sizing:
+- Badge icon container sizes standardized (e.g., 28px small, 40px medium, 56px large)
+- Corner radii consistent with app (cards 22–28px; pills 999px)
+- Use rarity styling:
+  Common: subtle border
+  Rare: slightly brighter halo
+  Epic: RGB halo + tiny sparkle
+  Legendary: RGB halo + thicker specular rim (still tasteful)
+
+6.2 Badge Case layout:
+- Badge Case display row shows selected badges + “...” editor to choose displayed set.
+- VV signup badge always pinned and cannot be removed.
+- Show inventory counts for gifts separately (do not mix with badges visually).
+
+6.3 Venue-sponsored badge:
+- Must display venue crest thumbnail + “Sponsored” tag.
+- Price fixed $9.99 enforced client+server.
+
+6.4 Professional badges (Sec+, CCNA):
+- Use formal styling (clean monochrome + accent rim), not playful.
+- Display on business beacon cards and in profile summary.
+
+================================================================================
+7) “COMING SOON” PURGE (NO USERS SEE THIS)
+================================================================================
+7.1 Add a CI/test to scan the built UI (DOM) for “coming soon” strings.
+- If found in prod build => FAIL build/test.
+7.2 For each previously “coming soon” admin action:
+- Implement, OR
+- gate it behind feature flag and hide it entirely (prod), OR
+- show only to admins in dev with “Not enabled” tooltip.
+
+================================================================================
+8) MODERN 2026 OVERLAY FILTERS (ARFiltersV1) — SAFE + MODULAR
+================================================================================
+Goal: Add modern overlay filters that look current, without biometrics or risky data.
+
+8.1 Constraints:
+- No face recognition, no identity classification.
+- No uploading raw camera frames to third parties.
+- Filters must be client-side and optional.
+- Provide “beauty smoothing” only if tasteful and non-deceptive (label as “Soft Glow”).
+- Disable any romantic/sexualized overlays for minors.
+
+8.2 Implementation approach (web-only):
+We implement a filter pipeline for story capture/edit:
+- For photos: Canvas/WebGL shader effects
+- For video: apply CSS/WebGL overlay in preview, and for export:
+  - (A) Basic level: store original video + store filter metadata; apply filter at playback (cheapest)
+  - (B) Advanced: client-side transcode with ffmpeg.wasm to bake filters (heavy; optional)
+Choose A for v1; keep B as future toggle.
+
+8.3 Filters list (v1):
+- Soft Bloom (subtle highlight lift)
+- Cinematic Contrast (tone curve)
+- Warmth (temperature)
+- Neon Edge (very subtle)
+- Grain (film)
+- Vignette
+- Color Pop (selective saturation style WITHOUT segmentation: approximate via HSL ranges)
+- “Sticker overlays” (non-AR): hearts, stars, venue logo sticker, time stamp
+- “Face masks” are NOT allowed unless done without biometric detection; if attempted, it will be reversed.
+
+8.4 UX placement:
+- In pre-post story editor: add “Filters” tab with preview thumbnails.
+- Add “Audio” and “Privacy” toggles remain first-class (do not move them behind extra steps).
+- Ensure editor controls are scrollable if they exceed width/height; no hidden buttons.
+
+8.5 Performance:
+- Use offscreen canvas when possible.
+- Limit preview resolution.
+- Avoid re-render storms.
+
+================================================================================
+9) UI TEST PLAN (MUST IMPLEMENT, MUST PASS)
+================================================================================
+9.1 Playwright visual regression:
+- Baseline vs final screenshots under freezeAnimations=1
+- Routes:
+  Explore, Stories, Story Viewer, Story Pre-Post Editor, Profile, Following, Inbox thread, Venue page, Admin pages, Settings/Appearance
+- Assert no overflow clipping in key cards (use sentinel list for dev-only, and assert it’s empty in tests).
+
+9.2 Interaction tests:
+- Swipe gallery works (simulate drag)
+- Story viewer footer visible above nav; react bar clickable
+- Notifications panel toggles open/close on bell tap; swipe close works
+- “Coming soon” scan returns 0 matches
+- Theme changes apply instantly and persist (if theme system included): when changed, computed root tokens update within 150ms
+
+9.3 Manual proof:
+- Provide 6 screenshots (mobile) proving:
+  - Story viewer react bar visible
+  - Pre-post editor buttons not hidden (including playback toggle)
+  - Admin page no white/gray regression in dark mode
+  - Badge case and badges visually consistent
+  - Carousel edge hints present
+  - Overflow sentinel list empty
+
+================================================================================
+10) EXECUTION ORDER (DO NOT DEVIATE)
+================================================================================
+Phase A: Add feature flags + uiAudit/perfAudit/freezeAnimations + overflow sentinel
+Phase B: Responsive containment fixes + safe-area overlay alignment (apply consistently)
+Phase C: Swipe controls (gallery + story gestures + notification panel)
+Phase D: Glass V3 polish (specular/noise/bloom + dark tint guard + halo polish)
+Phase E: Badge Visual V2
+Phase F: Coming Soon purge
+Phase G: ARFiltersV1 (metadata-based playback filters, optional)
+Phase H: Run full UI regression suite + provide artifacts
+
+FINAL ACCEPTANCE GATES:
+- No layout changes beyond necessary containment/scroll fixes.
+- No hidden critical controls behind nav/HUD.
+- No “coming soon” visible anywhere.
+- Glass looks consistent; admin no white tint.
+- Swipe interactions work without scroll conflict.
+- Filters present and safe; no biometrics.
+
+END OF DOCUMENT — START PHASE A NOW AND DO NOT CLAIM SUCCESS UNTIL ALL GATES PASS.
