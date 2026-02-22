@@ -164,7 +164,7 @@ export default function Stories() {
         if (categoryFilter === "users") {
           matchesCategory = story.userId !== null;
         } else if (categoryFilter === "venues") {
-          matchesCategory = story.venueId !== null && story.userId === null;
+          matchesCategory = story.venueId !== null;
         }
         // "hot" and "all" show everything (sorted by recency)
         
@@ -274,6 +274,12 @@ export default function Stories() {
     if (showViewer && selectedStoryIndex !== null) {
       setStoryProgress(0);
       clearStoryTimer();
+
+      const currentStoryItem = filteredStories[selectedStoryIndex];
+      const displayDuration = currentStoryItem?.mediaType === 'video' && currentStoryItem?.videoDuration
+        ? currentStoryItem.videoDuration
+        : 7;
+      const steps = displayDuration * 10;
       
       progressIntervalRef.current = setInterval(() => {
         setStoryProgress(prev => {
@@ -282,7 +288,7 @@ export default function Stories() {
             setTimeout(() => handleNextStory(), 50);
             return 100;
           }
-          return prev + (100 / 70);
+          return prev + (100 / steps);
         });
       }, 100);
     }

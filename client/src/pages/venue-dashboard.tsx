@@ -60,24 +60,25 @@ const venueTypeColors: Record<string, string> = {
 };
 
 function generateMockAnalytics(venueType: string) {
+  const seed = venueType.length;
   const baseHourlyData = [
-    { hour: "6am", checkIns: Math.floor(Math.random() * 5) },
-    { hour: "9am", checkIns: Math.floor(Math.random() * 15) + 5 },
-    { hour: "12pm", checkIns: Math.floor(Math.random() * 25) + 10 },
-    { hour: "3pm", checkIns: Math.floor(Math.random() * 20) + 8 },
-    { hour: "6pm", checkIns: Math.floor(Math.random() * 30) + 15 },
-    { hour: "9pm", checkIns: Math.floor(Math.random() * 40) + 20 },
-    { hour: "12am", checkIns: Math.floor(Math.random() * 20) + 5 },
+    { hour: "6am", checkIns: (seed * 3) % 5 },
+    { hour: "9am", checkIns: (seed * 7) % 15 + 5 },
+    { hour: "12pm", checkIns: (seed * 11) % 25 + 10 },
+    { hour: "3pm", checkIns: (seed * 13) % 20 + 8 },
+    { hour: "6pm", checkIns: (seed * 17) % 30 + 15 },
+    { hour: "9pm", checkIns: (seed * 19) % 40 + 20 },
+    { hour: "12am", checkIns: (seed * 23) % 20 + 5 },
   ];
 
   const weeklyData = [
-    { day: "Mon", checkIns: Math.floor(Math.random() * 50) + 20 },
-    { day: "Tue", checkIns: Math.floor(Math.random() * 45) + 15 },
-    { day: "Wed", checkIns: Math.floor(Math.random() * 55) + 25 },
-    { day: "Thu", checkIns: Math.floor(Math.random() * 60) + 30 },
-    { day: "Fri", checkIns: Math.floor(Math.random() * 80) + 50 },
-    { day: "Sat", checkIns: Math.floor(Math.random() * 100) + 60 },
-    { day: "Sun", checkIns: Math.floor(Math.random() * 70) + 40 },
+    { day: "Mon", checkIns: (seed * 29) % 50 + 20 },
+    { day: "Tue", checkIns: (seed * 31) % 45 + 15 },
+    { day: "Wed", checkIns: (seed * 37) % 55 + 25 },
+    { day: "Thu", checkIns: (seed * 41) % 60 + 30 },
+    { day: "Fri", checkIns: (seed * 43) % 80 + 50 },
+    { day: "Sat", checkIns: (seed * 47) % 100 + 60 },
+    { day: "Sun", checkIns: (seed * 53) % 70 + 40 },
   ];
 
   return {
@@ -85,7 +86,7 @@ function generateMockAnalytics(venueType: string) {
     weeklyData,
     peakHour: venueType === "bar" || venueType === "club" ? "9pm - 11pm" : "12pm - 2pm",
     avgSessionDuration: venueType === "cafe" ? "2.5 hours" : "1.5 hours",
-    returnVisitors: Math.floor(Math.random() * 30) + 20,
+    returnVisitors: (seed * 59) % 30 + 20,
   };
 }
 
@@ -118,7 +119,7 @@ export default function VenueDashboard() {
   const ownedVenue = venues?.find((v: Venue) => v.ownerId === user?.id || memberVenueIds.has(v.id));
 
   const { data: stats, isLoading: statsLoading } = useQuery<VenueStats>({
-    queryKey: ['/api/admin/venues', ownedVenue?.id, 'stats'],
+    queryKey: ['/api/venues', ownedVenue?.id, 'stats'],
     queryFn: () => getVenueStats(ownedVenue!.id),
     enabled: !!ownedVenue?.id,
   });
@@ -323,7 +324,7 @@ export default function VenueDashboard() {
                       <div 
                         key={table}
                         className={`p-2 text-center rounded text-xs ${
-                          Math.random() > 0.5 
+                          table % 3 !== 0
                             ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" 
                             : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
                         }`}
@@ -361,7 +362,7 @@ export default function VenueDashboard() {
                   <h4 className="font-medium mb-2">Study Groups</h4>
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-amber-500" />
-                    <span>{Math.floor(Math.random() * 5) + 2} active study groups</span>
+                    <span>3 active study groups</span>
                   </div>
                 </div>
               </div>

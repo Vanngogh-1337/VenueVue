@@ -25,6 +25,9 @@ interface DatingCardProps {
 export function DatingCard({ candidate, onSwipe, isTop = true }: DatingCardProps) {
   const [exitX, setExitX] = useState(0);
   const [exitY, setExitY] = useState(0);
+  const [liked, setLiked] = useState(false);
+  const [passed, setPassed] = useState(false);
+  const [superliked, setSuperliked] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   
   const x = useMotionValue(0);
@@ -189,45 +192,60 @@ export function DatingCard({ candidate, onSwipe, isTop = true }: DatingCardProps
             data-testid="dating-pass-btn"
             variant="outline"
             size="lg"
-            className="h-16 w-16 rounded-full border-2 hover:scale-110 transition-transform"
-            style={{
+            className={`h-16 w-16 rounded-full border-2 transition-all duration-200 ${
+              passed ? 'scale-125 bg-red-500 border-red-500 text-white' : 'hover:scale-110'
+            }`}
+            style={!passed ? {
               borderColor: "var(--neon-magenta)",
               color: "var(--neon-magenta)",
               background: "rgba(255, 45, 170, 0.1)"
+            } : undefined}
+            onClick={() => {
+              setPassed(true);
+              setTimeout(() => handleButtonClick("left"), 200);
             }}
-            onClick={() => handleButtonClick("left")}
           >
-            <X className="h-8 w-8" />
+            <X className="h-8 w-8" fill={passed ? "currentColor" : "none"} />
           </Button>
           
           <Button
             data-testid="dating-superlike-btn"
             variant="outline"
             size="lg"
-            className="h-14 w-14 rounded-full border-2 hover:scale-110 transition-transform"
-            style={{
+            className={`h-14 w-14 rounded-full border-2 transition-all duration-200 ${
+              superliked ? 'scale-125 bg-cyan-500 border-cyan-500 text-white' : 'hover:scale-110'
+            }`}
+            style={!superliked ? {
               borderColor: "var(--neon-cyan)",
               color: "var(--neon-cyan)",
               background: "rgba(45, 226, 230, 0.1)"
+            } : undefined}
+            onClick={() => {
+              setSuperliked(true);
+              setTimeout(() => handleButtonClick("up"), 200);
             }}
-            onClick={() => handleButtonClick("up")}
           >
-            <Star className="h-6 w-6" />
+            <Star className="h-6 w-6" fill={superliked ? "currentColor" : "none"} />
           </Button>
           
           <Button
             data-testid="dating-like-btn"
             variant="outline"
             size="lg"
-            className="h-16 w-16 rounded-full border-2 hover:scale-110 transition-transform"
-            style={{
+            className={`h-16 w-16 rounded-full border-2 transition-all duration-200 ${
+              liked ? 'scale-125 bg-green-500 border-green-500 text-white' : 'hover:scale-110'
+            }`}
+            style={!liked ? {
               borderColor: "#22c55e",
               color: "#22c55e",
               background: "rgba(34, 197, 94, 0.1)"
+            } : undefined}
+            onClick={() => {
+              setLiked(true);
+              setTimeout(() => handleButtonClick("right"), 200);
             }}
-            onClick={() => handleButtonClick("right")}
           >
-            <Heart className="h-8 w-8" />
+            <Heart className="h-8 w-8" fill={liked ? "currentColor" : "none"} />
           </Button>
         </div>
       )}

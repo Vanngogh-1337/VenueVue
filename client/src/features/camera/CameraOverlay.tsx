@@ -36,12 +36,14 @@ import {
   Volume2,
   VolumeX,
   Play,
-  Pause
+  Pause,
+  Building2,
+  User
 } from 'lucide-react';
 import { useCameraStream, type CameraQuality } from './hooks/useCameraStream';
 import { FILTER_PRESETS, applyFilterPreset, getFilterById, buildFilterString, serializeFilterMeta, DEFAULT_ADJUSTMENTS, type FilterPreset, type FilterAdjustments } from './utils/filters';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { getVenues } from '@/lib/api';
+import { getVenues, getManagedVenues } from '@/lib/api';
 import type { Venue } from '@shared/schema';
 import { featureFlags } from '@/lib/featureFlags';
 import { isVideoFile, validateMedia, formatDuration, formatFileSize } from '@/lib/mediaUtils';
@@ -83,6 +85,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [clientRequestId] = useState(() => crypto.randomUUID());
   const [isPosting, setIsPosting] = useState(false);
+  const [authorType, setAuthorType] = useState<'user' | 'venue'>('user');
+  const [authorVenueId, setAuthorVenueId] = useState<number | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
   
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -122,8 +126,15 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     enabled: isOpen
   });
 
+  const { data: managedVenuesData } = useQuery({
+    queryKey: ['/api/user/managed-venues'],
+    queryFn: () => getManagedVenues(),
+    enabled: isOpen
+  });
+  const managedVenues = managedVenuesData?.venues || [];
+
   const createStoryMutation = useMutation({
-    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number; filterMeta?: string; audioMode?: string; clientRequestId?: string }) => {
+    mutationFn: async (data: { imageUrl: string; caption?: string; venueId?: number; privacy?: string; expiresInHours?: number; filterMeta?: string; audioMode?: string; clientRequestId?: string; authorType?: string; authorVenueId?: number | null }) => {
       const res = await apiRequest('POST', '/api/stories', data);
       return res.json();
     },
@@ -191,6 +202,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
     setPreviewMuted(false);
     setPreviewPlaying(false);
     setIsPosting(false);
+    setAuthorType('user');
+    setAuthorVenueId(null);
   };
 
   const generateVideoThumbnail = useCallback((videoUrl: string, seekTime: number = 0.5): Promise<string | null> => {
@@ -483,6 +496,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
               filterMeta,
               audioMode: previewMuted ? 'muted' : 'original',
               clientRequestId,
+              authorType,
+              authorVenueId: authorType === 'venue' ? authorVenueId : null,
             });
           } catch {}
           return;
@@ -518,6 +533,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
           filterMeta,
           audioMode: previewMuted ? 'muted' : 'original',
           clientRequestId,
+          authorType,
+          authorVenueId: authorType === 'venue' ? authorVenueId : null,
         });
         return;
       }
@@ -529,6 +546,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
       formData.append('expiresInHours', expiration);
       formData.append('audioMode', previewMuted ? 'muted' : 'original');
       formData.append('clientRequestId', clientRequestId);
+      formData.append('authorType', authorType);
+      if (authorType === 'venue' && authorVenueId) formData.append('authorVenueId', String(authorVenueId));
 
       const res = await fetch('/api/stories', {
         method: 'POST',
@@ -1101,6 +1120,39 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
             </SelectContent>
           </Select>
         </div>
+
+        {managedVenues.length > 0 && (
+          <div>
+            <label className="text-sm font-medium text-foreground mb-2 block">Post as</label>
+            <div className="vv-glass backdrop-blur-xl rounded-xl border border-cyan-500/20 overflow-hidden">
+              <button
+                onClick={() => { setAuthorType('user'); setAuthorVenueId(null); }}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 transition-all ${
+                  authorType === 'user'
+                    ? 'bg-cyan-500/15 border-l-2 border-l-cyan-400'
+                    : 'hover:bg-white/5 border-l-2 border-l-transparent'
+                }`}
+              >
+                <User className={`w-4 h-4 ${authorType === 'user' ? 'text-cyan-400' : 'text-white/50'}`} />
+                <span className={`text-sm ${authorType === 'user' ? 'text-cyan-300 font-medium' : 'text-white/70'}`}>Post as Me</span>
+              </button>
+              {managedVenues.map((mv) => (
+                <button
+                  key={mv.id}
+                  onClick={() => { setAuthorType('venue'); setAuthorVenueId(mv.id); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 transition-all border-t border-white/5 ${
+                    authorType === 'venue' && authorVenueId === mv.id
+                      ? 'bg-cyan-500/15 border-l-2 border-l-cyan-400'
+                      : 'hover:bg-white/5 border-l-2 border-l-transparent'
+                  }`}
+                >
+                  <Building2 className={`w-4 h-4 ${authorType === 'venue' && authorVenueId === mv.id ? 'text-cyan-400' : 'text-white/50'}`} />
+                  <span className={`text-sm ${authorType === 'venue' && authorVenueId === mv.id ? 'text-cyan-300 font-medium' : 'text-white/70'}`}>{mv.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-3 pt-4">

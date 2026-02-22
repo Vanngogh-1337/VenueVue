@@ -572,7 +572,7 @@ export default function VenueOps() {
 
   const createEventMutation = useMutation({
     mutationFn: async (data: typeof newEvent) => {
-      const res = await apiRequest("POST", `/api/venues/${selectedVenueId}/events`, {
+      const res = await apiRequest("POST", `/api/venues/${selectedVenueId}/venue-events`, {
         venueId: selectedVenueId,
         title: data.title,
         description: data.description,
@@ -2515,7 +2515,7 @@ export default function VenueOps() {
                   <div className="w-2 h-2 rounded-full bg-emerald-400 mr-2 animate-pulse" />
                   Live
                 </Badge>
-                <Button variant="outline" size="sm" className="hidden sm:flex" onClick={() => setLocation(`/venues/${venue.id}`)} data-testid="view-venue-btn">
+                <Button variant="outline" size="sm" className="hidden sm:flex" onClick={() => setLocation(`/venue/${venue.id}`)} data-testid="view-venue-btn">
                   <ExternalLink className="h-4 w-4 mr-2" /> View Venue
                 </Button>
               </div>

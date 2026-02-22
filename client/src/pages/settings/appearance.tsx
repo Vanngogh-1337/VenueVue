@@ -55,6 +55,7 @@ export default function AppearanceSettings() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
+      setTheme(config.mode);
       save();
       const dbPayload = {
         glassTint: Object.entries(TINT_HUE_MAP).find(([, h]) => h === config.glassTintHue)?.[0] || 'teal',

@@ -204,8 +204,14 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
 
   const getDuration = useCallback(() => {
     if (!currentStory) return IMAGE_DURATION;
-    if (currentStory.type === 'video' && currentStory.duration) {
-      return currentStory.duration;
+    if (currentStory.type === 'video') {
+      if (currentStory.duration && currentStory.duration > 0) {
+        return currentStory.duration;
+      }
+      if (videoRef.current && videoRef.current.duration && isFinite(videoRef.current.duration)) {
+        return videoRef.current.duration;
+      }
+      return 30;
     }
     return IMAGE_DURATION;
   }, [currentStory]);
@@ -348,6 +354,15 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
       videoRef.current.play().catch(() => {});
     }
   }, [currentStory]);
+
+  const handleVideoLoadedMetadata = useCallback(() => {
+    if (currentStory?.type === 'video' && !(currentStory.duration && currentStory.duration > 0)) {
+      stopAnimation();
+      setProgress(0);
+      setRemainingTime(getDuration());
+      startAnimation();
+    }
+  }, [currentStory, stopAnimation, startAnimation, getDuration]);
 
   const handleVideoWaiting = useCallback(() => {
     isBufferingRef.current = true;
@@ -702,6 +717,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
               playsInline
               className="w-full h-full object-contain"
               style={filterStyle}
+              onLoadedMetadata={handleVideoLoadedMetadata}
               onWaiting={handleVideoWaiting}
               onPlaying={handleVideoPlaying}
               onEnded={handleVideoEnded}

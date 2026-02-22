@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GoogleMap, useLoadScript, Marker, Autocomplete } from "@react-google-maps/api";
 import { Link, useLocation } from "wouter";
@@ -10,9 +10,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate, Building2 } from "lucide-react";
 
 const libraries: ("places")[] = ["places"];
+
+const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+  "Miami": { lat: 25.7617, lng: -80.1918 },
+  "New York": { lat: 40.7128, lng: -74.0060 },
+  "Barcelona": { lat: 41.3874, lng: 2.1686 },
+  "Stuttgart": { lat: 48.7758, lng: 9.1829 },
+};
 
 interface MapVenue {
   id: number;
@@ -219,6 +227,8 @@ export default function MapPage() {
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [searchLocation, setSearchLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [selectedCity, setSelectedCity] = useState<string>("all");
+  const [selectedVenueId, setSelectedVenueId] = useState<string>("all");
   const [selectedPlace, setSelectedPlace] = useState<{placeId: string; name: string; lat: number; lng: number} | null>(null);
   const [tappedPin, setTappedPin] = useState<{lat: number; lng: number} | null>(null);
   const [isResolving, setIsResolving] = useState(false);
@@ -274,6 +284,55 @@ export default function MapPage() {
   const venuesWithCoords = venues?.filter(
     (v) => v.latitude && v.longitude && !isNaN(parseFloat(v.latitude)) && !isNaN(parseFloat(v.longitude))
   ) || [];
+
+  const cities = useMemo(() => {
+    const citySet = new Set<string>();
+    venues?.forEach((v) => { if (v.city) citySet.add(v.city); });
+    return Array.from(citySet).sort();
+  }, [venues]);
+
+  const filteredVenues = useMemo(() => {
+    let filtered = venuesWithCoords;
+    if (selectedCity !== "all") {
+      filtered = filtered.filter((v) => v.city === selectedCity);
+    }
+    return filtered;
+  }, [venuesWithCoords, selectedCity]);
+
+  const venuesInCity = useMemo(() => {
+    if (selectedCity === "all") return venuesWithCoords;
+    return venuesWithCoords.filter((v) => v.city === selectedCity);
+  }, [venuesWithCoords, selectedCity]);
+
+  const handleCityChange = (city: string) => {
+    setSelectedCity(city);
+    setSelectedVenueId("all");
+    if (city !== "all" && map) {
+      const coords = CITY_COORDS[city];
+      if (coords) {
+        map.panTo(coords);
+        map.setZoom(12);
+      } else {
+        const cityVenues = venuesWithCoords.filter((v) => v.city === city);
+        if (cityVenues.length > 0) {
+          map.panTo({ lat: parseFloat(cityVenues[0].latitude!), lng: parseFloat(cityVenues[0].longitude!) });
+          map.setZoom(13);
+        }
+      }
+    }
+  };
+
+  const handleVenueSelect = (venueIdStr: string) => {
+    setSelectedVenueId(venueIdStr);
+    if (venueIdStr !== "all" && map) {
+      const venue = venuesWithCoords.find((v) => v.id.toString() === venueIdStr);
+      if (venue) {
+        map.panTo({ lat: parseFloat(venue.latitude!), lng: parseFloat(venue.longitude!) });
+        map.setZoom(16);
+        setSelectedVenue(venue);
+      }
+    }
+  };
 
   const mapCenter = userLocation
     ? userLocation
@@ -474,7 +533,7 @@ export default function MapPage() {
               Venue Map
             </h2>
             <p className="text-muted-foreground text-sm mt-1">
-              {venuesWithCoords.length} venues with locations
+              {filteredVenues.length} venues{selectedCity !== "all" ? ` in ${selectedCity}` : " with locations"}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -497,11 +556,38 @@ export default function MapPage() {
         </div>
       </div>
 
+      <div className="flex gap-2 mt-3 mb-2">
+        <Select value={selectedCity} onValueChange={handleCityChange}>
+          <SelectTrigger className="flex-1 vv-glass vv-glass-v3 h-9 text-sm">
+            <Building2 className="h-4 w-4 mr-1 opacity-60" />
+            <SelectValue placeholder="All Cities" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Cities</SelectItem>
+            {cities.map((city) => (
+              <SelectItem key={city} value={city}>{city}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={selectedVenueId} onValueChange={handleVenueSelect}>
+          <SelectTrigger className="flex-1 vv-glass vv-glass-v3 h-9 text-sm">
+            <MapPin className="h-4 w-4 mr-1 opacity-60" />
+            <SelectValue placeholder="All Venues" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Venues</SelectItem>
+            {venuesInCity.map((v) => (
+              <SelectItem key={v.id} value={v.id.toString()}>{v.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       {showGeoBanner && locationDenied && (
         <GeoPermissionBanner onDismiss={() => setShowGeoBanner(false)} />
       )}
 
-      <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] relative rounded-xl overflow-hidden my-4">
+      <div className="h-[calc(100vh-340px)] md:h-[calc(100vh-280px)] relative rounded-xl overflow-hidden my-4">
         {!apiKey ? (
           <MapUnavailablePanel />
         ) : loadError ? (
@@ -586,7 +672,7 @@ export default function MapPage() {
                 fullscreenControl: true,
               }}
             >
-              {venuesWithCoords.map((venue) => (
+              {filteredVenues.map((venue) => (
                 <Marker
                   key={venue.id}
                   position={{
@@ -717,7 +803,7 @@ export default function MapPage() {
 
         {/* Hidden elements for test automation - markers are rendered on canvas */}
         <div className="sr-only" aria-hidden="true">
-          {venuesWithCoords.map((venue) => (
+          {filteredVenues.map((venue) => (
             <div
               key={venue.id}
               data-testid={`map-venue-marker-${venue.id}`}

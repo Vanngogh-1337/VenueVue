@@ -196,6 +196,10 @@ export async function markMessagesAsRead(userId: number) {
 
 // Admin API
 export async function createAnnouncement(venueId: number | null, content: string) {
+  if (venueId) {
+    const res = await apiRequest('POST', `/api/venues/${venueId}/announcements`, { content });
+    return res.json();
+  }
   const res = await apiRequest('POST', '/api/admin/announcement', { venueId, content });
   return res.json();
 }
@@ -207,7 +211,7 @@ export async function getAnnouncements(venueId: number | string) {
 }
 
 export async function getVenueStats(venueId: number) {
-  const res = await fetch(`/api/admin/venues/${venueId}/stats`, { credentials: 'include' });
+  const res = await fetch(`/api/venues/${venueId}/stats`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch venue stats');
   return res.json();
 }
@@ -438,8 +442,15 @@ export async function checkInWithCode(code: string, status?: string, tag?: strin
 }
 
 // Story API (Tonight's Look)
-export async function createStory(imageUrl: string, caption?: string, venueId?: number, mediaType?: string, videoDuration?: number) {
-  const res = await apiRequest('POST', '/api/stories', { imageUrl, caption, venueId, mediaType: mediaType || 'image', videoDuration: videoDuration || null });
+export async function createStory(imageUrl: string, caption?: string, venueId?: number, mediaType?: string, videoDuration?: number, authorType?: 'user' | 'venue', authorVenueId?: number) {
+  const res = await apiRequest('POST', '/api/stories', { imageUrl, caption, venueId, mediaType: mediaType || 'image', videoDuration: videoDuration || null, authorType: authorType || 'user', authorVenueId: authorVenueId || null });
+  return res.json();
+}
+
+// Managed Venues API
+export async function getManagedVenues(): Promise<{ venues: Array<{ id: number; name: string; imageUrl?: string }> }> {
+  const res = await fetch('/api/user/managed-venues', { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch managed venues');
   return res.json();
 }
 

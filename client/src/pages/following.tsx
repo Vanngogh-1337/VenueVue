@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search } from "lucide-react";
+import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search, Check, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useFeatureFlag } from "@/lib/featureFlags";
 import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { FollowActionButton } from '@/components/FollowActionButton';
 import { MiniProfileModal } from '@/components/MiniProfileModal';
 import type { User, Venue } from "@shared/schema";
@@ -72,6 +72,30 @@ export default function Following() {
   const { data: outgoingRequests = [], isLoading: outgoingLoading } = useQuery<any[]>({
     queryKey: ['/api/follow/requests/outgoing'],
     enabled: activeTab === 'people' && !!user?.id,
+  });
+
+  const { data: followRequests = [], isLoading: followRequestsLoading } = useQuery<any>({
+    queryKey: ['/api/follow/requests'],
+    enabled: activeTab === 'people' && !!user?.id,
+    select: (data: any) => data?.requests || [],
+  });
+
+  const acceptRequestMutation = useMutation({
+    mutationFn: (followId: number) => apiRequest('PATCH', `/api/follow/requests/${followId}`, { action: 'accept' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+    },
+  });
+
+  const declineRequestMutation = useMutation({
+    mutationFn: (followId: number) => apiRequest('PATCH', `/api/follow/requests/${followId}`, { action: 'decline' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/follow/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/followers'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/following'] });
+    },
   });
 
   const { data: venues = [], isLoading: venuesLoading } = useQuery<Venue[]>({
@@ -183,6 +207,88 @@ export default function Following() {
       {/* People Tab Content */}
       {activeTab === 'people' && (
         <div className="space-y-6" data-testid="following-list">
+          {/* Follow Requests Section */}
+          {followRequests.length > 0 && (
+            <div className="vv-trim-frame">
+              <section
+                className="vv-glass vv-glass-v3 vv-glass-card p-5"
+                data-testid="follow-requests-panel"
+                data-glass="true"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-title flex items-center gap-2">
+                    <UserPlus className="h-5 w-5 text-green-400" />
+                    Follow Requests
+                    <Badge variant="secondary" className="bg-green-500/20 text-green-400 border-green-500/30 text-xs">
+                      {followRequests.length}
+                    </Badge>
+                  </h3>
+                </div>
+                {followRequestsLoading ? (
+                  <div className="space-y-3">
+                    {[...Array(2)].map((_, i) => (
+                      <Skeleton key={i} className="h-16 rounded-xl" />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {followRequests.map((req: any) => {
+                      const reqUser = req.user || {};
+                      return (
+                        <div
+                          key={req.id}
+                          className="flex items-center gap-3 p-3 rounded-xl bg-white/5 dark:bg-white/5 border border-white/10"
+                        >
+                          <div className="w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0">
+                            {reqUser.profilePictureUrl ? (
+                              <img src={reqUser.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <span className="text-lg font-bold text-muted-foreground">
+                                  {(reqUser.username || reqUser.displayName || '?').charAt(0).toUpperCase()}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate text-foreground">
+                              {reqUser.displayName || reqUser.username || 'User'}
+                            </p>
+                            {reqUser.username && reqUser.displayName && (
+                              <p className="text-xs text-muted-foreground truncate">@{reqUser.username}</p>
+                            )}
+                          </div>
+                          <div className="flex gap-2 flex-shrink-0">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-3 bg-green-500/10 border-green-400/30 text-green-400 hover:bg-green-500/20"
+                              disabled={acceptRequestMutation.isPending || declineRequestMutation.isPending}
+                              onClick={() => acceptRequestMutation.mutate(req.id)}
+                            >
+                              <Check className="h-4 w-4 mr-1" />
+                              Accept
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-3 bg-red-500/10 border-red-400/30 text-red-400 hover:bg-red-500/20"
+                              disabled={acceptRequestMutation.isPending || declineRequestMutation.isPending}
+                              onClick={() => declineRequestMutation.mutate(req.id)}
+                            >
+                              <X className="h-4 w-4 mr-1" />
+                              Decline
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
           {/* Followers Section */}
           <div className="vv-trim-frame">
             <section 

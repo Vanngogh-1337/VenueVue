@@ -13326,6 +13326,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // =====================================================================
+  // VENUE-OWNER ANNOUNCEMENT ENDPOINT
+  // =====================================================================
+  
+  app.post('/api/venues/:venueId/announcements', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      const isOwner = venue.ownerId === userId || await storage.canManageVenue(userId, venueId, 'manager');
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Only venue owners and managers can post announcements' });
+      }
+      
+      const { content } = req.body;
+      const sanitizedContent = sanitizeInput(content);
+      
+      if (!sanitizedContent || !sanitizedContent.trim()) {
+        return res.status(400).json({ message: 'Announcement content is required' });
+      }
+      
+      const parseResult = insertAnnouncementSchema.safeParse({
+        venueId,
+        userId,
+        content: sanitizedContent,
+      });
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ message: 'Invalid announcement data', errors: parseResult.error.errors });
+      }
+      
+      const announcement = await storage.createAnnouncement(parseResult.data);
+      res.status(201).json(announcement);
+    } catch (error) {
+      console.error('Error creating venue announcement:', error);
+      res.status(500).json({ message: 'Failed to create announcement' });
+    }
+  });
+  
+  // =====================================================================
+  // VENUE STATS (owner/manager accessible)
+  // =====================================================================
+  
+  app.get('/api/venues/:venueId/stats', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+      
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+      
+      const isOwner = venue.ownerId === userId || await storage.canManageVenue(userId, venueId, 'staff');
+      if (!isAdmin && !isOwner) {
+        return res.status(403).json({ message: 'Access denied' });
+      }
+      
+      const stats = await storage.getVenueStats(venueId);
+      res.json(stats);
+    } catch (error) {
+      console.error('Error fetching venue stats:', error);
+      res.status(500).json({ message: 'Failed to fetch venue stats' });
+    }
+  });
+  
+  // =====================================================================
   // VENUE SERVICE TOGGLES ENDPOINTS
   // =====================================================================
   
@@ -14859,6 +14938,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const responsePayload = { success: true, type: 'wave', targetUserId };
 
+      const sender = await storage.getUser(senderId);
+      const senderName = sender?.displayName || sender?.username || 'Someone';
+      try {
+        const notif = await storage.createNotification({
+          userId: targetUserId,
+          type: 'reaction',
+          title: 'New Wave 👋',
+          message: `${senderName} waved at you!`,
+          payload: JSON.stringify({ fromUserId: senderId, interactionType: 'wave' }),
+          routeHint: `/u/${senderId}`,
+        });
+        try { broadcastNotification(targetUserId, notif); } catch {}
+      } catch (notifErr) {
+        console.error('[Wave] notification error:', notifErr);
+      }
+
       if (clientRequestId) {
         await db.insert(idempotencyKeys).values({
           key: clientRequestId,
@@ -14899,6 +14994,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(429).json({ message: 'Please wait before sending another interaction' });
       }
       interactionRateLimits.set(rateKey, Date.now());
+
+      const sender = await storage.getUser(senderId);
+      const senderName = sender?.displayName || sender?.username || 'Someone';
+      try {
+        const notif = await storage.createNotification({
+          userId: targetUserId,
+          type: 'reaction',
+          title: 'New Hi 😊',
+          message: `${senderName} said hi to you!`,
+          payload: JSON.stringify({ fromUserId: senderId, interactionType: 'say-hi' }),
+          routeHint: `/u/${senderId}`,
+        });
+        try { broadcastNotification(targetUserId, notif); } catch {}
+      } catch (notifErr) {
+        console.error('[SayHi] notification error:', notifErr);
+      }
 
       res.json({ success: true, type: 'say-hi', targetUserId });
     } catch (error) {

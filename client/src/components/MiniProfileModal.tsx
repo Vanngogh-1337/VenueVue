@@ -27,20 +27,12 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
   const { relationship, isMutual } = useFollowStatus(userId);
 
   const waveMutation = useMutation({
-    mutationFn: () => apiRequest({
-      method: 'POST',
-      url: '/api/interactions/wave',
-      data: { targetUserId: userId },
-    }),
+    mutationFn: () => apiRequest('POST', '/api/interactions/wave', { targetUserId: userId }),
     onSuccess: () => setWaveSent(true),
   });
 
   const hiMutation = useMutation({
-    mutationFn: () => apiRequest({
-      method: 'POST',
-      url: '/api/interactions/say-hi',
-      data: { targetUserId: userId },
-    }),
+    mutationFn: () => apiRequest('POST', '/api/interactions/say-hi', { targetUserId: userId }),
     onSuccess: () => setHiSent(true),
   });
 
@@ -232,7 +224,7 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                 <FollowActionButton targetUserId={userId} size="sm" compact />
               </div>
 
-              {featureFlags.peopleHereQuickActionsV1 && (context === 'peopleHere' || context === 'inYourVue') && (
+              {featureFlags.peopleHereQuickActionsV1 && (context === 'peopleHere') && (
                 <div className="px-4 pt-2 flex items-center gap-2" data-testid="quick-actions-row">
                   <button
                     data-testid="wave-btn"
@@ -348,7 +340,7 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                   <div className="flex gap-3 pt-2">
                     <Button
                       className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
-                      onClick={() => { onClose(); setLocation(`/messages/${userId}`); }}
+                      onClick={() => { onClose(); setLocation(`/chat/${userId}?returnTo=/following`); }}
                     >
                       <MessageCircle className="h-4 w-4 mr-1.5" /> Message
                     </Button>
