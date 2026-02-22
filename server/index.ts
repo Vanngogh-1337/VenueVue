@@ -243,5 +243,14 @@ app.use((req, res, next) => {
     })();
 
     startHarmonyBroker();
+
+    setTimeout(async () => {
+      try {
+        await runJob('presence_cache_sync', 'internal_trigger');
+        console.log('[Server] Initial presence cache sync complete');
+      } catch (err: any) {
+        console.warn('[Server] Initial presence cache sync failed:', err.message);
+      }
+    }, 10000);
   });
 })();

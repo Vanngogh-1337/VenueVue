@@ -154,6 +154,107 @@ const METRICS_CONFIG = [
       return isSchedulerRunning() ? 0 : 1;
     },
   },
+  {
+    name: 'users_without_wallets',
+    subsystem: 'economy',
+    threshold: 0,
+    repairJob: 'wallet_backfill',
+    check: async (): Promise<number> => {
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS cnt FROM users u WHERE NOT EXISTS (SELECT 1 FROM wallets w WHERE w.user_id = u.id)`);
+        return r.rows[0]?.cnt ?? 0;
+      } catch { return 0; }
+    },
+  },
+  {
+    name: 'empty_badge_catalog',
+    subsystem: 'integrity',
+    threshold: 0,
+    repairJob: 'catalog_integrity',
+    check: async (): Promise<number> => {
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS cnt FROM badge_catalog`);
+        return r.rows[0]?.cnt >= 10 ? 0 : 1;
+      } catch { return 0; }
+    },
+  },
+  {
+    name: 'empty_store_products',
+    subsystem: 'integrity',
+    threshold: 0,
+    repairJob: 'catalog_integrity',
+    check: async (): Promise<number> => {
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS cnt FROM store_products WHERE active = true`);
+        return r.rows[0]?.cnt >= 20 ? 0 : 1;
+      } catch { return 0; }
+    },
+  },
+  {
+    name: 'stuck_pending_purchases',
+    subsystem: 'economy',
+    threshold: 0,
+    repairJob: 'purchase_reconciliation',
+    check: async (): Promise<number> => {
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS cnt FROM purchases WHERE status = 'pending' AND created_at < now() - interval '30 minutes'`);
+        return r.rows[0]?.cnt ?? 0;
+      } catch { return 0; }
+    },
+  },
+  {
+    name: 'missing_remote_flags',
+    subsystem: 'integrity',
+    threshold: 0,
+    repairJob: 'seed_data_drift_guard',
+    check: async (): Promise<number> => {
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS cnt FROM remote_flags`);
+        return r.rows[0]?.cnt >= 20 ? 0 : 1;
+      } catch { return 0; }
+    },
+  },
+  {
+    name: 'cron_jobs_stale',
+    subsystem: 'cronops',
+    threshold: 0,
+    repairJob: null,
+    check: async (): Promise<number> => {
+      try {
+        const { getAllJobs } = await import('./cronops/index');
+        const jobs = getAllJobs().filter(j => j.priority === 'P0' || j.priority === 'P1');
+        const stateRows = await pool.query(`SELECT job_key, last_success_at, is_paused FROM cron_job_state WHERE is_paused = false`);
+        const stateMap = new Map<string, { lastSuccess: Date | null }>();
+        for (const row of stateRows.rows) {
+          stateMap.set(row.job_key, { lastSuccess: row.last_success_at ? new Date(row.last_success_at) : null });
+        }
+        const cronIntervalMs: Record<string, number> = {};
+        for (const j of jobs) {
+          const parts = j.cronExpression.split(' ');
+          let intervalMs = 3600000;
+          if (parts[0]?.startsWith('*/')) {
+            const mins = parseInt(parts[0].slice(2));
+            if (!isNaN(mins)) intervalMs = mins * 60 * 1000;
+          } else if (parts[1]?.startsWith('*/')) {
+            const hrs = parseInt(parts[1].slice(2));
+            if (!isNaN(hrs)) intervalMs = hrs * 3600 * 1000;
+          }
+          cronIntervalMs[j.jobKey] = intervalMs;
+        }
+        let staleCount = 0;
+        const now = Date.now();
+        for (const j of jobs) {
+          const state = stateMap.get(j.jobKey);
+          if (!state || !state.lastSuccess) continue;
+          const maxAllowed = cronIntervalMs[j.jobKey] * 2;
+          if (now - state.lastSuccess.getTime() > maxAllowed) {
+            staleCount++;
+          }
+        }
+        return staleCount;
+      } catch { return 0; }
+    },
+  },
 ];
 
 async function runComplianceCheck(): Promise<ComplianceReport> {

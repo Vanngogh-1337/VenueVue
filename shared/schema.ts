@@ -2666,6 +2666,22 @@ export type DatingPass = typeof datingPasses.$inferSelect;
 export type InsertSupportTicketReply = z.infer<typeof insertSupportTicketReplySchema>;
 export type SupportTicketReply = typeof supportTicketReplies.$inferSelect;
 
+export const presenceSessionsCache = pgTable("presence_sessions_cache", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().unique(),
+  beaconOn: boolean("beacon_on").default(false),
+  mode: text("mode"),
+  presence: text("presence"),
+  venueId: text("venue_id"),
+  placeId: text("place_id"),
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
+  accuracyM: doublePrecision("accuracy_m"),
+  boostActive: boolean("boost_active").default(false),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  syncedAt: timestamp("synced_at").defaultNow().notNull(),
+});
+
 export const presenceAnomalies = pgTable("presence_anomalies", {
   id: serial("id").primaryKey(),
   anomalyType: text("anomaly_type").notNull(),

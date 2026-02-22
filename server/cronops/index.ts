@@ -52,8 +52,13 @@ import './jobs/presence_janitor';
 import './jobs/pass_ttl_janitor';
 import './jobs/anomaly_watchdog';
 import './jobs/data_sync_watchdog';
+import './jobs/wallet_backfill';
+import './jobs/catalog_integrity';
+import './jobs/purchase_reconciliation';
+import './jobs/seed_data_drift_guard';
 import './jobs/media_asset_cleanup';
 import './jobs/notification_cleanup';
+import './jobs/presence_cache_sync';
 
 export {
   startScheduler,
