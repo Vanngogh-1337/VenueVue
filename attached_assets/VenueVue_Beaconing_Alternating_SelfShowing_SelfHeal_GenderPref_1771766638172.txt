@@ -1,0 +1,277 @@
+REPLIT MEGA PROMPT — BEACONING IS ALTERNATING / SELF-SHOWING (CRITICAL) + HARD FIX + SELF-HEALING + DATING GENDER PREF ENFORCEMENT
+Project: VenueVue (Web: React + Vite + Express + Supabase)
+Generated: 2026-02-22
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS UNTIL ACCEPTANCE GATES PASS WITH EVIDENCE.
+
+================================================================================
+0) PROBLEM STATEMENT (MUST MATCH REAL SYMPTOMS)
+================================================================================
+We have a severe beaconing failure:
+- Two phones running simultaneously:
+  - Phone A logged in as Asmaa
+  - Phone B logged in as vanngogh
+- “In Your VUE” alternates:
+  - When Asmaa’s In Your VUE populates, vanngogh’s disappears
+  - When vanngogh’s populates, Asmaa’s disappears
+This implies presence entries are being overwritten or query results are being replaced globally rather than per-user.
+
+Additionally:
+- vanngogh can see HIMSELF in his own In Your VUE list (incorrect).
+- Dating mode MUST hard-enforce gender preferences:
+  If a user selects “female only”, only users whose genderIdentity == female should appear in Dating In Your VUE.
+- Chips/selection integrity must be enforced (single-select must not save multiple answers).
+
+We need:
+(1) Fix the underlying presence/beacon persistence bug (unique rows per user).
+(2) Fix server query logic to exclude self, ensure scope/mode correctness, and prevent alternating.
+(3) Add a “self-healing” maintenance system:
+    - cleans stale presence rows
+    - prevents duplicates or overwrites
+    - detects interference between dev/prod projects
+    - logs and auto-remediates bad rows
+(4) Provide diagnostic endpoints and tests so we never guess again.
+
+NON-NEGOTIABLE:
+- Must not break Shadow Venues (place_id uniqueness, no duplicate place rows).
+- Must not prevent real users from seeing real users.
+- Must not redesign UI.
+
+================================================================================
+1) HYPOTHESIS (WHAT IS MOST LIKELY HAPPENING) — YOU MUST CONFIRM IN CODE
+================================================================================
+This alternating behavior almost always comes from ONE of these:
+H1) Presence is stored in-memory on the server (singleton cache), so the “last heartbeat” overwrites shared state.
+H2) DB upsert key is wrong (e.g., primary key is place_id or constant id), causing one row per place or one global row,
+    so each user overwrites the same record.
+H3) Server trusts client-provided user_id and both clients end up writing the same user_id due to bad session wiring.
+H4) Dev/prod Supabase project mismatch: one device writes to one DB, the other reads another, causing inconsistent lists.
+H5) Nearby query fails to exclude self and returns only self due to RLS or filtering order.
+
+You MUST scan code and identify which of H1-H5 is true (it can be multiple), then fix all.
+
+================================================================================
+2) PHASE 0 — HARD DIAGNOSTICS FIRST (NO FIXES UNTIL YOU CAN SEE THE TRUTH)
+================================================================================
+2.1 Add/confirm uiAudit fingerprint (client) — required
+When ?uiAudit=1, show:
+- build env (dev/prod)
+- Supabase project ref / URL domain fingerprint (first + last 6 chars)
+- current userId
+- last heartbeat payload actually sent (mode, isBeaconing, venueId, placeId, lat, lng, radius)
+- last /api/presence/nearby request params
+- count of candidates returned
+- whether self-filter applied
+
+2.2 Add server diag endpoints (required)
+A) GET /api/presence/diag/self
+- Auth required
+- Returns:
+  - effective userId (derived from auth, not request body)
+  - presence row stored in DB for that userId
+  - server timestamp
+  - db fingerprint (project ref if available)
+
+B) GET /api/presence/diag/dump?scope=venue:<id>|place:<id>|geo
+- Returns all presence rows in that scope (raw) with:
+  - user_id, mode, is_beaconing, venue_id, place_id, last_seen_at, lat, lng
+  - computed “active” boolean using freshnessSeconds
+  - computed “exclusionReasons” if not eligible for a given viewer mode
+
+C) GET /api/presence/diag/nearby?mode=&lat=&lng=&radius=&venue_id?=&place_id?=&viewer_user_id=
+- Returns:
+  - raw candidate rows
+  - exclusion reason counts:
+    STALE, BEACON_OFF, MODE_MISMATCH, SCOPE_MISMATCH, OUT_OF_RADIUS, NO_LOCATION, SELF, BLOCKED, MINOR_RULE, PREF_FILTERED
+  - final candidates list
+
+2.3 Verify “alternating overwrite” quickly
+Use diag/dump for the same place/venue while both phones beacon:
+- If you see only ONE row and it changes user_id every few seconds => overwriting (H1/H2/H3).
+- If you see two rows but each user’s /nearby returns only one => query filter or RLS (H4/H5).
+
+STOP and record the result in Replit response before implementing fixes.
+
+================================================================================
+3) PHASE 1 — FIX PRESENCE STORAGE: ONE ROW PER USER (NO OVERWRITE)
+================================================================================
+3.1 DB schema invariant (MANDATORY)
+Presence table MUST be keyed by user_id (one row per user):
+- PRIMARY KEY(user_id)
+- NOT place_id
+- NOT a constant id
+- NOT (venue_id, place_id)
+
+If your schema is wrong:
+- Create migration to correct it.
+- If migration is risky, create a new table presence_v2 and swap code, then backfill.
+
+3.2 Server MUST derive user_id from auth (NEVER trust client body)
+In POST /api/presence/heartbeat:
+- Validate Authorization bearer token
+- Derive userId from Supabase auth session
+- Ignore any user_id provided by client body
+- If no valid session => 401
+
+3.3 Upsert must upsert by user_id only
+UPSERT INTO presence (user_id, ...) VALUES (...) ON CONFLICT (user_id) DO UPDATE SET ...
+
+3.4 Remove any global singleton cache
+Scan server presence routes for any module-scoped variables like:
+- let lastNearby = ...
+- let presenceCache = ...
+- let lastHeartbeat = ...
+If found:
+- delete them or restrict them per-user in a Map keyed by userId (but DB is preferred).
+/nearby must query DB (or Supabase) not shared mutable memory.
+
+3.5 Freshness + cleanup fields
+- last_seen_at updated each heartbeat
+- store updated_at
+- store beacon_mode, is_beaconing, radius_m, venue_id, place_id, boost_until
+- always store lat/lng when available
+
+HARD GATE PHASE 1:
+- diag/dump for a scope containing two users must show two distinct user_id rows concurrently and stably (no swap).
+
+================================================================================
+4) PHASE 2 — FIX NEARBY QUERY + SELF EXCLUSION + SCOPE RULES
+================================================================================
+4.1 Exclude self ALWAYS
+Server /api/presence/nearby:
+- WHERE user_id <> viewer_user_id (viewer_user_id derived from auth)
+Never rely on client-only removal.
+
+4.2 Canonical scope rules (align with shadow venues)
+Resolve viewer scopeKey:
+- if viewer.venue_id not null => venue scope
+- else if viewer.place_id not null => place scope
+- else => geo scope
+
+Candidates must match:
+- venue scope: candidate.venue_id == viewer.venue_id
+- place scope: candidate.place_id == viewer.place_id
+- geo scope: distance <= radius_m
+
+4.3 Prevent alternating UI list (stable merge + grace)
+Client InYourView list update:
+- stable merge, keep previous order for still-present users
+- remove users only after missing for 2 consecutive refreshes to avoid transient flicker
+- stable keys = user.id
+
+4.4 Fix “user sees themselves”
+- Server exclusion primary
+- Client double-check: if candidate.userId == currentUserId => drop + uiAudit warn
+
+HARD GATE PHASE 2:
+- With both phones beaconing same scope/mode:
+  - each sees the OTHER consistently
+  - neither sees themselves
+  - lists do not alternate/disappear on refresh
+
+================================================================================
+5) PHASE 3 — DATING GENDER PREF FILTER (HARD ENFORCED) + SELECTION INTEGRITY
+================================================================================
+5.1 Canonical profile fields
+- genderIdentity: SINGLE SELECT enum (female, male, nonbinary, prefer_not, other)
+- datingPreferenceGender: enum (female_only, male_only, nonbinary_only, any)
+- orientationPreference: optional, default any
+
+5.2 Enforcement (Dating mode only)
+If viewer in Dating mode:
+- any => no gender filter
+- female_only => candidate.genderIdentity == female
+- male_only => candidate.genderIdentity == male
+- nonbinary_only => candidate.genderIdentity == nonbinary
+- prefer_not/other only match when viewer explicitly selects them (otherwise exclude)
+
+Do NOT apply in Social/Business/Academic.
+
+5.3 Fix selector corruption
+- Single-select questions MUST NOT persist multiple answers.
+- Normalize on save; validate server-side.
+
+HARD GATE PHASE 3:
+- Dating female_only returns only female candidates.
+- Social ignores gender preference.
+- No multi-select corruption.
+
+================================================================================
+6) PHASE 4 — SELF-HEALING SYSTEM (BACKGROUND MAINTENANCE + INTEGRITY)
+================================================================================
+Implement “presence janitor” + “integrity watchdog”.
+
+6.1 Presence Janitor job
+Create server/jobs/presenceJanitor.ts
+- Runs every 60s (setInterval) ONLY in main server process
+- Acquire DB advisory lock to avoid multiple instances:
+  pg_advisory_lock(hash('presenceJanitor'))
+- Actions:
+  A) delete stale presence rows:
+     last_seen_at < now - 10 minutes
+  B) enforce invariants:
+     - if duplicates exist, keep newest (should not with PK)
+     - if rows missing user_id => delete
+     - if is_beaconing=true but mode null => set is_beaconing=false or repair
+  C) log metrics:
+     activeCount, removedStaleCount, repairedCount, anomalies
+
+6.2 Integrity endpoint
+GET /api/presence/diag/integrity
+Returns:
+- row_count
+- distinct_user_count (must equal row_count)
+- null_user_count (must be 0)
+- beacon_without_mode_count (must be 0)
+- place_scope_missing_placeid_count
+- last 10 anomalies
+
+6.3 Client self-heal assist (non-invasive)
+- If beaconing ON and last heartbeat success > 15s: force heartbeat refresh and show uiAudit warning.
+- If /nearby returns only self: show uiAudit warning and suggest re-enable beacon (dev only).
+
+HARD GATE PHASE 4:
+- integrity endpoint shows invariants satisfied
+- stale rows removed over time
+- no alternating overwrite returns
+
+================================================================================
+7) ACCEPTANCE TESTS (MUST PROVIDE PROOF)
+================================================================================
+7.1 Physical test (required)
+- Phone A Asmaa, Phone B vanngogh
+- Same venue/place, same mode Social
+PASS:
+- both devices see each other simultaneously for 60s continuously
+- neither sees self
+- In Your VUE does not disappear when other refreshes
+
+7.2 Dating preference test (required)
+- vanngogh female_only
+PASS:
+- only female candidates appear
+
+7.3 Playwright E2E (required)
+- Seed two presence rows different user_id same place_id
+- /nearby for userA returns userB, not userA
+- stable list does not reorder on refresh
+
+7.4 Evidence artifacts required
+- uiAudit screenshots from both devices
+- diag/dump output showing 2 rows concurrently
+- diag/nearby output showing SELF excluded
+- test output pasted
+
+================================================================================
+8) DELIVERY REQUIREMENTS (REPLIT RESPONSE MUST INCLUDE)
+================================================================================
+- Root cause identified (H1-H5) and fix summary
+- Files changed
+- DB migration SQL (if any)
+- New diag endpoints + sample outputs
+- Presence janitor job details
+- Playwright test output
+- Confirmation shadow venue place_id logic preserved
+
+START NOW. BEACONING MUST BE FIXED BEFORE ANY OTHER FEATURE WORK.
