@@ -2445,8 +2445,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     let rows: any[];
     let error: string | undefined;
+    let primaryScope: 'venue' | 'place' | 'geo' = 'geo';
 
     if (venueIdQuery) {
+      primaryScope = 'venue';
       const result = await getPresenceByVenueId({
         venueId: venueIdQuery,
         mode,
@@ -2455,7 +2457,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       rows = result.rows;
       error = result.error;
+      rows.forEach(r => r._scope = 'venue');
     } else if (placeIdQuery) {
+      primaryScope = 'place';
       const result = await getPresenceByPlaceId({
         placeId: placeIdQuery,
         mode,
@@ -2464,6 +2468,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       rows = result.rows;
       error = result.error;
+      rows.forEach(r => r._scope = 'place');
     } else {
       const result = await getNearbyPresence({
         mode,
@@ -2472,10 +2477,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       rows = result.rows;
       error = result.error;
+      rows.forEach(r => r._scope = 'geo');
     }
 
     if (error) {
       return res.json({ candidates: [], rawCount: 0, error });
+    }
+
+    if (isContextMatch && hasGeo) {
+      const geoResult = await getNearbyPresence({
+        mode,
+        excludeUserId: String(userId),
+        ttlSeconds,
+      });
+      if (!geoResult.error) {
+        const existingIds = new Set(rows.map((r: any) => r.user_id));
+        for (const gr of geoResult.rows) {
+          if (!existingIds.has(gr.user_id)) {
+            (gr as any)._scope = 'geo';
+            rows.push(gr);
+          }
+        }
+      }
     }
 
     const user = await storage.getUser(userId);
@@ -2487,6 +2510,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingUserIds = new Set(rows.map((r: any) => r.user_id));
       for (const sr of shadowRows) {
         if (!existingUserIds.has(sr.user_id)) {
+          sr._scope = 'shadow';
           rows.push(sr);
         }
       }
@@ -2504,7 +2528,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const rawCount = rows.length;
 
     const filtered = rows.filter(row => {
-      if (isContextMatch) {
+      if (row._scope === 'venue' || row._scope === 'place' || row._scope === 'shadow') {
         return true;
       }
       if (!row.lat || !row.lng) {
@@ -2570,10 +2594,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       boost_active: row.boost_active,
       distance_m: Math.round(row.distance_m),
       updated_at: row.updated_at,
+      _scope: row._scope || 'geo',
       profile: profiles[parseInt(row.user_id)] || null,
     }));
 
-    res.json({ candidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters });
+    res.json({ candidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters, primaryScope });
   });
 
   app.get('/api/presence/diag/self', requireAuth, async (req: AuthRequest, res) => {
@@ -2640,15 +2665,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (venueIdQuery) {
       const result = await getPresenceByVenueId({ venueId: venueIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
       rows = result.rows; error = result.error;
+      rows.forEach(r => r._scope = 'venue');
     } else if (placeIdQuery) {
       const result = await getPresenceByPlaceId({ placeId: placeIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
       rows = result.rows; error = result.error;
+      rows.forEach(r => r._scope = 'place');
     } else {
       const result = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
       rows = result.rows; error = result.error;
+      rows.forEach(r => r._scope = 'geo');
     }
 
     if (error) return res.json({ candidates: [], exclusionCounters: {}, error });
+
+    if ((venueIdQuery || placeIdQuery) && hasGeo) {
+      const geoResult = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
+      if (!geoResult.error) {
+        const existingIds = new Set(rows.map((r: any) => r.user_id));
+        for (const gr of geoResult.rows) {
+          if (!existingIds.has(gr.user_id)) {
+            (gr as any)._scope = 'geo';
+            rows.push(gr);
+          }
+        }
+      }
+    }
 
     const blockedUsers = await storage.getBlockedUsers(userId);
     const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
@@ -2665,7 +2706,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (blockedIds.has(uid)) { reasons.push('BLOCKED'); counters.BLOCKED++; }
 
-      if (viewerScopeKey.type === 'geo') {
+      if (row._scope === 'geo') {
         if (!row.lat || !row.lng) { reasons.push('NO_LOCATION'); counters.NO_LOCATION++; }
         else if (hasGeo) {
           const dist = haversineDistance(lat, lng, row.lat, row.lng);
@@ -2674,7 +2715,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (viewer && viewer.age && viewer.age < 18) {
-        const candidateUser = null;
         if (mode === 'dating') { reasons.push('MINOR_RULE'); counters.MINOR_RULE++; }
       }
 
@@ -2687,6 +2727,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lng: row.lng,
         boost_active: row.boost_active,
         updated_at: row.updated_at,
+        _scope: row._scope || 'geo',
         exclusionReasons: reasons,
         included: reasons.length === 0,
         distance_m: hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null,
