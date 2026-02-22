@@ -51,6 +51,7 @@ Key architectural decisions and features include:
 -   **Shadow POC Accounts**: Pair-specific shadow mirroring system (SHADOW_PAIRS array) with bmorexbetty↔vanngogh, Paris_pete↔Asmaa Vann, shadow_tester↔everyone. Additive-only beacon presence verification. Production-enabled with SHADOW_MIRROR_DISABLED env toggle.
 
 ## Recent Changes
+- 2026-02-22: Scope Fallback Chain V1 — /api/presence/nearby and diag/nearby always merge geo-based candidates with venue/place scope results, graceful place_id column missing handling, _scope annotation per candidate (venue/place/geo/shadow), primaryScope in response
 - 2026-02-22: Beaconing Reinforcement V1 — District radius policy (1200-5000m, default 2500m), diagnostic endpoints (/api/presence/diag/self, /api/presence/diag/nearby), blocked user + minor safety filters on presence nearby, uiAudit overlay beaconing diagnostics (scopeKey, heartbeat info, connection status), checkout resets beaconStore venueId/placeId, TTL raised to 180s, clampVueRadius() canonical helper
 - 2026-02-22: Shadow POC Accounts — bmorexbetty (shadows vanngogh), Paris_pete (shadows Asmaa Vann), refactored shadow mirroring to SHADOW_PAIRS array with pair-specific targeting, env toggle SHADOW_MIRROR_DISABLED
 - 2026-02-22: QA Hardening Mega Pass — bulletinBoardV1 flag, idempotency hardening (follow/wave/boost), profile viewer privacy mode, romance gift blocking for minors, debug toggle dbAudit, city fallback for bulletin board

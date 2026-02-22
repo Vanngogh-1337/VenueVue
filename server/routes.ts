@@ -2466,9 +2466,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         excludeUserId: String(userId),
         ttlSeconds,
       });
-      rows = result.rows;
-      error = result.error;
-      rows.forEach(r => r._scope = 'place');
+      if (!result.error) {
+        rows = result.rows;
+        rows.forEach(r => r._scope = 'place');
+      } else {
+        rows = [];
+      }
     } else {
       const result = await getNearbyPresence({
         mode,
@@ -2480,11 +2483,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       rows.forEach(r => r._scope = 'geo');
     }
 
-    if (error) {
+    if (error && !isContextMatch) {
       return res.json({ candidates: [], rawCount: 0, error });
     }
 
-    if (isContextMatch && hasGeo) {
+    if (hasGeo) {
       const geoResult = await getNearbyPresence({
         mode,
         excludeUserId: String(userId),
@@ -2668,17 +2671,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       rows.forEach(r => r._scope = 'venue');
     } else if (placeIdQuery) {
       const result = await getPresenceByPlaceId({ placeId: placeIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
-      rows = result.rows; error = result.error;
-      rows.forEach(r => r._scope = 'place');
+      if (!result.error) {
+        rows = result.rows;
+        rows.forEach(r => r._scope = 'place');
+      }
     } else {
       const result = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
       rows = result.rows; error = result.error;
       rows.forEach(r => r._scope = 'geo');
     }
 
-    if (error) return res.json({ candidates: [], exclusionCounters: {}, error });
+    if (error && !venueIdQuery && !placeIdQuery) return res.json({ candidates: [], exclusionCounters: {}, error });
 
-    if ((venueIdQuery || placeIdQuery) && hasGeo) {
+    if (hasGeo) {
       const geoResult = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
       if (!geoResult.error) {
         const existingIds = new Set(rows.map((r: any) => r.user_id));
