@@ -92,7 +92,7 @@ export const useBeaconStore = create<BeaconState>()(
       presence: 'off_grid' as PresenceState,
       latitude: null,
       longitude: null,
-      radiusMeters: 60000,
+      radiusMeters: 2500,
       boostActive: false,
       venueId: null,
       placeId: null,
@@ -245,7 +245,7 @@ export const useBeaconStore = create<BeaconState>()(
       },
 
       setRadiusMeters: (radius) => {
-        set({ radiusMeters: Math.min(Math.max(radius, 100), 60000) });
+        set({ radiusMeters: Math.min(Math.max(radius, 1200), 5000) });
       },
 
       syncWithServer: async (enabled: boolean, mode: BeaconMode) => {

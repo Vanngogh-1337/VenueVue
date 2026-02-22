@@ -2053,13 +2053,20 @@ export type InsertMessageReaction = z.infer<typeof insertMessageReactionSchema>;
 export type MessageReaction = typeof messageReactions.$inferSelect;
 
 export const BEACON_CONSTANTS = {
-  MAX_RADIUS_METERS: 60000,
-  DEFAULT_RADIUS_METERS: 1600,
-  VUE_RADIUS_METERS: 60000,
+  MAX_RADIUS_METERS: 5000,
+  DEFAULT_RADIUS_METERS: 2500,
+  VUE_RADIUS_MIN_METERS: 1200,
+  VUE_RADIUS_DEFAULT_METERS: 2500,
+  VUE_RADIUS_MAX_METERS: 5000,
+  VUE_RADIUS_METERS: 2500,
   STALENESS_TTL_MINUTES: 15,
   MAX_VIDEO_SECONDS: 60,
   MAX_VIDEO_BYTES: 100 * 1024 * 1024,
 } as const;
+
+export function clampVueRadius(meters: number): number {
+  return Math.max(BEACON_CONSTANTS.VUE_RADIUS_MIN_METERS, Math.min(meters, BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS));
+}
 
 export const venueEntities = pgTable("venue_entities", {
   id: serial("id").primaryKey(),

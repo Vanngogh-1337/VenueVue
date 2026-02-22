@@ -84,8 +84,15 @@ export function UIAuditOverlay() {
     const timer = setTimeout(() => {
       setGlassCheck(runVVGlassChecks());
     }, 1000);
+
+    const presenceTimer = setInterval(() => {
+      setPresenceDebug(getPresenceDebugState());
+    }, 5000);
     
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(presenceTimer);
+    };
   }, []);
 
   if (!isVisible) return null;
@@ -227,8 +234,14 @@ export function UIAuditOverlay() {
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-white/60">radiusM:</span>
-          <span className="text-cyan-300">{beaconState.radiusMeters}</span>
+          <span className="text-white/60">vueRadiusM:</span>
+          <span className="text-cyan-300">{beaconState.radiusMeters} (1200-5000)</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">scopeKey:</span>
+          <span className="text-yellow-300 text-[10px]">
+            {beaconState.venueId ? `venue:${beaconState.venueId}` : beaconState.placeId ? `place:${beaconState.placeId?.substring(0, 12)}` : 'geo'}
+          </span>
         </div>
         <div className="flex justify-between">
           <span className="text-white/60">lastHeartbeatAt:</span>
@@ -236,6 +249,42 @@ export function UIAuditOverlay() {
             {beaconState.lastSeenAt ? new Date(beaconState.lastSeenAt).toLocaleTimeString() : 'never'}
           </span>
         </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">presenceConnected:</span>
+          <span className={presenceDebug.supabaseConnected ? 'text-green-400' : 'text-red-400'}>
+            {presenceDebug.supabaseConnected ? 'YES' : 'NO'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">lastUpsertOk:</span>
+          <span className={presenceDebug.lastUpsertSuccess ? 'text-green-400' : 'text-red-400'}>
+            {presenceDebug.lastUpsertSuccess === null ? 'pending' : presenceDebug.lastUpsertSuccess ? 'YES' : 'NO'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">nearbyRaw/Filtered:</span>
+          <span className="text-cyan-300">{presenceDebug.nearbyRawCount}/{presenceDebug.nearbyAfterDistanceCount}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">hb.lat/lng:</span>
+          <span className="text-cyan-300 text-[10px]">
+            {presenceDebug.localLat !== null ? `${presenceDebug.localLat.toFixed(4)},${presenceDebug.localLng?.toFixed(4)}` : 'no-geo'}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">hb.venueId:</span>
+          <span className="text-cyan-300">{presenceDebug.venueId || 'none'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-white/60">hb.placeId:</span>
+          <span className="text-cyan-300 text-[10px]">{presenceDebug.placeId ? presenceDebug.placeId.substring(0, 12) : 'none'}</span>
+        </div>
+        {presenceDebug.lastUpsertError && (
+          <div className="flex justify-between">
+            <span className="text-white/60">hb.error:</span>
+            <span className="text-red-400 text-[10px] max-w-[120px] truncate">{presenceDebug.lastUpsertError}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-white/60">mapVenueV1:</span>
           <span className={featureFlags.mapVenueSelectV1 ? 'text-green-400' : 'text-red-400'}>

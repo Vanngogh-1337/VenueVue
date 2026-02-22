@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -1990,14 +1990,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const mode = user.beaconMode || 'social';
 
       await mirrorShadowUsers(userId, user.username!, mode, user.latitude, user.longitude);
-      const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.DEFAULT_RADIUS_METERS;
+      const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS);
       const seed = req.query.seed ? parseInt(req.query.seed as string) : null;
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
       
       let candidates = await storage.getBeaconCandidates(
         userId, 
         mode, 
-        Math.min(radiusMeters, BEACON_CONSTANTS.VUE_RADIUS_METERS),
+        radiusMeters,
         BEACON_CONSTANTS.STALENESS_TTL_MINUTES
       );
       
@@ -2005,7 +2005,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
       candidates = candidates.filter(c => !blockedIds.has(c.id));
       
-      if (mode === 'dating') {
+      if (user.age && user.age < 18 && mode === 'dating') {
+        candidates = [];
+      }
+
+      if (mode === 'dating' && candidates.length > 0) {
         const ageMin = user.datingAgeMin ?? 18;
         const ageMax = user.datingAgeMax ?? 99;
         candidates = candidates.filter(c => {
@@ -2404,7 +2408,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       diagnostics,
       effectiveVenueId: venue_id || null,
       effectivePlaceId: place_id || null,
-      effectiveRadiusM: BEACON_CONSTANTS.VUE_RADIUS_METERS,
+      effectiveRadiusM: BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS,
     });
   });
 
@@ -2427,11 +2431,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const mode = normalizeBeaconMode(req.query.mode as string);
     const lat = parseFloat(req.query.lat as string);
     const lng = parseFloat(req.query.lng as string);
-    const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_METERS;
+    const radiusMeters = clampVueRadius(parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS);
 
     const placeIdQuery = req.query.place_id as string | undefined;
     const venueIdQuery = req.query.venue_id as string | undefined;
-    const ttlSeconds = 90;
+    const ttlSeconds = 180;
     const hasGeo = !isNaN(lat) && !isNaN(lng);
     const isContextMatch = !!(placeIdQuery || venueIdQuery);
 
@@ -2488,7 +2492,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
 
-    const exclusionReasons = { MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0 };
+    const blockedUsers = await storage.getBlockedUsers(userId);
+    const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
+    rows = rows.filter(row => !blockedIds.has(parseInt(row.user_id)));
+
+    if (user && user.age && user.age < 18 && mode === 'dating') {
+      rows = [];
+    }
+
+    const exclusionReasons = { MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0, BLOCKED: 0 };
     const rawCount = rows.length;
 
     const filtered = rows.filter(row => {
@@ -2561,7 +2573,137 @@ export async function registerRoutes(app: Express): Promise<Server> {
       profile: profiles[parseInt(row.user_id)] || null,
     }));
 
-    res.json({ candidates, rawCount, exclusionReasons });
+    res.json({ candidates, rawCount, exclusionReasons, normalizedRadius: radiusMeters });
+  });
+
+  app.get('/api/presence/diag/self', requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    
+    let presenceRow: any = null;
+    if (isPresenceAvailable()) {
+      const result = await getOwnPresence(String(userId));
+      presenceRow = result.row;
+    }
+    
+    const user = await storage.getUser(userId);
+    
+    let scopeKey: { type: string; id?: string | number | null } = { type: 'geo' };
+    if (presenceRow?.venue_id) {
+      scopeKey = { type: 'venue', id: presenceRow.venue_id };
+    } else if (presenceRow?.place_id) {
+      scopeKey = { type: 'place', id: presenceRow.place_id };
+    }
+    
+    const lastSeenAt = presenceRow?.updated_at ? new Date(presenceRow.updated_at) : null;
+    const lastSeenAgeSec = lastSeenAt ? Math.round((Date.now() - lastSeenAt.getTime()) / 1000) : null;
+    const isActive = presenceRow?.beacon_on === true && lastSeenAgeSec !== null && lastSeenAgeSec <= 180;
+    
+    res.json({
+      presenceRow,
+      scopeKey,
+      freshnessWindowSec: 180,
+      lastSeenAgeSec,
+      isActive,
+      beaconEnabled: user?.beaconEnabled ?? false,
+      beaconMode: user?.beaconMode ?? 'social',
+      radiusPolicy: {
+        min: BEACON_CONSTANTS.VUE_RADIUS_MIN_METERS,
+        default: BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS,
+        max: BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS,
+      },
+    });
+  });
+
+  app.get('/api/presence/diag/nearby', requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const mode = normalizeBeaconMode(req.query.mode as string);
+    const lat = parseFloat(req.query.lat as string);
+    const lng = parseFloat(req.query.lng as string);
+    const rawRadius = parseInt(req.query.radius as string) || BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS;
+    const radiusMeters = clampVueRadius(rawRadius);
+    const placeIdQuery = req.query.place_id as string | undefined;
+    const venueIdQuery = req.query.venue_id as string | undefined;
+    const ttlSeconds = 180;
+    const hasGeo = !isNaN(lat) && !isNaN(lng);
+
+    let viewerScopeKey: { type: string; id?: string } = { type: 'geo' };
+    if (venueIdQuery) viewerScopeKey = { type: 'venue', id: venueIdQuery };
+    else if (placeIdQuery) viewerScopeKey = { type: 'place', id: placeIdQuery };
+
+    let rows: any[] = [];
+    let error: string | undefined;
+
+    if (!isPresenceAvailable()) {
+      return res.json({ candidates: [], exclusionCounters: {}, error: 'Presence not available' });
+    }
+
+    if (venueIdQuery) {
+      const result = await getPresenceByVenueId({ venueId: venueIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
+      rows = result.rows; error = result.error;
+    } else if (placeIdQuery) {
+      const result = await getPresenceByPlaceId({ placeId: placeIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
+      rows = result.rows; error = result.error;
+    } else {
+      const result = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
+      rows = result.rows; error = result.error;
+    }
+
+    if (error) return res.json({ candidates: [], exclusionCounters: {}, error });
+
+    const blockedUsers = await storage.getBlockedUsers(userId);
+    const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
+    const viewer = await storage.getUser(userId);
+
+    const counters = {
+      NO_LOCATION: 0, STALE: 0, BEACON_OFF: 0, MODE_MISMATCH: 0,
+      SCOPE_MISMATCH: 0, OUT_OF_RADIUS: 0, BLOCKED: 0, MINOR_RULE: 0, PREF_FILTERED: 0,
+    };
+
+    const annotated = rows.map(row => {
+      const reasons: string[] = [];
+      const uid = parseInt(row.user_id);
+
+      if (blockedIds.has(uid)) { reasons.push('BLOCKED'); counters.BLOCKED++; }
+
+      if (viewerScopeKey.type === 'geo') {
+        if (!row.lat || !row.lng) { reasons.push('NO_LOCATION'); counters.NO_LOCATION++; }
+        else if (hasGeo) {
+          const dist = haversineDistance(lat, lng, row.lat, row.lng);
+          if (dist > radiusMeters) { reasons.push('OUT_OF_RADIUS'); counters.OUT_OF_RADIUS++; }
+        }
+      }
+
+      if (viewer && viewer.age && viewer.age < 18) {
+        const candidateUser = null;
+        if (mode === 'dating') { reasons.push('MINOR_RULE'); counters.MINOR_RULE++; }
+      }
+
+      return {
+        user_id: row.user_id,
+        mode: row.mode,
+        venue_id: row.venue_id,
+        place_id: row.place_id,
+        lat: row.lat,
+        lng: row.lng,
+        boost_active: row.boost_active,
+        updated_at: row.updated_at,
+        exclusionReasons: reasons,
+        included: reasons.length === 0,
+        distance_m: hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null,
+      };
+    });
+
+    res.json({
+      viewerScopeKey,
+      normalizedRadius: radiusMeters,
+      rawRadiusInput: rawRadius,
+      ttlSeconds,
+      totalRows: rows.length,
+      includedCount: annotated.filter(a => a.included).length,
+      excludedCount: annotated.filter(a => !a.included).length,
+      exclusionCounters: counters,
+      candidates: annotated,
+    });
   });
 
   app.get('/api/presence/own', requireAuth, async (req: AuthRequest, res) => {

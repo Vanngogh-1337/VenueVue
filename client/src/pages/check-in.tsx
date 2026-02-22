@@ -266,6 +266,10 @@ export default function CheckIn() {
     setIsLeavingVenue(true);
     try {
       await checkOut();
+      const { useBeaconStore } = await import("@/lib/beaconStore");
+      const beaconState = useBeaconStore.getState();
+      beaconState.setVenueId(null);
+      beaconState.setPlaceId(null);
       queryClient.invalidateQueries({ queryKey: ['/api/user/current'] });
       queryClient.invalidateQueries({ queryKey: ['/api/venue', venueId, 'users'] });
       queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
