@@ -69,6 +69,10 @@ Key architectural decisions and features include:
 -   **DM Back Nav Fix**: Deterministic return tracking via `?returnTo=` query params on `/chat/:userId` route. Back button returns to origin page (inbox, profile, matches) instead of hardcoded `/matches`.
 -   **Matchbox Nav V1**: Matchbox as sub-tab in Inbox (Direct|Requests|Matchbox tabs). URL param `?tab=matchbox` for deep-linking. "More" overflow sheet shortcut when dating mode active.
 -   **Notification Route Hints V1**: `route_hint` column on notifications table. Click-to-navigate routing based on notification type (follow→following, DM→inbox, match→matchbox, trophy→achievements, gift→inventory). Server-side route hints on all `createNotification` calls.
+-   **Theme Light Gold V1**: Premium White+Gold light mode palette with warm ivory backgrounds (#FFFDF7/#FFF7E8), milk-glass surfaces, gold accent (#D4AF37), semantic CSS tokens for all color roles, and WCAG-compliant contrast. Instant theme switching via ThemeProvider data-theme attribute.
+-   **Username Uniqueness V1**: Case-insensitive username uniqueness via `username_norm` column (trim, lowercase, strip @, collapse spaces). Server-side normalization on registration/profile update, `GET /api/auth/username-available` preflight endpoint, 409 conflict responses.
+-   **Email Uniqueness UX V1**: Graceful handling of Supabase Auth signup edge cases. When signup returns no session (email confirmation pending or duplicate), shows guidance panel with "Sign In" and "Forgot Password" CTAs instead of broken state.
+-   **Feature Flags V3**: 4 new flags: themeLightGoldV1, usernameUniquenessV1, emailUniquenessUXV1, strictEmailPreflightDevOnlyV1 (dev-only, OFF in prod). Server-side `SERVER_FLAGS` object for backend gating.
 
 ## External Dependencies
 -   **Frontend Framework**: React

@@ -2550,6 +2550,7 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser & {
     userType?: string;
     email?: string;
+    usernameNorm?: string;
     venueName?: string;
     venueDescription?: string;
     venueType?: string;
@@ -2559,6 +2560,7 @@ export class DatabaseStorage implements IStorage {
   }): Promise<User> {
     const [user] = await db.insert(users).values({
       username: insertUser.username,
+      usernameNorm: insertUser.usernameNorm || null,
       password: insertUser.password,
       email: insertUser.email || null,
       userType: insertUser.userType || 'user',

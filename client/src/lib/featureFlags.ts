@@ -101,6 +101,10 @@ export const featureFlags = {
   adminMobileNavV1: true,
   matchboxNavV1: true,
   notificationRouteHintsV1: true,
+  themeLightGoldV1: true,
+  usernameUniquenessV1: true,
+  emailUniquenessUXV1: true,
+  strictEmailPreflightDevOnlyV1: false,
 };
 
 if (import.meta.env.DEV) {

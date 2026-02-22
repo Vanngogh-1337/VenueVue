@@ -175,6 +175,7 @@ export const session = pgTable("session", {
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
+  usernameNorm: text("username_norm"),
   password: text("password").notNull(),
   email: text("email"), // User's email address (required for registration)
   displayName: text("display_name"), // User's display name (can differ from username)

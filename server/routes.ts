@@ -31,6 +31,16 @@ import path from "path";
 import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, sendPushToUser, isWebPushEnabled } from './webPush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
 
+const SERVER_FLAGS = {
+  usernameUniquenessV1: true,
+  emailUniquenessUXV1: true,
+  strictEmailPreflightDevOnlyV1: false,
+};
+
+function normalizeUsername(username: string): string {
+  return username.trim().toLowerCase().replace(/^@/, '').replace(/\s+/g, '_');
+}
+
 async function enrichUserForMatch(userId: number): Promise<{
   id: number;
   username: string;
@@ -351,9 +361,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Check if username already exists
+      const usernameNorm = normalizeUsername(sanitizedUsername);
+
       const existingUser = await storage.getUserByUsername(sanitizedUsername);
-      
       if (existingUser) {
         console.log('Username already exists:', sanitizedUsername);
         return res.status(409).json({ 
@@ -361,13 +371,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: 'Username already exists' 
         });
       }
+
+      if (SERVER_FLAGS.usernameUniquenessV1) {
+        const existingByNorm = await db.select().from(users).where(eq(users.usernameNorm, usernameNorm)).limit(1);
+        if (existingByNorm.length > 0) {
+          console.log('Username already exists:', sanitizedUsername);
+          return res.status(409).json({ 
+            success: false, 
+            message: 'Username already exists' 
+          });
+        }
+      }
+      
+      const existingEmail = await db.select().from(users).where(eq(users.email, sanitizedEmail.toLowerCase().trim())).limit(1);
+      if (existingEmail.length > 0) {
+        return res.status(409).json({ 
+          success: false, 
+          message: 'Email already registered' 
+        });
+      }
       
       try {
-        // Create the new user with optional venue fields (using sanitized values)
         const newUser = await storage.createUser({
           username: sanitizedUsername,
           password: sanitizedPassword,
           email: sanitizedEmail,
+          usernameNorm,
           userType: userType || 'user',
           venueName: userType === 'venue' ? sanitizedVenueName : undefined,
           venueDescription: userType === 'venue' ? sanitizedVenueDescription : undefined,
@@ -566,6 +595,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: 'Logged out successfully' 
       });
     });
+  });
+
+  app.get('/api/auth/username-available', async (req, res) => {
+    const { username } = req.query;
+    if (!username || typeof username !== 'string') {
+      return res.status(400).json({ available: false, message: 'Username required' });
+    }
+    const norm = normalizeUsername(username);
+    if (norm.length < 3) {
+      return res.status(400).json({ available: false, message: 'Username must be at least 3 characters' });
+    }
+    const existingByNorm = await db.select().from(users).where(eq(users.usernameNorm, norm)).limit(1);
+    if (existingByNorm.length > 0) {
+      return res.status(200).json({ available: false, message: 'Username is already taken' });
+    }
+    return res.status(200).json({ available: true });
+  });
+
+  app.get('/api/auth/preflight-email', async (req, res) => {
+    if (process.env.NODE_ENV !== 'development' || !SERVER_FLAGS.strictEmailPreflightDevOnlyV1) {
+      return res.status(404).json({ message: 'Not found' });
+    }
+    const { email } = req.query;
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ available: false, message: 'Email required' });
+    }
+    const existingUser = await db.select().from(users).where(eq(users.email, email.toLowerCase().trim())).limit(1);
+    if (existingUser.length > 0) {
+      return res.status(409).json({ available: false, message: 'Email already registered' });
+    }
+    return res.status(200).json({ available: true });
   });
 
   // Password Reset Rate Limiting (in-memory, per IP, max 5 requests per minute)
@@ -1858,6 +1918,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      if (profileData.username && SERVER_FLAGS.usernameUniquenessV1) {
+        const norm = normalizeUsername(profileData.username);
+        const existingByNorm = await db.select().from(users).where(
+          and(eq(users.usernameNorm, norm), sql`${users.id} != ${req.user!.id}`)
+        ).limit(1);
+        if (existingByNorm.length > 0) {
+          return res.status(409).json({ message: 'Username is already taken' });
+        }
+        profileData.usernameNorm = norm;
+      }
+
       const updatedUser = await storage.updateUserProfile(req.user.id, profileData);
       
       if (!updatedUser) {

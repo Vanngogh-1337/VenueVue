@@ -14,104 +14,88 @@
 
 /* ===== LIGHT THEME (Base) ===== */
 :root {
-  /* Immersive Backdrop - Light */
-  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(64,140,255,0.10), transparent 60%),
-            radial-gradient(1000px 700px at 85% 15%, rgba(255,64,180,0.08), transparent 55%),
-            linear-gradient(180deg, #F6F8FF 0%, #EDF2FF 100%);
-  --app-bg-solid: #F6F8FF;
+  --app-bg: radial-gradient(1200px 800px at 20% 10%, rgba(212,175,55,0.08), transparent 60%),
+            radial-gradient(1000px 700px at 85% 15%, rgba(184,134,11,0.06), transparent 55%),
+            linear-gradient(180deg, #FFFDF7 0%, #FFF7E8 100%);
+  --app-bg-solid: #FFFDF7;
 
-  /* Glass Surfaces (3-tier depth) - Light */
-  --surface-1: rgba(255,255,255,0.64);
-  --surface-2: rgba(255,255,255,0.76);
-  --surface-3: rgba(255,255,255,0.88);
+  --surface-1: rgba(255,255,255,0.72);
+  --surface-2: rgba(255,255,255,0.82);
+  --surface-3: rgba(255,255,255,0.92);
 
-  /* Text Hierarchy - Light */
-  --text-1: rgba(10,15,25,0.92);
-  --text-2: rgba(10,15,25,0.72);
-  --text-muted: rgba(10,15,25,0.52);
+  --text-1: rgba(11,15,20,0.94);
+  --text-2: rgba(11,15,20,0.72);
+  --text-muted: rgba(11,15,20,0.56);
 
-  /* Borders - Light */
-  --border-soft: rgba(10,15,25,0.10);
-  --border-strong: rgba(30,90,200,0.18);
+  --border-soft: rgba(11,15,20,0.08);
+  --border-strong: rgba(212,175,55,0.24);
 
-  /* Neon Glow Effects */
-  --glow-cyan: 0 0 0 1px rgba(201,162,39,0.30), 0 0 18px rgba(201,162,39,0.20);
-  --glow-magenta: 0 0 0 1px rgba(219,39,119,0.28), 0 0 18px rgba(219,39,119,0.18);
-  --glow-purple: 0 0 0 1px rgba(124,58,237,0.28), 0 0 18px rgba(124,58,237,0.18);
+  --glow-cyan: 0 0 0 1px rgba(212,175,55,0.35), 0 0 18px rgba(212,175,55,0.18);
+  --glow-magenta: 0 0 0 1px rgba(219,39,119,0.28), 0 0 18px rgba(219,39,119,0.15);
+  --glow-purple: 0 0 0 1px rgba(124,58,237,0.28), 0 0 18px rgba(124,58,237,0.15);
 
-  /* Shadows - Light */
-  --shadow-soft: 0 14px 60px rgba(0,0,0,0.12);
-  --shadow-lift: 0 18px 70px rgba(0,0,0,0.18);
-  --shadow-card: 0 4px 24px -4px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.04);
+  --shadow-soft: 0 6px 18px rgba(11,15,20,0.10);
+  --shadow-lift: 0 14px 36px rgba(11,15,20,0.16);
+  --shadow-card: 0 4px 24px -4px rgba(11,15,20,0.08), 0 0 0 1px rgba(11,15,20,0.04);
 
-  /* Radii (Floating Card Formula) */
   --radius-lg: 18px;
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Blur */
   --blur: 14px;
   --blur-heavy: 24px;
 
-  /* Grain texture opacity - Light */
   --grain-opacity: 0.008;
 
-  /* Focus Ring (Accessibility) */
-  --focus-ring: 0 0 0 3px rgba(201,162,39,0.35);
+  --focus-ring: 0 0 0 3px rgba(212,175,55,0.35);
 
-  /* === GLASS V2 TOKENS (Spatial Glass) === */
-  --glass-bg: rgba(255,255,255,0.50);
-  --glass-bg-strong: rgba(255,255,255,0.65);
-  --glass-border: rgba(10,15,25,0.08);
-  --glass-border-strong: rgba(10,15,25,0.14);
-  --glass-shadow: 0 18px 60px rgba(0,0,0,0.18);
-  --glass-inset: inset 0 1px 0 rgba(255,255,255,0.6);
+  --glass-bg: rgba(255,255,255,0.60);
+  --glass-bg-strong: rgba(255,255,255,0.72);
+  --glass-border: rgba(11,15,20,0.08);
+  --glass-border-strong: rgba(11,15,20,0.14);
+  --glass-shadow: 0 14px 48px rgba(11,15,20,0.14);
+  --glass-inset: inset 0 1px 0 rgba(255,255,255,0.7);
   --glass-blur: 18px;
   --glass-blur-strong: 26px;
-  --specular: rgba(255,255,255,0.35);
+  --specular: rgba(255,255,255,0.40);
   --noise-opacity: 0.04;
 
-  /* === RGB HALO TOKENS (PS5 Premium Rotation) === */
   --halo-opacity: 0.55;
   --halo-sat: 115%;
   --halo-bright: 112%;
   --halo-cycle-duration: 12s;
   --rgb-gradient: conic-gradient(from 180deg, #43d5ff, #6f7cff, #b06cff, #ff4fd8, #43d5ff);
 
-  /* Neon Accent Colors - Muted for light */
-  --neon-cyan: #B8860B;
+  --neon-cyan: #D4AF37;
   --neon-magenta: #db2777;
   --neon-purple: #7c3aed;
   --neon-blue: #2563eb;
 
-  /* === Shadcn Compatibility Layer - Light === */
-  --background: 220 14% 96%;
-  --foreground: 220 9% 20%;
-  --muted: 220 12% 91%;
-  --muted-foreground: 220 8% 46%;
-  --popover: 220 14% 98%;
-  --popover-foreground: 220 9% 20%;
-  --card: 220 14% 98%;
-  --card-foreground: 220 9% 20%;
-  --border: 220 12% 88%;
-  --input: 220 12% 88%;
+  --background: 40 60% 97%;
+  --foreground: 220 9% 10%;
+  --muted: 40 20% 93%;
+  --muted-foreground: 220 8% 42%;
+  --popover: 40 40% 99%;
+  --popover-foreground: 220 9% 10%;
+  --card: 40 40% 99%;
+  --card-foreground: 220 9% 10%;
+  --border: 40 15% 88%;
+  --input: 40 15% 88%;
   --primary: 46 68% 47%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 220 12% 91%;
-  --secondary-foreground: 220 9% 20%;
-  --accent: 220 12% 91%;
-  --accent-foreground: 220 9% 20%;
+  --secondary: 40 15% 92%;
+  --secondary-foreground: 220 9% 10%;
+  --accent: 40 15% 92%;
+  --accent-foreground: 220 9% 10%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
   --ring: 46 68% 47%;
   --radius: 1rem;
 
-  /* Surface Elevations (legacy compat) */
-  --surface-base: 220 14% 96%;
-  --surface-elevated: 220 14% 98%;
-  --surface-overlay: 220 14% 100%;
+  --surface-base: 40 60% 97%;
+  --surface-elevated: 40 40% 99%;
+  --surface-overlay: 0 0% 100%;
 
-  /* Accent colors */
   --accent-cyan: 46 68% 47%;
   --accent-purple: 263 70% 58%;
   --accent-pink: 330 81% 60%;
@@ -119,7 +103,6 @@
   --accent-orange: 25 95% 53%;
   --accent-blue: 217 91% 60%;
 
-  /* Mode colors - Pixel-style chips */
   --mode-party: 330 81% 60%;
   --mode-chill: 217 91% 60%;
   --mode-network: 263 70% 58%;

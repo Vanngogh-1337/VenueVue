@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { tryAwardWelcomeBadge } from '@/badges/badgeService';
 import { BRAND_APP_NAME } from '@/brand/brand';
+import { featureFlags } from '@/lib/featureFlags';
 
 type RegistrationType = 'selection' | 'user' | 'venue';
 
@@ -49,6 +50,7 @@ export default function Home() {
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [loginError, setLoginError] = useState(false);
+  const [showEmailGuidance, setShowEmailGuidance] = useState(false);
   const loginFormRef = useRef<HTMLFormElement>(null);
   
   const handleVenueImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -291,20 +293,34 @@ export default function Home() {
         })
       });
       
-      // Check for errors
       if (!response.ok) {
         const data = await response.json();
+        if (data.message === 'Email already registered') {
+          if (featureFlags.emailUniquenessUXV1) {
+            setShowEmailGuidance(true);
+          }
+          setIsRegisterLoading(false);
+          return;
+        }
         throw new Error(data.message || 'Failed to create account');
       }
       
-      // Success! Show a message and reset the form
+      const data = await response.json();
+      
+      if (!data.token && !data.userId) {
+        if (featureFlags.emailUniquenessUXV1) {
+          setShowEmailGuidance(true);
+        }
+        setIsRegisterLoading(false);
+        return;
+      }
+      
       toast({
         title: t('home.accountCreated'),
         description: t('home.accountCreatedDesc'),
         variant: "default",
       });
       
-      // After successful registration, check if minor
       if (registerForm.dob) {
         const dobDate = new Date(registerForm.dob);
         const today = new Date();
@@ -316,13 +332,10 @@ export default function Home() {
         }
       }
       
-      // Auto login the user
       await login(sanitizedUsername, registerForm.password);
       tryAwardWelcomeBadge();
-      // Reset the register form
       setRegisterForm({ username: '', email: '', password: '', confirmPassword: '', dob: '' });
       
-      // Switch to login tab - using a better method
       const loginTab = document.querySelector('[value="login"]');
       if (loginTab instanceof HTMLElement) {
         loginTab.click();
@@ -582,7 +595,44 @@ export default function Home() {
                 </div>
               )}
 
-              {registrationType === 'user' && (
+              {featureFlags.emailUniquenessUXV1 && registrationType === 'user' && showEmailGuidance && (
+                <div className="space-y-4 mt-4 text-center">
+                  <div className="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
+                    <p className="text-sm text-foreground mb-4">
+                      Check your email to finish signup — or sign in if you already have an account.
+                    </p>
+                    <div className="flex gap-3 justify-center">
+                      <button
+                        type="button"
+                        className="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg font-semibold text-sm press-scale"
+                        onClick={() => {
+                          setShowEmailGuidance(false);
+                          setRegistrationType('selection');
+                          const loginTab = document.querySelector('[value="login"]') as HTMLElement;
+                          loginTab?.click();
+                        }}
+                      >
+                        <LogIn className="h-4 w-4 mr-1 inline-block" /> {t('home.logIn')}
+                      </button>
+                      <a
+                        href="/forgot-password"
+                        className="bg-transparent border border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10 px-4 py-2 rounded-lg font-semibold text-sm press-scale inline-block"
+                      >
+                        {t('home.forgotPassword')}
+                      </a>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-sm text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowEmailGuidance(false)}
+                  >
+                    <ArrowLeft className="h-3 w-3 mr-1 inline-block" /> {t('home.back')}
+                  </button>
+                </div>
+              )}
+
+              {registrationType === 'user' && !showEmailGuidance && (
                 <form onSubmit={handleRegister} className="space-y-4 mt-4">
                   <button 
                     type="button" 
