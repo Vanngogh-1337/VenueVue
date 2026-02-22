@@ -1765,8 +1765,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (requesterId) {
-          const isMutual = await storage.isFollowing(requesterId, userId) && await storage.isFollowing(userId, requesterId);
-          if (!isMutual) {
+          // Enforce checkinVisibility on profile views
+          const visibility = user.checkinVisibility || 'mutuals';
+          const canSeeCheckinData = await canSeeCheckin(requesterId, userId, visibility);
+          if (!canSeeCheckinData) {
             safeUser.latitude = null;
             safeUser.longitude = null;
             safeUser.lastSeenAt = null;
@@ -1801,9 +1803,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (requesterId !== userId) {
-        const isMutual = await storage.isFollowing(requesterId, userId) && await storage.isFollowing(userId, requesterId);
-        if (!isMutual) {
-          return res.status(403).json({ message: 'Check-in visibility is limited to confirmed contacts' });
+        const targetUser = await storage.getUser(userId);
+        const visibility = targetUser?.checkinVisibility || 'mutuals';
+        const canSee = await canSeeCheckin(requesterId, userId, visibility);
+        if (!canSee) {
+          return res.status(403).json({ message: 'Check-in visibility is limited based on privacy settings' });
         }
       }
       
@@ -8055,8 +8059,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Determine follow status based on target user's approval requirement
-      const followStatus = targetUser.followerApprovalRequired ? 'pending' : 'approved';
+      // Determine follow status based on target user's privacy settings
+      // accountPrivate users always require approval; followerApprovalRequired is legacy fallback
+      const requiresApproval = targetUser.accountPrivate || targetUser.followerApprovalRequired;
+      const followStatus = requiresApproval ? 'pending' : 'approved';
       const follow = await storage.followUser(currentUserId, targetUserId, followStatus);
 
       try {
@@ -14591,6 +14597,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/admin/cronops/health', requireAuth, requireAdmin, async (_req, res) => {
     try {
       const report = await generateHealthReport();
+      res.json({ success: true, ...report });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get('/api/admin/health-compliance', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const { getComplianceReport, runComplianceCheck } = await import('./healthguard');
+      let report = getComplianceReport();
+      if (!report) {
+        report = await runComplianceCheck();
+      }
+      res.json({ success: true, ...report });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/admin/health-compliance/run', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const { runComplianceCheck } = await import('./healthguard');
+      const report = await runComplianceCheck();
       res.json({ success: true, ...report });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });

@@ -51,6 +51,9 @@ import './jobs/venue_chat_epoch_reset';
 import './jobs/presence_janitor';
 import './jobs/pass_ttl_janitor';
 import './jobs/anomaly_watchdog';
+import './jobs/data_sync_watchdog';
+import './jobs/media_asset_cleanup';
+import './jobs/notification_cleanup';
 
 export {
   startScheduler,

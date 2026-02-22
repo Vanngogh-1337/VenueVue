@@ -358,12 +358,34 @@ export async function seedEssentialData() {
       { key: 'storeExchangesV1', value: { description: 'Store exchange system - gifts and trades between users' }, isEnabled: false },
       { key: 'venueFollowingV1', value: { description: 'Venue follow system - users follow venues, venues follow users' }, isEnabled: false },
       { key: 'mapVenueSelectV1', value: { enabled: true, description: 'Map venue selection flow' }, isEnabled: true },
-      { key: 'cronOpsV1', value: { enabled: false, description: 'CronOps self-healing maintenance system' }, isEnabled: false },
+      { key: 'cronOpsV1', value: { enabled: true, description: 'CronOps self-healing maintenance system (always-on)' }, isEnabled: true },
       { key: 'badgeCaseV1', value: { enabled: true, description: 'Badge case display system' }, isEnabled: true },
       { key: 'navOverflowV1', value: { enabled: true, description: 'Navigation overflow V1' }, isEnabled: true },
       { key: 'venueActorV1', value: { enabled: true, description: 'Venue actor V1' }, isEnabled: true },
       { key: 'venueOpsMobileV1', value: { enabled: true, description: 'Venue operations mobile V1' }, isEnabled: true },
       { key: 'adminMobileNavV1', value: { enabled: true, description: 'Admin mobile navigation V1' }, isEnabled: true },
+      // Feature Flags V2
+      { key: 'messagingV2', value: { enabled: true, description: 'Conversation-based DM model with request flow' }, isEnabled: true },
+      { key: 'realtimeNotificationsV1', value: { enabled: true, description: 'Supabase Realtime Broadcast notifications' }, isEnabled: true },
+      { key: 'webPushV1', value: { enabled: false, description: 'VAPID-based push notifications' }, isEnabled: false },
+      { key: 'storiesV5', value: { enabled: true, description: 'Stories V5 with upload idempotency and media tracking' }, isEnabled: true },
+      { key: 'mediaTranscodeV1', value: { enabled: true, description: 'Media transcoding pipeline' }, isEnabled: true },
+      { key: 'moderationAutoFlagV1', value: { enabled: true, description: 'Text moderation auto-flagging' }, isEnabled: true },
+      { key: 'searchRecosV1', value: { enabled: true, description: 'Search recommendations' }, isEnabled: true },
+      { key: 'observabilityV1', value: { enabled: true, description: 'Request logging and metrics dashboard' }, isEnabled: true },
+      { key: 'pwaHardeningV1', value: { enabled: true, description: 'PWA manifest and service worker' }, isEnabled: true },
+      // Feature Flags V3
+      { key: 'themeLightGoldV1', value: { enabled: true, description: 'Premium White+Gold light mode' }, isEnabled: true },
+      { key: 'usernameUniquenessV1', value: { enabled: true, description: 'Case-insensitive username uniqueness' }, isEnabled: true },
+      { key: 'emailUniquenessUXV1', value: { enabled: true, description: 'Graceful email signup edge cases' }, isEnabled: true },
+      { key: 'strictEmailPreflightDevOnlyV1', value: { enabled: false, description: 'Strict email preflight (dev only)' }, isEnabled: false },
+      // Feature Flags V4
+      { key: 'beaconingHardeningV1', value: { enabled: true, description: 'Enhanced diag/nearby with exclusion tracking' }, isEnabled: true },
+      { key: 'mobileWebHardeningV2', value: { enabled: true, description: 'dvh units, auto-scroll, safe-area padding' }, isEnabled: true },
+      { key: 'privacySettingsV2', value: { enabled: true, description: 'Four privacy columns with server enforcement' }, isEnabled: true },
+      { key: 'venueOpsLinkingV2', value: { enabled: true, description: 'Backfilled venue_team_members and managed-venues' }, isEnabled: true },
+      // HealthGuard V1 (always-on, critical maintenance)
+      { key: 'healthGuardV1', value: { enabled: true, description: 'HealthGuard compliance watchdog (always-on)' }, isEnabled: true },
     ];
 
     for (const flag of requiredFlags) {

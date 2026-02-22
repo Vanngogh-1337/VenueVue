@@ -177,44 +177,47 @@ app.use((req, res, next) => {
       console.error('[Server] Failed to check moderation flag:', err);
     });
 
-    // Start CronOps scheduler (feature-flagged: ON in dev, OFF in prod until validated)
+    // CronOps scheduler — ALWAYS ON for critical maintenance (never flag-gated)
     (async () => {
-      const isDev = process.env.NODE_ENV !== 'production';
       try {
-        const { db: cronDb } = await import('./db');
-        const { remoteFlags } = await import('@shared/schema');
-        const { eq } = await import('drizzle-orm');
-        const flagRows = await cronDb.select().from(remoteFlags).where(eq(remoteFlags.key, 'cronOpsV1'));
-        const flag = flagRows[0];
-        const cronEnabled = flag ? flag.isEnabled : isDev;
-        if (cronEnabled) {
-          startCronOps();
-          console.log('[Server] CronOps scheduler started');
-          
-          // Run admin_daily_coins job immediately on startup
-          try {
-            const result = await runJob('admin_daily_coins', 'internal_trigger');
-            console.log('[Server] admin_daily_coins job executed on startup:', result);
-          } catch (jobErr) {
-            console.error('[Server] Failed to run admin_daily_coins on startup:', jobErr);
-          }
-        } else {
-          console.log('[Server] CronOps disabled by feature flag (cronOpsV1)');
+        startCronOps();
+        console.log('[Server] CronOps scheduler started (always-on, critical maintenance)');
+
+        // Force-enable the cronOpsV1 flag in DB so admin UI reflects reality
+        try {
+          const { db: cronDb } = await import('./db');
+          const { remoteFlags } = await import('@shared/schema');
+          const { eq } = await import('drizzle-orm');
+          await cronDb.update(remoteFlags).set({ isEnabled: true }).where(eq(remoteFlags.key, 'cronOpsV1'));
+        } catch (_) {}
+
+        // Run admin_daily_coins job immediately on startup
+        try {
+          const result = await runJob('admin_daily_coins', 'internal_trigger');
+          console.log('[Server] admin_daily_coins job executed on startup:', result);
+        } catch (jobErr) {
+          console.error('[Server] Failed to run admin_daily_coins on startup:', jobErr);
+        }
+
+        // Start HealthGuard watchdog (independent fallback layer)
+        try {
+          const { startHealthGuard } = await import('./healthguard');
+          startHealthGuard();
+          console.log('[Server] HealthGuard watchdog started');
+        } catch (hgErr) {
+          console.error('[Server] Failed to start HealthGuard:', hgErr);
         }
       } catch (err) {
         console.error('[Server] Failed to start CronOps:', err);
-        if (isDev) {
-          startCronOps();
-          console.log('[Server] CronOps started in dev fallback mode');
-          
-          // Run admin_daily_coins job immediately on startup in fallback mode
+        // Last-resort: try starting CronOps again after 5s
+        setTimeout(() => {
           try {
-            const result = await runJob('admin_daily_coins', 'internal_trigger');
-            console.log('[Server] admin_daily_coins job executed on startup:', result);
-          } catch (jobErr) {
-            console.error('[Server] Failed to run admin_daily_coins on startup:', jobErr);
+            startCronOps();
+            console.log('[Server] CronOps started (retry fallback)');
+          } catch (retryErr) {
+            console.error('[Server] CronOps retry failed:', retryErr);
           }
-        }
+        }, 5000);
       }
     })();
 
