@@ -214,6 +214,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
+  async function canSeeCheckin(viewerId: number, targetUserId: number, checkinVisibility: string): Promise<boolean> {
+    if (viewerId === targetUserId) return true;
+    if (checkinVisibility === 'everyone') return true;
+    if (checkinVisibility === 'nobody') return false;
+    const viewerFollowsTarget = await storage.isFollowing(viewerId, targetUserId);
+    if (checkinVisibility === 'followers') return viewerFollowsTarget;
+    if (checkinVisibility === 'mutuals') {
+      const targetFollowsViewer = await storage.isFollowing(targetUserId, viewerId);
+      return viewerFollowsTarget && targetFollowsViewer;
+    }
+    return false;
+  }
+
+  async function canSeeStory(viewerId: number, authorId: number, storyPrivacy: string): Promise<boolean> {
+    if (viewerId === authorId) return true;
+    if (storyPrivacy === 'public') return true;
+    if (storyPrivacy === 'private') return false;
+    const viewerFollowsAuthor = await storage.isFollowing(viewerId, authorId);
+    if (storyPrivacy === 'followers') return viewerFollowsAuthor;
+    if (storyPrivacy === 'mutuals') {
+      const authorFollowsViewer = await storage.isFollowing(authorId, viewerId);
+      return viewerFollowsAuthor && authorFollowsViewer;
+    }
+    return false;
+  }
+
   function checkMinorRestrictions(user: any, action: string): { allowed: boolean; reason?: string } {
     if (!user?.isMinor) return { allowed: true };
     
@@ -1238,6 +1264,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const venue = await storage.createVenue(parseResult.data);
+      
+      const creatorId = (req as AuthRequest).user?.id;
+      if (creatorId) {
+        try {
+          await storage.createVenueTeamMember({
+            venueId: venue.id,
+            userId: creatorId,
+            role: 'owner',
+            status: 'active',
+          });
+        } catch (tmErr) {
+          console.error('[VenueCreate] Failed to create team member entry:', tmErr);
+        }
+        if (!venue.ownerId) {
+          try {
+            await storage.updateVenue(venue.id, { ownerId: creatorId } as any);
+          } catch (ownerErr) {
+            console.error('[VenueCreate] Failed to set ownerId:', ownerErr);
+          }
+        }
+      }
+      
       res.status(201).json(venue);
     } catch (error) {
       console.error('Error creating venue:', error);
@@ -1292,25 +1340,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/venue/:id/users', requireAuth, async (req, res) => {
+  app.get('/api/venue/:id/users', requireAuth, async (req: AuthRequest, res) => {
     try {
       const venueId = parseInt(req.params.id);
       if (isNaN(venueId)) {
         return res.status(400).json({ message: 'Invalid ID' });
       }
+      const viewerId = req.user!.id;
       const checkIns = await storage.getCheckIns(venueId);
       
-      // Filter out users with ghost mode enabled and include profile data
       const visibleCheckIns = await Promise.all(
         checkIns.map(async (checkIn) => {
-          // Find user by sessionId (which is the userId)
           const userId = parseInt(checkIn.sessionId);
           if (isNaN(userId)) return null;
           const user = await storage.getUser(userId);
-          // Filter out users with ghost mode enabled
           if (user?.ghostMode) {
             return null;
           }
+          const visibility = user?.checkinVisibility || 'mutuals';
+          const canSee = await canSeeCheckin(viewerId, userId, visibility);
+          if (!canSee) return null;
           return {
             ...checkIn,
             profilePictureUrl: user?.profilePictureUrl || null,
@@ -1875,6 +1924,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const profileData: Record<string, any> = parseResult.data;
+
+      const VALID_STORY_PRIVACY = ['private', 'followers', 'mutuals', 'public'];
+      const VALID_CHECKIN_VISIBILITY = ['nobody', 'mutuals', 'followers', 'everyone'];
+      const VALID_DM_POLICY = ['nobody', 'requests', 'mutuals', 'everyone'];
+
+      if ('storyPrivacy' in profileData && profileData.storyPrivacy != null && !VALID_STORY_PRIVACY.includes(profileData.storyPrivacy)) {
+        return res.status(400).json({ message: 'Invalid storyPrivacy value', field: 'storyPrivacy', allowed: VALID_STORY_PRIVACY });
+      }
+      if ('checkinVisibility' in profileData && profileData.checkinVisibility != null && !VALID_CHECKIN_VISIBILITY.includes(profileData.checkinVisibility)) {
+        return res.status(400).json({ message: 'Invalid checkinVisibility value', field: 'checkinVisibility', allowed: VALID_CHECKIN_VISIBILITY });
+      }
+      if ('dmPolicy' in profileData && profileData.dmPolicy != null && !VALID_DM_POLICY.includes(profileData.dmPolicy)) {
+        return res.status(400).json({ message: 'Invalid dmPolicy value', field: 'dmPolicy', allowed: VALID_DM_POLICY });
+      }
 
       const MULTI_FIELD_LIMITS: Record<string, number> = {
         interests: 12,
@@ -3067,6 +3130,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get('/api/presence/diag/nearby', requireAuth, async (req: AuthRequest, res) => {
+    const EXCLUSION_REASONS = [
+      'SELF', 'STALE', 'BEACON_OFF', 'MODE_MISMATCH', 'SCOPE_MISMATCH',
+      'OUT_OF_RADIUS', 'PASS_TTL', 'PREF_GENDER_TARGET', 'PREF_MUTUAL_TARGET',
+      'PREF_AGE', 'PREF_DATING_DISABLED', 'BLOCKED', 'MINOR_RULE', 'MISSING_PROFILE_FIELDS'
+    ];
+
     const userId = req.user!.id;
     const mode = normalizeBeaconMode(req.query.mode as string);
     const lat = parseFloat(req.query.lat as string);
@@ -3082,53 +3151,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (venueIdQuery) viewerScopeKey = { type: 'venue', id: venueIdQuery };
     else if (placeIdQuery) viewerScopeKey = { type: 'place', id: placeIdQuery };
 
-    let rows: any[] = [];
-    let error: string | undefined;
-
     if (!isPresenceAvailable()) {
-      return res.json({ candidates: [], exclusionCounters: {}, error: 'Presence not available' });
+      return res.json({ candidates: [], exclusionCounters: {}, exclusionReasons: {}, error: 'Presence not available' });
     }
 
-    if (venueIdQuery) {
-      const result = await getPresenceByVenueId({ venueId: venueIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
-      rows = result.rows; error = result.error;
-      rows.forEach(r => r._scope = 'venue');
-    } else if (placeIdQuery) {
-      const result = await getPresenceByPlaceId({ placeId: placeIdQuery, mode, excludeUserId: String(userId), ttlSeconds });
-      if (!result.error) {
-        rows = result.rows;
-        rows.forEach(r => r._scope = 'place');
-      }
-    } else {
-      const result = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
-      rows = result.rows; error = result.error;
-      rows.forEach(r => r._scope = 'geo');
-    }
-
-    if (error && !venueIdQuery && !placeIdQuery) return res.json({ candidates: [], exclusionCounters: {}, error });
-
-    if (hasGeo) {
-      const geoResult = await getNearbyPresence({ mode, excludeUserId: String(userId), ttlSeconds });
-      if (!geoResult.error) {
-        const existingIds = new Set(rows.map((r: any) => r.user_id));
-        for (const gr of geoResult.rows) {
-          if (!existingIds.has(gr.user_id)) {
-            (gr as any)._scope = 'geo';
-            rows.push(gr);
-          }
-        }
-      }
-    }
+    const unfilteredResult = await getAllPresenceRowsUnfiltered();
+    const allRows = unfilteredResult.rows || [];
+    const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
 
     const blockedUsers = await storage.getBlockedUsers(userId);
     const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
     const viewer = await storage.getUser(userId);
 
-    const counters: Record<string, number> = {
-      SELF: 0, NO_LOCATION: 0, STALE: 0, BEACON_OFF: 0, MODE_MISMATCH: 0,
-      SCOPE_MISMATCH: 0, OUT_OF_RADIUS: 0, BLOCKED: 0, MINOR_RULE: 0, PREF_FILTERED: 0,
-      PREF_GENDER_TARGET: 0, PREF_MUTUAL_TARGET: 0, PREF_AGE: 0, PREF_DATING_DISABLED: 0, PASS_TTL: 0,
-    };
+    const counters: Record<string, number> = {};
+    for (const reason of EXCLUSION_REASONS) {
+      counters[reason] = 0;
+    }
+    counters['NO_LOCATION'] = 0;
 
     let passedUserIds: Set<number> = new Set();
     if (mode === 'dating') {
@@ -3143,14 +3182,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const viewerIncludePreferNot = viewer?.datingIncludePreferNot ?? false;
 
     const annotated: any[] = [];
-    for (const row of rows) {
+    for (const row of allRows) {
       const reasons: string[] = [];
       const uid = parseInt(row.user_id);
 
-      if (uid === userId) { reasons.push('SELF'); counters.SELF = (counters.SELF || 0) + 1; }
+      if (uid === userId) { reasons.push('SELF'); counters.SELF++; }
       if (blockedIds.has(uid)) { reasons.push('BLOCKED'); counters.BLOCKED++; }
 
-      if (row._scope === 'geo') {
+      if (!row.beacon_on) { reasons.push('BEACON_OFF'); counters.BEACON_OFF++; }
+
+      if (row.mode !== mode) { reasons.push('MODE_MISMATCH'); counters.MODE_MISMATCH++; }
+
+      if (row.updated_at < cutoff) { reasons.push('STALE'); counters.STALE++; }
+
+      if (venueIdQuery) {
+        if (row.venue_id !== venueIdQuery) { reasons.push('SCOPE_MISMATCH'); counters.SCOPE_MISMATCH++; }
+      } else if (placeIdQuery) {
+        if (row.place_id !== placeIdQuery) { reasons.push('SCOPE_MISMATCH'); counters.SCOPE_MISMATCH++; }
+      }
+
+      let diagScope = 'geo';
+      if (row.venue_id && venueIdQuery && row.venue_id === venueIdQuery) diagScope = 'venue';
+      else if (row.place_id && placeIdQuery && row.place_id === placeIdQuery) diagScope = 'place';
+
+      if (diagScope === 'geo') {
         if (!row.lat || !row.lng) { reasons.push('NO_LOCATION'); counters.NO_LOCATION++; }
         else if (hasGeo) {
           const dist = haversineDistance(lat, lng, row.lat, row.lng);
@@ -3167,22 +3222,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (candidateProfile) {
           if (candidateProfile.datingEnabled === false) {
             reasons.push('PREF_DATING_DISABLED');
-            counters.PREF_DATING_DISABLED = (counters.PREF_DATING_DISABLED || 0) + 1;
+            counters.PREF_DATING_DISABLED++;
           }
 
           if (candidateProfile.age && (candidateProfile.age < viewerAgeMin || candidateProfile.age > viewerAgeMax)) {
             reasons.push('PREF_AGE');
-            counters.PREF_AGE = (counters.PREF_AGE || 0) + 1;
+            counters.PREF_AGE++;
           }
 
           const candidateGender = normalizeGenderIdentity(candidateProfile.genderIdentity);
           if (candidateGender) {
             if ((candidateGender === 'prefer_not' || candidateGender === 'prefer_not_to_say') && !viewerIncludePreferNot) {
               reasons.push('PREF_GENDER_TARGET');
-              counters.PREF_GENDER_TARGET = (counters.PREF_GENDER_TARGET || 0) + 1;
+              counters.PREF_GENDER_TARGET++;
             } else if (viewerTargets.length > 0 && !viewerTargets.includes('any') && !viewerTargets.includes(candidateGender)) {
               reasons.push('PREF_GENDER_TARGET');
-              counters.PREF_GENDER_TARGET = (counters.PREF_GENDER_TARGET || 0) + 1;
+              counters.PREF_GENDER_TARGET++;
             }
           }
 
@@ -3190,18 +3245,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const candidateTargets = deriveDatingTargets(candidateProfile);
             if (candidateTargets.length > 0 && !candidateTargets.includes('any') && !candidateTargets.includes(viewerGender)) {
               reasons.push('PREF_MUTUAL_TARGET');
-              counters.PREF_MUTUAL_TARGET = (counters.PREF_MUTUAL_TARGET || 0) + 1;
+              counters.PREF_MUTUAL_TARGET++;
             }
           }
+
+          if (!candidateProfile.genderIdentity && !candidateProfile.age) {
+            reasons.push('MISSING_PROFILE_FIELDS');
+            counters.MISSING_PROFILE_FIELDS++;
+          }
+        } else {
+          reasons.push('MISSING_PROFILE_FIELDS');
+          counters.MISSING_PROFILE_FIELDS++;
         }
 
         if (passedUserIds.has(uid)) {
           reasons.push('PASS_TTL');
-          counters.PASS_TTL = (counters.PASS_TTL || 0) + 1;
+          counters.PASS_TTL++;
         }
       }
 
-      const diagScope = row._scope || 'geo';
       const diagDist = hasGeo && row.lat && row.lng ? Math.round(haversineDistance(lat, lng, row.lat, row.lng)) : null;
       let diagConfidence: number;
       if (diagScope === 'venue') diagConfidence = 1.0;
@@ -3212,6 +3274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       annotated.push({
         user_id: row.user_id,
         mode: row.mode,
+        beacon_on: row.beacon_on,
         venue_id: row.venue_id,
         place_id: row.place_id,
         lat: row.lat,
@@ -3226,14 +3289,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
 
+    const totalIncluded = annotated.filter(a => a.included).length;
+
     res.json({
       viewerScopeKey,
       normalizedRadius: radiusMeters,
       rawRadiusInput: rawRadius,
       ttlSeconds,
-      totalRows: rows.length,
-      includedCount: annotated.filter(a => a.included).length,
-      excludedCount: annotated.filter(a => !a.included).length,
+      total_candidates: allRows.length,
+      total_included: totalIncluded,
+      totalRows: allRows.length,
+      includedCount: totalIncluded,
+      excludedCount: allRows.length - totalIncluded,
+      exclusionReasons: counters,
       exclusionCounters: counters,
       candidates: annotated,
     });
@@ -4550,8 +4618,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!sender?.isMinor && receiver?.isMinor) {
         return res.status(403).json({ message: 'Cannot send direct messages to minor accounts' });
       }
+
+      const recipientDmPolicy = receiver?.dmPolicy || 'requests';
+      if (recipientDmPolicy === 'nobody') {
+        const existingConvo = await storage.getDirectMessages(fromUserId, toUserId);
+        if (existingConvo.length === 0) {
+          return res.status(403).json({ message: 'This user is not accepting messages' });
+        }
+      } else if (recipientDmPolicy === 'mutuals') {
+        const senderFollowsReceiver = await storage.isFollowing(fromUserId, toUserId);
+        const receiverFollowsSender = await storage.isFollowing(toUserId, fromUserId);
+        if (!senderFollowsReceiver || !receiverFollowsSender) {
+          return res.status(403).json({ message: 'This user only accepts messages from mutual followers' });
+        }
+      }
       
-      // Check messaging permissions: dating match OR same venue OR mutual follow OR recently met OR accepted message request
       const match = await storage.getMatchByUsers(fromUserId, toUserId);
       const isDatingMatch = match && match.status === 'matched';
       
@@ -7017,12 +7098,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const requesterId = req.user!.id;
       const filteredStories = [];
+      const userStoryPrivacyCache = new Map<number, string>();
       for (const story of stories) {
         if (story.privacy === 'private' && story.userId !== requesterId) continue;
         if (story.privacy === 'followers' && story.userId !== requesterId) {
           const isFollower = await storage.isFollowing(requesterId, story.userId);
           if (!isFollower) continue;
         }
+
+        if (story.userId !== requesterId) {
+          let profilePrivacy = userStoryPrivacyCache.get(story.userId);
+          if (profilePrivacy === undefined) {
+            const author = await storage.getUser(story.userId);
+            profilePrivacy = author?.storyPrivacy || 'followers';
+            userStoryPrivacyCache.set(story.userId, profilePrivacy);
+          }
+          const allowed = await canSeeStory(requesterId, story.userId, profilePrivacy);
+          if (!allowed) continue;
+        }
+
         filteredStories.push(story);
       }
 

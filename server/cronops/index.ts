@@ -48,6 +48,9 @@ import './jobs/invariants_master_sweep';
 import './jobs/referential_integrity_scan';
 import './jobs/index_hint_report';
 import './jobs/venue_chat_epoch_reset';
+import './jobs/presence_janitor';
+import './jobs/pass_ttl_janitor';
+import './jobs/anomaly_watchdog';
 
 export {
   startScheduler,

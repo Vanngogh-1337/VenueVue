@@ -251,11 +251,28 @@ export default function VenueOps() {
     enabled: !!user,
   });
 
+  const { data: managedVenuesData, isLoading: managedVenuesLoading } = useQuery<{ venues: Venue[] }>({
+    queryKey: ['/api/user/managed-venues'],
+    queryFn: async () => {
+      const res = await fetch('/api/user/managed-venues', { credentials: 'include' });
+      if (!res.ok) return { venues: [] };
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
   const userVenues = useMemo(() => {
-    if (!venues || !user) return [];
+    if (!user) return [];
+    const managedVenues = managedVenuesData?.venues || [];
+    const allVenuesList = venues || [];
     const memberVenueIds = new Set((venueRolesData?.memberships || []).map(m => m.venueId));
-    return venues.filter((v: Venue) => v.ownerId === user.id || user.isAdmin || memberVenueIds.has(v.id));
-  }, [venues, user, venueRolesData]);
+
+    const fromRoles = allVenuesList.filter((v: any) => v.ownerId === user.id || user.isAdmin || memberVenueIds.has(v.id));
+    const combined = new Map<number, any>();
+    for (const v of managedVenues) combined.set(v.id, v);
+    for (const v of fromRoles) combined.set(v.id, v);
+    return Array.from(combined.values());
+  }, [venues, user, venueRolesData, managedVenuesData]);
 
   useEffect(() => {
     if (!selectedVenueId && userVenues.length > 0) {
@@ -263,10 +280,10 @@ export default function VenueOps() {
       setSelectedVenueId(firstVenue.id);
       localStorage.setItem(STORAGE_KEY, String(firstVenue.id));
     }
-    if (selectedVenueId && userVenues.length === 0 && !authLoading && !venuesLoading) {
+    if (selectedVenueId && userVenues.length === 0 && !authLoading && !venuesLoading && !managedVenuesLoading) {
       setShowVenuePicker(true);
     }
-  }, [selectedVenueId, userVenues, authLoading, venuesLoading]);
+  }, [selectedVenueId, userVenues, authLoading, venuesLoading, managedVenuesLoading]);
 
   useEffect(() => {
     if (selectedVenueId) {
@@ -879,7 +896,7 @@ export default function VenueOps() {
     setShowVenuePicker(false);
   };
 
-  if (authLoading || venuesLoading) {
+  if (authLoading || venuesLoading || managedVenuesLoading) {
     return (
       <div className="min-h-screen p-6" style={{ background: "var(--app-bg-solid)" }}>
         <Skeleton className="h-16 w-full mb-6" />

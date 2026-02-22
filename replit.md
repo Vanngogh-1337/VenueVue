@@ -73,6 +73,11 @@ Key architectural decisions and features include:
 -   **Username Uniqueness V1**: Case-insensitive username uniqueness via `username_norm` column (trim, lowercase, strip @, collapse spaces). Server-side normalization on registration/profile update, `GET /api/auth/username-available` preflight endpoint, 409 conflict responses.
 -   **Email Uniqueness UX V1**: Graceful handling of Supabase Auth signup edge cases. When signup returns no session (email confirmation pending or duplicate), shows guidance panel with "Sign In" and "Forgot Password" CTAs instead of broken state.
 -   **Feature Flags V3**: 4 new flags: themeLightGoldV1, usernameUniquenessV1, emailUniquenessUXV1, strictEmailPreflightDevOnlyV1 (dev-only, OFF in prod). Server-side `SERVER_FLAGS` object for backend gating.
+-   **Beaconing Hardening V1**: Enhanced `diag/nearby` with exclusion reason tracking (14 reason types with counters), self-healing janitor cron jobs (PresenceJanitor every 5min, PassTTLJanitor every 15min, AnomalyWatchdog every 10min).
+-   **Mobile Web Hardening V2**: Replaced `100vh` with `100dvh` across CSS, auto-scroll-to-top on route change, verified pop-down scroll overflow and stories safe-area padding.
+-   **Privacy Settings V2**: Four privacy columns (accountPrivate, storyPrivacy, checkinVisibility, dmPolicy) with safe defaults, dedicated `/settings/privacy` page with toggle/dropdown controls, server-side enforcement via profile update schema.
+-   **Venue Ops Linking V2**: Backfilled `venue_team_members` owner rows for existing venues, venue creation auto-creates owner team member, venue-ops page uses `/api/user/managed-venues` endpoint for resilient venue discovery.
+-   **Feature Flags V4**: 4 new flags: beaconingHardeningV1, mobileWebHardeningV2, privacySettingsV2, venueOpsLinkingV2.
 
 ## External Dependencies
 -   **Frontend Framework**: React

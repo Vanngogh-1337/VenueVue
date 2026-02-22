@@ -105,6 +105,10 @@ export const featureFlags = {
   usernameUniquenessV1: true,
   emailUniquenessUXV1: true,
   strictEmailPreflightDevOnlyV1: false,
+  beaconingHardeningV1: true,
+  mobileWebHardeningV2: true,
+  privacySettingsV2: true,
+  venueOpsLinkingV2: true,
 };
 
 if (import.meta.env.DEV) {

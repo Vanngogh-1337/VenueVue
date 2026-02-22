@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import SettingsLayout from "@/components/layouts/settings-layout";
-import { useFeatureFlag } from "@/lib/featureFlags";
 import {
   Select,
   SelectContent,
@@ -29,6 +28,8 @@ import {
   Save,
   UserX,
   Shield,
+  MapPin,
+  Lock,
 } from "lucide-react";
 import type { User as UserType, BlockedUser } from "@shared/schema";
 
@@ -40,14 +41,11 @@ interface BlockedUserWithDetails extends BlockedUser {
 
 export default function PrivacySettings() {
   const { toast } = useToast();
-  const defaultPrivateAccountsEnabled = useFeatureFlag('defaultPrivateAccountsV1');
-  
-  const [profileVisibility, setProfileVisibility] = useState<string>("public");
-  const [whoCanMessage, setWhoCanMessage] = useState<string>("everyone");
-  const [messageRequestsEnabled, setMessageRequestsEnabled] = useState(true);
-  const [followerApprovalRequired, setFollowerApprovalRequired] = useState(false);
-  const [storyVisibility, setStoryVisibility] = useState<string>("everyone");
-  const [hideStoryFrom, setHideStoryFrom] = useState<number[]>([]);
+
+  const [accountPrivate, setAccountPrivate] = useState(true);
+  const [storyPrivacy, setStoryPrivacy] = useState("followers");
+  const [checkinVisibility, setCheckinVisibility] = useState("mutuals");
+  const [dmPolicy, setDmPolicy] = useState("requests");
   const [blockedSearchQuery, setBlockedSearchQuery] = useState("");
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
@@ -63,22 +61,30 @@ export default function PrivacySettings() {
 
   useEffect(() => {
     if (userProfile) {
-      setProfileVisibility(userProfile.profileVisibility || "public");
-      setFollowerApprovalRequired(userProfile.followerApprovalRequired || false);
+      setAccountPrivate(userProfile.accountPrivate ?? true);
+      setStoryPrivacy(userProfile.storyPrivacy || "followers");
+      setCheckinVisibility(userProfile.checkinVisibility || "mutuals");
+      setDmPolicy(userProfile.dmPolicy || "requests");
     }
   }, [userProfile]);
 
   const hasChanges = useMemo(() => {
     if (!userProfile) return false;
     return (
-      profileVisibility !== (userProfile.profileVisibility || "public") ||
-      followerApprovalRequired !== (userProfile.followerApprovalRequired || false)
+      accountPrivate !== (userProfile.accountPrivate ?? true) ||
+      storyPrivacy !== (userProfile.storyPrivacy || "followers") ||
+      checkinVisibility !== (userProfile.checkinVisibility || "mutuals") ||
+      dmPolicy !== (userProfile.dmPolicy || "requests")
     );
-  }, [profileVisibility, followerApprovalRequired, userProfile]);
+  }, [accountPrivate, storyPrivacy, checkinVisibility, dmPolicy, userProfile]);
 
   const updatePrivacyMutation = useMutation({
-    mutationFn: (data: { profileVisibility?: string; followerApprovalRequired?: boolean }) => 
-      updateUserProfile(data),
+    mutationFn: (data: {
+      accountPrivate?: boolean;
+      storyPrivacy?: string;
+      checkinVisibility?: string;
+      dmPolicy?: string;
+    }) => updateUserProfile(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
       toast({
@@ -88,8 +94,10 @@ export default function PrivacySettings() {
     },
     onError: (error: Error) => {
       if (userProfile) {
-        setProfileVisibility(userProfile.profileVisibility || "public");
-        setFollowerApprovalRequired(userProfile.followerApprovalRequired || false);
+        setAccountPrivate(userProfile.accountPrivate ?? true);
+        setStoryPrivacy(userProfile.storyPrivacy || "followers");
+        setCheckinVisibility(userProfile.checkinVisibility || "mutuals");
+        setDmPolicy(userProfile.dmPolicy || "requests");
       }
       toast({
         title: "Update Failed",
@@ -119,8 +127,10 @@ export default function PrivacySettings() {
 
   const handleSave = () => {
     updatePrivacyMutation.mutate({
-      profileVisibility,
-      followerApprovalRequired,
+      accountPrivate,
+      storyPrivacy,
+      checkinVisibility,
+      dmPolicy,
     });
   };
 
@@ -128,7 +138,7 @@ export default function PrivacySettings() {
     if (!blockedUsers) return [];
     if (!blockedSearchQuery.trim()) return blockedUsers;
     const query = blockedSearchQuery.toLowerCase();
-    return blockedUsers.filter(user => 
+    return blockedUsers.filter(user =>
       user.username?.toLowerCase().includes(query) ||
       user.displayName?.toLowerCase().includes(query) ||
       `user #${user.blockedUserId}`.toLowerCase().includes(query)
@@ -152,102 +162,116 @@ export default function PrivacySettings() {
       <div className="space-y-6">
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
-            <Eye className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Profile Visibility
+            <Lock className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Account Privacy
           </h2>
-          
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-[var(--text-2)]">Who can see your profile</Label>
-              <Select value={profileVisibility} onValueChange={setProfileVisibility}>
-                <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
-                  <SelectValue placeholder="Select visibility" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="public">
-                    <div className="flex flex-col">
-                      <span>Public</span>
-                      <span className="text-xs text-[var(--text-muted)]">Anyone can see your profile</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="followers">
-                    <div className="flex flex-col">
-                      <span>Followers Only</span>
-                      <span className="text-xs text-[var(--text-muted)]">Only your followers can see your profile</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="private">
-                    <div className="flex flex-col">
-                      <span>Private</span>
-                      <span className="text-xs text-[var(--text-muted)]">Your profile is hidden from everyone</span>
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+
+          <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
+            <div className="flex-1">
+              <p className="text-sm font-medium text-white">Private Account</p>
+              <p className="text-xs text-[var(--text-3)]">
+                {accountPrivate
+                  ? "Only approved followers can see your full profile and content. New followers require your approval."
+                  : "Anyone can follow you and see your profile without approval."}
+              </p>
             </div>
+            <Switch
+              checked={accountPrivate}
+              onCheckedChange={setAccountPrivate}
+            />
+          </div>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Camera className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Story Privacy
+          </h2>
+
+          <div className="space-y-2">
+            <Label className="text-[var(--text-2)]">Who can view your stories</Label>
+            <Select value={storyPrivacy} onValueChange={setStoryPrivacy}>
+              <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
+                <SelectValue placeholder="Select story visibility" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="private">Private (Only You)</SelectItem>
+                <SelectItem value="followers">Followers Only</SelectItem>
+                <SelectItem value="mutuals">Mutuals Only</SelectItem>
+                <SelectItem value="public">Public (Everyone)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-[var(--text-3)]">
+              {storyPrivacy === "private" && "Only you can see your stories."}
+              {storyPrivacy === "followers" && "Only people who follow you can see your stories."}
+              {storyPrivacy === "mutuals" && "Only people you both follow each other with can see your stories."}
+              {storyPrivacy === "public" && "Anyone on VenueVue can see your stories."}
+            </p>
+          </div>
+        </div>
+
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <MapPin className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Check-in Visibility
+          </h2>
+
+          <div className="space-y-2">
+            <Label className="text-[var(--text-2)]">Show my check-ins to</Label>
+            <Select value={checkinVisibility} onValueChange={setCheckinVisibility}>
+              <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
+                <SelectValue placeholder="Select check-in visibility" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nobody">Nobody</SelectItem>
+                <SelectItem value="mutuals">Mutuals Only</SelectItem>
+                <SelectItem value="followers">Followers</SelectItem>
+                <SelectItem value="everyone">Everyone</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-[var(--text-3)]">
+              {checkinVisibility === "nobody" && "No one can see where you're checked in."}
+              {checkinVisibility === "mutuals" && "Only mutual followers can see your check-ins."}
+              {checkinVisibility === "followers" && "Your followers can see where you're checked in."}
+              {checkinVisibility === "everyone" && "Anyone can see where you're checked in."}
+            </p>
           </div>
         </div>
 
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <MessageSquare className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Messaging
+            Direct Messages
           </h2>
-          
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-[var(--text-2)]">Who can message you</Label>
-              <Select value={whoCanMessage} onValueChange={setWhoCanMessage}>
-                <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
-                  <SelectValue placeholder="Select messaging preference" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="everyone">Everyone</SelectItem>
-                  <SelectItem value="following">People you follow</SelectItem>
-                  <SelectItem value="nobody">Nobody</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
 
-            <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-white">Message Requests</p>
-                <p className="text-xs text-[var(--text-3)]">Allow message requests from users you don't follow</p>
-              </div>
-              <Switch
-                checked={messageRequestsEnabled}
-                onCheckedChange={setMessageRequestsEnabled}
-              />
-            </div>
+          <div className="space-y-2">
+            <Label className="text-[var(--text-2)]">Allow DMs from</Label>
+            <Select value={dmPolicy} onValueChange={setDmPolicy}>
+              <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
+                <SelectValue placeholder="Select DM policy" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="nobody">Nobody</SelectItem>
+                <SelectItem value="requests">Requests Only</SelectItem>
+                <SelectItem value="mutuals">Mutuals Only</SelectItem>
+                <SelectItem value="everyone">Everyone</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-[var(--text-3)]">
+              {dmPolicy === "nobody" && "No one can send you direct messages."}
+              {dmPolicy === "requests" && "Anyone can send a message request. You'll approve before they can message you."}
+              {dmPolicy === "mutuals" && "Only mutual followers can message you directly."}
+              {dmPolicy === "everyone" && "Anyone can send you direct messages."}
+            </p>
           </div>
         </div>
-
-        {defaultPrivateAccountsEnabled && (
-          <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
-              <Users className="h-5 w-5 text-[var(--neon-cyan)]" />
-              Account Privacy
-            </h2>
-            
-            <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-white">Private Account</p>
-                <p className="text-xs text-[var(--text-3)]">When enabled, new followers need your approval</p>
-              </div>
-              <Switch
-                checked={followerApprovalRequired}
-                onCheckedChange={setFollowerApprovalRequired}
-              />
-            </div>
-          </div>
-        )}
 
         <div className="vv-glass-v3 vv-glass-card p-6 rounded-2xl" data-glass="true" data-testid="blocked-users-section">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
             <Ban className="h-5 w-5 text-red-500" />
             Blocked Users
           </h2>
-          
+
           <p className="text-sm text-[var(--text-3)] mb-4">
             Blocked users can't see your profile, stories, or send you messages.
           </p>
@@ -268,8 +292,8 @@ export default function PrivacySettings() {
             </div>
           ) : filteredBlockedUsers.length === 0 ? (
             <div className="text-center py-8 text-[var(--text-3)]">
-              {blockedSearchQuery 
-                ? "No blocked users match your search" 
+              {blockedSearchQuery
+                ? "No blocked users match your search"
                 : "You haven't blocked anyone yet"
               }
             </div>
@@ -313,49 +337,6 @@ export default function PrivacySettings() {
               ))}
             </div>
           )}
-        </div>
-
-        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
-            <Camera className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Story Privacy
-          </h2>
-          
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-[var(--text-2)]">Who can view your stories</Label>
-              <Select value={storyVisibility} onValueChange={setStoryVisibility}>
-                <SelectTrigger className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white">
-                  <SelectValue placeholder="Select story visibility" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="everyone">Everyone</SelectItem>
-                  <SelectItem value="followers">Followers Only</SelectItem>
-                  <SelectItem value="close_friends">Close Friends Only</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-[var(--text-2)]">Hide Stories From</Label>
-              <div className="p-4 bg-[var(--surface-2)] rounded-xl">
-                <p className="text-sm text-[var(--text-3)]">
-                  {hideStoryFrom.length === 0 
-                    ? "No users hidden from your stories" 
-                    : `${hideStoryFrom.length} user(s) hidden from your stories`
-                  }
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 border-[var(--border-soft)] text-[var(--text-2)]"
-                  disabled
-                >
-                  Manage Hidden List
-                </Button>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div className="flex justify-end">

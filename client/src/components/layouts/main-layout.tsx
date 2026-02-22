@@ -32,6 +32,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
   useEffect(() => {
     registerBadgeToast(toast);
   }, [toast]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location]);
   const { theme, toggleTheme } = useTheme();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);

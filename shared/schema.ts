@@ -239,6 +239,10 @@ export const users = pgTable("users", {
   adultAgeVerificationStatus: text("adult_age_verification_status").default("not_required"),
   adultAgeVerifiedAt: timestamp("adult_age_verified_at"),
   uiTheme: text("ui_theme"), // JSON string for customization tokens
+  accountPrivate: boolean("account_private").default(true),
+  storyPrivacy: text("story_privacy").default("followers"),
+  checkinVisibility: text("checkin_visibility").default("mutuals"),
+  dmPolicy: text("dm_policy").default("requests"),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),
@@ -318,6 +322,10 @@ export const updateUserProfileSchema = createInsertSchema(users).pick({
   guardianEmail: true,
   datingEnabled: true,
   uiTheme: true,
+  accountPrivate: true,
+  storyPrivacy: true,
+  checkinVisibility: true,
+  dmPolicy: true,
 }).partial();
 
 export const updateBeaconStateSchema = z.object({
