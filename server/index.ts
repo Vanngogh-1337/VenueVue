@@ -9,6 +9,7 @@ import { isMediaStorageAvailable, checkMediaTables } from './mediaStorage';
 import { startModerationWorker, isModerationV2Enabled } from './moderation';
 import { startScheduler as startCronOps, runJob } from './cronops/index';
 import { seedE2EFixtures } from './seed-e2e';
+import { startPresenceSweeper } from './presenceSweeper';
 
 const app = express();
 
@@ -216,5 +217,7 @@ app.use((req, res, next) => {
         }
       }
     })();
+
+    startPresenceSweeper();
   });
 })();

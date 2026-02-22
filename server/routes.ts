@@ -2375,9 +2375,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active } = parsed.data;
 
     const diagnostics: Record<string, any> = {};
-    if (!lat || !lng) {
-      diagnostics.locationMissing = true;
+    let effectiveLat = lat || null;
+    let effectiveLng = lng || null;
+
+    if (!effectiveLat || !effectiveLng) {
+      const user = await storage.getUser(userId);
+      if (user && user.latitude && user.longitude) {
+        effectiveLat = parseFloat(String(user.latitude));
+        effectiveLng = parseFloat(String(user.longitude));
+        diagnostics.locationFallback = 'pg_stored';
+        diagnostics.fallbackLat = effectiveLat;
+        diagnostics.fallbackLng = effectiveLng;
+      } else {
+        diagnostics.locationMissing = true;
+      }
     }
+
     if (accuracy_m && accuracy_m > 500) {
       diagnostics.locationInaccurate = true;
       diagnostics.accuracy = accuracy_m;
@@ -2390,14 +2403,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       presence: normalizePresenceState(presence),
       venue_id: venue_id || null,
       place_id: place_id || null,
-      lat: lat || null,
-      lng: lng || null,
+      lat: effectiveLat,
+      lng: effectiveLng,
       accuracy_m: accuracy_m || null,
       boost_active: boost_active || false,
     });
 
-    if (result.ok && result.serverUpdatedAt) {
-      diagnostics.serverTime = result.serverUpdatedAt;
+    if (result.ok) {
+      if (result.serverUpdatedAt) {
+        diagnostics.serverTime = result.serverUpdatedAt;
+      }
+      const pgUpdates: Record<string, any> = { lastSeenAt: new Date() };
+      if (effectiveLat && effectiveLng && !diagnostics.locationFallback) {
+        pgUpdates.latitude = String(effectiveLat);
+        pgUpdates.longitude = String(effectiveLng);
+      }
+      if (mode) pgUpdates.beaconMode = normalizeBeaconMode(mode);
+      storage.updateUserById(userId, pgUpdates).catch(() => {});
     }
     if (result.tableNotConfigured) {
       diagnostics.tableNotConfigured = true;
@@ -2406,6 +2428,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ 
       ...result, 
       diagnostics,
+      effectiveLat,
+      effectiveLng,
       effectiveVenueId: venue_id || null,
       effectivePlaceId: place_id || null,
       effectiveRadiusM: BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS,
@@ -2420,6 +2444,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const userId = req.user!.id;
     const result = await clearPresence(String(userId));
     res.json(result);
+  });
+
+  app.get('/api/presence/server-coords', requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user!.id;
+    const user = await storage.getUser(userId);
+    if (!user) return res.status(404).json({ ok: false });
+    res.json({
+      ok: true,
+      lat: user.latitude ? parseFloat(String(user.latitude)) : null,
+      lng: user.longitude ? parseFloat(String(user.longitude)) : null,
+      beaconMode: user.beaconMode || 'social',
+      beaconEnabled: user.beaconEnabled || false,
+    });
+  });
+
+  app.get('/api/presence/diag/sweeper', requireAuth, async (req: AuthRequest, res) => {
+    const { getSweeperStats } = await import('./presenceSweeper');
+    res.json(getSweeperStats());
   });
 
   app.get('/api/presence/nearby', requireAuth, async (req: AuthRequest, res) => {

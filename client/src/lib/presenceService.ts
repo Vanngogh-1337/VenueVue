@@ -196,6 +196,19 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
       _lastSuccessfulHeartbeat = Date.now();
 
       if (data.diagnostics) {
+        if (data.diagnostics.locationFallback === 'pg_stored') {
+          logRepair('SERVER_USED_PG_FALLBACK', { 
+            fallbackLat: data.diagnostics.fallbackLat, 
+            fallbackLng: data.diagnostics.fallbackLng 
+          });
+          if (!_currentLat || !_currentLng) {
+            _currentLat = data.diagnostics.fallbackLat;
+            _currentLng = data.diagnostics.fallbackLng;
+            _debugState.localLat = data.diagnostics.fallbackLat;
+            _debugState.localLng = data.diagnostics.fallbackLng;
+            logRepair('COORDS_SYNCED_FROM_SERVER', { lat: _currentLat, lng: _currentLng });
+          }
+        }
         if (data.diagnostics.locationMissing) {
           logRepair('LOCATION_MISSING_HINT', 'Server reports no location — triggering geo re-request');
           attemptLocationRecovery();
@@ -203,6 +216,13 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
         if (data.diagnostics.locationInaccurate) {
           logRepair('LOCATION_INACCURATE', { accuracy: data.diagnostics.accuracy });
         }
+      }
+      if (data.effectiveLat && data.effectiveLng && !_currentLat && !_currentLng) {
+        _currentLat = data.effectiveLat;
+        _currentLng = data.effectiveLng;
+        _debugState.localLat = data.effectiveLat;
+        _debugState.localLng = data.effectiveLng;
+        logRepair('COORDS_FROM_HEARTBEAT_RESPONSE', { lat: data.effectiveLat, lng: data.effectiveLng });
       }
     } else {
       _consecutiveFailures++;
@@ -232,6 +252,21 @@ function attemptLocationRecovery() {
   logRepair('GEO_RESTARTED');
 }
 
+async function fetchServerCoords(): Promise<{ lat: number | null; lng: number | null } | null> {
+  try {
+    const res = await fetch('/api/presence/server-coords', { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.ok && data.lat && data.lng) {
+      logRepair('SERVER_COORDS_FETCHED', { lat: data.lat, lng: data.lng });
+      return { lat: data.lat, lng: data.lng };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function runSelfRepairCheck() {
   // Prevent re-entrant repair attempts
   if (_repairInProgress) {
@@ -253,6 +288,18 @@ function runSelfRepairCheck() {
       logRepair('NO_LOCATION_DETECTED', { locAge: locAge === Infinity ? 'never' : `${Math.round(locAge / 1000)}s` });
       _lastRepairAttempt = now;
       attemptLocationRecovery();
+      
+      fetchServerCoords().then(coords => {
+        if (coords && coords.lat && coords.lng && !_currentLat && !_currentLng) {
+          _currentLat = coords.lat;
+          _currentLng = coords.lng;
+          _debugState.localLat = coords.lat;
+          _debugState.localLng = coords.lng;
+          _locationTimestamp = new Date().toISOString();
+          _debugState.locationTimestamp = _locationTimestamp;
+          logRepair('SERVER_COORDS_APPLIED', { lat: coords.lat, lng: coords.lng, source: 'pg_fallback' });
+        }
+      }).catch(() => {});
     }
   }
 

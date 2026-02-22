@@ -302,6 +302,66 @@ export async function getPresenceByVenueId(params: {
   return { rows: (data || []) as PresenceRow[] };
 }
 
+export async function getAllPresenceRows(): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: _initError || 'No Supabase client' };
+
+  const { data, error } = await client
+    .from('presence_sessions')
+    .select('*')
+    .eq('beacon_on', true);
+
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data || []) as PresenceRow[] };
+}
+
+export async function refreshPresenceRow(userId: string, lat: number, lng: number, mode: string): Promise<{ ok: boolean; error?: string }> {
+  const client = getClient();
+  if (!client) return { ok: false, error: 'No client' };
+
+  const row: Record<string, any> = {
+    user_id: userId,
+    beacon_on: true,
+    mode,
+    lat,
+    lng,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await client
+    .from('presence_sessions')
+    .upsert(row, { onConflict: 'user_id' });
+
+  if (error) {
+    const errLower = (error.message || '').toLowerCase();
+    if (errLower.includes("could not find") && errLower.includes("column")) {
+      const colMatch = error.message.match(/'(\w+)' column/i);
+      const missingCol = colMatch?.[1];
+      if (missingCol && row[missingCol] !== undefined) {
+        delete row[missingCol];
+        const retry = await client.from('presence_sessions').upsert(row, { onConflict: 'user_id' });
+        if (retry.error) return { ok: false, error: retry.error.message };
+        return { ok: true };
+      }
+    }
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function markPresenceInactive(userId: string): Promise<{ ok: boolean; error?: string }> {
+  const client = getClient();
+  if (!client) return { ok: false, error: 'No client' };
+
+  const { error } = await client
+    .from('presence_sessions')
+    .update({ beacon_on: false, updated_at: new Date().toISOString() })
+    .eq('user_id', userId);
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
