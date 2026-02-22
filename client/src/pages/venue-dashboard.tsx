@@ -443,7 +443,7 @@ export default function VenueDashboard() {
   };
 
   return (
-    <div className="vv-glass vv-glass-v3 vv-glass-card space-y-6 p-1" data-glass="true">
+    <div className="vv-glass vv-glass-v3 vv-glass-card space-y-6 p-1 overflow-y-auto" data-glass="true">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
@@ -457,7 +457,7 @@ export default function VenueDashboard() {
           </div>
           <p className="text-muted-foreground mt-1">{ownedVenue.location}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-shrink-0">
           <Button variant="outline" size="sm" className="vv-btn-outline" onClick={() => setShowQRModal(true)}>
             <QrCode className="h-4 w-4 mr-1" /> QR Code
           </Button>
@@ -500,7 +500,7 @@ export default function VenueDashboard() {
         </Card>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-shrink-0 flex-wrap">
         <Dialog open={showAnnouncementDialog} onOpenChange={setShowAnnouncementDialog}>
           <DialogTrigger asChild>
             <Button className="bg-cyan-500 hover:bg-cyan-600 text-white">

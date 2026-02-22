@@ -61,6 +61,7 @@ import StorePage from "@/pages/store";
 import GiftBox from "@/pages/gift-box";
 import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancel from "@/pages/checkout-cancel";
+import { ActorProvider } from "@/contexts/ActorContext";
 import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
 import DevUIAuditOverlay from "@/components/dev/UIAuditOverlay";
 import RenderAuditOverlay from "@/components/dev/RenderAuditOverlay";
@@ -384,18 +385,20 @@ function App() {
       <ThemeProvider>
         <VVThemeProvider>
           <TooltipProvider>
-            <ScrollToTop />
-            <AppBackground />
-            <MainLayout>
-              <Router />
-            </MainLayout>
-            <Toaster />
-            <PlaceBeaconBridge />
-            <UIAuditOverlay />
-            <VVUIAuditOverlay />
-            <I18nDebugOverlay />
-            <DevUIAuditOverlay />
-            <RenderAuditOverlay />
+            <ActorProvider>
+              <ScrollToTop />
+              <AppBackground />
+              <MainLayout>
+                <Router />
+              </MainLayout>
+              <Toaster />
+              <PlaceBeaconBridge />
+              <UIAuditOverlay />
+              <VVUIAuditOverlay />
+              <I18nDebugOverlay />
+              <DevUIAuditOverlay />
+              <RenderAuditOverlay />
+            </ActorProvider>
           </TooltipProvider>
         </VVThemeProvider>
       </ThemeProvider>

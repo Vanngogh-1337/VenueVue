@@ -706,6 +706,9 @@ export const stories = pgTable("stories", {
   moderationStatus: text("moderation_status").notNull().default("clean"),
   posterUrl: text("poster_url"),
   clientRequestId: text("client_request_id"),
+  authorType: text("author_type").notNull().default("user"), // 'user' or 'venue'
+  authorVenueId: integer("author_venue_id"), // set when author_type='venue'
+  postedByUserId: integer("posted_by_user_id"), // the real authenticated user (audit trail)
 });
 
 export const insertStorySchema = createInsertSchema(stories).omit({

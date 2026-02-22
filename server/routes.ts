@@ -1552,7 +1552,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .filter(v => !memberVenueIds.has(v.id))
         .map(v => ({ venueId: v.id, userId, role: 'owner', status: 'active' }));
       
-      const allMemberships = [...activeMemberships, ...syntheticMemberships];
+      const allMemberships = [...activeMemberships, ...syntheticMemberships].map(m => {
+        const venue = allVenues.find(v => v.id === m.venueId);
+        return { ...m, venueName: venue?.name || `Venue #${m.venueId}` };
+      });
       const hasVenueAccess = allMemberships.some(m => m.role === 'owner' || m.role === 'manager');
       res.json({ memberships: allMemberships, hasVenueAccess });
     } catch (error) {
@@ -6633,7 +6636,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reqMediaType = req.body.mediaType || 'image';
       
       let imageUrl = req.body.imageUrl;
-      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec } = req.body;
+      const { caption, venueId, storyType, placeId, privacy, audioMode, audioVolume, songId, songStartSec, authorType, authorVenueId } = req.body;
       const clientRequestId = req.body.clientRequestId || req.headers['x-client-request-id'];
 
       if (clientRequestId) {
@@ -6649,6 +6652,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      let resolvedAuthorType = authorType || 'user';
+      let resolvedAuthorVenueId = authorVenueId ? parseInt(authorVenueId) : null;
+      const postedByUserId = req.user!.id;
+
+      if (resolvedAuthorType === 'venue' && resolvedAuthorVenueId) {
+        const memberships = await storage.getVenueMembersByUserId(postedByUserId);
+        const allVenues = await storage.getVenues();
+        const ownedVenueIds = allVenues.filter(v => v.ownerId === postedByUserId).map(v => v.id);
+        const memberVenueIds = memberships.filter(m => m.status === 'active').map(m => m.venueId);
+        const hasAccess = [...memberVenueIds, ...ownedVenueIds].includes(resolvedAuthorVenueId);
+        if (!hasAccess) {
+          return res.status(403).json({ message: 'You do not have permission to post as this venue' });
+        }
+      } else {
+        resolvedAuthorType = 'user';
+        resolvedAuthorVenueId = null;
+      }
+
       let isVideoUpload = false;
       if (req.file) {
         if (req.file.mimetype.startsWith('video/') && reqMediaType !== 'video') {
@@ -6795,7 +6816,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
         posterUrl,
         clientRequestId: clientRequestId || null,
-      });
+        authorType: resolvedAuthorType,
+        authorVenueId: resolvedAuthorVenueId,
+        postedByUserId,
+      } as any);
 
       try {
         await db.insert(mediaAssets).values({

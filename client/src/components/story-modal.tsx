@@ -7,6 +7,8 @@ import { createStory } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { featureFlags } from '@/lib/featureFlags';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useActor } from '@/contexts/ActorContext';
 import { validateMedia, isVideoFile, formatDuration, formatFileSize } from '@/lib/mediaUtils';
 import { uploadMedia } from '@/lib/mediaService';
 import PhotoEditor from '@/components/photo-editor';
@@ -19,6 +21,9 @@ interface StoryModalProps {
 }
 
 export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps) {
+  const { actor, availableVenues, setActor } = useActor();
+  const [postAs, setPostAs] = useState<'user' | 'venue'>('user');
+  const [postAsVenueId, setPostAsVenueId] = useState<number | undefined>(undefined);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
@@ -58,6 +63,19 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
     const t = setTimeout(() => setShowPlayPauseIcon(false), 600);
     return () => clearTimeout(t);
   }, [showPlayPauseIcon]);
+
+  useEffect(() => {
+    if (actor.type === 'venue' && actor.venueId && availableVenues.some(v => v.venueId === actor.venueId)) {
+      setPostAs('venue');
+      setPostAsVenueId(actor.venueId);
+    } else if (venueId && availableVenues.some(v => v.venueId === venueId)) {
+      setPostAs('venue');
+      setPostAsVenueId(venueId);
+    } else {
+      setPostAs('user');
+      setPostAsVenueId(undefined);
+    }
+  }, [venueId, availableVenues, actor]);
 
   const validateStoryMedia = (file: File): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -189,6 +207,10 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
       if (caption) formData.append("caption", caption);
       formData.append("venueId", String(venueId));
       formData.append("mediaType", isVideo ? "video" : "image");
+      formData.append("authorType", postAs);
+      if (postAs === 'venue' && postAsVenueId) {
+        formData.append("authorVenueId", String(postAsVenueId));
+      }
       if (isVideo && videoDuration !== null) {
         formData.append("videoDuration", String(Math.ceil(videoDuration)));
       }
@@ -532,6 +554,40 @@ export default function StoryModal({ isOpen, onClose, venueId }: StoryModalProps
                   <span className="text-xs text-muted-foreground w-8 text-right">{audioVolume}%</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {featureFlags.venueActorV1 && availableVenues.length > 0 && (
+            <div className="flex items-center gap-2 px-1">
+              <span className="text-xs text-white/60 whitespace-nowrap">Post as:</span>
+              <Select
+                value={postAs === 'venue' && postAsVenueId ? `venue_${postAsVenueId}` : 'user'}
+                onValueChange={(val) => {
+                  if (val === 'user') {
+                    setPostAs('user');
+                    setPostAsVenueId(undefined);
+                    setActor({ type: 'user' });
+                  } else {
+                    const vid = parseInt(val.replace('venue_', ''));
+                    const venue = availableVenues.find(v => v.venueId === vid);
+                    setPostAs('venue');
+                    setPostAsVenueId(vid);
+                    setActor({ type: 'venue', venueId: vid, venueName: venue?.venueName });
+                  }
+                }}
+              >
+                <SelectTrigger className="h-8 bg-white/5 border-white/10 text-white text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-black/90 border-white/10">
+                  <SelectItem value="user" className="text-white text-xs">Me (Personal)</SelectItem>
+                  {availableVenues.map(v => (
+                    <SelectItem key={v.venueId} value={`venue_${v.venueId}`} className="text-white text-xs">
+                      {v.venueName} ({v.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 

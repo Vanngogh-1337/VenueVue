@@ -360,6 +360,10 @@ export async function seedEssentialData() {
       { key: 'mapVenueSelectV1', value: { enabled: true, description: 'Map venue selection flow' }, isEnabled: true },
       { key: 'cronOpsV1', value: { enabled: false, description: 'CronOps self-healing maintenance system' }, isEnabled: false },
       { key: 'badgeCaseV1', value: { enabled: true, description: 'Badge case display system' }, isEnabled: true },
+      { key: 'navOverflowV1', value: { enabled: true, description: 'Navigation overflow V1' }, isEnabled: true },
+      { key: 'venueActorV1', value: { enabled: true, description: 'Venue actor V1' }, isEnabled: true },
+      { key: 'venueOpsMobileV1', value: { enabled: true, description: 'Venue operations mobile V1' }, isEnabled: true },
+      { key: 'adminMobileNavV1', value: { enabled: true, description: 'Admin mobile navigation V1' }, isEnabled: true },
     ];
 
     for (const flag of requiredFlags) {

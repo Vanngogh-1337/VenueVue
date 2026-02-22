@@ -62,6 +62,10 @@ Key architectural decisions and features include:
 -   **PWA Hardening V1**: Web app manifest, iOS safe-area CSS variables, viewport-fit cover, service worker registration, apple-mobile-web-app meta tags.
 -   **Observability V1**: Request logger middleware with trace_id headers, in-memory log buffer, admin metrics dashboard (`/admin/observability`) showing requests/hour, error rates, top endpoints, and recent logs.
 -   **Feature Flags V2**: 9 new feature flags for all V2 features: messagingV2, realtimeNotificationsV1, webPushV1, storiesV5, mediaTranscodeV1, moderationAutoFlagV1, searchRecosV1, observabilityV1, pwaHardeningV1.
+-   **Nav Overflow V1**: Industry-standard bottom nav with 7 primary tabs + "More" glass bottom sheet for role-gated overflow (Venue Ops, Admin). No scrollable nav bar.
+-   **Venue Actor V1**: "Post as Me / Post as Venue" identity switcher with ActorContext provider, localStorage persistence, server-side venue_staff verification, and audit trail (posted_by_user_id). Stories support author_type='user'|'venue' with author_venue_id.
+-   **Admin Mobile Nav V1**: Mobile-hardened admin layout with safe-area insets, scrollable content containers, and proper viewport constraints.
+-   **Venue Ops Mobile V1**: Mobile-hardened venue ops/dashboard pages with scrollable panels, flex-shrink buttons, and responsive padding.
 
 ## External Dependencies
 -   **Frontend Framework**: React

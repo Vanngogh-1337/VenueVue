@@ -95,6 +95,10 @@ export const featureFlags = {
   searchRecosV1: true,
   observabilityV1: true,
   pwaHardeningV1: true,
+  navOverflowV1: true,
+  venueActorV1: true,
+  venueOpsMobileV1: true,
+  adminMobileNavV1: true,
 };
 
 if (import.meta.env.DEV) {

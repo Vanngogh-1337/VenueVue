@@ -218,16 +218,17 @@ export default function MainLayout({ children }: MainLayoutProps) {
     { id: 'explore', href: '/venues', icon: Compass, label: t('nav.explore') },
     { id: 'map', href: '/map', icon: Map, label: t('nav.map') },
     { id: 'stories', href: '/stories', icon: Camera, label: t('nav.stories') },
+    { id: 'following', href: '/following', icon: UserCheck, label: t('nav.following') },
     { id: 'messages', href: '/inbox', icon: Inbox, label: t('nav.inbox'), badge: totalInboxBadge },
+    { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
     { id: 'profile', href: '/profile', icon: User, label: t('nav.profile') },
   ];
 
   const mobileOverflowItems = [
-    { id: 'following', href: '/following', icon: UserCheck, label: t('nav.following') },
-    { id: 'store', href: '/store', icon: ShoppingBag, label: t('nav.store') },
+    { id: 'settings', href: '/settings', icon: Settings, label: t('nav.settings') || 'Settings' },
     ...(user?.datingMode ? [{ id: 'matches', href: '/matches', icon: Heart, label: t('nav.matches'), badge: matchboxCount }] : []),
     ...((user?.userType === 'venue' || venueRolesData?.hasVenueAccess || (venueRolesData?.memberships && venueRolesData.memberships.length > 0)) ? [{ id: 'dashboard', href: '/venue/dashboard', icon: LayoutDashboard, label: t('nav.venueOps') }] : []),
-    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: MoreHorizontal, label: t('nav.admin') }] : []),
+    ...((user?.isAdmin === true || venueRolesData?.hasVenueAccess) ? [{ id: 'admin', href: '/admin', icon: Settings, label: t('nav.admin') }] : []),
   ];
 
   const isActiveRoute = (item: { href: string; matchPrefix?: string }) => {
@@ -385,11 +386,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation - Horizontally scrollable, all tabs visible */}
+      {/* Mobile Bottom Navigation - Fixed 7-tab grid with More overflow */}
       {showNavigation && (
         <nav className="md:hidden ps5-bottom-nav" style={{ overflow: 'visible' }}>
-          <div ref={mobileNavRef} className="ps5-nav-container ps5-nav-scrollable vv-nav-capsule" style={{ overflow: 'visible' }}>
-            {[...mobilePrimaryItems, ...mobileOverflowItems].map((item) => {
+          <div ref={mobileNavRef} className="ps5-nav-container vv-nav-capsule" style={{ overflow: 'hidden', display: 'flex', justifyContent: 'space-around' }}>
+            {mobilePrimaryItems.map((item) => {
               const isActive = isActiveRoute(item);
               const Icon = item.icon;
               const badge = 'badge' in item ? (item.badge as number) : 0;
@@ -399,10 +400,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   href={item.href}
                   className={`ps5-nav-item ${isActive ? 'vv-neon-bubble' : ''}`}
                   data-nav-item={item.id}
-                  onClick={() => { window.scrollTo({ top: 0 }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; const c = document.querySelector('.app-shell-content'); if (c) c.scrollTop = 0; const r = document.querySelector('.vv-page-root'); if (r) r.scrollTop = 0; }}
+                  style={{ flex: '1 1 0', minWidth: 0 }}
+                  onClick={() => { window.scrollTo({ top: 0 }); }}
                 >
                   <Icon className="ps5-nav-icon" />
-                  <span className="ps5-nav-label">{item.label}</span>
+                  <span className="ps5-nav-label" style={{ fontSize: '0.6rem' }}>{item.label}</span>
                   {badge > 0 && (
                     <span className="ps5-nav-badge vv-badge-neon">
                       <span>{badge > 99 ? '99+' : badge}</span>
@@ -411,9 +413,58 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 </Link>
               );
             })}
+            {mobileOverflowItems.length > 0 && (
+              <button
+                onClick={() => setShowMoreSheet(true)}
+                className={`ps5-nav-item ${isOverflowActive ? 'vv-neon-bubble' : ''}`}
+                data-nav-item="more"
+                style={{ flex: '1 1 0', minWidth: 0, background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                <MoreHorizontal className="ps5-nav-icon" />
+                <span className="ps5-nav-label" style={{ fontSize: '0.6rem' }}>More</span>
+                {hasOverflowBadge && (
+                  <span className="ps5-nav-badge vv-badge-neon">
+                    <span>•</span>
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         </nav>
       )}
+
+      {/* More Sheet for overflow nav items */}
+      <Sheet open={showMoreSheet} onOpenChange={setShowMoreSheet}>
+        <SheetContent side="bottom" className="bg-black/90 backdrop-blur-xl border-t border-white/10 rounded-t-2xl">
+          <SheetHeader>
+            <SheetTitle className="text-white">More</SheetTitle>
+          </SheetHeader>
+          <div className="py-4 space-y-2">
+            {mobileOverflowItems.map((item) => {
+              const Icon = item.icon;
+              const badge = 'badge' in item ? (item.badge as number) : 0;
+              const isActive = isActiveRoute(item);
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setShowMoreSheet(false)}
+                >
+                  <div className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]' : 'text-white/80 hover:bg-white/5'}`}>
+                    <Icon className="h-5 w-5" />
+                    <span className="font-medium">{item.label}</span>
+                    {badge > 0 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full bg-red-500 text-white text-xs font-bold">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -231,7 +231,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pageTitle = navItems.find((item) => isActive(item.path))?.label || "Admin";
 
   return (
-    <div className="min-h-screen flex relative" data-testid="admin-shell" data-admin-page="true">
+    <div className="h-screen min-h-screen flex relative overflow-hidden" data-testid="admin-shell" data-admin-page="true">
       <div className="vv-app-bg" aria-hidden="true" />
       <div className="vv-noise" aria-hidden="true" />
 
@@ -295,7 +295,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       </aside>
 
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 vv-panel-glass-rgb rounded-none px-4 py-3 flex items-center justify-between">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 vv-panel-glass-rgb rounded-none px-4 py-3 flex items-center justify-between" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
         <div className="flex items-center gap-2 relative z-10">
           <ShieldCheck className="h-5 w-5 text-[var(--neon-cyan)]" />
           <span className="font-semibold text-white">Admin</span>
