@@ -29,6 +29,7 @@ export function useStableRealtimeList<T extends StableListItem>(
     byId: new Map(),
     leaving: new Set(),
   });
+  const missCountRef = useRef<Map<number, number>>(new Map());
   const prevContextKey = useRef(contextKey);
   const prevIncomingRef = useRef<string>('');
   const [, forceUpdate] = useState(0);
@@ -81,12 +82,23 @@ export function useStableRealtimeList<T extends StableListItem>(
       state.order.splice(boostedEnd, 0, ...newIds);
     }
 
+    for (const id of state.order) {
+      if (incomingIds.has(id)) {
+        missCountRef.current.delete(id);
+      }
+    }
+
     const toRemove: number[] = [];
     for (const id of state.order) {
       if (!incomingIds.has(id) && !state.leaving.has(id)) {
-        toRemove.push(id);
-        state.leaving.add(id);
-        removedIds.push(id);
+        const count = (missCountRef.current.get(id) || 0) + 1;
+        missCountRef.current.set(id, count);
+        if (count >= 2) {
+          toRemove.push(id);
+          state.leaving.add(id);
+          removedIds.push(id);
+          missCountRef.current.delete(id);
+        }
       }
     }
 
@@ -99,7 +111,7 @@ export function useStableRealtimeList<T extends StableListItem>(
         }
         s.order = s.order.filter(id => !toRemove.includes(id));
         forceUpdate(c => c + 1);
-      }, 500);
+      }, 2000);
     }
 
     metaRef.current = {

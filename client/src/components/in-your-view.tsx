@@ -85,9 +85,9 @@ function getModeSnippet(candidate: BeaconCandidate, mode: string): { label: stri
   return snippets.slice(0, 3);
 }
 
-function presenceToCandidates(nearby: NearbyCandidate[]): BeaconCandidate[] {
+function presenceToCandidates(nearby: NearbyCandidate[], viewerUserId?: number | null): BeaconCandidate[] {
   const candidates = nearby
-    .filter(n => n.profile)
+    .filter(n => n.profile && (!viewerUserId || n.profile.id !== viewerUserId))
     .map(n => ({
       id: n.profile!.id,
       username: n.profile!.username,
@@ -183,7 +183,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
       const placeId = effectiveShadowVenues ? currentPlace?.placeId : undefined;
       const contextVenueId = venueId ?? undefined;
       const nearby = await fetchNearbyPresence(normalizeBeaconMode(mode), loc.lat!, loc.lng!, radiusMeters, placeId, contextVenueId);
-      return { candidates: presenceToCandidates(nearby) };
+      return { candidates: presenceToCandidates(nearby, viewerId) };
     },
     enabled: featureFlags.enableBeaconingV1 && enabled && usePresenceBackend,
     refetchInterval: 12000,

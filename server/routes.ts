@@ -16,7 +16,7 @@ import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { isModerationV2Enabled } from './moderation';
@@ -2561,6 +2561,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
 
+    rows = rows.filter(row => String(row.user_id) !== String(userId));
+
     const blockedUsers = await storage.getBlockedUsers(userId);
     const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
     rows = rows.filter(row => !blockedIds.has(parseInt(row.user_id)));
@@ -2569,7 +2571,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       rows = [];
     }
 
-    const exclusionReasons = { MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0, BLOCKED: 0 };
+    const exclusionReasons: Record<string, number> = { SELF: 0, MODE_MISMATCH: 0, NO_LOCATION: 0, STALE: 0, OUT_OF_RADIUS: 0, BEACON_OFF: 0, BLOCKED: 0, PREF_FILTERED: 0 };
     const rawCount = rows.length;
 
     const filtered = rows.filter(row => {
@@ -2588,7 +2590,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return true;
     });
 
-    const withDistance = filtered.map(row => {
+    let withDistance = filtered.map(row => {
       if (hasGeo && row.lat && row.lng) {
         return { ...row, distance_m: haversineDistance(lat, lng, row.lat, row.lng) };
       }
@@ -2624,9 +2626,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
             lookingFor: user.lookingFor,
             funFact: user.funFact,
             photoGallery: user.photoGallery,
+            genderIdentity: user.genderIdentity || null,
+            genderPref: user.genderPref || [],
+            modeProfilePacks: user.modeProfilePacks || null,
+            energyTags: user.energyTags || [],
+            relationshipStatus: user.relationshipStatus || null,
+            favoriteMusic: user.favoriteMusic || null,
           };
         }
       } catch {}
+    }
+
+    if (mode === 'dating' && user) {
+      const viewerGenderPrefs: string[] = Array.isArray(user.genderPref) ? user.genderPref : [];
+      if (viewerGenderPrefs.length > 0 && !viewerGenderPrefs.includes('any')) {
+        const prefFiltered: any[] = [];
+        withDistance = withDistance.filter(row => {
+          const uid = parseInt(row.user_id);
+          const profile = profiles[uid];
+          if (!profile) return true;
+          const candidateGender = (profile.genderIdentity || '').toLowerCase().trim();
+          if (!candidateGender || candidateGender === 'prefer_not_to_say') return true;
+          const normalizedPrefs = viewerGenderPrefs.map((p: string) => p.toLowerCase().replace('_only', '').trim());
+          if (normalizedPrefs.includes(candidateGender)) return true;
+          prefFiltered.push(row);
+          return false;
+        });
+        exclusionReasons.PREF_FILTERED = prefFiltered.length;
+      }
     }
 
     const candidates = withDistance.map(row => ({
@@ -2742,8 +2769,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
     const viewer = await storage.getUser(userId);
 
-    const counters = {
-      NO_LOCATION: 0, STALE: 0, BEACON_OFF: 0, MODE_MISMATCH: 0,
+    const counters: Record<string, number> = {
+      SELF: 0, NO_LOCATION: 0, STALE: 0, BEACON_OFF: 0, MODE_MISMATCH: 0,
       SCOPE_MISMATCH: 0, OUT_OF_RADIUS: 0, BLOCKED: 0, MINOR_RULE: 0, PREF_FILTERED: 0,
     };
 
@@ -2751,6 +2778,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const reasons: string[] = [];
       const uid = parseInt(row.user_id);
 
+      if (uid === userId) { reasons.push('SELF'); counters.SELF = (counters.SELF || 0) + 1; }
       if (blockedIds.has(uid)) { reasons.push('BLOCKED'); counters.BLOCKED++; }
 
       if (row._scope === 'geo') {
@@ -2791,6 +2819,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
       excludedCount: annotated.filter(a => !a.included).length,
       exclusionCounters: counters,
       candidates: annotated,
+    });
+  });
+
+  app.get('/api/presence/diag/dump', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) return res.json({ rows: [], error: 'Presence not available' });
+    
+    const scope = req.query.scope as string;
+    const { rows, error } = await getAllPresenceRowsUnfiltered();
+    if (error) return res.json({ rows: [], error });
+    
+    const now = Date.now();
+    const ttlSeconds = 180;
+    
+    let filtered = rows;
+    if (scope) {
+      if (scope.startsWith('venue:')) {
+        const venueId = scope.replace('venue:', '');
+        filtered = rows.filter(r => r.venue_id === venueId);
+      } else if (scope.startsWith('place:')) {
+        const placeId = scope.replace('place:', '');
+        filtered = rows.filter(r => r.place_id === placeId);
+      }
+    }
+    
+    const annotated = filtered.map(r => {
+      const updatedMs = new Date(r.updated_at).getTime();
+      const freshnessSeconds = Math.round((now - updatedMs) / 1000);
+      return {
+        ...r,
+        freshnessSeconds,
+        active: r.beacon_on && freshnessSeconds <= ttlSeconds,
+      };
+    });
+    
+    res.json({ 
+      rows: annotated, 
+      totalCount: rows.length, 
+      filteredCount: annotated.length,
+      scope: scope || 'all',
+      serverTimestamp: new Date().toISOString()
+    });
+  });
+
+  app.get('/api/presence/diag/integrity', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) return res.json({ error: 'Presence not available' });
+    
+    const { rows, error } = await getAllPresenceRowsUnfiltered();
+    if (error) return res.json({ error });
+    
+    const userIds = rows.map(r => r.user_id);
+    const distinctUserIds = new Set(userIds);
+    const nullUserCount = rows.filter(r => !r.user_id).length;
+    const beaconWithoutModeCount = rows.filter(r => r.beacon_on && !r.mode).length;
+    const nullCoordsActiveCount = rows.filter(r => r.beacon_on && (r.lat === null || r.lng === null)).length;
+    const staleActiveCount = rows.filter(r => {
+      if (!r.beacon_on) return false;
+      const age = (Date.now() - new Date(r.updated_at).getTime()) / 1000;
+      return age > 180;
+    }).length;
+    
+    const anomalies: string[] = [];
+    if (userIds.length !== distinctUserIds.size) anomalies.push(`DUPLICATE_USER_IDS: ${userIds.length - distinctUserIds.size} duplicates`);
+    if (nullUserCount > 0) anomalies.push(`NULL_USER_IDS: ${nullUserCount}`);
+    if (beaconWithoutModeCount > 0) anomalies.push(`BEACON_WITHOUT_MODE: ${beaconWithoutModeCount}`);
+    if (nullCoordsActiveCount > 0) anomalies.push(`NULL_COORDS_ACTIVE: ${nullCoordsActiveCount}`);
+    if (staleActiveCount > 0) anomalies.push(`STALE_ACTIVE: ${staleActiveCount}`);
+    
+    res.json({
+      row_count: rows.length,
+      distinct_user_count: distinctUserIds.size,
+      null_user_count: nullUserCount,
+      beacon_without_mode_count: beaconWithoutModeCount,
+      null_coords_active_count: nullCoordsActiveCount,
+      stale_active_count: staleActiveCount,
+      anomalies,
+      invariants_satisfied: anomalies.length === 0,
+      checked_at: new Date().toISOString(),
     });
   });
 

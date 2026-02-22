@@ -4,35 +4,68 @@ import {
   getAllPresenceRows, 
   refreshPresenceRow, 
   markPresenceInactive,
-  upsertPresence
+  upsertPresence,
+  getAllPresenceRowsUnfiltered
 } from './supabasePresence';
 
 const SWEEPER_INTERVAL_MS = 60_000;
 const PRESENCE_TTL_SEC = 180;
 const RECENTLY_ACTIVE_WINDOW_SEC = 600;
+const STALE_CLEANUP_SEC = 600;
+const ADVISORY_LOCK_ID = 8675309;
 
 let _sweeperTimer: ReturnType<typeof setInterval> | null = null;
 let _isRunning = false;
-let _lastRunStats = { staleRefreshed: 0, staleDeactivated: 0, coordsPatched: 0, errors: 0, lastRun: '' };
+let _lastRunStats = { 
+  staleRefreshed: 0, staleDeactivated: 0, coordsPatched: 0, 
+  invariantsRepaired: 0, errors: 0, lastRun: '', 
+  activeCount: 0, removedStaleCount: 0, anomalies: [] as string[]
+};
 
 export function getSweeperStats() {
   return { ..._lastRunStats, isRunning: _isRunning };
 }
 
+async function tryAdvisoryLock(): Promise<boolean> {
+  try {
+    const result = await pool.query(`SELECT pg_try_advisory_lock($1) as locked`, [ADVISORY_LOCK_ID]);
+    return result.rows[0]?.locked === true;
+  } catch {
+    return false;
+  }
+}
+
+async function releaseAdvisoryLock(): Promise<void> {
+  try {
+    await pool.query(`SELECT pg_advisory_unlock($1)`, [ADVISORY_LOCK_ID]);
+  } catch {}
+}
+
 async function runSweep() {
   if (!isPresenceAvailable()) return;
   if (_isRunning) return;
+  
+  const gotLock = await tryAdvisoryLock();
+  if (!gotLock) {
+    console.log('[PresenceJanitor] Another instance holds the lock, skipping');
+    return;
+  }
+  
   _isRunning = true;
-
-  const stats = { staleRefreshed: 0, staleDeactivated: 0, coordsPatched: 0, errors: 0 };
+  const stats = { 
+    staleRefreshed: 0, staleDeactivated: 0, coordsPatched: 0, 
+    invariantsRepaired: 0, errors: 0, activeCount: 0, removedStaleCount: 0,
+    anomalies: [] as string[]
+  };
 
   try {
     const { rows, error } = await getAllPresenceRows();
-    if (error || !rows.length) {
-      _isRunning = false;
+    if (error) {
+      stats.anomalies.push(`FETCH_ERROR: ${error}`);
       return;
     }
-
+    
+    stats.activeCount = rows.length;
     const now = Date.now();
     const ttlCutoff = now - PRESENCE_TTL_SEC * 1000;
     const activeWindow = now - RECENTLY_ACTIVE_WINDOW_SEC * 1000;
@@ -43,6 +76,30 @@ async function runSweep() {
         const isStale = rowUpdated < ttlCutoff;
         const hasNullCoords = row.lat === null || row.lng === null;
         const userId = parseInt(row.user_id);
+        
+        if (!row.user_id) {
+          stats.anomalies.push(`NULL_USER_ID row detected`);
+          stats.invariantsRepaired++;
+          continue;
+        }
+        
+        if (row.beacon_on && !row.mode) {
+          await upsertPresence({
+            user_id: row.user_id,
+            beacon_on: false,
+            mode: 'social',
+            presence: row.presence || 'off_grid',
+            venue_id: row.venue_id,
+            place_id: row.place_id,
+            lat: row.lat,
+            lng: row.lng,
+            accuracy_m: row.accuracy_m,
+            boost_active: row.boost_active,
+          });
+          stats.invariantsRepaired++;
+          stats.anomalies.push(`BEACON_WITHOUT_MODE: fixed user ${row.user_id}`);
+          continue;
+        }
 
         if (!isStale && !hasNullCoords) continue;
 
@@ -55,7 +112,7 @@ async function runSweep() {
           if (isStale) {
             await markPresenceInactive(row.user_id);
             stats.staleDeactivated++;
-            console.log(`[PresenceSweeper] Deactivated unknown user ${row.user_id}`);
+            stats.removedStaleCount++;
           }
           continue;
         }
@@ -72,15 +129,13 @@ async function runSweep() {
             const result = await refreshPresenceRow(row.user_id, pgLat, pgLng, pgUser.beacon_mode || row.mode);
             if (result.ok) {
               stats.staleRefreshed++;
-              console.log(`[PresenceSweeper] Refreshed stale presence for ${pgUser.username} (${row.user_id}) from PG coords`);
             } else {
               stats.errors++;
-              console.warn(`[PresenceSweeper] Failed to refresh ${pgUser.username}: ${result.error}`);
             }
           } else {
             await markPresenceInactive(row.user_id);
             stats.staleDeactivated++;
-            console.log(`[PresenceSweeper] Deactivated stale user ${pgUser.username} (beacon=${hasBeacon}, recentlyActive=${isRecentlyActive})`);
+            stats.removedStaleCount++;
           }
         } else if (hasNullCoords && pgLat && pgLng) {
           const result = await upsertPresence({
@@ -97,34 +152,32 @@ async function runSweep() {
           });
           if (result.ok) {
             stats.coordsPatched++;
-            console.log(`[PresenceSweeper] Patched null coords for ${pgUser.username} from PG (${pgLat}, ${pgLng})`);
           }
         }
       } catch (rowErr: any) {
         stats.errors++;
-        console.warn(`[PresenceSweeper] Error processing row ${row.user_id}: ${rowErr.message}`);
+        stats.anomalies.push(`ROW_ERROR ${row.user_id}: ${rowErr.message}`);
       }
     }
 
     _lastRunStats = { ...stats, lastRun: new Date().toISOString() };
-    const total = stats.staleRefreshed + stats.staleDeactivated + stats.coordsPatched;
-    if (total > 0) {
-      console.log(`[PresenceSweeper] Sweep complete: refreshed=${stats.staleRefreshed}, deactivated=${stats.staleDeactivated}, coordsPatched=${stats.coordsPatched}, errors=${stats.errors}`);
+    const total = stats.staleRefreshed + stats.staleDeactivated + stats.coordsPatched + stats.invariantsRepaired;
+    if (total > 0 || stats.anomalies.length > 0) {
+      console.log(`[PresenceJanitor] Sweep: active=${stats.activeCount} refreshed=${stats.staleRefreshed} deactivated=${stats.staleDeactivated} coordsPatched=${stats.coordsPatched} repaired=${stats.invariantsRepaired} errors=${stats.errors}`);
     }
   } catch (err: any) {
-    console.error(`[PresenceSweeper] Sweep failed: ${err.message}`);
+    console.error(`[PresenceJanitor] Sweep failed: ${err.message}`);
+    stats.anomalies.push(`SWEEP_FAILED: ${err.message}`);
   } finally {
     _isRunning = false;
+    await releaseAdvisoryLock();
   }
 }
 
 export function startPresenceSweeper(): void {
   if (_sweeperTimer) return;
-  
-  console.log(`[PresenceSweeper] Starting self-healing sweeper (interval=${SWEEPER_INTERVAL_MS / 1000}s, ttl=${PRESENCE_TTL_SEC}s, activeWindow=${RECENTLY_ACTIVE_WINDOW_SEC}s)`);
-  
+  console.log(`[PresenceJanitor] Starting (interval=${SWEEPER_INTERVAL_MS / 1000}s, ttl=${PRESENCE_TTL_SEC}s, activeWindow=${RECENTLY_ACTIVE_WINDOW_SEC}s)`);
   setTimeout(() => runSweep(), 5000);
-  
   _sweeperTimer = setInterval(runSweep, SWEEPER_INTERVAL_MS);
 }
 
@@ -132,6 +185,6 @@ export function stopPresenceSweeper(): void {
   if (_sweeperTimer) {
     clearInterval(_sweeperTimer);
     _sweeperTimer = null;
-    console.log('[PresenceSweeper] Stopped');
+    console.log('[PresenceJanitor] Stopped');
   }
 }

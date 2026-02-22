@@ -70,6 +70,10 @@ let _lastSuccessfulHeartbeat: number = 0;
 let _selfRepairLog: string[] = [];
 let _repairInProgress = false;
 let _lastRepairAttempt: number = 0;
+let _lastHeartbeatPayload: any = null;
+let _lastNearbyParams: any = null;
+let _lastNearbyCandidateCount: number = 0;
+let _selfFilterApplied = false;
 
 function createDefaultDebugState(): PresenceDebugState {
   return {
@@ -173,6 +177,18 @@ async function doHeartbeat(userId: number, mode: string, presence: string, venue
   _debugState.lastUpsertAttempt = new Date().toISOString();
 
   try {
+    _lastHeartbeatPayload = {
+      mode,
+      presence,
+      venue_id: venueId ? String(venueId) : null,
+      lat: _currentLat,
+      lng: _currentLng,
+      accuracy_m: _currentAccuracy,
+      boost_active: boostActive,
+      place_id: placeId,
+      sentAt: new Date().toISOString(),
+    };
+
     const res = await apiRequest('PUT', '/api/presence/heartbeat', {
       mode,
       presence,
@@ -410,6 +426,7 @@ export async function fetchNearbyPresence(mode: string, lat: number, lng: number
 
   try {
     const params = new URLSearchParams({ mode });
+    _lastNearbyParams = { mode, lat, lng, radiusMeters, placeId, venueId, requestedAt: new Date().toISOString() };
     if (!isNaN(lat) && !isNaN(lng)) {
       params.set('lat', String(lat));
       params.set('lng', String(lng));
@@ -427,6 +444,8 @@ export async function fetchNearbyPresence(mode: string, lat: number, lng: number
     if (data.candidates) {
       _debugState.nearbyRawCount = data.rawCount || 0;
       _debugState.nearbyAfterDistanceCount = data.candidates.length;
+      _lastNearbyCandidateCount = data.candidates?.length || 0;
+      _selfFilterApplied = true;
       if (data.exclusionReasons) {
         _debugState.exclusionReasons = data.exclusionReasons;
       }
@@ -437,6 +456,22 @@ export async function fetchNearbyPresence(mode: string, lat: number, lng: number
     logPresence('NEARBY_QUERY_ERROR', e.message);
     return [];
   }
+}
+
+export function getPresenceAuditInfo() {
+  const supabaseUrl = '__SUPABASE_FINGERPRINT__';
+  return {
+    buildEnv: import.meta.env.MODE || 'unknown',
+    supabaseFingerprint: supabaseUrl,
+    userId: _debugState.userId,
+    lastHeartbeatPayload: _lastHeartbeatPayload,
+    lastNearbyParams: _lastNearbyParams,
+    lastNearbyCandidateCount: _lastNearbyCandidateCount,
+    selfFilterApplied: _selfFilterApplied,
+    beaconOn: _debugState.beaconOn,
+    beaconMode: _debugState.beaconMode,
+    locationAvailable: !!_currentLat && !!_currentLng,
+  };
 }
 
 export async function checkPresenceStatus(): Promise<{ connected: boolean; tableOk: boolean; error?: string }> {

@@ -362,6 +362,14 @@ export async function markPresenceInactive(userId: string): Promise<{ ok: boolea
   return { ok: true };
 }
 
+export async function getAllPresenceRowsUnfiltered(): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: _initError || 'No Supabase client' };
+  const { data, error } = await client.from('presence_sessions').select('*');
+  if (error) return { rows: [], error: error.message };
+  return { rows: (data || []) as PresenceRow[] };
+}
+
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
