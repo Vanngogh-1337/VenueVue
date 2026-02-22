@@ -76,7 +76,7 @@ const METRICS_CONFIG = [
     name: 'venues_missing_owner_team_member',
     subsystem: 'venue_ops',
     threshold: 0,
-    repairJob: null,
+    repairJob: 'data_sync_watchdog',
     check: async (): Promise<number> => {
       try {
         const r = await pool.query(`SELECT count(*)::int AS cnt FROM venues v WHERE v.owner_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM venue_team_members vtm WHERE vtm.venue_id = v.id AND vtm.user_id = v.owner_id)`);
@@ -88,7 +88,7 @@ const METRICS_CONFIG = [
     name: 'users_missing_username_norm',
     subsystem: 'user_integrity',
     threshold: 0,
-    repairJob: null,
+    repairJob: 'data_sync_watchdog',
     check: async (): Promise<number> => {
       try {
         const r = await pool.query(`SELECT count(*)::int AS cnt FROM users WHERE username IS NOT NULL AND username_norm IS NULL`);
