@@ -50,15 +50,15 @@ export default function StoryViewerOverlay({
   onReaction
 }: StoryViewerOverlayProps) {
   useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
+    const scrollY = window.scrollY;
+    document.body.style.top = `-${scrollY}px`;
     document.body.classList.add('vv-modal-open');
     const appRoot = document.getElementById('root');
     if (appRoot) appRoot.setAttribute('aria-hidden', 'true');
     return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
       document.body.classList.remove('vv-modal-open');
+      document.body.style.top = '';
+      window.scrollTo(0, scrollY);
       if (appRoot) appRoot.removeAttribute('aria-hidden');
     };
   }, []);
@@ -339,24 +339,33 @@ export default function StoryViewerOverlay({
 
   if (!currentStory) return null;
 
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+
   return (
     <div 
       data-testid="story-viewer"
       data-story-overlay="true"
-      className="fixed inset-0 z-[999999] flex items-center justify-center"
+      className="fixed inset-0 z-[999999] flex flex-col"
+      style={{ touchAction: 'none', overscrollBehavior: 'none' }}
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/65" />
+      <div className="absolute inset-0 bg-black" />
       
       <div 
         data-testid="story-hold-area"
         data-story-viewer
-        className="relative w-full max-w-md mx-4 aspect-[9/16] rounded-3xl overflow-hidden"
-        style={{
-          background: 'hsl(225, 14%, 11%)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
-          maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px)',
-        }}
+        className={isMobileViewport
+          ? "relative flex-1 w-full overflow-hidden"
+          : "relative w-full max-w-md mx-auto my-auto aspect-[9/16] rounded-3xl overflow-hidden"
+        }
+        style={isMobileViewport
+          ? { background: 'hsl(225, 14%, 11%)' }
+          : {
+              background: 'hsl(225, 14%, 11%)',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05)',
+              maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px)',
+            }
+        }
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => {
           holdTimerRef.current = setTimeout(() => {
@@ -596,114 +605,123 @@ export default function StoryViewerOverlay({
         )}
 
         {currentStory.caption && (
-          <div className="absolute bottom-36 left-4 right-4 z-20">
-            <p className="text-white text-sm">{currentStory.caption}</p>
+          <div className="absolute left-4 right-4 z-20" style={{ bottom: isMobileViewport ? '8px' : '36px' }}>
+            <p className="text-white text-sm drop-shadow-lg">{currentStory.caption}</p>
+          </div>
+        )}
+      </div>
+
+      <div
+        data-testid="story-reaction-row"
+        className="relative z-20 w-full px-4 py-3 space-y-3"
+        style={{
+          background: 'rgba(0,0,0,0.85)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          flexShrink: 0,
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar justify-center" data-testid="story-emoji-scroll-row">
+          {REACTION_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              data-testid={`story-reaction-emoji-${emoji}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleReaction(emoji);
+              }}
+              disabled={reactionMutation.isPending}
+              className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+            >
+              <span className="text-xl">{emoji}</span>
+            </button>
+          ))}
+          {canInteract && !isOwnStory && (
+            <button
+              data-testid="story-gift-button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowGiftTray(!showGiftTray);
+              }}
+              className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+            >
+              <Gift className="w-5 h-5 text-pink-400" />
+            </button>
+          )}
+        </div>
+
+        {showGiftTray && canInteract && (
+          <div
+            data-testid="story-gift-tray"
+            className="rounded-2xl p-3 space-y-2"
+            style={{
+              background: 'rgba(15, 15, 25, 0.85)',
+              backdropFilter: 'blur(16px)',
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-white/70 text-xs font-medium">Send a Gift</span>
+              <button
+                onClick={() => setShowGiftTray(false)}
+                className="text-white/40 hover:text-white/70 text-xs"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {(giftCatalog as any[]).length > 0 ? (
+                (giftCatalog as any[]).slice(0, 8).map((gift: any) => (
+                  <button
+                    key={gift.giftId}
+                    onClick={() => handleSendGift(gift.giftId)}
+                    disabled={giftSending}
+                    className="flex flex-col items-center gap-1 min-w-[60px] p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                  >
+                    <span className="text-2xl">{gift.emoji || '🎁'}</span>
+                    <span className="text-[10px] text-white/60">{gift.label}</span>
+                    <span className="text-[9px] text-cyan-400">{gift.costCredits}c</span>
+                  </button>
+                ))
+              ) : (
+                <div className="text-xs text-white/40 py-2 px-4">Loading gifts...</div>
+              )}
+            </div>
           </div>
         )}
 
-        <div data-testid="story-reaction-row" className="absolute left-0 right-0 z-20 p-4 space-y-3" style={{ bottom: featureFlags.storyViewerSafeAreaFitV1 ? `${Math.max(safeArea.footerBottomOffset + 8, safeArea.safeAreaBottom + 20, 20)}px` : '16px', paddingBottom: featureFlags.storyViewerSafeAreaFitV1 ? '0.5rem' : 'calc(1.5rem + env(safe-area-inset-bottom))' }}>
-          <div className="flex items-center gap-3 overflow-x-auto no-scrollbar justify-center" data-testid="story-emoji-scroll-row">
-            {REACTION_EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                data-testid={`story-reaction-emoji-${emoji}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReaction(emoji);
-                }}
-                disabled={reactionMutation.isPending}
-                className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
-              >
-                <span className="text-xl">{emoji}</span>
-              </button>
-            ))}
-            {canInteract && !isOwnStory && (
-              <button
-                data-testid="story-gift-button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowGiftTray(!showGiftTray);
-                }}
-                className="vv-neon-bubble w-11 h-11 min-w-[2.75rem] p-0 flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
-              >
-                <Gift className="w-5 h-5 text-pink-400" />
-              </button>
-            )}
-          </div>
-
-          {showGiftTray && canInteract && (
-            <div
-              data-testid="story-gift-tray"
-              className="rounded-2xl p-3 space-y-2"
-              style={{
-                background: 'rgba(15, 15, 25, 0.85)',
-                backdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255,255,255,0.08)',
+        {!isOwnStory && (
+          <div className="flex items-center gap-2">
+            <Input
+              data-testid="story-reply-input"
+              type="text"
+              placeholder="Reply..."
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              onKeyDown={handleReplyKeyDown}
+              onFocus={handlePause}
+              onBlur={handleResume}
+              className="vv-glass-pill flex-1 text-white placeholder:text-white/50"
+            />
+            <Button
+              data-testid="story-reply-send"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleReply();
               }}
-              onClick={(e) => e.stopPropagation()}
+              disabled={!replyText.trim() || replyMutation.isPending}
+              className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50"
             >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-white/70 text-xs font-medium">Send a Gift</span>
-                <button
-                  onClick={() => setShowGiftTray(false)}
-                  className="text-white/40 hover:text-white/70 text-xs"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {(giftCatalog as any[]).length > 0 ? (
-                  (giftCatalog as any[]).slice(0, 8).map((gift: any) => (
-                    <button
-                      key={gift.giftId}
-                      onClick={() => handleSendGift(gift.giftId)}
-                      disabled={giftSending}
-                      className="flex flex-col items-center gap-1 min-w-[60px] p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                    >
-                      <span className="text-2xl">{gift.emoji || '🎁'}</span>
-                      <span className="text-[10px] text-white/60">{gift.label}</span>
-                      <span className="text-[9px] text-cyan-400">{gift.costCredits}c</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="text-xs text-white/40 py-2 px-4">Loading gifts...</div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {!isOwnStory && (
-            <div className="flex items-center gap-2">
-              <Input
-                data-testid="story-reply-input"
-                type="text"
-                placeholder="Reply..."
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                onKeyDown={handleReplyKeyDown}
-                onFocus={handlePause}
-                onBlur={handleResume}
-                className="vv-glass-pill flex-1 text-white placeholder:text-white/50"
-              />
-              <Button
-                data-testid="story-reply-send"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReply();
-                }}
-                disabled={!replyText.trim() || replyMutation.isPending}
-                className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50"
-              >
-                {replyMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          )}
-        </div>
+              {replyMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

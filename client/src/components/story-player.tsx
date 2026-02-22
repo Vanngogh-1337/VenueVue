@@ -45,6 +45,17 @@ const SWIPE_DISMISS_THRESHOLD = 100;
 const REACTION_EMOJIS = ['🔥', '😍', '😂', '😮', '👏'];
 
 export default function StoryPlayer({ stories, initialIndex = 0, currentUser, onClose, onReaction, onDelete, isPaused: externalPaused }: StoryPlayerProps) {
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    document.body.style.top = `-${scrollY}px`;
+    document.body.classList.add('vv-modal-open');
+    return () => {
+      document.body.classList.remove('vv-modal-open');
+      document.body.style.top = '';
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
+
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -511,10 +522,15 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
     ? { filter: currentStory.filterCss }
     : {};
 
+  const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] bg-black flex flex-col" style={{ touchAction: 'none', overscrollBehavior: 'none' }}>
       <div
-        className="relative w-full h-full max-w-md max-h-[100dvh] mx-auto overflow-hidden select-none"
+        className={isMobileViewport
+          ? "relative flex-1 w-full overflow-hidden select-none"
+          : "relative w-full max-w-md max-h-[100dvh] mx-auto my-auto overflow-hidden select-none aspect-[9/16]"
+        }
         style={containerStyle}
         onMouseDown={handleHoldStart}
         onMouseUp={handleHoldEnd}
@@ -743,118 +759,14 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
         />
 
         {currentStory.caption && (
-          <div className="absolute bottom-36 left-4 right-4 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-            <p className="text-white text-sm" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+          <div className="absolute left-4 right-4 z-30" style={{ bottom: isMobileViewport ? '8px' : '36px' }}>
+            <p className="text-white text-sm drop-shadow-lg" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
               {currentStory.caption}
             </p>
           </div>
         )}
 
-        <div className="absolute bottom-0 left-0 right-0 z-30 p-3 space-y-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {isOwnStory ? (
-            showDeleteConfirm ? (
-              <div className="flex items-center justify-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
-                <span className="text-white text-xs">Delete this story?</span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}
-                  className="px-2.5 py-0.5 text-xs rounded-full text-white/80 hover:bg-white/10 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); currentStory && deleteMutation.mutate(currentStory.id); }}
-                  disabled={deleteMutation.isPending}
-                  className="px-2.5 py-0.5 text-xs rounded-full bg-red-500/30 text-red-300 hover:bg-red-500/50 transition-colors border border-red-400/30"
-                >
-                  {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
-                {([
-                  { value: 'public' as const, label: 'Public', icon: Globe, emoji: '🌐' },
-                  { value: 'followers' as const, label: 'Followers', icon: Users, emoji: '👥' },
-                  { value: 'private' as const, label: 'Private', icon: Lock, emoji: '🔒' },
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (storyPrivacy !== opt.value) privacyMutation.mutate(opt.value);
-                    }}
-                    disabled={privacyMutation.isPending}
-                    className={`flex items-center gap-1 px-2 py-0.5 text-xs rounded-full transition-colors border ${
-                      storyPrivacy === opt.value
-                        ? 'bg-cyan-500/30 border-cyan-400/50 text-white'
-                        : 'border-transparent text-white/60 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span className="text-[10px]">{opt.emoji}</span>
-                    {opt.label}
-                  </button>
-                ))}
-                <button
-                  onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); }}
-                  className="ml-auto flex items-center gap-1 px-2 py-0.5 text-xs rounded-full text-red-400 hover:bg-red-500/20 transition-colors"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            )
-          ) : (
-            <div className="flex items-center justify-center gap-3">
-              {REACTION_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleReaction(emoji);
-                  }}
-                  disabled={reactionMutation.isPending}
-                  className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 hover:bg-white/25 border border-white/10"
-                >
-                  <span className="text-lg">{emoji}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {!isOwnStory && (
-            <div className="flex items-center gap-2">
-              <Input
-                type="text"
-                placeholder="Reply..."
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                onKeyDown={handleReplyKeyDown}
-                onFocus={handleReplyFocus}
-                onBlur={handleReplyBlur}
-                className="flex-1 bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/50 rounded-full h-9 text-sm"
-              />
-              <Button
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReply();
-                }}
-                disabled={!replyText.trim() || replyMutation.isPending}
-                className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 h-9 w-9 flex-shrink-0"
-              >
-                {replyMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <div className="absolute bottom-1 right-3 z-30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="absolute bottom-1 right-3 z-30">
           <span className="text-white/60 text-[10px] font-mono tabular-nums" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
             {formatDuration(Math.ceil(remainingTime))}
           </span>
@@ -862,7 +774,7 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
 
         {showSongPicker && (
           <div 
-            className="absolute bottom-20 left-4 right-4 z-40 bg-black/80 backdrop-blur-lg rounded-2xl p-4 max-h-64 overflow-y-auto"
+            className="absolute bottom-4 left-4 right-4 z-40 bg-black/80 backdrop-blur-lg rounded-2xl p-4 max-h-64 overflow-y-auto"
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
           >
@@ -898,6 +810,120 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
                 </button>
               ))}
             </div>
+          </div>
+        )}
+      </div>
+
+      <div
+        data-testid="story-reaction-row"
+        className="relative z-30 w-full px-4 py-3 space-y-2"
+        style={{
+          background: 'rgba(0,0,0,0.9)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          flexShrink: 0,
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {isOwnStory ? (
+          showDeleteConfirm ? (
+            <div className="flex items-center justify-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
+              <span className="text-white text-xs">Delete this story?</span>
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}
+                className="px-2.5 py-0.5 text-xs rounded-full text-white/80 hover:bg-white/10 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); currentStory && deleteMutation.mutate(currentStory.id); }}
+                disabled={deleteMutation.isPending}
+                className="px-2.5 py-0.5 text-xs rounded-full bg-red-500/30 text-red-300 hover:bg-red-500/50 transition-colors border border-red-400/30"
+              >
+                {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5">
+              {([
+                { value: 'public' as const, label: 'Public', icon: Globe, emoji: '🌐' },
+                { value: 'followers' as const, label: 'Followers', icon: Users, emoji: '👥' },
+                { value: 'private' as const, label: 'Private', icon: Lock, emoji: '🔒' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (storyPrivacy !== opt.value) privacyMutation.mutate(opt.value);
+                  }}
+                  disabled={privacyMutation.isPending}
+                  className={`flex items-center gap-1 px-2 py-0.5 text-xs rounded-full transition-colors border ${
+                    storyPrivacy === opt.value
+                      ? 'bg-cyan-500/30 border-cyan-400/50 text-white'
+                      : 'border-transparent text-white/60 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className="text-[10px]">{opt.emoji}</span>
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); }}
+                className="ml-auto flex items-center gap-1 px-2 py-0.5 text-xs rounded-full text-red-400 hover:bg-red-500/20 transition-colors"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="flex items-center justify-center gap-3">
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                data-testid={`story-reaction-emoji-${emoji}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReaction(emoji);
+                }}
+                disabled={reactionMutation.isPending}
+                className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 hover:bg-white/25 border border-white/10"
+              >
+                <span className="text-lg">{emoji}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!isOwnStory && (
+          <div className="flex items-center gap-2">
+            <Input
+              data-testid="story-reply-input"
+              type="text"
+              placeholder="Reply..."
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              onKeyDown={handleReplyKeyDown}
+              onFocus={handleReplyFocus}
+              onBlur={handleReplyBlur}
+              className="flex-1 bg-white/10 backdrop-blur-sm border-white/20 text-white placeholder:text-white/50 rounded-full h-9 text-sm"
+            />
+            <Button
+              data-testid="story-reply-send"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleReply();
+              }}
+              disabled={!replyText.trim() || replyMutation.isPending}
+              className="rounded-full bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 h-9 w-9 flex-shrink-0"
+            >
+              {replyMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
           </div>
         )}
       </div>
