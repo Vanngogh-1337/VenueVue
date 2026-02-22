@@ -1628,6 +1628,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return res.status(403).json({ message: 'This profile is private' });
           }
         }
+
+        if (requesterId) {
+          const isMutual = await storage.isFollowing(requesterId, userId) && await storage.isFollowing(userId, requesterId);
+          if (!isMutual) {
+            safeUser.latitude = null;
+            safeUser.longitude = null;
+            safeUser.lastSeenAt = null;
+            (safeUser as any).currentCheckin = undefined;
+            (safeUser as any).currentVenue = undefined;
+          }
+        } else {
+          safeUser.latitude = null;
+          safeUser.longitude = null;
+          safeUser.lastSeenAt = null;
+        }
       }
       
       res.json(safeUser);
@@ -1700,6 +1715,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const followCounts = await storage.getFollowCounts(userId);
+
+      let isPermittedContact = false;
+      if (requesterId && userId !== requesterId) {
+        isPermittedContact = await storage.isFollowing(requesterId, userId) && await storage.isFollowing(userId, requesterId);
+      } else if (userId === requesterId) {
+        isPermittedContact = true;
+      }
+
+      let currentCheckin = null;
+      if (isPermittedContact) {
+        const sessionId = userId.toString();
+        const checkIn = await storage.getCheckInBySessionId(sessionId);
+        if (checkIn) {
+          const venue = await storage.getVenue(checkIn.venueId);
+          currentCheckin = {
+            venueId: checkIn.venueId,
+            venueName: venue?.name || null,
+            status: checkIn.status,
+            mode: checkIn.mode,
+            checkedInAt: checkIn.createdAt,
+          };
+        }
+      }
       
       const publicProfile = {
         id: user.id,
@@ -1725,6 +1763,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         funFact: user.funFact,
         dislikes: user.dislikes,
         energyTags: user.energyTags,
+        currentCheckin: isPermittedContact ? currentCheckin : null,
       };
       
       res.json(publicProfile);
@@ -2862,6 +2901,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const userId = req.user.id;
+      const { clientRequestId } = req.body;
+
+      if (clientRequestId) {
+        const [existing] = await db.select().from(idempotencyKeys)
+          .where(and(
+            eq(idempotencyKeys.key, clientRequestId),
+            eq(idempotencyKeys.userId, userId),
+            eq(idempotencyKeys.route, '/api/boost')
+          ));
+        if (existing) {
+          return res.json(existing.responseJson || { success: true, message: 'Already processed' });
+        }
+      }
+
       const sessionId = userId.toString();
       const checkIn = await storage.getCheckInBySessionId(sessionId);
       
@@ -2884,7 +2937,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await paymentManager.walletService.incrementCap(userId, 'boost');
       
       const boostedCheckIn = await storage.boostCheckIn(checkIn.id);
-      res.json({ ...boostedCheckIn, walletBalance: result.newBalance });
+      const responsePayload = { ...boostedCheckIn, walletBalance: result.newBalance };
+
+      if (clientRequestId) {
+        await db.insert(idempotencyKeys).values({
+          key: clientRequestId,
+          userId: userId,
+          route: '/api/boost',
+          responseJson: responsePayload,
+        }).onConflictDoNothing();
+      }
+
+      res.json(responsePayload);
     } catch (error) {
       console.error('Error boosting profile:', error);
       res.status(500).json({ message: 'Failed to boost profile' });
@@ -6902,13 +6966,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: 'Authentication required' });
       }
 
+      const { clientRequestId } = req.body;
+      const currentUserId = req.user.id;
+
+      if (clientRequestId) {
+        const [existing] = await db.select().from(idempotencyKeys)
+          .where(and(
+            eq(idempotencyKeys.key, clientRequestId),
+            eq(idempotencyKeys.userId, currentUserId),
+            eq(idempotencyKeys.route, '/api/follow')
+          ));
+        if (existing) {
+          return res.json(existing.responseJson || { success: true, message: 'Already processed' });
+        }
+      }
+
       const targetUserId = parseInt(req.params.userId);
       
       if (isNaN(targetUserId)) {
         return res.status(400).json({ message: 'Invalid user ID' });
       }
 
-      if (targetUserId === req.user.id) {
+      if (targetUserId === currentUserId) {
         return res.status(400).json({ message: 'Cannot follow yourself' });
       }
 
@@ -6919,7 +6998,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if already following or has pending request
-      const existingFollow = await storage.getFollowStatus(req.user.id, targetUserId);
+      const existingFollow = await storage.getFollowStatus(currentUserId, targetUserId);
       if (existingFollow) {
         if (existingFollow.status === 'approved') {
           return res.status(400).json({ message: 'Already following this user' });
@@ -6930,7 +7009,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Determine follow status based on target user's approval requirement
       const followStatus = targetUser.followerApprovalRequired ? 'pending' : 'approved';
-      const follow = await storage.followUser(req.user.id, targetUserId, followStatus);
+      const follow = await storage.followUser(currentUserId, targetUserId, followStatus);
 
       try {
         if (followStatus === 'pending') {
@@ -6939,7 +7018,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type: 'follow_request',
             title: 'New Follow Request',
             message: `${req.user.username} wants to follow you`,
-            payload: JSON.stringify({ followId: follow.id, fromUserId: req.user.id }),
+            payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
           });
         } else {
           await storage.createNotification({
@@ -6947,19 +7026,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type: 'new_follower',
             title: 'New Follower',
             message: `${req.user.username} is now following you`,
-            payload: JSON.stringify({ followId: follow.id, fromUserId: req.user.id }),
+            payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
           });
         }
       } catch (notifError) {
         console.error('Error creating follow notification:', notifError);
       }
 
-      res.json({ 
+      const responsePayload = { 
         success: true, 
         follow,
         status: followStatus,
         message: followStatus === 'pending' ? 'Follow request sent' : 'Now following'
-      });
+      };
+
+      if (clientRequestId) {
+        await db.insert(idempotencyKeys).values({
+          key: clientRequestId,
+          userId: currentUserId,
+          route: '/api/follow',
+          responseJson: responsePayload,
+        }).onConflictDoNothing();
+      }
+
+      res.json(responsePayload);
     } catch (error) {
       console.error('Error following user:', error);
       res.status(500).json({ message: 'Failed to follow user' });
@@ -8547,9 +8637,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const sender = await storage.getUser(senderId);
-      if (sender?.isMinor) {
-        return res.status(403).json({ message: 'Gifts are not available for minor accounts' });
-      }
 
       const receiver = await storage.getUser(receiverId);
       if (!receiver) {
@@ -8561,6 +8648,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (!gift) {
         return res.status(404).json({ message: 'Gift not found or disabled' });
+      }
+
+      if (sender?.isMinor && gift.isRomance) {
+        return res.status(403).json({ success: false, message: 'Romance gifts are not available for minor accounts' });
       }
 
       const result = await paymentManager.walletService.debitCoins(
@@ -13441,9 +13532,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/interactions/wave', requireAuth, async (req: AuthRequest, res) => {
     try {
       const senderId = req.user!.id;
-      const { targetUserId } = req.body;
+      const { targetUserId, clientRequestId } = req.body;
       if (!targetUserId) return res.status(400).json({ message: 'targetUserId required' });
       if (senderId === targetUserId) return res.status(400).json({ message: 'Cannot wave at yourself' });
+
+      if (clientRequestId) {
+        const [existing] = await db.select().from(idempotencyKeys)
+          .where(and(
+            eq(idempotencyKeys.key, clientRequestId),
+            eq(idempotencyKeys.userId, senderId),
+            eq(idempotencyKeys.route, '/api/interactions/wave')
+          ));
+        if (existing) {
+          return res.json(existing.responseJson || { success: true, message: 'Already processed' });
+        }
+      }
 
       const [rel] = await db.select().from(follows)
         .where(and(
@@ -13463,7 +13566,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       interactionRateLimits.set(rateKey, Date.now());
 
-      res.json({ success: true, type: 'wave', targetUserId });
+      const responsePayload = { success: true, type: 'wave', targetUserId };
+
+      if (clientRequestId) {
+        await db.insert(idempotencyKeys).values({
+          key: clientRequestId,
+          userId: senderId,
+          route: '/api/interactions/wave',
+          responseJson: responsePayload,
+        }).onConflictDoNothing();
+      }
+
+      res.json(responsePayload);
     } catch (error) {
       console.error('Wave error:', error);
       res.status(500).json({ message: 'Failed to send wave' });

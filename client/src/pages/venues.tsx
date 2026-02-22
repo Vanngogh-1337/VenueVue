@@ -165,7 +165,7 @@ export default function Venues() {
   });
   const activeBoosts = activeBoostsData?.boosts || [];
 
-  const userCity = currentUser?.city || '';
+  const userCity = (user as any)?.city || '';
   const regionKey = userCity.toLowerCase().trim();
   
   const { data: regionalBulletins = [], isLoading: bulletinsLoading } = useQuery<any[]>({

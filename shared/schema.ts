@@ -1546,6 +1546,7 @@ export const giftsCatalog = pgTable("gifts_catalog", {
   modeAllowlist: text("mode_allowlist").array(), // ['dating','social','business']
   isEnabled: boolean("is_enabled").default(true),
   emoji: text("emoji"),
+  isRomance: boolean("is_romance").default(false),
 });
 
 export const insertGiftsCatalogSchema = createInsertSchema(giftsCatalog).omit({

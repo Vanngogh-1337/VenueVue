@@ -77,6 +77,8 @@ export const featureFlags = {
   giftsInventoryEconomyV1: true,
   peopleHereQuickActionsV1: true,
   defaultPrivateAccountsV1: true,
+  bulletinBoardV1: true,
+  proBadgesV1: true,
 };
 
 if (import.meta.env.DEV) {
@@ -114,9 +116,10 @@ export function getDebugParams(): {
   renderAudit: boolean;
   perfAudit: boolean;
   graphicsQuality: 'low' | 'balanced' | 'high' | null;
+  dbAudit: boolean;
 } {
   if (typeof window === 'undefined') {
-    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null, forceLight: false, forceDark: false, renderAudit: false, perfAudit: false, graphicsQuality: null };
+    return { freezeAnimations: false, uiAudit: false, disableGlassV3: false, seed: null, forceLight: false, forceDark: false, renderAudit: false, perfAudit: false, graphicsQuality: null, dbAudit: false };
   }
   
   const params = new URLSearchParams(window.location.search);
@@ -131,6 +134,7 @@ export function getDebugParams(): {
     renderAudit: params.get('renderAudit') === '1',
     perfAudit: params.get('perfAudit') === '1',
     graphicsQuality: gq === 'low' || gq === 'balanced' || gq === 'high' ? gq : null,
+    dbAudit: params.get('dbAudit') === '1',
   };
 }
 
