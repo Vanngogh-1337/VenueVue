@@ -1,0 +1,259 @@
+REPLIT MEGA PROMPT (VenueVue) — HARMONY BROKER V1 (CONTROL PLANE) OVERLAYED ON OUR EXISTING SYSTEM
+Generated: 2026-02-22
+COPY/PASTE INTO REPLIT AGENT MODE. DO NOT SUMMARIZE. DO NOT SKIP STEPS.
+THIS PROMPT IS DESIGNED TO “WORK WITH WHAT WE ALREADY BUILT” AND OVERLAY THE BEST INDUSTRY PATTERNS:
+- Waze/Maps-style telemetry ingestion + normalization
+- Tinder-style strict compatibility filtering + idempotent writes
+- Snapchat-style ephemeral UX expectations + stable realtime rendering
+WITHOUT adding heavyweight infra (Kafka/Redis) yet. We implement a control-plane inside Express + Supabase.
+
+================================================================================
+0) PRIME DIRECTIVE / NON-NEGOTIABLES
+================================================================================
+- DO NOT redesign routes, page layouts, or spacing. Fix behavior/integrity/consistency only.
+- DO NOT break Shadow Venues (place_id uniqueness). No duplicate DB rows per place_id.
+- DO NOT remove existing features. Fix regressions and add missing invariants/diagnostics.
+- Beaconing is existential; must be deterministic, symmetric when it should be, and debuggable.
+- Every write that can be double-tapped must be idempotent server-side (client_request_id + unique constraints).
+- All cross-user visibility must respect privacy/minors constraints we already established.
+
+Feature flags (dev ON, prod OFF unless already live):
+- featureFlags.harmonyBrokerV1
+- featureFlags.uiAuditV1
+- featureFlags.presenceDiagV1
+- featureFlags.discoveryStableMergeV1
+- featureFlags.datingSemanticsV1
+- featureFlags.datingPassTTL72hV1
+- featureFlags.shadowFixtureAccountsV1
+
+================================================================================
+1) WHAT “HARMONY BROKER” MEANS IN VENUEVUE
+================================================================================
+We create an internal “control-plane” service layer that keeps the app in harmony:
+- Presence ingestion is normalized (canonical scope key: venueId/placeId/geo)
+- Discovery is computed deterministically (no self, no stale ghosts, no mode leakage)
+- UI lists are stable (no heartbeat reshuffle; only add/remove diffs)
+- Cleanup/self-heal is automatic (stale presence removed, expired passes removed, anomaly logs)
+- Diagnostics are first-class (we stop guessing)
+
+This is NOT a redesign. It’s a stabilization layer:
+- DB invariants + server enforcement + background janitors + client stable merge
+
+================================================================================
+2) CURRENT KNOWN FAILURE MODES (MUST FIX DURABLY)
+================================================================================
+A) place_id mismatch: query filters by placeId but heartbeat stores place_id null → nobody appears.
+B) alternating visibility / one-way visibility: A sees B but B not A → mismatched scopeKey, prefs, pass TTL, or auth-derived user mismatch.
+C) self appearing in In Your VUE → missing server-side self exclusion.
+D) list flicker / disappearance → unstable keys + full list replace instead of stable merge.
+E) dating pool mismatch: social works, dating doesn’t → over-restrictive preference logic, missing mutual targets logic, or incorrect defaults.
+F) stale objects: old presence rows never cleaned or cleaned too aggressively → “ghosts” or “vanish”.
+
+================================================================================
+3) ARCHITECTURE (V1 — NO NEW INFRA REQUIRED)
+================================================================================
+We keep everything inside your current stack:
+- Supabase (Postgres) = source of truth
+- Express server routes = secure gatekeeper (auth-derived user id, server-side filtering)
+- One broker worker in server process = scheduled janitor + outbox dispatcher
+- Client = stable merge + UI audit overlays
+
+Core pattern (industry standard):
+- Write minimal raw state to DB (presence, passes, likes)
+- Maintain append-only event log (“outbox”) for auditing + async reconciliation
+- Provide deterministic query endpoints for UI (no shared in-memory singleton state)
+- Run periodic janitors with advisory locks (self-healing)
+
+================================================================================
+4) PHASE 0 — OBSERVABILITY FIRST (NO FIXES UNTIL WE CAN SEE TRUTH)
+================================================================================
+4.1 Add UI Audit overlay (?uiAudit=1)
+Must display on every page (small fixed glass panel):
+- env (dev/prod)
+- DB fingerprint (Supabase URL project ref fragment)
+- current userId + role
+- feature flags states
+- last heartbeat payload sent (mode, isBeaconing, venueId, placeId, lat, lng, radius, boostUntil)
+- last /api/presence/nearby request params
+- last response candidate count
+- last exclusion reason summary (if provided)
+- list stability metrics: previousCount, nextCount, added, removed, reordered
+
+4.2 Add freezeAnimations and perfAudit:
+- ?freezeAnimations=1 pauses animations and transitions (deterministic tests)
+- ?perfAudit=1 shows render counts for InYourView list + PeopleHere + story viewer
+
+4.3 Server diag endpoints (behind presenceDiagV1)
+- GET /api/presence/diag/self
+  returns server-auth-derived userId, stored presence row, computed canonical scopeKey, staleness age, db fingerprint.
+- GET /api/presence/diag/dump?scope=venue:<id>|place:<id>|geo
+  returns all rows in that scope with active boolean and last_seen age.
+- GET /api/presence/diag/nearby?mode=... (auth derived viewer)
+  returns raw candidates + exclusion reasons counters: SELF, STALE, BEACON_OFF, MODE_MISMATCH, SCOPE_MISMATCH, OUT_OF_RADIUS, PASS_TTL, PREF_GENDER_TARGET, PREF_MUTUAL_TARGET, PREF_AGE.
+
+Hard Gate:
+- You can reproduce the current bug and diag endpoints explain WHY in plain data.
+
+================================================================================
+5) PHASE 1 — PRESENCE INVARIANTS (STOP OVERWRITES, STOP PLACE_ID NULL)
+================================================================================
+5.1 DB invariants
+presence table must be ONE ROW PER USER:
+- PK(user_id)
+- heartbeat upserts only by user_id
+- place_id is just a column, not a PK
+
+5.2 Auth-derived user_id (server)
+In POST /api/presence/heartbeat:
+- derive user_id from Supabase auth token
+- ignore any user_id in request body
+- return 401 if missing/invalid
+
+5.3 Canonical scopeKey write
+On each heartbeat, ensure:
+- lat/lng present (or explicit fallback)
+- beacon_mode stored
+- is_beaconing stored
+- venue_id stored if checked in
+- place_id stored if shadow venue resolved (Map Venue)
+- vue_radius_m stored
+
+5.4 FIX: PlaceStore -> BeaconStore bridge (client)
+Add top-level effect (AppShell) that pushes placeId into beaconStore:
+- when PlaceStore.currentPlace.placeId changes:
+  beaconStore.setPlaceId(placeId)
+- beaconStore.setPlaceId MUST trigger heartbeat param update so DB row place_id is written.
+
+5.5 FIX: Check-in wiring
+After api.checkIn success:
+- beaconStore.setVenueId(venueId)
+- if placeId exists: beaconStore.setPlaceId(placeId)
+After checkout:
+- clear venueId (and placeId if appropriate)
+
+Hard Gate:
+- Two phones in same place scope => diag/dump shows two rows concurrently with same place_id and both active.
+
+================================================================================
+6) PHASE 2 — DISCOVERY ENGINE (DETERMINISTIC, SYMMETRIC WHEN COMPATIBLE)
+================================================================================
+6.1 Server-side self exclusion (mandatory)
+In /api/presence/nearby: WHERE user_id <> viewer_user_id (auth derived)
+
+6.2 Strict mode match (mandatory)
+Dating shows only dating beacons, etc. No cross-mode leakage.
+
+6.3 ScopeKey match
+viewer scopeKey = venueId else placeId else geo.
+Candidates must match scopeKey if venue/place scope; geo uses radius.
+
+District radius policy (geo scope only):
+- min 1200m, default 2500m, max 5000m; clamp on server.
+
+6.4 Stable ordering + stable merge
+Server returns candidates with stable sort keys:
+boosted desc, distance asc, last_seen desc, userId asc.
+Client performs stable merge:
+- keep existing order for still-present items
+- add newcomers at appropriate position
+- remove only after missing 2 consecutive polls (anti-flicker grace)
+
+6.5 Dating semantics V1 (mutual targets) — matches real-world expectations
+Do NOT implement “straight male sees straight female only” logic.
+Implement mutual compatibility:
+Candidate appears iff:
+- candidate.gender_identity ∈ viewer.dating_targets (strict)
+AND viewer.gender_identity ∈ candidate.dating_targets
+AND candidate within age range
+AND both dating_enabled
+AND not blocked
+AND not PASS_TTL
+Defaults are permissive unless explicitly set.
+
+6.6 PASS TTL 72 hours (previous prompt)
+Enforce server-side exclusion for viewer->candidate pass for 72h.
+
+Hard Gate:
+- Asmaa and vanngogh with compatible targets see each other in Dating.
+- If one-way, diag/nearby explains exactly which rule blocked.
+
+================================================================================
+7) PHASE 3 — HARMONY BROKER WORKER (SELF-HEALING)
+================================================================================
+Create server/broker/harmonyBroker.ts and server/jobs/*:
+Use pg_advisory_lock to ensure one runner.
+
+7.1 Presence Janitor (every 60s)
+- delete presence rows where last_seen_at < now - 10 minutes
+- log metrics + anomalies
+
+7.2 Pass TTL Janitor (every 6h)
+- delete expired pass rows where expires_at <= now
+
+7.3 Anomaly Watchdog (every 5m)
+- detect invalid rows:
+  - is_beaconing=true but mode null
+  - place scope requests where place_id null
+  - presence rows missing lat/lng while geo scope
+- write to presence_anomalies table for admin review
+
+7.4 Outbox event log (optional but recommended)
+Create vv_events_outbox:
+- id, type, payload jsonb, created_at, processed_at null, dedupe_key unique
+Write events for:
+- heartbeat accepted
+- pass created
+- like created
+- match created
+This gives you auditability like major platforms.
+
+Hard Gate:
+- Integrity endpoint shows invariants stable over time.
+- Stale objects disappear; active objects remain.
+
+================================================================================
+8) PHASE 4 — SHADOW FIXTURE ACCOUNTS (CANARIES)
+================================================================================
+Implement idempotent seed script:
+- bmorexbetty (female; Ava shadow)
+- paris_pete (male; Asmaa shadow)
+Mark is_test_account=true; only visible to admins/test cohort/dev.
+
+Add QA endpoint (admin/dev):
+POST /api/qa/set-profile to toggle shadow gender/targets without changing real accounts.
+Use this to prove gender preference filters are correct.
+
+Hard Gate:
+- Toggle bmorexbetty from female to male:
+  - vanngogh female-only stops seeing bmorexbetty with exclusion reason PREF_GENDER_TARGET.
+
+================================================================================
+9) ACCEPTANCE GATES (NO CLAIMS WITHOUT PROOF)
+================================================================================
+A) Two phones, same scope, same mode:
+- both see each other simultaneously for 60 seconds; no alternating disappear.
+B) Self never appears:
+- server excludes self; diag shows SELF exclusion count >0.
+C) Dating compatibility:
+- mutual targets allow both to see each other when compatible.
+D) Pass TTL works:
+- pass hides candidate for 72h; janitor cleans expired passes.
+E) Shadow venue place_id intact:
+- no duplicate place_id venue rows; two users at unregistered Starbucks match by place_id.
+
+Evidence required:
+- uiAudit screenshots from both phones
+- diag/self + diag/dump + diag/nearby outputs
+- Playwright tests for self exclusion + pass TTL + mutual targets
+- list of changed files
+
+================================================================================
+10) START ORDER (DO NOT DEVIATE)
+================================================================================
+1) Implement Phase 0 diagnostics + uiAudit first.
+2) Fix presence invariants + placeId propagation.
+3) Fix discovery engine + self exclusion + stable merge.
+4) Add broker worker janitors + integrity endpoints.
+5) Add shadow fixtures + QA toggles + run tests.
+
+END. START NOW. Beaconing is the core; Harmony Broker makes it unbreakable.
