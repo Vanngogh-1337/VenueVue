@@ -1,6 +1,6 @@
 import { db } from './db';
-import { users, venues, remoteFlags, adminSettings } from '@shared/schema';
-import { sql, eq } from 'drizzle-orm';
+import { users, venues, remoteFlags, adminSettings, wallets } from '@shared/schema';
+import { sql, eq, notInArray } from 'drizzle-orm';
 
 async function ensureUser(userData: any): Promise<void> {
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.username, userData.username)).limit(1);
@@ -394,6 +394,28 @@ export async function seedEssentialData() {
 
     await ensureAdminSetting('emailNotifications', 'true');
     await ensureAdminSetting('twoFactorEnabled', 'false');
+
+    // Backfill wallets for all users who don't have one
+    try {
+      const existingWalletUserIds = db.select({ userId: wallets.userId }).from(wallets);
+      const usersWithoutWallets = await db.select({ id: users.id }).from(users)
+        .where(notInArray(users.id, existingWalletUserIds));
+      
+      if (usersWithoutWallets.length > 0) {
+        const walletValues = usersWithoutWallets.map(u => ({
+          userId: u.id,
+          balance: 100,
+          lifetimeEarned: 100,
+          lifetimeSpent: 0,
+        }));
+        for (let i = 0; i < walletValues.length; i += 50) {
+          await db.insert(wallets).values(walletValues.slice(i, i + 50));
+        }
+        console.log(`[SeedEssential] Created wallets for ${usersWithoutWallets.length} users (100 welcome coins each)`);
+      }
+    } catch (walletErr) {
+      console.error('[SeedEssential] Wallet backfill error:', walletErr);
+    }
 
     console.log('[SeedEssential] Essential data consistency check complete!');
   } catch (error) {

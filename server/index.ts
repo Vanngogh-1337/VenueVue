@@ -10,6 +10,12 @@ import { startModerationWorker, isModerationV2Enabled } from './moderation';
 import { startScheduler as startCronOps, runJob } from './cronops/index';
 import { seedE2EFixtures } from './seed-e2e';
 import { startHarmonyBroker } from './broker/harmonyBroker';
+import { seedEssentialData } from './seedEssentialData';
+import { seedBadgeCatalog } from './seedBadgeCatalog';
+import { seedChipCatalog } from './seedChipCatalog';
+import { seedGiftsCatalog } from './seedGiftsCatalog';
+import { seedDefaultProducts } from './seedStoreProducts';
+import { seedBoostPackages } from './seedBoostPackages';
 
 const app = express();
 
@@ -139,6 +145,21 @@ app.use((req, res, next) => {
   }
 
   const server = await registerRoutes(app);
+
+  // Seed essential data (catalogs, venues, etc.) on every startup
+  try {
+    await seedEssentialData();
+    await Promise.all([
+      seedBadgeCatalog(),
+      seedChipCatalog(),
+      seedGiftsCatalog(),
+      seedDefaultProducts(),
+      seedBoostPackages(),
+    ]);
+    console.log('[Seed] All catalog data seeded successfully');
+  } catch (seedErr) {
+    console.error('[Seed] Error seeding data:', seedErr);
+  }
 
   if (process.env.NODE_ENV !== 'production') {
     seedE2EFixtures().catch(err => console.error('[E2E Seed] Error:', err));

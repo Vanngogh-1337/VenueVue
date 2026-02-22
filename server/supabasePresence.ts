@@ -9,6 +9,7 @@ const TABLE_RECHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 const SAFE_COLUMNS = 'user_id, beacon_on, mode, presence, venue_id, lat, lng, accuracy_m, boost_active, updated_at';
 const SAFE_COLUMNS_WITH_PLACE = 'user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at';
+let _placeIdMissing = false;
 
 export interface PresenceRow {
   user_id: string;
@@ -128,12 +129,21 @@ async function resilientSelect(
   client: SupabaseClient,
   queryBuilder: (cols: string) => any
 ): Promise<{ data: any[]; error?: string }> {
+  if (_placeIdMissing) {
+    const { data, error } = await queryBuilder(SAFE_COLUMNS);
+    if (error) return { data: [], error: error.message };
+    return { data: (data || []).map((r: any) => ({ ...r, place_id: null })) };
+  }
+
   const { data, error } = await queryBuilder(SAFE_COLUMNS_WITH_PLACE);
   if (!error) return { data: data || [] };
 
   const errMsg = (error.message || '').toLowerCase();
   if (errMsg.includes('column') || errMsg.includes('place_id')) {
-    console.warn(`[Presence] Column error in select, retrying without place_id: ${error.message}`);
+    if (!_placeIdMissing) {
+      console.warn(`[Presence] place_id column not found in presence_sessions, using fallback (this message will not repeat)`);
+      _placeIdMissing = true;
+    }
     const retry = await queryBuilder(SAFE_COLUMNS);
     if (retry.error) {
       return { data: [], error: retry.error.message };
@@ -150,7 +160,10 @@ function retryWithoutMissingColumn(error: any, row: Record<string, any>): string
     const colMatch = error.message.match(/'(\w+)' column/i);
     const missingCol = colMatch?.[1];
     if (missingCol && row[missingCol] !== undefined) {
-      console.warn(`[Presence] Column '${missingCol}' missing from presence_sessions, retrying without it`);
+      if (!_placeIdMissing && missingCol === 'place_id') {
+        _placeIdMissing = true;
+        console.warn(`[Presence] Column '${missingCol}' missing from presence_sessions, using fallback`);
+      }
       delete row[missingCol];
       return missingCol;
     }
@@ -189,6 +202,7 @@ export async function upsertPresence(input: PresenceUpsertInput): Promise<{ ok: 
     ...input,
     updated_at: new Date().toISOString(),
   };
+  if (_placeIdMissing) delete row.place_id;
 
   const { data, error } = await client
     .from('presence_sessions')
@@ -281,13 +295,13 @@ export async function clearPresence(userId: string): Promise<{ ok: boolean; erro
     mode: 'social',
     presence: 'off_grid',
     venue_id: null,
-    place_id: null,
     lat: null,
     lng: null,
     accuracy_m: null,
     boost_active: false,
     updated_at: new Date().toISOString(),
   };
+  if (!_placeIdMissing) row.place_id = null;
 
   const { error } = await client
     .from('presence_sessions')
