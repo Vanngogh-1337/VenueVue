@@ -165,7 +165,12 @@ export default function Venues() {
   });
   const activeBoosts = activeBoostsData?.boosts || [];
 
-  const userCity = (user as any)?.city || '';
+  const checkedInVenueCity = useMemo(() => {
+    if (!currentUser?.venueId || !venues) return '';
+    const venue = venues.find(v => v.id === currentUser.venueId);
+    return venue?.city || '';
+  }, [currentUser?.venueId, venues]);
+  const userCity = (user as any)?.city || checkedInVenueCity || '';
   const regionKey = userCity.toLowerCase().trim();
   
   const { data: regionalBulletins = [], isLoading: bulletinsLoading } = useQuery<any[]>({
