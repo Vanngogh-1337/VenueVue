@@ -1,0 +1,266 @@
+REPLIT ADVANCED TECHNOLOGIES INVESTIGATION + IMPLEMENTATION PROMPT (VenueVue) — 2026 INDUSTRY STANDARDS OVERLAY
+Generated: 2026-02-22
+STACK REALITY: Web-first React + Vite client, Express server, Supabase (Postgres/Auth/Storage/Realtime). “Mobile view” = responsive/PWA.
+MISSION: Take what already works and raise reliability, integrity, realtime UX, media quality, messaging/notifications logic, and admin control to modern 2026 expectations WITHOUT redesigning layout/routes.
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS WITHOUT PASSING ACCEPTANCE GATES WITH EVIDENCE.
+This prompt is both (A) a technology investigation and (B) a constrained implementation plan with proof.
+
+================================================================================
+0) NON‑NEGOTIABLES
+================================================================================
+- DO NOT redesign pages, routes, or spacing. Preserve the current UI formula and layout pixels.
+- DO NOT remove features. Only add, harden, and fix.
+- Everything new goes behind feature flags (dev ON, prod OFF until verified).
+- “No false pass”: every phase includes tests + uiAudit/diag proofs.
+- Maintain privacy/safety constraints already established (anti-stalking, minors restrictions).
+- Web-only project: do NOT add Expo/React-Navigation assumptions. Implement responsive/PWA solutions.
+
+Feature flags (create if missing):
+- featureFlags.harmonyBrokerV1
+- featureFlags.realtimeNotificationsV1
+- featureFlags.webPushV1
+- featureFlags.messagingV2
+- featureFlags.storiesV5_mediaPipelineV1
+- featureFlags.mediaTranscodeV1
+- featureFlags.moderationAutoFlagV1
+- featureFlags.searchRecosV1
+- featureFlags.observabilityV1
+- featureFlags.pwaHardeningV1
+
+================================================================================
+1) OUTPUT REQUIRED FROM REPLIT (INVESTIGATION DELIVERABLES)
+================================================================================
+Before coding, produce a “Tech Radar + Gap Map” with 3 columns:
+(A) CURRENT STATE (what exists in this repo today, with file paths)
+(B) INDUSTRY STANDARD OPTIONS (best practices, recommended tech)
+(C) VENUEVUE V1 INCREMENT (what we can realistically add now with minimal infra)
+
+Rules:
+- Use our existing stack first (Supabase + Express) unless there’s a strong reason not to.
+- For any external service proposed, include:
+  - why needed
+  - cost/complexity
+  - migration path (keep switching to other vendor later easy)
+
+================================================================================
+2) THE CORE “CONTROL PLANE” (HARMONY BROKER) — BASELINE REQUIRED
+================================================================================
+We implement/finish Harmony Broker V1 as the foundation:
+- Presence invariants (PK user_id, scopeKey consistency, self exclusion, stable merge)
+- Dating semantics (mutual targets) + pass TTL + exclusion reason diagnostics
+- Janitors (stale presence cleanup, pass TTL cleanup) + anomaly logs
+- Diagnostics endpoints (diag/self, diag/dump, diag/nearby) + uiAudit overlay
+
+If any of these are incomplete, fix them first. Everything else depends on this.
+
+Acceptance Gate 2:
+- Two phones, same scope/mode → both see each other simultaneously for 60s (no alternating)
+- Self never appears
+- diag/nearby returns exclusion reasons for every missing candidate
+- Stable merge prevents flicker/reshuffle
+
+================================================================================
+3) ADVANCED TECHNOLOGIES “CORNERS” — INVESTIGATE + IMPLEMENT IN SMALL, SAFE INCREMENTS
+================================================================================
+
+3A) REALTIME & NOTIFICATIONS (IN-APP + PUSH)
+Goal: 2026-grade notification routing:
+- in-app HUD bell + ticker + read/cleared states
+- realtime delivery when both users online
+- push delivery when offline (web push first; native later)
+
+Investigate & implement:
+1) In-app realtime notifications:
+   - Use Supabase Realtime Broadcast/Presence (or Postgres changes) for low-latency fanout.
+   - Add notifications table with:
+     id, user_id, type, payload, created_at, read_at, dismissed_at, priority, route_hint
+   - Notification router:
+     - bell panel list
+     - ticker (last event)
+     - badge counts
+     - clear-on-view logic
+   - “No spam” throttles: per-type rate limits, collapse keys (e.g., “5 waves” becomes 1 summary)
+
+2) Web Push (PWA):
+   - Add Service Worker + PushManager subscription flow (opt-in).
+   - Store subscriptions in DB with user_id, endpoint, keys, created_at, last_used_at.
+   - Add server push sender (VAPID JWT signing).
+   - Make it optional and safe: webPushV1 flag.
+   - Ensure secure context (HTTPS) and CSRF safety.
+
+Acceptance Gate 3A:
+- When user receives DM request: in-app bell increments instantly (realtime)
+- If user is offline: push notification is sent (if opted-in)
+- Clicking bell toggles open/close; list scrolls without trapping user
+- Notifications marked read when opened; unread count clears correctly
+
+3B) MESSAGING “2026 DM LOGIC” (REQUESTS, DIRECTS, READ RECEIPTS, SAFE REACTIONS)
+Goal: modern social messaging expectations:
+- Requests vs Direct
+- Accept request → thread moves to Direct
+- Sender sees “sent request” archive
+- Read receipts & typing indicators (optional)
+- Safe-only reactions (❤️ 🔥 😂 🙌 😊 💯)
+- Block/report controls that update permissions immediately
+
+Investigate & implement:
+- Data model:
+  conversations (id, kind: direct|request, created_at)
+  conversation_participants (conversation_id, user_id, role, last_read_at)
+  messages (id, conversation_id, sender_id, body, media_ref?, created_at, deleted_at?)
+  message_reactions (message_id, user_id, emoji, created_at) with rate limits
+- Permission engine:
+  - If not mutual accepted: only request thread allowed, recipient can accept/deny
+  - After accept: direct messaging enabled
+  - Block overrides everything immediately (server-side)
+- Realtime:
+  - Use Supabase Realtime broadcast for typing, read receipts, reactions
+- UI stability:
+  - fix bubble contrast (VV clear text bubble)
+  - ensure chat view scales to content (no overflow beyond glass container)
+
+Acceptance Gate 3B:
+- Follow request → notification + request state shown
+- Message to non-contact goes to Requests, not Direct
+- Accept request → moves to Direct automatically for both users
+- Block prevents seeing each other in In Your VUE, messages, stories, gifts
+
+3C) STORIES + MEDIA PIPELINE (IG-LEVEL RELIABILITY)
+Goal: Stories are reliable, fast, and controllable:
+- Pre-post editor includes: privacy, mute toggle, audio preview, venue tag selection
+- Prevent double-post (upload button transitions to uploading; idempotent)
+- Viewer overlay fits between top and bottom nav (react bar never hidden)
+- User can delete their own stories (menu “…”)
+- Support thumbnails, transcoding, and consistent playback
+
+Investigate & implement:
+- Storage:
+  - Use Supabase Storage for images now; ensure resumable upload option (TUS if available).
+  - For video: decide between:
+    (A) Supabase Storage + server-side ffmpeg transcode/thumbnail worker
+    (B) External video pipeline (Mux) for immediate ABR/HLS and fast processing
+  - Implement migration-ready abstraction:
+    MediaProvider interface (SupabaseProvider now; later Mux/R2/S3)
+
+- Media processing:
+  - For V1: always generate:
+    - poster thumbnail
+    - normalized MP4/H264/AAC at target bitrate
+  - Maintain:
+    media_assets table with status: uploading|processing|ready|failed
+
+Acceptance Gate 3C:
+- Video story upload works without “auth required” errors (signed upload paths)
+- Button double-click cannot create duplicates (server idempotency)
+- Audio preview works in pre-post screen
+- Viewer react bar is visible and usable (never behind nav)
+- Story delete works and updates instantly
+
+3D) CONTENT MODERATION (AUTOMATED + REVIEW QUEUE)
+Goal: IG-level automated moderation strictness:
+- Automatically flag + remove from public view based on policy thresholds
+- Keep “reviewable spectrum” (false positives go to queue)
+- Protect against hate speech and explicit sexual content, plus violent/gore
+- Make it scalable with minimal admin load
+
+Investigate & implement:
+- Text moderation:
+  - prohibited phrases + ML classifier (config thresholds)
+  - language-aware (multi-language)
+- Image/video moderation:
+  - Lightweight model or third-party API; process thumbnails + sampled frames
+  - Store moderation_results with scores + labels + decision
+- Admin queue:
+  - filter by venue, user, location, type, severity, time
+  - bulk actions + audit logs
+
+Acceptance Gate 3D:
+- Upload explicit content → automatically hidden from public feed; appears in moderation queue
+- Hate speech in text → blocked or shadow-hidden depending on policy
+- Admin can override; audit logs recorded
+
+3E) SEARCH / RECOMMENDATIONS (VENUES + PEOPLE) — SAFE BY DESIGN
+Goal: better “Map Venue” resolution + venue recos + match recos without creepy stalking.
+Investigate:
+- Google Places resolve proxy + caching/throttling
+- place_id uniqueness (no duplicates)
+- Reco signals:
+  - distance, activity, time-of-day vibe, user preferences (opt-in)
+- AI layer (optional):
+  - embed venue descriptions + user interest tags, retrieve similar
+  - keep explainability and privacy: do not leak sensitive data
+
+Acceptance Gate 3E:
+- Map Venue resolves actual establishment names via place_id
+- Cached results reduce API calls
+- No duplicate place rows for same place_id
+
+3F) OBSERVABILITY / RELIABILITY (NO MORE “IT SHOULD WORK”)
+Goal: the system reports its own health.
+Investigate & implement:
+- Structured logs with request_id / user_id (hashed)
+- Error reporting (Sentry) + session replay in dev/staging only
+- Metrics dashboard (admin):
+  - active beacons, nearby queries, message send rates, story upload failures
+- Automated regression tests:
+  - Playwright E2E gates for beaconing, follow flow, story upload, DM requests
+- “No layout drift” bounding-box checks for critical UI
+
+Acceptance Gate 3F:
+- A failing flow produces a diagnosable error with trace_id
+- Playwright gates run and fail on regression
+
+3G) PWA HARDENING (WEB “MOBILE APP” FEEL)
+Goal: consistent layout across phone models:
+- Safe-area padding (iOS notch), responsive container sizing
+- Fixed nav tiles with no gaps
+- Auto-scroll-to-top on route change
+- gesture / swipe correctness (gallery finger glide)
+- “popdowns” scroll (sign-out reachable)
+
+Acceptance Gate 3G:
+- On 3 different viewport sizes, nav shows all tabs
+- route change resets scroll to top
+- popdown menus scroll and remain accessible
+
+================================================================================
+4) TECHNOLOGY OPTIONS (INVESTIGATE, THEN PICK LOW-RISK V1 INCREMENTS)
+================================================================================
+For each area above, provide:
+- V1 “use what we have” option (Supabase/Express)
+- V2 “scale” option (external service) with migration plan
+
+Examples (do not implement all at once):
+- Video pipeline: (A) ffmpeg worker on server vs (B) Mux API pipeline
+- Object storage: Supabase Storage now vs Cloudflare R2 (S3 compatible) later
+- Live audio/video: WebRTC P2P now vs LiveKit SFU later
+- Notifications: Supabase Realtime now vs dedicated pub/sub later
+
+================================================================================
+5) IMPLEMENTATION ORDER (STRICT)
+================================================================================
+Order:
+1) Harmony Broker + diag + uiAudit (foundation)
+2) Messaging V2 (requests/direct) + notification router
+3) Stories V5 media reliability + idempotency + overlay fit
+4) Moderation auto-flag + admin queue
+5) WebPush + PWA hardening
+6) Search/Recos + Places caching
+7) Optional upgrades: ffmpeg worker / Mux / R2 / LiveKit
+
+No skipping.
+
+================================================================================
+6) HARD PROOF REQUIREMENTS
+================================================================================
+For each implemented subfeature, Replit must include:
+- file list changed
+- DB migrations / SQL
+- endpoint contracts
+- tests added (Playwright)
+- uiAudit screenshot or logs proving correct behavior
+- performance note (no full-screen heavy blurs; no constant rerenders)
+
+END.
