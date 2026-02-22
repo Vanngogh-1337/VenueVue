@@ -78,6 +78,11 @@ Key architectural decisions and features include:
 -   **Privacy Settings V2**: Four privacy columns (accountPrivate, storyPrivacy, checkinVisibility, dmPolicy) with safe defaults, dedicated `/settings/privacy` page with toggle/dropdown controls, server-side enforcement via profile update schema.
 -   **Venue Ops Linking V2**: Backfilled `venue_team_members` owner rows for existing venues, venue creation auto-creates owner team member, venue-ops page uses `/api/user/managed-venues` endpoint for resilient venue discovery.
 -   **Feature Flags V4**: 4 new flags: beaconingHardeningV1, mobileWebHardeningV2, privacySettingsV2, venueOpsLinkingV2.
+-   **CronOps Always-On V1**: CronOps scheduler force-enabled (never flag-gated for critical maintenance). 51+ registered jobs across presence, media, stories, notifications, integrity, moderation, economy subsystems. Retry fallback on startup failure. cronOpsV1 flag set to true in seed data.
+-   **HealthGuard Watchdog V1**: Independent interval-based compliance monitor (server/healthguard.ts) running every 2 minutes. Monitors 11 hard metrics (stale presence, anomalous rows, expired stories, stuck media, missing venue owners, null username_norm, expired sessions, old notifications, blocked media visible, negative wallets, CronOps scheduler health). Auto-triggers repair jobs when thresholds violated. Auto-restarts CronOps if scheduler stops. Endpoints: GET/POST `/api/admin/health-compliance`.
+-   **New CronOps Jobs**: data_sync_watchdog (venue team backfill, username_norm, orphan cleanup), media_asset_cleanup (stuck uploads), notification_cleanup (30-day pruning).
+-   **Privacy Enforcement Hardening**: accountPrivate enforced in follow flow (requires approval), checkinVisibility enforced on profile views and `/api/user/:id/checkin` endpoint using canSeeCheckin helper.
+-   **Feature Flags V2-V4 Seeded**: All 18 V2/V3/V4 feature flags now seeded in remote_flags table for admin dashboard visibility.
 
 ## External Dependencies
 -   **Frontend Framework**: React
