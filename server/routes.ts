@@ -1920,13 +1920,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // in discovery results, proving beaconing works. They never filter, replace,
       // or re-rank real candidates — they are purely additive to the candidate pool.
       // targetUsername=null means "mirror for everyone" (original Ava Shadow behavior).
+      // PRODUCTION-ENABLED: This runs in all environments for ongoing POC verification.
+      // To disable shadow mirroring without a code change, set SHADOW_MIRROR_DISABLED=1.
       const SHADOW_PAIRS: Array<{ shadowUsername: string; targetUsername: string | null }> = [
         { shadowUsername: 'shadow_tester', targetUsername: null },
         { shadowUsername: 'bmorexbetty', targetUsername: 'vanngogh' },
         { shadowUsername: 'Paris_pete', targetUsername: 'Asmaa Vann' },
       ];
 
-      if (user.latitude && user.longitude) {
+      if (user.latitude && user.longitude && !process.env.SHADOW_MIRROR_DISABLED) {
         const mirrorPromises = SHADOW_PAIRS
           .filter(pair => pair.targetUsername === null || pair.targetUsername === user.username)
           .map(async (pair) => {

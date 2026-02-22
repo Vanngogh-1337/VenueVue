@@ -48,7 +48,10 @@ Key architectural decisions and features include:
 -   **Default Private Accounts V1**: followerApprovalRequired defaults to true for new users, "Private Account" toggle in privacy settings, feature-flagged.
 -   **QA Hardening Pass V2**: Idempotency on all POST actions (follow, wave, boost, story post, gift send) using client_request_id + idempotencyKeys table. Profile viewer privacy mode hiding check-in data for non-permitted contacts. Romance gift blocking for minors. Bulletin Board city fallback chain. Debug toggles (dbAudit).
 
+-   **Shadow POC Accounts**: Pair-specific shadow mirroring system (SHADOW_PAIRS array) with bmorexbetty↔vanngogh, Paris_pete↔Asmaa Vann, shadow_tester↔everyone. Additive-only beacon presence verification. Production-enabled with SHADOW_MIRROR_DISABLED env toggle.
+
 ## Recent Changes
+- 2026-02-22: Shadow POC Accounts — bmorexbetty (shadows vanngogh), Paris_pete (shadows Asmaa Vann), refactored shadow mirroring to SHADOW_PAIRS array with pair-specific targeting, env toggle SHADOW_MIRROR_DISABLED
 - 2026-02-22: QA Hardening Mega Pass — bulletinBoardV1 flag, idempotency hardening (follow/wave/boost), profile viewer privacy mode, romance gift blocking for minors, debug toggle dbAudit, city fallback for bulletin board
 - 2026-02-22: Story Viewer Safe-Area Fit V1, Gifts/Inventory Economy V1, People Here Quick Actions V1, Default Private Accounts V1 — all implemented and Playwright tested
 - 2026-02-22: Published to production
