@@ -967,7 +967,7 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
         </Button>
       </div>
 
-      <div data-testid="story-editor-toolbar" className="px-4 pb-4 flex gap-2">
+      <div data-testid="story-editor-toolbar" className="px-4 pb-4 flex gap-2 overflow-x-auto flex-nowrap scrollbar-hide" style={{ WebkitOverflowScrolling: 'touch' }}>
         <button
           className={`camera-overlay-dock-btn-inline ${showFilters ? 'active' : ''}`}
           onClick={() => { setShowFilters(!showFilters); if (!showFilters) setShowAdjustments(false); }}
