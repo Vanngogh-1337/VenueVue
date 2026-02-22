@@ -1915,19 +1915,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const mode = user.beaconMode || 'social';
 
-      // Shadow tester mirrors the requesting user's beacon mode and location (dev only)
-      if (process.env.NODE_ENV !== 'production') {
-        const shadowUser = await storage.getUserByUsername('shadow_tester');
-        if (shadowUser && shadowUser.id !== userId) {
-          try {
-            await storage.updateUserProfile(shadowUser.id, {
-              beaconMode: mode,
-              latitude: user.latitude,
-              longitude: user.longitude,
-              lastSeenAt: new Date(),
-            } as any);
-          } catch {}
-        }
+      // Shadow POC accounts: additive-only presence mirroring for beacon verification.
+      // These users mirror the requesting user's location/mode so they always appear
+      // in discovery results, proving beaconing works. They never filter, replace,
+      // or re-rank real candidates — they are purely additive to the candidate pool.
+      // targetUsername=null means "mirror for everyone" (original Ava Shadow behavior).
+      const SHADOW_PAIRS: Array<{ shadowUsername: string; targetUsername: string | null }> = [
+        { shadowUsername: 'shadow_tester', targetUsername: null },
+        { shadowUsername: 'bmorexbetty', targetUsername: 'vanngogh' },
+        { shadowUsername: 'Paris_pete', targetUsername: 'Asmaa Vann' },
+      ];
+
+      if (user.latitude && user.longitude) {
+        const mirrorPromises = SHADOW_PAIRS
+          .filter(pair => pair.targetUsername === null || pair.targetUsername === user.username)
+          .map(async (pair) => {
+            try {
+              const shadowUser = await storage.getUserByUsername(pair.shadowUsername);
+              if (shadowUser && shadowUser.id !== userId) {
+                await storage.updateUserProfile(shadowUser.id, {
+                  beaconEnabled: true,
+                  beaconMode: mode,
+                  latitude: user.latitude,
+                  longitude: user.longitude,
+                  lastSeenAt: new Date(),
+                } as any);
+              }
+            } catch {}
+          });
+        await Promise.all(mirrorPromises);
       }
       const radiusMeters = parseInt(req.query.radius as string) || BEACON_CONSTANTS.DEFAULT_RADIUS_METERS;
       const seed = req.query.seed ? parseInt(req.query.seed as string) : null;

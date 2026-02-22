@@ -141,6 +141,44 @@ export async function seedEssentialData() {
     }
 
     await ensureUser({
+      username: 'bmorexbetty',
+      password: 'shadow123POC!',
+      userType: 'user',
+      isAdmin: false,
+      role: 'user',
+      displayName: 'Betty More',
+      bio: 'Creative soul & social butterfly. Love connecting with people at events, cafes, and anywhere the vibe is right. Always up for good conversation and new experiences!',
+      interests: ['photography', 'live music', 'coffee', 'yoga', 'travel', 'street art', 'dancing', 'networking'],
+      lookingFor: ['Networking', 'Hanging out', 'Dating'],
+      occupation: 'Creative Director',
+      company: 'Vibe Studios',
+      education: 'Visual Arts @ Parsons',
+      age: 27,
+      city: 'Stuttgart',
+      beaconEnabled: true,
+      beaconMode: 'social',
+    });
+
+    await ensureUser({
+      username: 'Paris_pete',
+      password: 'shadow123POC!',
+      userType: 'user',
+      isAdmin: false,
+      role: 'user',
+      displayName: 'Pete Parisien',
+      bio: 'Entrepreneur and co-working enthusiast. Building connections one venue at a time. Big believer in community-driven spaces and collaborative energy.',
+      interests: ['entrepreneurship', 'co-working', 'fitness', 'food', 'art', 'travel', 'music', 'tech'],
+      lookingFor: ['Networking', 'Studying'],
+      occupation: 'Startup Founder',
+      company: 'NexHub Ventures',
+      education: 'Business @ ESSEC Paris',
+      age: 31,
+      city: 'Stuttgart',
+      beaconEnabled: true,
+      beaconMode: 'business',
+    });
+
+    await ensureUser({
       username: 'VenueVue',
       password: 'SYSTEM_NO_LOGIN',
       displayName: 'VenueVue',
