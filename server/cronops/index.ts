@@ -68,6 +68,7 @@ import './jobs/bulletin_expire';
 import './jobs/events_outbox_prune';
 import './jobs/venue_events_archive';
 import './jobs/presence_cache_cleanup';
+import './jobs/store_selfheal';
 
 export {
   startScheduler,

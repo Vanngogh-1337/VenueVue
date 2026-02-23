@@ -4,14 +4,14 @@ import { GoogleMap, useLoadScript, Marker, Autocomplete } from "@react-google-ma
 import { Link, useLocation } from "wouter";
 import { getMapVenues } from "@/lib/api";
 import { useBeaconStore } from '@/lib/beaconStore';
-import { featureFlags } from '@/lib/featureFlags';
+import { featureFlags, useFeatureFlag } from '@/lib/featureFlags';
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate, Building2, ChevronDown } from "lucide-react";
+import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate, Building2, ChevronDown, Map as MapIcon, List } from "lucide-react";
 
 const libraries: ("places")[] = ["places"];
 
@@ -238,6 +238,8 @@ export default function MapPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { setPlaceId, setVenueId, setLocation, enabled: beaconEnabled } = useBeaconStore();
   const [, navigate] = useLocation();
+  const showListToggle = useFeatureFlag('mapListViewV1');
+  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -342,6 +344,24 @@ export default function MapPage() {
       map.setZoom(12);
     }
   };
+
+  const venuesGroupedByCity = useMemo(() => {
+    if (!venues) return {};
+    const groups: Record<string, MapVenue[]> = {};
+    venues.forEach((v) => {
+      const key = v.city || 'Other';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(v);
+    });
+    const sortedKeys = Object.keys(groups).sort((a, b) => {
+      if (a === 'Other') return 1;
+      if (b === 'Other') return -1;
+      return a.localeCompare(b);
+    });
+    const sorted: Record<string, MapVenue[]> = {};
+    sortedKeys.forEach((k) => { sorted[k] = groups[k]; });
+    return sorted;
+  }, [venues]);
 
   const filteredVenues = useMemo(() => {
     let filtered = venuesWithCoords;
@@ -589,6 +609,24 @@ export default function MapPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {showListToggle && (
+              <div className="flex rounded-full border border-cyan-500/30 overflow-hidden">
+                <button
+                  onClick={() => setViewMode('map')}
+                  className={`flex items-center gap-1 px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === 'map' ? 'bg-cyan-500 text-white shadow-[0_0_8px_rgba(0,255,255,0.4)]' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  <MapIcon className="h-3.5 w-3.5" />
+                  Map
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`flex items-center gap-1 px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === 'list' ? 'bg-cyan-500 text-white shadow-[0_0_8px_rgba(0,255,255,0.4)]' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  List
+                </button>
+              </div>
+            )}
             <Button 
               variant="outline" 
               size="sm" 
@@ -599,15 +637,56 @@ export default function MapPage() {
               <Locate className={`h-4 w-4 mr-1 ${isLocating ? 'animate-pulse' : ''}`} />
               {isLocating ? 'Locating...' : 'Locate Me'}
             </Button>
-            <Link href="/venues">
-              <Button variant="outline" size="sm">
-                List View
-              </Button>
-            </Link>
           </div>
         </div>
       </div>
 
+      {viewMode === 'list' && showListToggle ? (
+        <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-220px)] overflow-y-auto mt-3 space-y-4 pb-4">
+          {Object.entries(venuesGroupedByCity).map(([city, cityVenuesList]) => (
+            <div key={city}>
+              <div className="flex items-center justify-between px-1 mb-2">
+                <h3 className="text-lg font-bold text-foreground">{city}</h3>
+                <span className="text-xs text-muted-foreground">{cityVenuesList.length} venue{cityVenuesList.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div className="space-y-2">
+                {cityVenuesList.map((venue) => (
+                  <div
+                    key={venue.id}
+                    onClick={() => navigate(`/venue/${venue.id}`)}
+                    className="vv-glass vv-glass-v3 vv-glass-card rounded-xl p-4 cursor-pointer hover:border-cyan-500/30 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-semibold text-foreground truncate">{venue.name}</h4>
+                        <p className="text-sm text-muted-foreground truncate mt-0.5">{venue.location}</p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {venue.venueType && (
+                          <Badge variant="secondary" className={`${getVenueTypeColor(venue.venueType)} text-white text-xs`}>
+                            {venue.venueType}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" className="flex items-center gap-1 text-xs">
+                          <Users className="h-3 w-3" />
+                          {venue.activeUsers || 0}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {Object.keys(venuesGroupedByCity).length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              <List className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No venues available</p>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="flex gap-2 mt-3 mb-2">
         <div className="relative flex-1" ref={cityDropdownRef}>
           <button
@@ -911,6 +990,8 @@ export default function MapPage() {
           ))}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
