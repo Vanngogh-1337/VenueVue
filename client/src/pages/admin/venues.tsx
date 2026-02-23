@@ -279,6 +279,7 @@ export default function AdminVenues() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
       toast({ title: "Cover photo updated", description: "Venue cover image has been changed" });
     },
     onError: () => {

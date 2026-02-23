@@ -2207,6 +2207,8 @@ export default function VenueOps() {
       return res.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
       queryClient.invalidateQueries({ queryKey: ['/api/venue-ops'] });
       toast({ title: "Cover photo updated" });
     },
