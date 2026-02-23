@@ -2310,6 +2310,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return 0;
       });
       
+      const candidateIds = candidates.slice(0, limit).map(c => c.id);
+      const boostedCheckIns = candidateIds.length > 0 ? await db.select({
+        sessionId: checkIns.sessionId,
+        boosted: checkIns.boosted,
+        boostExpiry: checkIns.boostExpiry,
+      }).from(checkIns).where(
+        and(
+          inArray(checkIns.sessionId, candidateIds.map(id => String(id))),
+          eq(checkIns.boosted, true),
+          gte(checkIns.boostExpiry, new Date()),
+        )
+      ) : [];
+      const boostedSessionIds = new Set(boostedCheckIns.map(c => c.sessionId));
+
       const result = candidates.slice(0, limit).map(c => ({
         id: c.id,
         username: c.username,
@@ -2338,6 +2352,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         latitude: mode === 'dating' ? (c as any).latitude || null : null,
         longitude: mode === 'dating' ? (c as any).longitude || null : null,
         lastSeenAt: (c as any).lastSeenAt || null,
+        boosted: boostedSessionIds.has(String(c.id)),
       }));
       
       const safeResult = result.filter(c => c.id !== userId);
@@ -9789,6 +9804,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Don't fail the purchase if logging fails (unique constraint = already logged)
         if (!purchaseLogErr.message?.includes('unique')) {
           console.error('[Purchase] Failed to log purchase:', purchaseLogErr);
+        }
+      }
+
+      if (product.category === 'boost') {
+        try {
+          let meta: any = {};
+          try { meta = product.metadata ? JSON.parse(product.metadata as string) : {}; } catch {}
+          const durationMinutes = meta.duration_minutes || 30;
+          const boostExpiry = new Date(Date.now() + durationMinutes * 60 * 1000);
+          const sessionIdStr = userId.toString();
+          const checkIn = await storage.getCheckInBySessionId(sessionIdStr);
+          if (checkIn) {
+            await db.update(checkIns)
+              .set({ boosted: true, boostExpiry })
+              .where(eq(checkIns.id, checkIn.id));
+            console.log(`[Store] Boost activated for user ${userId}: ${durationMinutes}min, expires ${boostExpiry.toISOString()}`);
+          } else {
+            console.warn(`[Store] Boost purchased but user ${userId} is not checked in — boost will apply on next check-in`);
+          }
+        } catch (boostErr) {
+          console.error('[Store] Failed to activate boost after purchase:', boostErr);
+        }
+      }
+
+      if (product.category === 'cosmetic') {
+        try {
+          const skuSlug = product.slug;
+          const [existingSku] = await db.select().from(storeSkus).where(eq(storeSkus.slug, skuSlug)).limit(1);
+          if (existingSku) {
+            await db.insert(userInventory).values({
+              userId,
+              skuId: existingSku.id,
+              quantity: 1,
+              acquiredVia: 'purchase',
+              expiresAt: null,
+            }).onConflictDoNothing();
+          }
+          console.log(`[Store] Cosmetic inventory added for user ${userId}: ${skuSlug}`);
+        } catch (cosErr) {
+          console.error('[Store] Failed to add cosmetic to inventory:', cosErr);
+        }
+      }
+
+      if (product.category === 'romance' || product.category === 'gift') {
+        try {
+          const skuSlug = product.slug;
+          const [existingSku] = await db.select().from(storeSkus).where(eq(storeSkus.slug, skuSlug)).limit(1);
+          if (existingSku) {
+            await db.insert(userInventory).values({
+              userId,
+              skuId: existingSku.id,
+              quantity: 1,
+              acquiredVia: 'purchase',
+              expiresAt: null,
+            }).onConflictDoNothing();
+          }
+          console.log(`[Store] ${product.category} inventory added for user ${userId}: ${skuSlug}`);
+        } catch (invErr) {
+          console.error(`[Store] Failed to add ${product.category} to inventory:`, invErr);
         }
       }
 

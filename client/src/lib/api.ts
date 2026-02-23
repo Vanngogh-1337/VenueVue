@@ -653,6 +653,7 @@ export interface BeaconCandidate {
   latitude: number | null;
   longitude: number | null;
   lastSeenAt: string | null;
+  boosted: boolean;
 }
 
 export async function getBeaconCandidates(params?: { radius?: number; seed?: number; limit?: number; mode?: string }) {

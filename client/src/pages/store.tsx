@@ -398,6 +398,14 @@ export default function StorePage() {
     }
   };
 
+  const giftDescriptions: Record<string, string> = {
+    sticker: 'Fun sticker to brighten their day',
+    coffee: 'A virtual coffee — great for networking',
+    rose: 'A classic romantic rose',
+    drink: 'Buy them a virtual cocktail',
+    golden_rose: 'The ultimate rare & legendary gift',
+  };
+
   const userProducts = (products || []).filter(p => p.purchaser !== 'venue');
   const categories = Array.from(new Set(userProducts.map(p => p.category)));
   const filteredProducts = activeCategory 
@@ -704,11 +712,12 @@ export default function StorePage() {
 
           <div className="vv-glass-card p-4 rounded-xl">
             <h3 className="text-sm font-semibold text-foreground mb-3">🎁 Digital Gifts</h3>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {giftsCatalog?.map((gift: any) => (
                 <div key={gift.giftId} className="text-center p-2 rounded-lg bg-foreground/5 border border-border">
                   <span className="text-2xl">{gift.emoji}</span>
                   <p className="text-[10px] text-foreground mt-1">{gift.label}</p>
+                  <p className="text-[8px] text-muted-foreground mt-0.5 line-clamp-2">{giftDescriptions[gift.giftId] || 'A special gift'}</p>
                   <p className="text-[9px] text-amber-400">{gift.costCredits} credits</p>
                 </div>
               ))}

@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Heart, X, MessageCircle, Users, Clock, MapPin,
-  Sparkles, Briefcase, GraduationCap, UserPlus,
+  Sparkles, Briefcase, GraduationCap, UserPlus, Zap,
 } from 'lucide-react';
 
 type CardState = 'idle' | 'likedPending' | 'matched' | 'blocked';
@@ -103,11 +103,18 @@ export function BeaconCardV2({
 
   return (
     <div
-      className={`flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 ${hoverRingColor}`}
+      className={`relative flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 ${hoverRingColor} ${candidate.boosted ? 'ring-1 ring-amber-400/40 shadow-[0_0_20px_rgba(251,191,36,0.15)]' : ''}`}
       data-testid="vue-small-card"
       data-glass="true"
       onClick={() => onSelect(candidate)}
     >
+      {candidate.boosted && (
+        <div className="absolute -top-1 -right-1 z-10">
+          <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[8px] text-amber-400 font-medium">
+            <Zap className="w-2.5 h-2.5" /> Boosted
+          </span>
+        </div>
+      )}
       {/* (A) HERO IMAGE */}
       <div className="relative h-36 bg-muted">
         {candidate.profilePictureUrl ? (

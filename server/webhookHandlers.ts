@@ -64,7 +64,7 @@ async function fulfillCheckoutSession(sessionId: string): Promise<void> {
 
     const meta = product.metadata ? JSON.parse(product.metadata) : {};
 
-    if (product.category === 'coin_pack') {
+    if (product.category === 'coin_pack' || product.category === 'credit_pack') {
       const coinAmount = meta.coin_amount || 0;
       if (coinAmount > 0) {
         const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
