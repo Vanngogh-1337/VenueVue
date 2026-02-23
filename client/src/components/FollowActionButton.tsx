@@ -101,7 +101,7 @@ export function FollowActionButton({
                 <MoreHorizontal className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="vv-glass border-white/10 z-50" sideOffset={4}>
+            <DropdownMenuContent align="end" className="vv-glass border-white/10">
               <DropdownMenuItem onClick={unfollow} className="text-destructive cursor-pointer">
                 <UserMinus className="h-3 w-3 mr-2" /> Cancel Request
               </DropdownMenuItem>
@@ -130,7 +130,7 @@ export function FollowActionButton({
                 <MoreHorizontal className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="vv-glass border-white/10 z-50" sideOffset={4}>
+            <DropdownMenuContent align="end" className="vv-glass border-white/10">
               <DropdownMenuItem onClick={unfollow} className="cursor-pointer">
                 <UserMinus className="h-3 w-3 mr-2" /> Unfollow
               </DropdownMenuItem>
