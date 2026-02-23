@@ -10775,6 +10775,219 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // =====================================================================
+  // GOOGLE CALENDAR OAUTH ROUTES
+  // =====================================================================
+
+  const gcalOAuthStates = new Map<string, { userId: number; expires: number }>();
+
+  app.get("/api/auth/google-calendar", requireAuth, (req: AuthRequest, res) => {
+    const { google } = require('googleapis');
+    const redirectUri = `${req.protocol === 'http' && req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol}://${req.get('host')}/api/auth/google-calendar/callback`;
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri
+    );
+    const scopes = ['https://www.googleapis.com/auth/calendar.events'];
+    const state = crypto.randomBytes(32).toString('hex');
+    gcalOAuthStates.set(state, { userId: req.user!.id, expires: Date.now() + 10 * 60 * 1000 });
+    const authUrl = oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      scope: scopes,
+      prompt: 'consent',
+      state,
+    });
+    res.json({ authUrl });
+  });
+
+  app.get("/api/auth/google-calendar/callback", async (req, res) => {
+    try {
+      const { google } = require('googleapis');
+      const { code, state } = req.query;
+      if (!code || !state) return res.status(400).send('Missing code or state');
+      const stateData = gcalOAuthStates.get(state as string);
+      if (!stateData || stateData.expires < Date.now()) {
+        gcalOAuthStates.delete(state as string);
+        return res.status(400).send('Invalid or expired state');
+      }
+      gcalOAuthStates.delete(state as string);
+      const userId = stateData.userId;
+
+      const redirectUri = `${req.protocol === 'http' && req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol}://${req.get('host')}/api/auth/google-calendar/callback`;
+      const oauth2Client = new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        redirectUri
+      );
+      const { tokens } = await oauth2Client.getToken(code as string);
+
+      await storage.upsertGoogleCalendarToken({
+        userId,
+        accessToken: tokens.access_token!,
+        refreshToken: tokens.refresh_token || null,
+        tokenExpiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+        calendarId: 'primary',
+      });
+
+      res.redirect('/venue-ops?module=events&gcal=connected');
+    } catch (err: any) {
+      console.error('Google Calendar OAuth callback error:', err);
+      res.redirect('/venue-ops?module=events&gcal=error');
+    }
+  });
+
+  app.get("/api/auth/google-calendar/status", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const token = await storage.getGoogleCalendarToken(req.user!.id);
+      res.json({ connected: !!token, calendarId: token?.calendarId || null });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete("/api/auth/google-calendar", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteGoogleCalendarToken(req.user!.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/auth/google-calendar/sync-event", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { google } = require('googleapis');
+      const token = await storage.getGoogleCalendarToken(req.user!.id);
+      if (!token) return res.status(401).json({ error: 'Google Calendar not connected' });
+
+      const { title, description, startTime, durationMinutes } = req.body;
+      if (!title || !startTime) return res.status(400).json({ error: 'Missing title or startTime' });
+
+      const redirectUri = `${req.protocol === 'http' && req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol}://${req.get('host')}/api/auth/google-calendar/callback`;
+      const oauth2Client = new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        redirectUri
+      );
+      oauth2Client.setCredentials({
+        access_token: token.accessToken,
+        refresh_token: token.refreshToken,
+        expiry_date: token.tokenExpiry?.getTime(),
+      });
+
+      oauth2Client.on('tokens', async (newTokens: any) => {
+        if (newTokens.access_token) {
+          await storage.upsertGoogleCalendarToken({
+            userId: req.user!.id,
+            accessToken: newTokens.access_token,
+            refreshToken: newTokens.refresh_token || token.refreshToken,
+            tokenExpiry: newTokens.expiry_date ? new Date(newTokens.expiry_date) : token.tokenExpiry,
+            calendarId: token.calendarId || 'primary',
+          });
+        }
+      });
+
+      const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+      const start = new Date(startTime);
+      const end = new Date(start.getTime() + (durationMinutes || 120) * 60000);
+
+      const gcalEvent = await calendar.events.insert({
+        calendarId: token.calendarId || 'primary',
+        requestBody: {
+          summary: title,
+          description: description || '',
+          start: { dateTime: start.toISOString() },
+          end: { dateTime: end.toISOString() },
+        },
+      });
+
+      res.json({ success: true, eventId: gcalEvent.data.id, htmlLink: gcalEvent.data.htmlLink });
+    } catch (err: any) {
+      console.error('Google Calendar sync error:', err);
+      if (err.code === 401 || err.message?.includes('invalid_grant')) {
+        await storage.deleteGoogleCalendarToken(req.user!.id);
+        return res.status(401).json({ error: 'Google Calendar authorization expired. Please reconnect.' });
+      }
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/auth/google-calendar/sync-all/:venueId", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { google } = require('googleapis');
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ error: 'Invalid venue ID' });
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ error: 'Venue not found' });
+      if (!req.user!.isAdmin && venue.ownerId !== req.user!.id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      const token = await storage.getGoogleCalendarToken(req.user!.id);
+      if (!token) return res.status(401).json({ error: 'Google Calendar not connected' });
+
+      const redirectUri = `${req.protocol === 'http' && req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol}://${req.get('host')}/api/auth/google-calendar/callback`;
+      const oauth2Client = new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        redirectUri
+      );
+      oauth2Client.setCredentials({
+        access_token: token.accessToken,
+        refresh_token: token.refreshToken,
+        expiry_date: token.tokenExpiry?.getTime(),
+      });
+
+      oauth2Client.on('tokens', async (newTokens: any) => {
+        if (newTokens.access_token) {
+          await storage.upsertGoogleCalendarToken({
+            userId: req.user!.id,
+            accessToken: newTokens.access_token,
+            refreshToken: newTokens.refresh_token || token.refreshToken,
+            tokenExpiry: newTokens.expiry_date ? new Date(newTokens.expiry_date) : token.tokenExpiry,
+            calendarId: token.calendarId || 'primary',
+          });
+        }
+      });
+
+      const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+
+      const events = await storage.getVenueEventsByVenueId(venueId);
+
+      let synced = 0;
+      let failed = 0;
+      for (const event of events) {
+        try {
+          const start = new Date(event.startTime);
+          const end = new Date(start.getTime() + (event.durationMinutes || 120) * 60000);
+          await calendar.events.insert({
+            calendarId: token.calendarId || 'primary',
+            requestBody: {
+              summary: event.title,
+              description: event.description || '',
+              start: { dateTime: start.toISOString() },
+              end: { dateTime: end.toISOString() },
+            },
+          });
+          synced++;
+        } catch (e) {
+          failed++;
+        }
+      }
+
+      res.json({ success: true, synced, failed, total: events.length });
+    } catch (err: any) {
+      console.error('Google Calendar sync-all error:', err);
+      if (err.code === 401 || err.message?.includes('invalid_grant')) {
+        await storage.deleteGoogleCalendarToken(req.user!.id);
+        return res.status(401).json({ error: 'Google Calendar authorization expired. Please reconnect.' });
+      }
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =====================================================================
   // VENUE OPS MODULE ROUTES
   // =====================================================================
 

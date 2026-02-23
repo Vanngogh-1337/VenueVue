@@ -300,6 +300,18 @@ export default function VenueOps() {
     }
   }, [selectedVenueId]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gcal') === 'connected') {
+      refetchGcalStatus();
+      toast({ title: "Google Calendar Connected", description: "Your calendar is now linked." });
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (params.get('gcal') === 'error') {
+      toast({ title: "Connection Failed", description: "Could not connect to Google Calendar.", variant: "destructive" });
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   const venue = useMemo(() => {
     if (!selectedVenueId || !venues) return null;
     return venues.find((v: Venue) => v.id === selectedVenueId) || null;
@@ -359,6 +371,16 @@ export default function VenueOps() {
       return res.json() as Promise<VenueEvent[]>;
     },
     enabled: !!selectedVenueId && hasAccess,
+  });
+
+  const { data: gcalStatus, refetch: refetchGcalStatus } = useQuery({
+    queryKey: ["/api/auth/google-calendar/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/google-calendar/status", { credentials: "include" });
+      if (!res.ok) return { connected: false, calendarId: null };
+      return res.json() as Promise<{ connected: boolean; calendarId: string | null }>;
+    },
+    enabled: !!user,
   });
 
   const { data: venueMembers = [], isLoading: membersLoading } = useQuery<VenueMemberWithUser[]>({
@@ -646,6 +668,54 @@ export default function VenueOps() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to create event", variant: "destructive" });
+    },
+  });
+
+  const syncEventToGcalMutation = useMutation({
+    mutationFn: async (event: VenueEvent) => {
+      const res = await apiRequest("POST", "/api/auth/google-calendar/sync-event", {
+        title: event.title,
+        description: event.description,
+        startTime: event.startTime,
+        durationMinutes: event.durationMinutes,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Event synced to Google Calendar" });
+    },
+    onError: (err: any) => {
+      if (err.message?.includes('expired') || err.message?.includes('not connected')) {
+        refetchGcalStatus();
+      }
+      toast({ title: "Sync failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const syncAllToGcalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/auth/google-calendar/sync-all/${selectedVenueId}`);
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "Events synced", description: `${data.synced} events synced to Google Calendar` });
+    },
+    onError: (err: any) => {
+      if (err.message?.includes('expired') || err.message?.includes('not connected')) {
+        refetchGcalStatus();
+      }
+      toast({ title: "Sync failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const disconnectGcalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/auth/google-calendar");
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchGcalStatus();
+      toast({ title: "Google Calendar disconnected" });
     },
   });
 
@@ -2060,9 +2130,50 @@ export default function VenueOps() {
     <div data-testid="venue-ops-module-events" className="space-y-6">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Events</h3>
-        <Button onClick={() => setShowCreateEvent(true)} className="vv-btn-outline" data-testid="create-event-btn">
-          <Plus className="h-4 w-4 mr-2" /> Add Event
-        </Button>
+        <div className="flex items-center gap-2">
+          {gcalStatus?.connected ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => syncAllToGcalMutation.mutate()}
+                disabled={syncAllToGcalMutation.isPending || venueEvents.length === 0}
+                data-testid="sync-all-gcal-btn"
+              >
+                {syncAllToGcalMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                Sync All
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="text-green-400 border-green-400/30" data-testid="gcal-connected-btn">
+                    <Check className="h-4 w-4 mr-2" /> Calendar Connected
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem className="text-rose-400" onClick={() => disconnectGcalMutation.mutate()}>
+                    <X className="h-4 w-4 mr-2" /> Disconnect Google Calendar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const res = await fetch("/api/auth/google-calendar", { credentials: "include" });
+                const data = await res.json();
+                if (data.authUrl) window.location.href = data.authUrl;
+              }}
+              data-testid="connect-gcal-btn"
+            >
+              <Calendar className="h-4 w-4 mr-2" /> Connect Google Calendar
+            </Button>
+          )}
+          <Button onClick={() => setShowCreateEvent(true)} className="vv-btn-outline" data-testid="create-event-btn">
+            <Plus className="h-4 w-4 mr-2" /> Add Event
+          </Button>
+        </div>
       </div>
 
       {/* Monthly Calendar */}
@@ -2197,11 +2308,21 @@ export default function VenueOps() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                      <a href={buildGoogleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className="flex items-center" data-testid={`gcal-link-${event.id}`}>
-                        <Calendar className="h-4 w-4 mr-2" /> Add to Google Calendar
-                      </a>
-                    </DropdownMenuItem>
+                    {gcalStatus?.connected ? (
+                      <DropdownMenuItem 
+                        onClick={() => syncEventToGcalMutation.mutate(event)}
+                        disabled={syncEventToGcalMutation.isPending}
+                        data-testid={`gcal-sync-${event.id}`}
+                      >
+                        <Calendar className="h-4 w-4 mr-2" /> Sync to Google Calendar
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem asChild>
+                        <a href={buildGoogleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className="flex items-center" data-testid={`gcal-link-${event.id}`}>
+                          <Calendar className="h-4 w-4 mr-2" /> Add to Google Calendar
+                        </a>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem><Edit3 className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
                     <DropdownMenuItem className="text-rose-400"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>

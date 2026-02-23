@@ -63,6 +63,7 @@ import {
   supportTickets, type SupportTicket, type InsertSupportTicket,
   supportTicketReplies, type SupportTicketReply, type InsertSupportTicketReply,
   datingPasses,
+  userGoogleCalendarTokens, type UserGoogleCalendarToken, type InsertUserGoogleCalendarToken,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
@@ -536,6 +537,11 @@ export interface IStorage {
   getPlaces(): Promise<any[]>;
   createPlace(place: any): Promise<any>;
   updatePlace(id: number, place: Partial<any>): Promise<any | undefined>;
+
+  // Google Calendar token operations
+  getGoogleCalendarToken(userId: number): Promise<UserGoogleCalendarToken | undefined>;
+  upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken>;
+  deleteGoogleCalendarToken(userId: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -2490,6 +2496,10 @@ export class MemStorage implements IStorage {
   async updatePlace(id: number, place: Partial<any>): Promise<any | undefined> {
     throw new Error('Not implemented in MemStorage');
   }
+
+  async getGoogleCalendarToken(): Promise<UserGoogleCalendarToken | undefined> { return undefined; }
+  async upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken> { return { id: 0, ...data, createdAt: new Date(), updatedAt: new Date() } as UserGoogleCalendarToken; }
+  async deleteGoogleCalendarToken(): Promise<boolean> { return true; }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5344,6 +5354,29 @@ export class DatabaseStorage implements IStorage {
       .where(eq(places.id, id))
       .returning();
     return updated;
+  }
+
+  async getGoogleCalendarToken(userId: number): Promise<UserGoogleCalendarToken | undefined> {
+    const [token] = await db.select().from(userGoogleCalendarTokens).where(eq(userGoogleCalendarTokens.userId, userId));
+    return token;
+  }
+
+  async upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken> {
+    const existing = await this.getGoogleCalendarToken(data.userId);
+    if (existing) {
+      const [updated] = await db.update(userGoogleCalendarTokens)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(userGoogleCalendarTokens.userId, data.userId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(userGoogleCalendarTokens).values(data).returning();
+    return created;
+  }
+
+  async deleteGoogleCalendarToken(userId: number): Promise<boolean> {
+    const result = await db.delete(userGoogleCalendarTokens).where(eq(userGoogleCalendarTokens.userId, userId));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 
