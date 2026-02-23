@@ -83,26 +83,26 @@
 /* Light Mode Overrides — White + Gold */
 .light, :root:not(.dark) {
   /* Warm white background */
-  --vv-bg-0: #F8FAFC;
-  --vv-bg-1: #FFF7ED;
-  --vv-surface: rgba(255, 255, 255, 0.72);
-  --vv-surface-strong: rgba(255, 255, 255, 0.82);
-  --vv-surface-weak: rgba(255, 255, 255, 0.52);
+  --vv-bg-0: #FBFAF7;
+  --vv-bg-1: #F3F4F6;
+  --vv-surface: rgba(255, 255, 255, 0.78);
+  --vv-surface-strong: rgba(255, 255, 255, 0.88);
+  --vv-surface-weak: rgba(255, 255, 255, 0.65);
 
   /* Glass — milky frosted white */
-  --vv-glass-tint: rgba(255, 255, 255, 0.62);
-  --vv-glass-border: rgba(11, 18, 32, 0.08);
-  --vv-glass-inner: rgba(255, 255, 255, 0.70);
-  --vv-glass-shadow: 0 6px 18px rgba(11, 18, 32, 0.10);
+  --vv-glass-tint: rgba(255, 255, 255, 0.78);
+  --vv-glass-border: rgba(15, 23, 42, 0.12);
+  --vv-glass-inner: rgba(255, 255, 255, 0.80);
+  --vv-glass-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
 
-  --vv-glass-blur: 14px;
-  --vv-glass-sat: 1.4;
-  --vv-glass-bright: 1.06;
-  --vv-glass-saturate: 160%;
+  --vv-glass-blur: 12px;
+  --vv-glass-sat: 1.12;
+  --vv-glass-bright: 1.02;
+  --vv-glass-saturate: 112%;
 
   /* Borders */
-  --vv-border: rgba(11, 18, 32, 0.08);
-  --vv-border-strong: rgba(11, 18, 32, 0.14);
+  --vv-border: rgba(15, 23, 42, 0.10);
+  --vv-border-strong: rgba(15, 23, 42, 0.16);
 
   /* Specular — warm gold specular */
   --vv-sheen-1: rgba(201, 162, 39, 0.12);
@@ -471,60 +471,61 @@
     radial-gradient(ellipse 800px 600px at 20% 15%, rgba(201, 162, 39, 0.06), transparent 60%),
     radial-gradient(ellipse 700px 500px at 80% 20%, rgba(233, 216, 166, 0.05), transparent 55%),
     radial-gradient(ellipse 600px 400px at 50% 80%, rgba(180, 130, 20, 0.04), transparent 50%),
-    linear-gradient(180deg, #F8FAFC 0%, #FFF7ED 100%);
+    linear-gradient(180deg, #FBFAF7 0%, #F3F4F6 100%);
 }
 
 /* ===== LIGHT MODE COMPONENT OVERRIDES ===== */
 
 .light .vv-glass,
 :root:not(.dark) .vv-glass {
-  background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .light .vv-glass::before,
 :root:not(.dark) .vv-glass::before {
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.30), transparent 55%),
-    radial-gradient(80% 60% at 100% 0%, rgba(201, 162, 39, 0.06), transparent 60%),
-    radial-gradient(90% 70% at 100% 100%, rgba(233, 216, 166, 0.04), transparent 60%);
+    radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, 0.18), transparent 55%),
+    radial-gradient(80% 60% at 100% 0%, rgba(201, 162, 39, 0.04), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(233, 216, 166, 0.03), transparent 60%);
+  opacity: 0.7;
 }
 
 .light .vv-glass.vv-glass-v3,
 :root:not(.dark) .vv-glass.vv-glass-v3 {
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(11, 18, 32, 0.08);
-  box-shadow: var(--vv-glow-rgb), 0 6px 18px rgba(11, 18, 32, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: var(--vv-glow-rgb), 0 6px 18px rgba(15, 23, 42, 0.10);
 }
 
 .light .vv-glass-v3::before,
 :root:not(.dark) .vv-glass-v3::before {
-  opacity: 0.6;
+  opacity: 0.3;
 }
 
 .light .vv-badge-neon,
 :root:not(.dark) .vv-badge-neon {
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.10);
   color: var(--vv-text);
   box-shadow: var(--vv-glow-rgb);
 }
 
 .light .vv-nav-capsule,
 :root:not(.dark) .vv-nav-capsule {
-  background: rgba(255, 255, 255, 0.60);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.10);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
 }
 
 .light .vv-glass-menu,
 :root:not(.dark) .vv-glass-menu {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border: 1px solid rgba(0, 0, 0, 0.10);
-  backdrop-filter: blur(24px) saturate(1.8) brightness(1.1) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.1) !important;
-  box-shadow: var(--vv-glow-rgb), 0 16px 48px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.60);
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(16px) saturate(1.12) brightness(1.02) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.12) brightness(1.02) !important;
+  box-shadow: var(--vv-glow-rgb), 0 6px 18px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .light .vv-glass-menu::before,
@@ -537,8 +538,8 @@
 .light .ps5-nav-item,
 :root:not(.dark) .ps5-nav-item {
   color: rgba(10, 15, 30, 0.50);
-  background: rgba(255, 255, 255, 0.55);
-  border-color: rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70), 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
@@ -552,8 +553,8 @@
 .light .ps5-nav-item.active,
 :root:not(.dark) .ps5-nav-item.active {
   color: #B8860B;
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(201, 162, 39, 0.25);
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(214, 177, 92, 0.30);
   box-shadow: 0 -4px 16px rgba(201, 162, 39, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
 }
 
@@ -592,16 +593,16 @@
 /* 14. Glass Input background */
 .light .vv-glass-input,
 :root:not(.dark) .vv-glass-input {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(10, 15, 25, 0.10);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 /* 16. Glass Pill */
 .light .vv-glass-pill,
 :root:not(.dark) .vv-glass-pill {
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid rgba(10, 15, 25, 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.80);
 }
 
 /* 17. Glass Panel */
@@ -617,8 +618,8 @@
 /* 18. Activity Card */
 .light .vv-activity-card,
 :root:not(.dark) .vv-activity-card {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(10, 15, 25, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 23, 42, 0.10);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.80);
 }
 .light .vv-activity-card:hover,
@@ -637,8 +638,8 @@
 /* 20. Glass subtle, strong, toast, dropdown */
 .light .vv-glass-subtle,
 :root:not(.dark) .vv-glass-subtle {
-  background: rgba(255, 255, 255, 0.40);
-  border-color: rgba(10, 15, 25, 0.06);
+  background: rgba(255, 255, 255, 0.60);
+  border-color: rgba(15, 23, 42, 0.08);
 }
 .light .vv-glass-strong,
 :root:not(.dark) .vv-glass-strong {
@@ -650,9 +651,9 @@
 }
 .light .vv-glass-dropdown,
 :root:not(.dark) .vv-glass-dropdown {
-  background: rgba(255, 255, 255, 0.82) !important;
-  border-color: rgba(10, 15, 25, 0.08);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.10);
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
 }
 
 /* 21. Focusable interaction states */

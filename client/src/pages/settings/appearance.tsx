@@ -134,7 +134,7 @@ export default function AppearanceSettings() {
       <div className="space-y-6">
         {/* Language Selector — Single Dropdown */}
         <div className="vv-glass p-6 rounded-2xl relative z-20" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-2">
             <Globe className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.language')}
           </h2>
@@ -160,7 +160,7 @@ export default function AppearanceSettings() {
             {langDropdownOpen && (
               <div
                 className="absolute z-50 mt-2 w-full max-h-72 overflow-y-auto rounded-xl border border-[var(--border-soft)] shadow-2xl"
-                style={{ backgroundColor: '#1a1f2e' }}
+                style={{ backgroundColor: 'var(--app-bg-solid)' }}
                 role="listbox"
                 aria-label="Language options"
               >
@@ -207,7 +207,7 @@ export default function AppearanceSettings() {
 
         {/* Theme Mode */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Palette className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.theme')}
           </h2>
@@ -266,7 +266,7 @@ export default function AppearanceSettings() {
 
         {/* Halo Intensity */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Sparkles className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.haloIntensity')}
           </h2>
@@ -292,7 +292,7 @@ export default function AppearanceSettings() {
 
         {/* Bubble RGB Speed */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Zap className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.bubbleRgbSpeed')}
           </h2>
@@ -319,7 +319,7 @@ export default function AppearanceSettings() {
 
         {/* Bloom Style */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Wind className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.bloomStyle')}
           </h2>
@@ -346,7 +346,7 @@ export default function AppearanceSettings() {
 
         {/* Accent Intensity */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Sparkles className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.accentIntensity')}
           </h2>
@@ -380,7 +380,7 @@ export default function AppearanceSettings() {
 
         {/* Glass Intensity */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Square className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.glassIntensity')}
           </h2>
@@ -406,7 +406,7 @@ export default function AppearanceSettings() {
                 WebkitBackdropFilter: `blur(${config.glassIntensity / 5}px)`,
               }}
             >
-              <p className="text-sm text-white font-medium">{t('settings.glassPreview')}</p>
+              <p className="text-sm text-[var(--text-1)] font-medium">{t('settings.glassPreview')}</p>
               <p className="text-xs text-[var(--text-3)] mt-1">{t('settings.currentGlassAppearance')}</p>
             </div>
             <p className="text-xs text-[var(--text-3)]">{t('settings.glassIntensityDesc')}</p>
@@ -415,14 +415,14 @@ export default function AppearanceSettings() {
 
         {/* Motion Preferences */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Eye className="h-5 w-5 text-[var(--neon-cyan)]" />
             {t('settings.motionPreferences')}
           </h2>
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-2)]">
               <div className="space-y-1">
-                <Label htmlFor="reduce-motion" className="text-sm font-medium text-white">{t('settings.reduceMotion')}</Label>
+                <Label htmlFor="reduce-motion" className="text-sm font-medium text-[var(--text-1)]">{t('settings.reduceMotion')}</Label>
                 <p className="text-xs text-[var(--text-3)]">{t('settings.reduceMotionDesc')}</p>
               </div>
               <Switch

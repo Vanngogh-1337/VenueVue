@@ -10,6 +10,17 @@ interface TierATarget {
   expected: string;
 }
 
+interface TokenCoverageResult {
+  token: string;
+  status: 'PASS' | 'FAIL';
+}
+
+interface LightModeCheck {
+  label: string;
+  status: 'PASS' | 'FAIL';
+  actual: string;
+}
+
 function colorToHue(color: string): number | null {
   const el = document.createElement('div');
   el.style.color = color;
@@ -46,12 +57,107 @@ function checkTarget(selector: string, property: string, expectedHue: number): T
   };
 }
 
+function getEnvironment(): 'development' | 'production' {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.includes('localhost')) {
+    return 'development';
+  }
+  return 'production';
+}
+
+function checkTokenCoverage(): TokenCoverageResult[] {
+  const requiredTokens = [
+    '--vv-bg-0', '--vv-bg-1', '--vv-bg-2',
+    '--vv-text-0', '--vv-text-1', '--vv-text-2', '--vv-text-disabled',
+    '--vv-surface-0', '--vv-surface-1', '--vv-surface-2',
+    '--vv-border-0', '--vv-border-1',
+    '--vv-shadow-low', '--vv-shadow-med',
+    '--vv-glass-blur', '--vv-glass-saturate',
+    '--vv-halo-opacity', '--vv-halo-blur',
+    '--vv-edge-highlight', '--vv-inset',
+    '--vv-focus-gold',
+  ];
+  
+  const root = document.documentElement;
+  const computed = getComputedStyle(root);
+  
+  return requiredTokens.map(token => ({
+    token,
+    status: computed.getPropertyValue(token).trim() ? 'PASS' : 'FAIL',
+  }));
+}
+
+function parseRgbaAlpha(value: string): number | null {
+  const match = value.match(/rgba?\s*\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)/);
+  return match ? parseFloat(match[1]) : null;
+}
+
+function getColorLuminance(color: string): number {
+  const el = document.createElement('div');
+  el.style.color = color;
+  document.body.appendChild(el);
+  const computed = getComputedStyle(el).color;
+  document.body.removeChild(el);
+  const m = computed.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (!m) return 0.5;
+  const r = parseInt(m[1]) / 255;
+  const g = parseInt(m[2]) / 255;
+  const b = parseInt(m[3]) / 255;
+  return (r * 0.299 + g * 0.587 + b * 0.114);
+}
+
+function parsePxValue(value: string): number | null {
+  const match = value.match(/^([\d.]+)px$/);
+  return match ? parseFloat(match[1]) : null;
+}
+
+function checkLightModeCompatibility(): LightModeCheck[] {
+  const root = document.documentElement;
+  const computed = getComputedStyle(root);
+  const results: LightModeCheck[] = [];
+  
+  // Check surface opacity >= 0.7
+  const surface0 = computed.getPropertyValue('--vv-surface-0').trim();
+  const surfaceAlpha = parseRgbaAlpha(surface0);
+  const surfaceOpacityPass = surfaceAlpha !== null ? surfaceAlpha >= 0.7 : false;
+  results.push({
+    label: 'Surface opacity >= 0.7',
+    status: surfaceOpacityPass ? 'PASS' : 'FAIL',
+    actual: surfaceAlpha !== null ? `${(surfaceAlpha * 100).toFixed(0)}%` : 'N/A',
+  });
+  
+  // Check text contrast: --vv-text-0 is dark
+  const text0 = computed.getPropertyValue('--vv-text-0').trim();
+  const luminance = getColorLuminance(text0);
+  const textContrastPass = luminance < 0.5;
+  results.push({
+    label: 'Text color is dark (luminance < 0.5)',
+    status: textContrastPass ? 'PASS' : 'FAIL',
+    actual: `luminance: ${(luminance * 100).toFixed(0)}%`,
+  });
+  
+  // Check glass blur <= 16px
+  const glassBluRaw = computed.getPropertyValue('--vv-glass-blur').trim();
+  const glassBlurPx = parsePxValue(glassBluRaw);
+  const glassBlurPass = glassBlurPx !== null ? glassBlurPx <= 16 : false;
+  results.push({
+    label: 'Glass blur <= 16px',
+    status: glassBlurPass ? 'PASS' : 'FAIL',
+    actual: glassBlurPx !== null ? `${glassBlurPx}px` : 'N/A',
+  });
+  
+  return results;
+}
+
 export function UIAuditOverlay() {
   const [show, setShow] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<TierATarget[]>([]);
   const [accentHue, setAccentHue] = useState(187);
   const [overflowItems, setOverflowItems] = useState<{selector: string; scrollH: number; clientH: number; overflow: string}[]>([]);
+  const [dbFingerprint, setDbFingerprint] = useState<{ environment: string; themeSource: string; themeMode: string }>({ environment: '', themeSource: '', themeMode: '' });
+  const [tokenCoverage, setTokenCoverage] = useState<TokenCoverageResult[]>([]);
+  const [lightModeChecks, setLightModeChecks] = useState<LightModeCheck[]>([]);
 
   const runAudit = useCallback(() => {
     const root = document.documentElement;
@@ -82,6 +188,29 @@ export function UIAuditOverlay() {
       return { ...r, label: t.label };
     });
     setTargets(results);
+
+    // Compute DB fingerprint
+    const environment = getEnvironment();
+    const themeMode = root.getAttribute('data-theme') || 'unknown';
+    // Check if theme came from server or localStorage by looking for a marker attribute
+    const themeSource = root.hasAttribute('data-theme-from-server') ? 'server' : 'localStorage';
+    setDbFingerprint({
+      environment,
+      themeSource,
+      themeMode,
+    });
+
+    // Check token coverage
+    const coverage = checkTokenCoverage();
+    setTokenCoverage(coverage);
+
+    // Check light mode compatibility only if theme is "light"
+    if (themeMode === 'light') {
+      const lightModeResults = checkLightModeCompatibility();
+      setLightModeChecks(lightModeResults);
+    } else {
+      setLightModeChecks([]);
+    }
 
     const overflows: typeof overflowItems = [];
     document.querySelectorAll('[class*="glass"], [class*="vv-glass"], [data-testid*="glass"]').forEach(el => {
@@ -173,6 +302,43 @@ export function UIAuditOverlay() {
           </div>
         ))}
       </div>
+
+      <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 8, marginBottom: 8 }}>
+        <div style={{ fontWeight: 'bold', fontSize: 11, marginBottom: 6, color: '#aaa' }}>DB FINGERPRINT</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10 }}>
+          <div>Environment: <strong>{dbFingerprint.environment}</strong></div>
+          <div>Theme source: <strong>{dbFingerprint.themeSource}</strong></div>
+          <div>Current theme_mode: <strong>{dbFingerprint.themeMode}</strong></div>
+        </div>
+      </div>
+
+      <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 8, marginBottom: 8 }}>
+        <div style={{ fontWeight: 'bold', fontSize: 11, marginBottom: 6, color: '#aaa' }}>TOKEN COVERAGE</div>
+        {tokenCoverage.map((item, i) => (
+          <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 2, alignItems: 'center' }}>
+            <span style={{ color: statusColor(item.status), fontWeight: 'bold', minWidth: 45, fontSize: 10 }}>[{item.status}]</span>
+            <span style={{ color: '#e0e0e0', fontSize: 10 }}>{item.token}</span>
+          </div>
+        ))}
+        <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.1)', color: '#aaa', fontSize: 10 }}>
+          {tokenCoverage.filter(t => t.status === 'PASS').length}/{tokenCoverage.length} tokens defined
+        </div>
+      </div>
+
+      {lightModeChecks.length > 0 && (
+        <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 8, marginBottom: 8 }}>
+          <div style={{ fontWeight: 'bold', fontSize: 11, marginBottom: 6, color: '#aaa' }}>LIGHT MODE CHECK</div>
+          {lightModeChecks.map((item, i) => (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 4 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span style={{ color: statusColor(item.status), fontWeight: 'bold', minWidth: 45, fontSize: 10 }}>[{item.status}]</span>
+                <span style={{ color: '#e0e0e0', fontSize: 10 }}>{item.label}</span>
+              </div>
+              <span style={{ color: '#888', fontSize: 9, marginLeft: 51 }}>{item.actual}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div>
         <div style={{ fontWeight: 'bold', fontSize: 11, marginBottom: 4, color: '#aaa' }}>CSS TOKENS</div>
