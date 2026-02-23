@@ -54,6 +54,40 @@ registerJob({
       }
     } catch (_: any) {}
 
+    try {
+      const negPriceItems = await pool.query(
+        `SELECT count(*)::int AS cnt FROM menu_items WHERE price < 0`
+      );
+      const negPriceCount = negPriceItems.rows[0]?.cnt ?? 0;
+      if (negPriceCount > 0) {
+        anomaliesFound += negPriceCount;
+        await recordAnomaly('warn', 'negative_menu_item_price', 'menu_items', null, { count: negPriceCount });
+      }
+    } catch (_: any) {}
+
+    try {
+      const badOrders = await pool.query(
+        `SELECT count(*)::int AS cnt FROM venue_orders WHERE total < 0`
+      );
+      const badOrderCount = badOrders.rows[0]?.cnt ?? 0;
+      if (badOrderCount > 0) {
+        anomaliesFound += badOrderCount;
+        await recordAnomaly('warn', 'negative_order_total', 'venue_orders', null, { count: badOrderCount });
+      }
+    } catch (_: any) {}
+
+    try {
+      const orphanAssignments = await pool.query(
+        `SELECT count(*)::int AS cnt FROM venue_table_assignments
+         WHERE table_id IS NOT NULL AND table_id NOT IN (SELECT id FROM venue_tables)`
+      );
+      const orphanCount = orphanAssignments.rows[0]?.cnt ?? 0;
+      if (orphanCount > 0) {
+        anomaliesFound += orphanCount;
+        await recordAnomaly('warn', 'orphan_table_assignments', 'venue_table_assignments', null, { count: orphanCount });
+      }
+    } catch (_: any) {}
+
     return {
       rowsAffected: anomaliesFound,
       meta: { anomalies_found: anomaliesFound, anomalies_fixed: anomaliesFixed },

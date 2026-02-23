@@ -963,6 +963,84 @@ export default function VenueOps() {
     },
   });
 
+  const venueMediaInputRef = useRef<HTMLInputElement>(null);
+  const venueCoverInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: venueMediaData, isLoading: venueMediaLoading } = useQuery<any[]>({
+    queryKey: ['/api/venues', selectedVenueId, 'media'],
+    queryFn: async () => {
+      if (!selectedVenueId) return [];
+      const res = await fetch(`/api/venues/${selectedVenueId}/media`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedVenueId,
+  });
+
+  const venueMediaList = venueMediaData || [];
+
+  const uploadVenueMediaMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'gallery');
+      const res = await fetch(`/api/venues/${selectedVenueId}/media`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Upload failed');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
+      toast({ title: "Media uploaded successfully" });
+    },
+    onError: () => {
+      toast({ title: "Upload failed", variant: "destructive" });
+    },
+  });
+
+  const uploadVenueCoverMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await fetch(`/api/venues/${venue?.id}/cover-image`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to upload');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-ops'] });
+      toast({ title: "Cover photo updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update cover photo", variant: "destructive" });
+    },
+  });
+
+  const deleteVenueMediaMutation = useMutation({
+    mutationFn: async (mediaId: number) => {
+      const res = await fetch(`/api/venues/${selectedVenueId}/media/${mediaId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Delete failed');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
+      toast({ title: "Media deleted" });
+    },
+    onError: () => {
+      toast({ title: "Delete failed", variant: "destructive" });
+    },
+  });
+
   const handleTeamInvite = () => {
     if (!teamInviteUsername.trim()) {
       toast({ title: "Error", description: "Please enter a username", variant: "destructive" });
@@ -2669,84 +2747,6 @@ export default function VenueOps() {
       </div>
     </div>
   );
-
-  const venueMediaInputRef = useRef<HTMLInputElement>(null);
-  const venueCoverInputRef = useRef<HTMLInputElement>(null);
-
-  const { data: venueMediaData, isLoading: venueMediaLoading } = useQuery<any[]>({
-    queryKey: ['/api/venues', selectedVenueId, 'media'],
-    queryFn: async () => {
-      if (!selectedVenueId) return [];
-      const res = await fetch(`/api/venues/${selectedVenueId}/media`, { credentials: 'include' });
-      if (!res.ok) return [];
-      return res.json();
-    },
-    enabled: !!selectedVenueId,
-  });
-
-  const venueMediaList = venueMediaData || [];
-
-  const uploadVenueMediaMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('type', 'gallery');
-      const res = await fetch(`/api/venues/${selectedVenueId}/media`, {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error('Upload failed');
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
-      toast({ title: "Media uploaded successfully" });
-    },
-    onError: () => {
-      toast({ title: "Upload failed", variant: "destructive" });
-    },
-  });
-
-  const uploadVenueCoverMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append('photo', file);
-      const res = await fetch(`/api/venues/${venue?.id}/cover-image`, {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error('Failed to upload');
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/venue-ops'] });
-      toast({ title: "Cover photo updated" });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update cover photo", variant: "destructive" });
-    },
-  });
-
-  const deleteVenueMediaMutation = useMutation({
-    mutationFn: async (mediaId: number) => {
-      const res = await fetch(`/api/venues/${selectedVenueId}/media/${mediaId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error('Delete failed');
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
-      toast({ title: "Media deleted" });
-    },
-    onError: () => {
-      toast({ title: "Delete failed", variant: "destructive" });
-    },
-  });
 
   const handleVenueMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

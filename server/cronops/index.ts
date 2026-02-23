@@ -59,6 +59,15 @@ import './jobs/seed_data_drift_guard';
 import './jobs/media_asset_cleanup';
 import './jobs/notification_cleanup';
 import './jobs/presence_cache_sync';
+import './jobs/gcal_token_cleanup';
+import './jobs/menu_orphan_cleanup';
+import './jobs/table_assignment_cleanup';
+import './jobs/venue_orders_cleanup';
+import './jobs/support_ticket_autoclose';
+import './jobs/bulletin_expire';
+import './jobs/events_outbox_prune';
+import './jobs/venue_events_archive';
+import './jobs/presence_cache_cleanup';
 
 export {
   startScheduler,

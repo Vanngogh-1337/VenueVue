@@ -10780,8 +10780,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const gcalOAuthStates = new Map<string, { userId: number; expires: number }>();
 
-  app.get("/api/auth/google-calendar", requireAuth, (req: AuthRequest, res) => {
-    const { google } = require('googleapis');
+  app.get("/api/auth/google-calendar", requireAuth, async (req: AuthRequest, res) => {
+    const { google } = await import('googleapis');
     const redirectUri = `${req.protocol === 'http' && req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol}://${req.get('host')}/api/auth/google-calendar/callback`;
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
@@ -10802,7 +10802,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/google-calendar/callback", async (req, res) => {
     try {
-      const { google } = require('googleapis');
+      const { google } = await import('googleapis');
       const { code, state } = req.query;
       if (!code || !state) return res.status(400).send('Missing code or state');
       const stateData = gcalOAuthStates.get(state as string);
@@ -10856,7 +10856,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/google-calendar/sync-event", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { google } = require('googleapis');
+      const { google } = await import('googleapis');
       const token = await storage.getGoogleCalendarToken(req.user!.id);
       if (!token) return res.status(401).json({ error: 'Google Calendar not connected' });
 
@@ -10914,7 +10914,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/google-calendar/sync-all/:venueId", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { google } = require('googleapis');
+      const { google } = await import('googleapis');
       const venueId = parseInt(req.params.venueId);
       if (isNaN(venueId)) return res.status(400).json({ error: 'Invalid venue ID' });
 
