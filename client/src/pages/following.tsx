@@ -344,7 +344,7 @@ export default function Following() {
                       )}
                       {!followingList.some(f => f.id === person.id) && (
                         <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
-                          <FollowActionButton targetUserId={person.id} size="sm" compact showMenu={false} />
+                          <FollowActionButton targetUserId={person.id} size="sm" compact />
                         </div>
                       )}
                     </div>
@@ -409,7 +409,7 @@ export default function Following() {
                         )}
                       </button>
                       <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                        <FollowActionButton targetUserId={person.id} size="sm" compact showMenu={false} variant="ghost" />
+                        <FollowActionButton targetUserId={person.id} size="sm" compact variant="ghost" />
                       </div>
                     </div>
                   ))}

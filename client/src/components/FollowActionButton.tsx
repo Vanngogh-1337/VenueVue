@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { UserPlus, UserCheck, Clock, Ban, MoreHorizontal, Flag, UserMinus, Loader2 } from 'lucide-react';
+import { UserPlus, UserCheck, Clock, Ban, Loader2 } from 'lucide-react';
 import { useFollowStatus } from '@/hooks/useFollowStatus';
 
 interface FollowActionButtonProps {
@@ -9,7 +7,6 @@ interface FollowActionButtonProps {
   size?: 'sm' | 'default' | 'lg' | 'icon';
   variant?: 'default' | 'outline' | 'ghost';
   compact?: boolean;
-  showMenu?: boolean;
   className?: string;
 }
 
@@ -18,13 +15,11 @@ export function FollowActionButton({
   size = 'sm',
   variant = 'outline',
   compact = false,
-  showMenu = true,
   className = '',
 }: FollowActionButtonProps) {
   const {
     relationship,
     followId,
-    contactAccepted,
     isLoading,
     isPending,
     follow,
@@ -32,11 +27,7 @@ export function FollowActionButton({
     accept,
     decline,
     block,
-    report,
   } = useFollowStatus(targetUserId);
-
-  const [reportReason, setReportReason] = useState('');
-  const [showReportDialog, setShowReportDialog] = useState(false);
 
   if (isLoading) {
     return (
@@ -83,73 +74,29 @@ export function FollowActionButton({
 
   if (relationship === 'requested') {
     return (
-      <div className={`flex items-center gap-1 ${className}`}>
-        <Button
-          size={size}
-          variant="outline"
-          disabled
-          className={`text-amber-400 border-amber-400/30 ${className}`}
-          title="Waiting for approval"
-        >
-          <Clock className="h-3 w-3 mr-1" />
-          {!compact && 'Requested'}
-        </Button>
-        {showMenu && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-7 w-7">
-                <MoreHorizontal className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="vv-glass border-white/10">
-              <DropdownMenuItem onClick={unfollow} className="text-destructive cursor-pointer">
-                <UserMinus className="h-3 w-3 mr-2" /> Cancel Request
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+      <Button
+        size={size}
+        variant="outline"
+        disabled
+        className={`text-amber-400 border-amber-400/30 ${className}`}
+        title="Waiting for approval"
+      >
+        <Clock className="h-3 w-3 mr-1" />
+        {!compact && 'Requested'}
+      </Button>
     );
   }
 
   if (relationship === 'following') {
     return (
-      <div className={`flex items-center gap-1 ${className}`}>
-        <Button
-          size={size}
-          variant="outline"
-          className={`text-cyan-400 border-cyan-400/30 ${className}`}
-        >
-          <UserCheck className="h-3 w-3 mr-1" />
-          {!compact && 'Following'}
-        </Button>
-        {showMenu && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-7 w-7">
-                <MoreHorizontal className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="vv-glass border-white/10">
-              <DropdownMenuItem onClick={unfollow} className="cursor-pointer">
-                <UserMinus className="h-3 w-3 mr-2" /> Unfollow
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={block} className="text-destructive cursor-pointer">
-                <Ban className="h-3 w-3 mr-2" /> Block
-              </DropdownMenuItem>
-              {contactAccepted && (
-                <DropdownMenuItem
-                  onClick={() => report('inappropriate')}
-                  className="text-destructive cursor-pointer"
-                >
-                  <Flag className="h-3 w-3 mr-2" /> Report
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+      <Button
+        size={size}
+        variant="outline"
+        className={`text-cyan-400 border-cyan-400/30 ${className}`}
+      >
+        <UserCheck className="h-3 w-3 mr-1" />
+        {!compact && 'Following'}
+      </Button>
     );
   }
 
