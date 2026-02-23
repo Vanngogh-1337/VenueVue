@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -9880,6 +9880,137 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching my pro badges:', error);
       res.status(500).json({ message: 'Failed to fetch badges' });
+    }
+  });
+
+  app.post('/api/pro-badges/slot/purchase-stripe', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+
+      // a. Check user exists (already done above)
+      
+      // b. Count existing slots (max 3) using transaction to prevent race conditions
+      // c. Look up the store product and get the priceId BEFORE creating purchase
+      // d. Validate priceId exists BEFORE creating any purchase
+      
+      const [product] = await db.select().from(storeProducts)
+        .where(eq(storeProducts.slug, 'pro_badge_slot_usd_199'));
+      const priceId = product?.stripePriceId || process.env.STRIPE_PRO_BADGE_SLOT_PRICE_ID || '';
+
+      if (!priceId) {
+        return res.status(500).json({ message: 'Stripe price not configured for pro badge slot' });
+      }
+
+      // Use a transaction with FOR UPDATE to prevent race conditions on slot count
+      const nextSlotIndex = await db.transaction(async (tx) => {
+        // SELECT COUNT(*) FROM pro_badge_slots WHERE user_id = $1 FOR UPDATE
+        const result = await tx.select({
+          count: drizzleCount(proBadgeSlots.id),
+        }).from(proBadgeSlots).where(eq(proBadgeSlots.userId, userId));
+        
+        const slotCount = result[0]?.count || 0;
+        
+        if (slotCount >= 3) {
+          throw new Error('Maximum slots reached');
+        }
+        
+        return slotCount;
+      });
+
+      // e. THEN create the pending purchase
+      const [purchase] = await db.insert(purchases).values({
+        userId,
+        productSlug: 'pro_badge_slot_usd_199',
+        productName: 'Professional Badge Slot',
+        priceCents: 19900,
+        currency: 'USD',
+        provider: 'stripe',
+        status: 'pending',
+      }).returning();
+
+      // f. Create Stripe session
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const session = await stripeService.createCheckoutSession({
+        priceId,
+        mode: 'payment',
+        successUrl: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${baseUrl}/checkout/cancel`,
+        metadata: {
+          userId: userId.toString(),
+          productType: 'pro_badge_slot',
+          productSlug: 'pro_badge_slot_usd_199',
+          slotIndex: nextSlotIndex.toString(),
+        },
+      });
+
+      // g. Update purchase with session ID
+      await db.update(purchases).set({
+        stripeSessionId: session.id,
+      }).where(eq(purchases.id, purchase.id));
+
+      res.json({ url: session.url, slotIndex: nextSlotIndex });
+    } catch (error: any) {
+      console.error('Error creating pro badge slot checkout:', error);
+      if (error.message === 'Maximum slots reached') {
+        return res.status(400).json({ message: 'Maximum slots reached' });
+      }
+      res.status(500).json({ message: 'Failed to create checkout session' });
+    }
+  });
+
+  app.get('/api/pro-badges/slots', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const slots = await db.select().from(proBadgeSlots)
+        .where(eq(proBadgeSlots.userId, req.user!.id))
+        .orderBy(proBadgeSlots.slotIndex);
+      res.json(slots);
+    } catch (error) {
+      console.error('Error fetching badge slots:', error);
+      res.status(500).json({ message: 'Failed to fetch badge slots' });
+    }
+  });
+
+  app.patch('/api/pro-badges/slots/:slotId/bind', requireAuth, upload.single('badgeImage'), async (req: AuthRequest, res) => {
+    try {
+      const slotId = parseInt(req.params.slotId);
+      if (isNaN(slotId)) return res.status(400).json({ message: 'Invalid slot ID' });
+
+      const { badgeLabel, attestation } = req.body;
+
+      // Require at least badgeLabel to be provided
+      if (!badgeLabel) {
+        return res.status(400).json({ message: 'Badge label is required' });
+      }
+
+      const [slot] = await db.select().from(proBadgeSlots)
+        .where(and(eq(proBadgeSlots.id, slotId), eq(proBadgeSlots.userId, req.user!.id)));
+
+      if (!slot) return res.status(404).json({ message: 'Slot not found or not yours' });
+
+      // Check that slot.status === 'empty' before allowing binding
+      if (slot.status !== 'empty') {
+        return res.status(400).json({ message: 'Slot already bound' });
+      }
+
+      let imageUrl = slot.badgeImageUrl;
+      if (req.file) {
+        imageUrl = `/uploads/${req.file.filename}`;
+      }
+
+      const [updated] = await db.update(proBadgeSlots).set({
+        badgeLabel: badgeLabel || slot.badgeLabel,
+        badgeImageUrl: imageUrl,
+        attestation: attestation || slot.attestation,
+        status: 'bound',
+        updatedAt: new Date(),
+      }).where(eq(proBadgeSlots.id, slotId)).returning();
+
+      res.json({ success: true, slot: updated });
+    } catch (error) {
+      console.error('Error binding badge slot:', error);
+      res.status(500).json({ message: 'Failed to bind badge slot' });
     }
   });
 

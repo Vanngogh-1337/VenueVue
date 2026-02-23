@@ -1,6 +1,6 @@
 import { getStripeSync, getUncachableStripeClient } from './stripeClient';
 import { db } from './db';
-import { storeProducts, purchases, walletLedger, wallets, checkIns } from '@shared/schema';
+import { storeProducts, purchases, walletLedger, wallets, checkIns, proBadgeSlots } from '@shared/schema';
 import { eq, and, sql } from 'drizzle-orm';
 
 async function fulfillCheckoutSession(sessionId: string): Promise<void> {
@@ -115,6 +115,21 @@ async function fulfillCheckoutSession(sessionId: string): Promise<void> {
         console.log(`[Fulfillment] Activated ${durationMinutes}min boost for user ${userId}`);
       } else {
         console.log(`[Fulfillment] User ${userId} not checked in, boost will activate on next check-in`);
+      }
+    } else if (product.category === 'pro_badge_slot') {
+      const slotIndex = parseInt(session.metadata?.slotIndex || '0');
+      try {
+        await db.insert(proBadgeSlots).values({
+          userId,
+          slotIndex,
+          purchaseId: existingPurchase?.id || null,
+          status: 'empty',
+        }).onConflictDoNothing();
+        console.log(`[Fulfillment] Created pro badge slot ${slotIndex} for user ${userId}`);
+      } catch (err: any) {
+        if (!err.message?.includes('unique') && !err.message?.includes('duplicate')) {
+          console.error('[Fulfillment] Error creating pro badge slot:', err.message);
+        }
       }
     }
 

@@ -41,6 +41,12 @@ Core architectural decisions and features include:
 -   **Table Assignment System**: Venue-ops feature allowing venues to assign checked-in guests to tables. Orders can be attributed to either a table or a named guest. Schema: `venue_table_assignments` table with check-in tracking. APIs: GET/POST/DELETE table-assignments, GET venue checkins.
 -   **Menu Import & Management**: AI-powered menu import from PDF/TXT/CSV files using OpenAI GPT-5. Full CRUD menu item editing with three-dot action menus (edit name, description, price, tags; toggle availability; delete). Import endpoint: POST /api/menu-versions/:id/import with venue access control.
 -   **Google Calendar Integration**: Per-user OAuth flow allowing venue owners to connect their own Google Calendar. Monthly calendar grid in Events tab with event dot indicators, date filtering, and recurring event expansion. Events can be synced individually or in bulk to the user's Google Calendar. CSRF-safe state tokens, auto token refresh, venue access control. Note: Google Calendar integration was built outside of Replit integrations using manual OAuth. Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
+-   **Follow Bubble Consolidation**: Unified followers/following glass card with sub-tabs replacing separate sections, 12-user preview grid with "See All" overlay. Gated by `followBubbleV1` flag.
+-   **Pro Badge Slots ($199 USD)**: Stripe-based professional badge slot purchase (POST /api/pro-badges/slot/purchase-stripe), slot binding with image upload (PATCH /api/pro-badges/slots/:slotId/bind), webhook fulfillment for `pro_badge_slot` category. Schema: `pro_badge_slots` table.
+-   **Store SKU Product Map**: Canonical mapping between `store_skus` and `store_products` via `store_sku_product_map` table. Self-heal reconciliation via CronOps.
+-   **Gift Transactions Logging**: All gift sends logged to `gift_transactions` table with surface tracking, integrated across MiniProfileModal, chat, and user profile surfaces.
+-   **Map List View**: Toggle between map and list view on the map page. List groups venues by city with glass cards. Gated by `mapListViewV1` flag.
+-   **Store Self-Heal CronOps**: `store_selfheal` job running every 30 min with pg_advisory_lock. Reconciles SKU orphans, product orphans, unfulfilled purchases, negative inventory, and wallet balance discrepancies.
 
 ## External Dependencies
 -   **Frontend Framework**: React
