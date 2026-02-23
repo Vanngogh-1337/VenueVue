@@ -2736,3 +2736,24 @@ export const vvEventsOutbox = pgTable("vv_events_outbox", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   processedAt: timestamp("processed_at"),
 });
+
+// User Google Calendar OAuth Tokens
+export const userGoogleCalendarTokens = pgTable("user_google_calendar_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"),
+  tokenExpiry: timestamp("token_expiry"),
+  calendarId: text("calendar_id").default("primary"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserGoogleCalendarTokenSchema = createInsertSchema(userGoogleCalendarTokens).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertUserGoogleCalendarToken = z.infer<typeof insertUserGoogleCalendarTokenSchema>;
+export type UserGoogleCalendarToken = typeof userGoogleCalendarTokens.$inferSelect;
