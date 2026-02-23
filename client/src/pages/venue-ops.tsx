@@ -56,7 +56,8 @@ import {
   EyeOff,
   Radio,
   Megaphone,
-  UtensilsCrossed
+  UtensilsCrossed,
+  Camera
 } from "lucide-react";
 import {
   Select,
@@ -2156,6 +2157,7 @@ export default function VenueOps() {
   );
 
   const venueMediaInputRef = useRef<HTMLInputElement>(null);
+  const venueCoverInputRef = useRef<HTMLInputElement>(null);
 
   const { data: venueMediaData, isLoading: venueMediaLoading } = useQuery<any[]>({
     queryKey: ['/api/venues', selectedVenueId, 'media'],
@@ -2189,6 +2191,27 @@ export default function VenueOps() {
     },
     onError: () => {
       toast({ title: "Upload failed", variant: "destructive" });
+    },
+  });
+
+  const uploadVenueCoverMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await fetch(`/api/venues/${venue?.id}/cover-image`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to upload');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venue-ops'] });
+      toast({ title: "Cover photo updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update cover photo", variant: "destructive" });
     },
   });
 
@@ -2621,6 +2644,32 @@ export default function VenueOps() {
                 <Button variant="outline" size="sm" className="hidden sm:flex" onClick={() => setLocation(`/venue/${venue.id}`)} data-testid="view-venue-btn">
                   <ExternalLink className="h-4 w-4 mr-2" /> View Venue
                 </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="hidden sm:flex"
+                  onClick={() => venueCoverInputRef.current?.click()}
+                  disabled={uploadVenueCoverMutation.isPending}
+                  data-testid="change-cover-photo-btn"
+                >
+                  {uploadVenueCoverMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Camera className="h-4 w-4 mr-2" />
+                  )}
+                  Change Photo
+                </Button>
+                <input
+                  ref={venueCoverInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadVenueCoverMutation.mutate(file);
+                    if (venueCoverInputRef.current) venueCoverInputRef.current.value = '';
+                  }}
+                />
               </div>
             </div>
           </header>

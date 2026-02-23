@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
@@ -64,6 +64,7 @@ import {
   PowerOff,
   LogOut,
   ArrowRightLeft,
+  Camera,
 } from "lucide-react";
 import {
   Dialog,
@@ -192,6 +193,8 @@ export default function AdminVenues() {
   const [editCity, setEditCity] = useState("");
   const [editLocation, setEditLocation] = useState("");
 
+  const coverPhotoInputRef = useRef<HTMLInputElement>(null);
+
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -258,6 +261,28 @@ export default function AdminVenues() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update venue", variant: "destructive" });
+    },
+  });
+
+  const uploadCoverPhotoMutation = useMutation({
+    mutationFn: async (file: File) => {
+      if (!selectedVenue) return;
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await fetch(`/api/venues/${selectedVenue.id}/cover-image`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to upload');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      toast({ title: "Cover photo updated", description: "Venue cover image has been changed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update cover photo", variant: "destructive" });
     },
   });
 
@@ -915,6 +940,43 @@ export default function AdminVenues() {
                   </TabsContent>
 
                   <TabsContent value="profile" className="p-6 space-y-4 mt-0" data-testid="admin-venue-profile-tab">
+                    <div className="flex flex-col items-center gap-2 mb-6">
+                      <div 
+                        className="relative w-full h-32 rounded-xl overflow-hidden bg-[var(--surface-1)] border border-[var(--border-soft)] cursor-pointer group"
+                        onClick={() => coverPhotoInputRef.current?.click()}
+                      >
+                        {selectedVenue?.imageUrl ? (
+                          <img src={selectedVenue.imageUrl} alt="Cover" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Building2 className="h-10 w-10 text-[var(--text-muted)]" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          {uploadCoverPhotoMutation.isPending ? (
+                            <Loader2 className="h-6 w-6 text-white animate-spin" />
+                          ) : (
+                            <>
+                              <Camera className="h-5 w-5 text-white" />
+                              <span className="text-white text-sm font-medium">Change Cover Photo</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <input
+                        ref={coverPhotoInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) uploadCoverPhotoMutation.mutate(file);
+                          if (coverPhotoInputRef.current) coverPhotoInputRef.current.value = '';
+                        }}
+                      />
+                      <span className="text-xs text-[var(--text-muted)]">Click to change cover photo</span>
+                    </div>
+
                     <div className="space-y-4">
                       <div className="space-y-2">
                         <Label className="text-[var(--text-muted)]">Venue Name</Label>

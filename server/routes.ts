@@ -11978,6 +11978,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // POST /api/venues/:venueId/cover-image - Upload/change venue cover image
+  app.post('/api/venues/:venueId/cover-image', requireAuth, upload.single('photo'), async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Check permissions - admin, venue owner, or venue manager
+      const isOwner = venue.ownerId === userId;
+      const canManage = await storage.canManageVenue(userId, venueId, 'manager');
+
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ message: 'Only admins, venue owners, and managers can upload cover images' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+
+      const supaResult = await uploadToSupabase(req.file, 'venue-covers');
+      const imageUrl = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
+
+      await storage.updateVenue(venueId, { imageUrl });
+
+      await writeAuditLog(userId, isAdmin ? 'admin' : 'venue_owner', 'VENUE_COVER_IMAGE_UPDATE', 'venue', venueId, { imageUrl });
+
+      res.json({ success: true, imageUrl });
+    } catch (error) {
+      console.error('Error uploading venue cover image:', error);
+      res.status(500).json({ message: 'Failed to upload cover image' });
+    }
+  });
+
+  // DELETE /api/venues/:venueId/cover-image - Remove venue cover image
+  app.delete('/api/venues/:venueId/cover-image', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) {
+        return res.status(400).json({ message: 'Invalid venue ID' });
+      }
+
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+
+      const venue = await storage.getVenue(venueId);
+      if (!venue) {
+        return res.status(404).json({ message: 'Venue not found' });
+      }
+
+      // Check permissions - admin, venue owner, or venue manager
+      const isOwner = venue.ownerId === userId;
+      const canManage = await storage.canManageVenue(userId, venueId, 'manager');
+
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ message: 'Only admins, venue owners, and managers can delete cover images' });
+      }
+
+      await db.update(venues).set({ imageUrl: '' }).where(eq(venues.id, venueId));
+
+      await writeAuditLog(userId, isAdmin ? 'admin' : 'venue_owner', 'VENUE_COVER_IMAGE_DELETE', 'venue', venueId, {});
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting venue cover image:', error);
+      res.status(500).json({ message: 'Failed to delete cover image' });
+    }
+  });
+
   // =====================================================================
   // VENUE MEDIA ENDPOINTS
   // =====================================================================

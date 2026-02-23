@@ -988,6 +988,9 @@ export default function AdminUsers() {
                                 });
                                 if (!res.ok) throw new Error('Upload failed');
                                 const data = await res.json();
+                                if (data.imageUrl) {
+                                  setSelectedUser({ ...selectedUser, profilePictureUrl: data.imageUrl });
+                                }
                                 queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
                                 toast({ title: 'Profile picture updated' });
                               } catch (err) {
