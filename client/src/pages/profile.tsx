@@ -10,9 +10,10 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useTranslation } from 'react-i18next';
 import { getCurrentUser, getVenue, toggleDatingMode, updateUserProfile, getStories } from "@/lib/api";
-import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film, Pencil, Gift } from "lucide-react";
+import { MapPin, Heart, Briefcase, Camera, Clock, ExternalLink, Users, Check, MessageCircle, MoreHorizontal, Plus, GraduationCap, PartyPopper, X, Shield, Film, Pencil, Gift, Sparkles } from "lucide-react";
 import ProfileEditModal from "@/components/profile-edit-modal";
 import StoryViewerOverlay, { StoryPeekPreview } from "@/components/story-viewer-overlay";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CameraOverlay } from "@/features/camera/CameraOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -148,6 +149,12 @@ export default function Profile() {
     queryFn: () => getStories({ userId: userProfile?.id }),
     enabled: !!userProfile?.id,
   });
+
+  const { data: userCosmetics = [] } = useQuery<{ id: number; skuId: number; qty: number; skuCode: string; skuName: string; skuType: string }[]>({
+    queryKey: ['/api/users', userProfile?.id, 'cosmetics'],
+    enabled: !!userProfile?.id,
+  });
+  const hasCosmetics = userCosmetics.length > 0;
 
   const datingModeMutation = useMutation({
     mutationFn: toggleDatingMode,
@@ -372,7 +379,7 @@ export default function Profile() {
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0 relative group cursor-pointer`}>
+                  <button className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} ${hasCosmetics ? 'ring-2 ring-purple-400/60' : ''} w-20 h-20 flex-shrink-0 relative group cursor-pointer`}>
                     {userProfile?.profilePictureUrl ? (
                       <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
                     ) : (
@@ -385,6 +392,11 @@ export default function Profile() {
                     <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <Camera className="h-5 w-5 text-white" />
                     </div>
+                    {hasCosmetics && (
+                      <div className="absolute -bottom-1 -right-1 z-10 flex items-center justify-center w-5 h-5 rounded-full bg-purple-500/90 border border-purple-300/50">
+                        <Sparkles className="h-3 w-3 text-white" />
+                      </div>
+                    )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
@@ -432,15 +444,37 @@ export default function Profile() {
               </div>
             </div>
             
+            {hasCosmetics && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {userCosmetics.map((item) => (
+                  <span
+                    key={item.id}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/15 text-purple-400 border border-purple-400/30"
+                  >
+                    <Sparkles className="h-2.5 w-2.5" />
+                    {item.skuName || item.skuCode}
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Profile Metrics Row */}
             <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
-              <div data-testid="profile-metrics-followers">
+              <div
+                data-testid="profile-metrics-followers"
+                onClick={() => setLocation('/following?tab=people&subtab=followers')}
+                className="cursor-pointer hover:opacity-80 transition-opacity"
+              >
                 <p className="text-lg font-bold text-foreground">{followCounts?.followers ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.followers')}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider hover:underline">{t('profile.followers')}</p>
               </div>
-              <div data-testid="profile-metrics-following">
+              <div
+                data-testid="profile-metrics-following"
+                onClick={() => setLocation('/following?tab=people&subtab=following')}
+                className="cursor-pointer hover:opacity-80 transition-opacity"
+              >
                 <p className="text-lg font-bold text-foreground">{followCounts?.following ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.following')}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider hover:underline">{t('profile.following')}</p>
               </div>
               <div data-testid="profile-metrics-venues">
                 <p className="text-lg font-bold text-foreground">0</p>
@@ -619,12 +653,14 @@ export default function Profile() {
       />
 
       {showStoryViewer && enrichedStories.length > 0 && (
-        <StoryViewerOverlay
-          stories={enrichedStories}
-          initialIndex={storyViewerIndex}
-          currentUser={userProfile}
-          onClose={() => setShowStoryViewer(false)}
-        />
+        <ErrorBoundary>
+          <StoryViewerOverlay
+            stories={enrichedStories}
+            initialIndex={storyViewerIndex}
+            currentUser={userProfile}
+            onClose={() => setShowStoryViewer(false)}
+          />
+        </ErrorBoundary>
       )}
 
       {peekStory && (

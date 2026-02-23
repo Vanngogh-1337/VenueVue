@@ -70,6 +70,7 @@ export default function Admin() {
   const { data: venues, isLoading: venuesLoading } = useQuery({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
+    staleTime: 30_000,
   });
 
   const { data: checkIns, isLoading: checkInsLoading } = useQuery<CheckIn[]>({

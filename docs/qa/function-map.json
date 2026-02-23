@@ -1,0 +1,410 @@
+{
+  "version": "1.0",
+  "generatedAt": "2026-02-23",
+  "modules": {
+    "auth": {
+      "description": "Authentication & account management",
+      "endpoints": [
+        {"method": "POST", "path": "/api/users", "auth": false, "description": "Create new user account (register)"},
+        {"method": "POST", "path": "/api/auth/login", "auth": false, "description": "Login with username/password"},
+        {"method": "POST", "path": "/api/register", "auth": false, "description": "Register alias (forwards to /api/users)"},
+        {"method": "POST", "path": "/api/login", "auth": false, "description": "Login alias (forwards to /api/auth/login)"},
+        {"method": "GET", "path": "/api/auth/logout", "auth": true, "description": "Logout and destroy session"},
+        {"method": "GET", "path": "/api/auth/user", "auth": true, "description": "Get current authenticated user"},
+        {"method": "GET", "path": "/api/auth/username-available", "auth": false, "description": "Check username availability"},
+        {"method": "GET", "path": "/api/auth/preflight-email", "auth": false, "description": "Check email availability"},
+        {"method": "POST", "path": "/api/auth/request-password-reset", "auth": false, "description": "Request password reset email"},
+        {"method": "POST", "path": "/api/auth/reset-password", "auth": false, "description": "Reset password with token"},
+        {"method": "DELETE", "path": "/api/user/account", "auth": true, "description": "Delete own account"}
+      ],
+      "pages": ["/", "/forgot-password", "/reset-password"],
+      "testIds": ["login-form", "register-form", "logout-btn", "forgot-password-form"]
+    },
+    "profile": {
+      "description": "User profile management",
+      "endpoints": [
+        {"method": "GET", "path": "/api/user/current", "auth": true, "description": "Get current user full profile"},
+        {"method": "GET", "path": "/api/user/:id", "auth": true, "description": "Get user profile by ID"},
+        {"method": "GET", "path": "/api/users/:userId/public-profile", "auth": true, "description": "Get public profile for a user"},
+        {"method": "PUT", "path": "/api/user/profile", "auth": true, "description": "Update own profile fields"},
+        {"method": "PUT", "path": "/api/user/privacy", "auth": true, "description": "Update privacy settings"},
+        {"method": "GET", "path": "/api/user/check-username", "auth": true, "description": "Check if username is available"},
+        {"method": "GET", "path": "/api/chips", "auth": false, "description": "Get chip catalog for profile chips"},
+        {"method": "GET", "path": "/api/user/boost-status", "auth": true, "description": "Get current user boost status"}
+      ],
+      "pages": ["/profile", "/user/:id", "/u/:id", "/settings", "/settings/account", "/settings/privacy", "/settings/notifications", "/settings/security", "/settings/appearance", "/settings/data", "/settings/achievements"],
+      "testIds": ["profile-edit-modal", "profile-picture-upload", "privacy-settings", "chips-editor"]
+    },
+    "social": {
+      "description": "Social graph: follows, blocks, and reports",
+      "endpoints": [
+        {"method": "POST", "path": "/api/follow/:userId", "auth": true, "description": "Follow or send follow request to user"},
+        {"method": "DELETE", "path": "/api/follow/:userId", "auth": true, "description": "Unfollow a user"},
+        {"method": "GET", "path": "/api/follow/requests", "auth": true, "description": "Get incoming follow requests"},
+        {"method": "GET", "path": "/api/follow/requests/outgoing", "auth": true, "description": "Get outgoing follow requests"},
+        {"method": "PATCH", "path": "/api/follow/requests/:followId", "auth": true, "description": "Accept or decline follow request"},
+        {"method": "GET", "path": "/api/follow/counts", "auth": true, "description": "Get follower/following counts"},
+        {"method": "GET", "path": "/api/follow/status/:userId", "auth": true, "description": "Check follow status with user"},
+        {"method": "GET", "path": "/api/followers/:userId", "auth": false, "description": "List followers for a user"},
+        {"method": "GET", "path": "/api/following/:userId", "auth": false, "description": "List users followed by a user"},
+        {"method": "POST", "path": "/api/user/:id/block", "auth": true, "description": "Block a user"},
+        {"method": "DELETE", "path": "/api/user/:id/block", "auth": true, "description": "Unblock a user"},
+        {"method": "GET", "path": "/api/user/blocked", "auth": true, "description": "List blocked users"},
+        {"method": "POST", "path": "/api/user/:id/report", "auth": true, "description": "Report a user for misconduct"}
+      ],
+      "pages": ["/following"],
+      "testIds": ["follow-btn", "block-btn", "report-modal", "follow-request-list"]
+    },
+    "beacon": {
+      "description": "Discovery, presence, and beaconing system",
+      "endpoints": [
+        {"method": "PUT", "path": "/api/user/beacon", "auth": true, "description": "Update beacon state (mode, radius, visibility)"},
+        {"method": "GET", "path": "/api/beacon/discover", "auth": true, "description": "Discover nearby beaconing users"},
+        {"method": "PUT", "path": "/api/beacon/location", "auth": true, "description": "Update beacon GPS location"},
+        {"method": "GET", "path": "/api/presence/status", "auth": true, "description": "Get presence system status"},
+        {"method": "PUT", "path": "/api/presence/heartbeat", "auth": true, "description": "Send presence heartbeat (PUT)"},
+        {"method": "POST", "path": "/api/presence/heartbeat", "auth": true, "description": "Send presence heartbeat (POST)"},
+        {"method": "DELETE", "path": "/api/presence/heartbeat", "auth": true, "description": "Clear own presence"},
+        {"method": "GET", "path": "/api/presence/nearby", "auth": true, "description": "Get nearby presence entries"}
+      ],
+      "pages": ["/venues", "/explore", "/map"],
+      "testIds": ["beacon-card", "beacon-toggle", "vue-radius-slider", "in-your-view"]
+    },
+    "dating": {
+      "description": "Dating mode: likes, matches, and match threads",
+      "endpoints": [
+        {"method": "POST", "path": "/api/beacon/like", "auth": true, "description": "Like a user from beacon discovery"},
+        {"method": "GET", "path": "/api/beacon/matches", "auth": true, "description": "Get all matches for current user"},
+        {"method": "GET", "path": "/api/match-threads", "auth": true, "description": "Get match conversation threads"},
+        {"method": "GET", "path": "/api/match-check/:otherUserId", "auth": true, "description": "Check if mutual match exists"}
+      ],
+      "pages": ["/matches"],
+      "testIds": ["dating-card", "match-modal", "like-btn", "match-celebration"]
+    },
+    "messaging": {
+      "description": "Direct messages, conversations, and message requests",
+      "endpoints": [
+        {"method": "POST", "path": "/api/dm", "auth": true, "description": "Send a direct message"},
+        {"method": "GET", "path": "/api/dm/:userId", "auth": true, "description": "Get DM thread with a user"},
+        {"method": "GET", "path": "/api/dm/unread-count", "auth": true, "description": "Get total unread DM count"},
+        {"method": "PUT", "path": "/api/dm/:userId/read", "auth": true, "description": "Mark DM thread as read"},
+        {"method": "GET", "path": "/api/conversations", "auth": true, "description": "List all conversations"},
+        {"method": "GET", "path": "/api/conversations/v2", "auth": true, "description": "List conversations (v2 with enrichment)"},
+        {"method": "GET", "path": "/api/message-requests", "auth": true, "description": "Get incoming message requests"},
+        {"method": "GET", "path": "/api/message-requests/sent", "auth": true, "description": "Get sent message requests"},
+        {"method": "PUT", "path": "/api/message-requests/:id/accept", "auth": true, "description": "Accept a message request"},
+        {"method": "PUT", "path": "/api/message-requests/:id/decline", "auth": true, "description": "Decline a message request"},
+        {"method": "POST", "path": "/api/dm/reactions/toggle", "auth": true, "description": "Toggle reaction on a DM"},
+        {"method": "POST", "path": "/api/dm/:userId/typing", "auth": true, "description": "Send typing indicator"},
+        {"method": "POST", "path": "/api/venue/:venueId/messages", "auth": true, "description": "Send venue chat message"},
+        {"method": "GET", "path": "/api/venue/:venueId/messages", "auth": true, "description": "Get venue chat messages"}
+      ],
+      "pages": ["/chat/:userId", "/inbox"],
+      "testIds": ["chat-input", "message-list", "conversation-list", "typing-indicator"]
+    },
+    "notifications": {
+      "description": "In-app notifications and push subscriptions",
+      "endpoints": [
+        {"method": "GET", "path": "/api/notifications", "auth": true, "description": "Get user notifications"},
+        {"method": "GET", "path": "/api/notifications/count", "auth": true, "description": "Get unread notification count"},
+        {"method": "PUT", "path": "/api/notifications/:id/read", "auth": true, "description": "Mark notification as read"},
+        {"method": "PUT", "path": "/api/notifications/mark-all-read", "auth": true, "description": "Mark all notifications as read"},
+        {"method": "GET", "path": "/api/user/notification-prefs", "auth": true, "description": "Get notification preferences"},
+        {"method": "PATCH", "path": "/api/user/notification-prefs", "auth": true, "description": "Update notification preferences"},
+        {"method": "POST", "path": "/api/push/subscribe", "auth": true, "description": "Subscribe to web push notifications"},
+        {"method": "POST", "path": "/api/push/unsubscribe", "auth": true, "description": "Unsubscribe from web push notifications"}
+      ],
+      "pages": [],
+      "testIds": ["notification-dropdown", "notification-ticker", "notification-bell"]
+    },
+    "stories": {
+      "description": "User stories with media, privacy, and reactions",
+      "endpoints": [
+        {"method": "POST", "path": "/api/stories", "auth": true, "description": "Create a new story (with media upload)"},
+        {"method": "GET", "path": "/api/stories", "auth": true, "description": "Get stories feed"},
+        {"method": "GET", "path": "/api/stories/slots", "auth": true, "description": "Get available story slots"},
+        {"method": "DELETE", "path": "/api/stories/:id", "auth": true, "description": "Delete own story"},
+        {"method": "PATCH", "path": "/api/stories/:id/privacy", "auth": true, "description": "Update story privacy level"},
+        {"method": "PATCH", "path": "/api/stories/:id/audio", "auth": true, "description": "Toggle story audio settings"},
+        {"method": "POST", "path": "/api/stories/:storyId/react", "auth": true, "description": "React to a story"},
+        {"method": "POST", "path": "/api/stories/:storyId/reply", "auth": true, "description": "Reply to a story"}
+      ],
+      "pages": ["/stories"],
+      "testIds": ["story-carousel", "story-player", "story-modal", "story-privacy-selector"]
+    },
+    "gifts": {
+      "description": "Virtual gift sending and receiving",
+      "endpoints": [
+        {"method": "GET", "path": "/api/gifts/catalog", "auth": false, "description": "Get gift catalog"},
+        {"method": "POST", "path": "/api/gifts/send", "auth": true, "description": "Send a gift to a user"},
+        {"method": "GET", "path": "/api/gifts/received", "auth": true, "description": "Get received gifts"},
+        {"method": "GET", "path": "/api/gifts/sent", "auth": true, "description": "Get sent gifts"}
+      ],
+      "pages": ["/gift-box"],
+      "testIds": ["gift-send-modal", "gift-catalog", "gift-received-overlay"]
+    },
+    "store": {
+      "description": "In-app store, wallet, and purchases",
+      "endpoints": [
+        {"method": "GET", "path": "/api/wallet", "auth": true, "description": "Get wallet balance"},
+        {"method": "GET", "path": "/api/wallet/history", "auth": true, "description": "Get wallet transaction history"},
+        {"method": "POST", "path": "/api/wallet/credit", "auth": true, "description": "Credit wallet (dev/admin)"},
+        {"method": "GET", "path": "/api/store/items", "auth": false, "description": "List store items"},
+        {"method": "POST", "path": "/api/store/purchase", "auth": true, "description": "Purchase a store item"},
+        {"method": "GET", "path": "/api/purchases/history", "auth": true, "description": "Get purchase history"},
+        {"method": "POST", "path": "/api/boost", "auth": true, "description": "Activate a boost"},
+        {"method": "GET", "path": "/api/boost/packages", "auth": false, "description": "List available boost packages"}
+      ],
+      "pages": ["/store"],
+      "testIds": ["store-item-card", "wallet-balance", "purchase-btn", "boost-activator"]
+    },
+    "venues": {
+      "description": "Venue CRUD, check-ins, and venue chat",
+      "endpoints": [
+        {"method": "GET", "path": "/api/venues", "auth": true, "description": "List/search venues"},
+        {"method": "GET", "path": "/api/venues/:id", "auth": true, "description": "Get venue details"},
+        {"method": "POST", "path": "/api/venues", "auth": true, "description": "Create a new venue"},
+        {"method": "PUT", "path": "/api/venues/:id", "auth": true, "description": "Update venue details"},
+        {"method": "DELETE", "path": "/api/venues/:id", "auth": true, "description": "Delete a venue"},
+        {"method": "POST", "path": "/api/checkin", "auth": true, "description": "Check in to a venue"},
+        {"method": "POST", "path": "/api/checkin/code", "auth": true, "description": "Check in via QR code"},
+        {"method": "GET", "path": "/api/venue/:id/users", "auth": true, "description": "Get users checked in at venue"},
+        {"method": "GET", "path": "/api/venue/:id/qr", "auth": true, "description": "Get QR code for venue check-in"},
+        {"method": "GET", "path": "/api/checkin-modes", "auth": false, "description": "List available check-in modes"},
+        {"method": "GET", "path": "/api/recently-met", "auth": true, "description": "Get recently met users from check-ins"}
+      ],
+      "pages": ["/venues", "/explore", "/venue/:id", "/recently-met"],
+      "testIds": ["venue-card", "check-in-modal", "venue-chat", "qr-code-modal"]
+    },
+    "venue_ops": {
+      "description": "Venue operations: tables, orders, reservations, menus, bulletins",
+      "endpoints": [
+        {"method": "GET", "path": "/api/venues/:venueId/ops/tables", "auth": true, "description": "List venue tables"},
+        {"method": "POST", "path": "/api/venues/:venueId/ops/tables", "auth": true, "description": "Create a venue table"},
+        {"method": "PATCH", "path": "/api/venues/:venueId/ops/tables/:id", "auth": true, "description": "Update table details"},
+        {"method": "DELETE", "path": "/api/venues/:venueId/ops/tables/:id", "auth": true, "description": "Delete a table"},
+        {"method": "POST", "path": "/api/venues/:venueId/ops/tables/:id/assign", "auth": true, "description": "Assign guests to a table"},
+        {"method": "GET", "path": "/api/venues/:venueId/ops/orders", "auth": true, "description": "List venue orders"},
+        {"method": "POST", "path": "/api/venues/:venueId/ops/orders", "auth": true, "description": "Create an order"},
+        {"method": "PATCH", "path": "/api/venues/:venueId/ops/orders/:id", "auth": true, "description": "Update order status"},
+        {"method": "GET", "path": "/api/venues/:venueId/ops/reservations", "auth": true, "description": "List venue reservations"},
+        {"method": "POST", "path": "/api/venues/:venueId/ops/reservations", "auth": true, "description": "Create a reservation"},
+        {"method": "PATCH", "path": "/api/venues/:venueId/ops/reservations/:id", "auth": true, "description": "Update reservation"},
+        {"method": "GET", "path": "/api/venues/:venueId/menu", "auth": false, "description": "Get venue menu (public)"},
+        {"method": "POST", "path": "/api/venues/:venueId/menu-versions", "auth": true, "description": "Create menu version"},
+        {"method": "GET", "path": "/api/venues/:venueId/bulletins", "auth": true, "description": "Get venue bulletins"},
+        {"method": "POST", "path": "/api/venues/:venueId/bulletins", "auth": true, "description": "Create a bulletin"}
+      ],
+      "pages": ["/venue-ops", "/venue/dashboard"],
+      "testIds": ["table-grid", "order-list", "reservation-modal", "menu-editor"]
+    },
+    "admin": {
+      "description": "Admin dashboard, user management, system controls",
+      "endpoints": [
+        {"method": "GET", "path": "/api/admin/users", "auth": true, "description": "List all users (admin)"},
+        {"method": "PUT", "path": "/api/admin/users/:id", "auth": true, "description": "Update user details (admin)"},
+        {"method": "DELETE", "path": "/api/admin/users/:userId", "auth": true, "description": "Delete a user (admin)"},
+        {"method": "POST", "path": "/api/admin/users/:userId/ban", "auth": true, "description": "Ban a user"},
+        {"method": "POST", "path": "/api/admin/users/:userId/unban", "auth": true, "description": "Unban a user"},
+        {"method": "POST", "path": "/api/admin/users/:userId/role", "auth": true, "description": "Change user role"},
+        {"method": "GET", "path": "/api/admin/stats", "auth": true, "description": "Get platform statistics"},
+        {"method": "GET", "path": "/api/admin/analytics/overview", "auth": true, "description": "Get analytics overview"},
+        {"method": "GET", "path": "/api/admin/analytics/revenue", "auth": true, "description": "Get revenue analytics"},
+        {"method": "GET", "path": "/api/admin/audit-log", "auth": true, "description": "Get admin audit log"},
+        {"method": "GET", "path": "/api/admin/venues", "auth": true, "description": "List all venues (admin)"},
+        {"method": "POST", "path": "/api/admin/announcement", "auth": true, "description": "Send system announcement"},
+        {"method": "POST", "path": "/api/admin/broadcast", "auth": true, "description": "Broadcast message to users"},
+        {"method": "GET", "path": "/api/admin/cronops/jobs", "auth": true, "description": "List CronOps jobs"},
+        {"method": "POST", "path": "/api/admin/cronops/run/:jobKey", "auth": true, "description": "Manually trigger a CronOps job"},
+        {"method": "GET", "path": "/api/admin/cronops/health", "auth": true, "description": "Get CronOps health status"},
+        {"method": "POST", "path": "/api/admin/emergency/disable-dating", "auth": true, "description": "Emergency kill switch for dating"},
+        {"method": "GET", "path": "/api/remote-flags", "auth": false, "description": "Get remote feature flags"},
+        {"method": "PATCH", "path": "/api/admin/remote-flags/:key", "auth": true, "description": "Update a remote feature flag"}
+      ],
+      "pages": ["/admin", "/admin/users", "/admin/venues", "/admin/content", "/admin/reports", "/admin/audit", "/admin/system", "/admin/validator", "/admin/settings", "/admin/moderation", "/admin/venue-boosts", "/admin/badges", "/admin/support", "/admin/presence-health", "/admin/observability", "/admin/legacy"],
+      "testIds": ["admin-layout", "admin-user-table", "admin-stats-cards", "admin-audit-log"]
+    },
+    "media": {
+      "description": "Media uploads, profile photos, and venue media",
+      "endpoints": [
+        {"method": "POST", "path": "/api/user/profile-picture", "auth": true, "description": "Upload profile picture"},
+        {"method": "POST", "path": "/api/user/photos", "auth": true, "description": "Upload user photos"},
+        {"method": "POST", "path": "/api/media/upload", "auth": true, "description": "General media upload"},
+        {"method": "POST", "path": "/api/media/upload/story", "auth": true, "description": "Upload story media"},
+        {"method": "POST", "path": "/api/media/upload/profile", "auth": true, "description": "Upload profile media to storage"},
+        {"method": "GET", "path": "/api/media/status", "auth": false, "description": "Get media storage status"},
+        {"method": "GET", "path": "/api/media/config", "auth": false, "description": "Get media configuration"},
+        {"method": "GET", "path": "/api/users/me/media", "auth": true, "description": "Get own media assets"},
+        {"method": "POST", "path": "/api/users/me/media", "auth": true, "description": "Upload media assets"},
+        {"method": "DELETE", "path": "/api/users/me/media/:mediaId", "auth": true, "description": "Delete own media asset"},
+        {"method": "POST", "path": "/api/venues/:venueId/media", "auth": true, "description": "Upload venue media"},
+        {"method": "GET", "path": "/api/venues/:venueId/media", "auth": false, "description": "Get venue media gallery"},
+        {"method": "POST", "path": "/api/venues/:venueId/cover-image", "auth": true, "description": "Upload venue cover image"}
+      ],
+      "pages": [],
+      "testIds": ["image-upload", "photo-editor", "media-gallery"]
+    },
+    "map": {
+      "description": "Map display, venue locations, and city search",
+      "endpoints": [
+        {"method": "GET", "path": "/api/venues/map", "auth": false, "description": "Get venues for map display"},
+        {"method": "GET", "path": "/api/cities/search", "auth": false, "description": "Search cities for filtering"},
+        {"method": "GET", "path": "/api/places/resolve", "auth": true, "description": "Resolve a Google Place"},
+        {"method": "POST", "path": "/api/places/resolve", "auth": true, "description": "Resolve/create place from Google PlaceID"},
+        {"method": "GET", "path": "/api/places/:placeId", "auth": true, "description": "Get place details by ID"},
+        {"method": "GET", "path": "/api/places/details/:placeId", "auth": true, "description": "Get detailed place info from Google"}
+      ],
+      "pages": ["/map"],
+      "testIds": ["map-container", "venue-marker", "city-search"]
+    },
+    "events": {
+      "description": "Venue events and RSVPs",
+      "endpoints": [
+        {"method": "POST", "path": "/api/venue/:id/events", "auth": true, "description": "Create venue event"},
+        {"method": "GET", "path": "/api/venue/:id/events", "auth": true, "description": "List events for a venue"},
+        {"method": "GET", "path": "/api/events/:id", "auth": true, "description": "Get event details"},
+        {"method": "POST", "path": "/api/events/:id/rsvp", "auth": true, "description": "RSVP to an event"},
+        {"method": "GET", "path": "/api/events/:id/rsvps", "auth": true, "description": "Get RSVPs for an event"},
+        {"method": "GET", "path": "/api/search/events", "auth": true, "description": "Search events"},
+        {"method": "GET", "path": "/api/venues/:venueId/ops/events", "auth": true, "description": "List venue ops events"},
+        {"method": "POST", "path": "/api/venues/:venueId/ops/events", "auth": true, "description": "Create venue ops event"}
+      ],
+      "pages": [],
+      "testIds": ["event-card", "rsvp-btn", "event-list"]
+    },
+    "moderation": {
+      "description": "Content moderation queue and actions",
+      "endpoints": [
+        {"method": "GET", "path": "/api/admin/moderation/queue", "auth": true, "description": "Get moderation queue"},
+        {"method": "POST", "path": "/api/admin/moderation/:contentType/:id/action", "auth": true, "description": "Take moderation action on content"},
+        {"method": "GET", "path": "/api/admin/moderation-items", "auth": true, "description": "List moderation items"},
+        {"method": "GET", "path": "/api/admin/moderation-items/:id", "auth": true, "description": "Get moderation item detail"},
+        {"method": "POST", "path": "/api/admin/moderation-items", "auth": true, "description": "Create moderation item"},
+        {"method": "PATCH", "path": "/api/admin/moderation-items/:id", "auth": true, "description": "Update moderation item"},
+        {"method": "POST", "path": "/api/admin/moderation-items/bulk", "auth": true, "description": "Bulk moderation action"},
+        {"method": "GET", "path": "/api/admin/reports", "auth": true, "description": "List user reports"},
+        {"method": "PUT", "path": "/api/admin/reports/:id", "auth": true, "description": "Update report status"}
+      ],
+      "pages": ["/admin/moderation", "/admin/reports"],
+      "testIds": ["moderation-queue", "moderation-action-btn", "report-detail"]
+    },
+    "support": {
+      "description": "Support tickets and platform contact",
+      "endpoints": [
+        {"method": "POST", "path": "/api/support/tickets", "auth": false, "description": "Create a support ticket"},
+        {"method": "GET", "path": "/api/support/my-tickets", "auth": true, "description": "Get own support tickets"},
+        {"method": "GET", "path": "/api/support/tickets/:id/replies", "auth": true, "description": "Get ticket replies"},
+        {"method": "GET", "path": "/api/admin/support/tickets", "auth": true, "description": "List all support tickets (admin)"},
+        {"method": "GET", "path": "/api/admin/support/tickets/:id", "auth": true, "description": "Get support ticket detail (admin)"},
+        {"method": "PATCH", "path": "/api/admin/support/tickets/:id", "auth": true, "description": "Update ticket status (admin)"},
+        {"method": "POST", "path": "/api/admin/support/tickets/:id/replies", "auth": true, "description": "Reply to ticket (admin)"},
+        {"method": "GET", "path": "/api/platform/contact", "auth": false, "description": "Get platform contact information"}
+      ],
+      "pages": ["/admin/support"],
+      "testIds": ["support-ticket-form", "ticket-list", "ticket-reply"]
+    },
+    "payments": {
+      "description": "Stripe payments, checkout, and subscriptions",
+      "endpoints": [
+        {"method": "GET", "path": "/api/stripe/publishable-key", "auth": false, "description": "Get Stripe publishable key"},
+        {"method": "GET", "path": "/api/stripe/products", "auth": false, "description": "List Stripe products"},
+        {"method": "GET", "path": "/api/stripe/prices", "auth": false, "description": "List Stripe prices"},
+        {"method": "POST", "path": "/api/stripe/checkout", "auth": true, "description": "Create Stripe checkout session"},
+        {"method": "GET", "path": "/api/stripe/checkout/:sessionId", "auth": true, "description": "Get checkout session status"},
+        {"method": "POST", "path": "/api/stripe/portal", "auth": true, "description": "Create Stripe customer portal session"},
+        {"method": "POST", "path": "/api/checkout", "auth": true, "description": "General checkout flow"},
+        {"method": "GET", "path": "/api/payments/status", "auth": false, "description": "Get payment system status"},
+        {"method": "GET", "path": "/api/pro-badges/catalog", "auth": false, "description": "List professional badge catalog"},
+        {"method": "POST", "path": "/api/pro-badges/slot/purchase-stripe", "auth": true, "description": "Purchase pro badge slot via Stripe"},
+        {"method": "POST", "path": "/api/pro-badges/purchase", "auth": true, "description": "Purchase pro badge with wallet"}
+      ],
+      "pages": ["/checkout/success", "/checkout/cancel"],
+      "testIds": ["checkout-btn", "stripe-form", "payment-status"]
+    },
+    "badges": {
+      "description": "User badges, badge case, and venue-sponsored badges",
+      "endpoints": [
+        {"method": "GET", "path": "/api/badges", "auth": true, "description": "Get own badges"},
+        {"method": "GET", "path": "/api/badges/:userId", "auth": false, "description": "Get badges for a user"},
+        {"method": "POST", "path": "/api/badges/award", "auth": true, "description": "Award a badge"},
+        {"method": "GET", "path": "/api/badges/case", "auth": true, "description": "Get badge case display"},
+        {"method": "PUT", "path": "/api/badges/case", "auth": true, "description": "Update badge case arrangement"},
+        {"method": "GET", "path": "/api/venue-badges", "auth": false, "description": "List venue-sponsored badges"},
+        {"method": "POST", "path": "/api/venue-badges", "auth": true, "description": "Create venue badge listing"},
+        {"method": "POST", "path": "/api/venue-badges/:id/purchase", "auth": true, "description": "Purchase a venue badge"}
+      ],
+      "pages": ["/settings/achievements", "/admin/badges"],
+      "testIds": ["badge-chip", "badge-case", "badge-popover"]
+    },
+    "venue_boosts": {
+      "description": "Venue promotion boosts and packages",
+      "endpoints": [
+        {"method": "GET", "path": "/api/venue-boost/packages", "auth": false, "description": "List boost packages"},
+        {"method": "GET", "path": "/api/venue-boost/packages/:id", "auth": false, "description": "Get boost package details"},
+        {"method": "GET", "path": "/api/venues/:venueId/boosts", "auth": true, "description": "Get boosts for a venue"},
+        {"method": "POST", "path": "/api/venues/:venueId/boosts", "auth": true, "description": "Purchase a boost for venue"},
+        {"method": "GET", "path": "/api/venue-boost/active", "auth": true, "description": "Get active boosts"},
+        {"method": "PATCH", "path": "/api/venue-boost/:id", "auth": true, "description": "Update boost (admin)"}
+      ],
+      "pages": ["/admin/venue-boosts"],
+      "testIds": ["boost-package-card", "boost-activator"]
+    },
+    "guardian": {
+      "description": "Youth safety: guardian consent for minor accounts",
+      "endpoints": [
+        {"method": "POST", "path": "/api/guardian/request", "auth": true, "description": "Request guardian consent"},
+        {"method": "POST", "path": "/api/guardian/verify", "auth": false, "description": "Verify guardian consent code"},
+        {"method": "GET", "path": "/api/guardian/status", "auth": true, "description": "Get guardian consent status"}
+      ],
+      "pages": [],
+      "testIds": ["guardian-consent-form"]
+    },
+    "interactions": {
+      "description": "Lightweight social interactions (waves, say-hi)",
+      "endpoints": [
+        {"method": "POST", "path": "/api/interactions/wave", "auth": true, "description": "Wave at a nearby user"},
+        {"method": "POST", "path": "/api/interactions/say-hi", "auth": true, "description": "Say hi to a nearby user"}
+      ],
+      "pages": [],
+      "testIds": ["wave-btn", "say-hi-btn"]
+    },
+    "search": {
+      "description": "Global search for users, venues, and events",
+      "endpoints": [
+        {"method": "GET", "path": "/api/search/users", "auth": true, "description": "Search users by query"},
+        {"method": "GET", "path": "/api/search/venues", "auth": true, "description": "Search venues by query"},
+        {"method": "GET", "path": "/api/search/events", "auth": true, "description": "Search events by query"}
+      ],
+      "pages": ["/search"],
+      "testIds": ["search-input", "search-results"]
+    }
+  },
+  "invariants": [
+    "Blocked users never appear in beacon discovery",
+    "Minors cannot access dating mode",
+    "Romance gifts blocked for minor accounts",
+    "Gift transactions always debit sender wallet",
+    "Match creation requires mutual likes",
+    "Private profiles visible only to matches/followers",
+    "Story privacy enforced: public/followers/mutuals/private",
+    "Username uniqueness enforced case-insensitively",
+    "Check-in creates recently-met records",
+    "Read receipts are in-thread only (no HUD)",
+    "Notification preferences respected for notification creation",
+    "Banned users cannot log in",
+    "Users under 13 cannot register",
+    "Minor accounts require guardian consent before using features",
+    "Minor curfew: beacon/message/story blocked 10PM-6AM",
+    "Venue chat messages reset at 4AM epoch",
+    "Only venue owners/managers can modify venue ops (tables, orders, menus)",
+    "Admin endpoints require isAdmin flag on user",
+    "Follow requests required when user profile is private",
+    "Wallet balance cannot go negative on purchase",
+    "Boost expiry enforced by CronOps job",
+    "Stories auto-expire after 24 hours",
+    "Check-in visibility respects user privacy settings (everyone/followers/mutuals/nobody)",
+    "DM reactions limited to safe emoji set",
+    "Idempotency keys prevent duplicate purchases",
+    "Email uniqueness enforced at registration"
+  ]
+}

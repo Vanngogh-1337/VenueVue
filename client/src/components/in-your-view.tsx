@@ -156,11 +156,17 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
   const currentPlace = usePlaceStore((s) => s.currentPlace);
 
   const likeMutation = useMutation({
-    mutationFn: ({ candidateId, action }: { candidateId: number; action: 'like' | 'pass' }) =>
-      sendBeaconLike(candidateId, mode, action),
-    onSuccess: () => {
+    mutationFn: async ({ candidateId, action }: { candidateId: number; action: 'like' | 'pass' }) => {
+      const result = await sendBeaconLike(candidateId, mode, action);
+      return result;
+    },
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/beacon/discover'] });
       queryClient.invalidateQueries({ queryKey: ['/api/beacon/matches'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      if (data?.matched) {
+        toast({ title: "It's a Match! 💕", description: 'Check your matches to start chatting!' });
+      }
     },
     onError: () => {
       toast({ title: 'Error', description: 'Failed to process action. Please try again.', variant: 'destructive' });

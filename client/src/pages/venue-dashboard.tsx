@@ -103,6 +103,7 @@ export default function VenueDashboard() {
   const { data: venues, isLoading: venuesLoading } = useQuery({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
+    staleTime: 30_000,
   });
 
   const { data: venueRolesData } = useQuery<{ memberships: Array<{ venueId: number; role: string }> }>({

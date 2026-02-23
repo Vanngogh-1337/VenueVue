@@ -89,7 +89,7 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
 
   return (
     <div
-      className={`relative flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 hover:ring-pink-400/30 ${candidate.boosted ? 'ring-1 ring-amber-400/40 shadow-[0_0_20px_rgba(251,191,36,0.15)]' : ''}`}
+      className={`relative flex-shrink-0 w-[220px] vv-glass-v3 vv-glass-card rounded-xl overflow-hidden cursor-pointer transition-all hover:scale-[1.02] hover:ring-1 hover:ring-pink-400/30 ${candidate.boosted ? 'ring-2 ring-amber-400/60 shadow-[0_0_24px_rgba(251,191,36,0.25),0_0_48px_rgba(251,191,36,0.1)] animate-[boost-pulse_2s_ease-in-out_infinite]' : ''}`}
       data-testid="dating-card-v2"
       data-glass="true"
       onClick={() => onSelect(candidate)}
@@ -102,7 +102,10 @@ export function DatingBeaconCardV2({ candidate, userLat, userLng, onSelect, onLi
         </div>
       )}
       {/* (A) HERO IMAGE */}
-      <div className="relative h-36 bg-muted">
+      {/* TODO: Future enhancement — if candidate.hasCosmetics is true, add a gradient ring
+          around the hero image to indicate cosmetic inventory items. Requires beacon discover
+          endpoint to return a hasCosmetics field per candidate. */}
+      <div className={`relative h-36 bg-muted ${(candidate as any).hasCosmetics ? 'ring-2 ring-purple-400/60' : ''}`}>
         {candidate.profilePictureUrl ? (
           <img
             src={candidate.profilePictureUrl}

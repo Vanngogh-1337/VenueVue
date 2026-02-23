@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
@@ -66,6 +66,70 @@ import { I18nDebugOverlay } from "@/components/i18n-debug-overlay";
 import DevUIAuditOverlay from "@/components/dev/UIAuditOverlay";
 import RenderAuditOverlay from "@/components/dev/RenderAuditOverlay";
 import { useViewportVars } from "@/lib/useViewportVars";
+import { GiftReceivedOverlay } from "@/components/GiftReceivedOverlay";
+import { MatchCelebrationOverlay } from "@/components/MatchCelebrationOverlay";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+
+function OverlayManager() {
+  const [giftOverlay, setGiftOverlay] = useState<{ emoji: string; label: string; senderName: string } | null>(null);
+  const [matchOverlay, setMatchOverlay] = useState<{ userName: string; userPhoto?: string | null; mode: string } | null>(null);
+  const lastProcessedRef = useRef<number>(0);
+
+  const checkForOverlayNotifications = useCallback(async () => {
+    try {
+      const res = await fetch('/api/notifications', { credentials: 'include' });
+      if (!res.ok) return;
+      const notifications = await res.json();
+      
+      for (const notif of notifications) {
+        if (notif.read) continue;
+        if (notif.id <= lastProcessedRef.current) continue;
+        
+        if (notif.type === 'gift_received' && notif.payload) {
+          try {
+            const data = JSON.parse(notif.payload);
+            setGiftOverlay({
+              emoji: data.giftEmoji || '🎁',
+              label: data.giftLabel || 'Gift',
+              senderName: notif.message?.match(/^(.+?) sent you/)?.[1] || 'Someone',
+            });
+            lastProcessedRef.current = notif.id;
+            return;
+          } catch {}
+        }
+        
+        if (notif.type === 'match' && notif.payload) {
+          try {
+            const data = JSON.parse(notif.payload);
+            setMatchOverlay({
+              userName: notif.message?.match(/with (.+?)!/)?.[1] || 'Someone',
+              userPhoto: null,
+              mode: data.mode || 'social',
+            });
+            lastProcessedRef.current = notif.id;
+            return;
+          } catch {}
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(checkForOverlayNotifications, 10000);
+    return () => clearInterval(interval);
+  }, [checkForOverlayNotifications]);
+
+  return (
+    <>
+      <ErrorBoundary>
+        <GiftReceivedOverlay gift={giftOverlay} onDismiss={() => setGiftOverlay(null)} />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <MatchCelebrationOverlay match={matchOverlay} onDismiss={() => setMatchOverlay(null)} />
+      </ErrorBoundary>
+    </>
+  );
+}
 
 function Router() {
   return (
@@ -398,6 +462,7 @@ function App() {
               <I18nDebugOverlay />
               <DevUIAuditOverlay />
               <RenderAuditOverlay />
+              <OverlayManager />
             </ActorProvider>
           </TooltipProvider>
         </VVThemeProvider>

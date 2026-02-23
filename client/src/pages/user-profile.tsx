@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useLocation, useParams } from "wouter";
 import { useTranslation } from 'react-i18next';
 import { getPublicProfile, blockUser, unblockUser, reportUser, type PublicProfile } from "@/lib/api";
@@ -367,13 +368,19 @@ export default function UserProfile() {
             </div>
 
             <div className="flex justify-around text-center mt-4 pt-4 border-t border-border">
-              <div>
+              <div
+                onClick={() => setLocation(`/following?tab=people&subtab=followers`)}
+                className="cursor-pointer hover:opacity-80 transition-opacity"
+              >
                 <p className="text-lg font-bold text-foreground">{user.followerCount ?? followerCount ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.followers')}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider hover:underline">{t('profile.followers')}</p>
               </div>
-              <div>
+              <div
+                onClick={() => setLocation(`/following?tab=people&subtab=following`)}
+                className="cursor-pointer hover:opacity-80 transition-opacity"
+              >
                 <p className="text-lg font-bold text-foreground">{user.followingCount ?? followingCount ?? 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{t('profile.following')}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider hover:underline">{t('profile.following')}</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-foreground">0</p>
@@ -683,12 +690,14 @@ export default function UserProfile() {
         </DialogContent>
       </Dialog>
 
-      <GiftSendModal
-        open={showGiftModal}
-        onClose={() => setShowGiftModal(false)}
-        receiverId={userId}
-        receiverName={user?.displayName || user?.username || 'User'}
-      />
+      <ErrorBoundary>
+        <GiftSendModal
+          open={showGiftModal}
+          onClose={() => setShowGiftModal(false)}
+          receiverId={userId}
+          receiverName={user?.displayName || user?.username || 'User'}
+        />
+      </ErrorBoundary>
     </div>
   );
 }

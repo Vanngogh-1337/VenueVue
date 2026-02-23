@@ -542,16 +542,33 @@ export default function StoryViewerOverlay({
           <video
             ref={fallbackVideoRef}
             src={currentStory.imageUrl}
+            poster={(currentStory as any).posterUrl || undefined}
             autoPlay
             muted={isFallbackMuted}
             playsInline
             className="w-full h-full object-cover"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.retried) {
+                target.dataset.retried = '1';
+                target.load();
+              }
+            }}
           />
         ) : (
           <img
             src={currentStory.imageUrl}
-            alt="Story"
+            alt={currentStory.caption || 'Story'}
             className="w-full h-full object-cover"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.retried) {
+                target.dataset.retried = '1';
+                target.src = currentStory.imageUrl;
+              } else {
+                target.style.display = 'none';
+              }
+            }}
           />
         )}
 

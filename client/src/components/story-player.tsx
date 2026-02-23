@@ -721,6 +721,13 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
               onWaiting={handleVideoWaiting}
               onPlaying={handleVideoPlaying}
               onEnded={handleVideoEnded}
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.dataset.retried) {
+                  target.dataset.retried = '1';
+                  target.load();
+                }
+              }}
             />
           ) : (
             <img
@@ -729,6 +736,15 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
               alt={currentStory.caption || 'Story'}
               className="w-full h-full object-contain"
               style={filterStyle}
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.dataset.retried) {
+                  target.dataset.retried = '1';
+                  target.src = currentStory.url;
+                } else {
+                  target.style.display = 'none';
+                }
+              }}
             />
           )}
         </div>

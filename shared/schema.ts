@@ -243,6 +243,7 @@ export const users = pgTable("users", {
   storyPrivacy: text("story_privacy").default("followers"),
   checkinVisibility: text("checkin_visibility").default("mutuals"),
   dmPolicy: text("dm_policy").default("requests"),
+  notificationPrefs: jsonb("notification_prefs").default('{}'),
   // Venue-specific fields (only used when userType is 'venue')
   venueName: text("venue_name"),
   venueDescription: text("venue_description"),

@@ -34,6 +34,7 @@ export const TYPE_TO_CATEGORY: Record<string, NotificationCategory> = {
   rsvp: 'system',
   moderation_flagged: 'admin',
   report_received: 'admin',
+  gift_received: 'social',
 };
 
 export const TYPE_EMOJI: Record<string, string> = {
@@ -59,6 +60,7 @@ export const TYPE_EMOJI: Record<string, string> = {
   rsvp: '🎟️',
   moderation_flagged: '🚩',
   report_received: '📋',
+  gift_received: '🎁',
 };
 
 export const CATEGORY_ICON: Record<NotificationCategory, string> = {
@@ -107,6 +109,8 @@ export function getRouteForNotification(notification: { type: string; payload?: 
         return '/matches';
       case 'rsvp':
         return data?.venueId ? `/venue/${data.venueId}` : '/venues';
+      case 'gift_received':
+        return '/gift-box';
       case 'boost_expiry':
         return '/store';
       case 'moderation_flagged':

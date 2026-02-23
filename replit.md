@@ -47,6 +47,22 @@ Core architectural decisions and features include:
 -   **Gift Transactions Logging**: All gift sends logged to `gift_transactions` table with surface tracking, integrated across MiniProfileModal, chat, and user profile surfaces.
 -   **Map List View**: Toggle between map and list view on the map page. List groups venues by city with glass cards. Gated by `mapListViewV1` flag.
 -   **Store Self-Heal CronOps**: `store_selfheal` job running every 30 min with pg_advisory_lock. Reconciles SKU orphans, product orphans, unfulfilled purchases, negative inventory, and wallet balance discrepancies.
+-   **Gift Notifications & Reward Overlay**: Gift sends create `gift_received` notifications with real-time broadcast. Theatrical full-screen overlay animates on gift receipt (auto-dismiss 4s). Match celebration overlay on mutual like.
+-   **Read Receipt Cleanup**: Read receipts tracked in-thread only, no HUD notification spam.
+-   **Username Validation Hardening**: Server-side validation with reserved word list (admin, system, etc.), 3-30 chars, no leading/trailing underscores, case-insensitive uniqueness. Applied to check-username, register, and profile update endpoints.
+-   **Click Routing Standards**: Avatar clicks navigate to user profile. Follower/following counts clickable, navigate to /following with subtab params.
+-   **Global Directory Search**: Following page search queries global /api/search/users and /api/search/venues endpoints with 300ms debounce.
+-   **Media Resolver**: `/api/media/resolve` endpoint generates fresh signed URLs for Supabase storage. Story viewer has onError retry logic for expired media. Video poster fallback on all story surfaces.
+-   **Media Self-Heal CronOps**: `media_thumbnail_selfheal` (hourly) generates missing video posters. `media_anomaly_logger` (hourly) logs anomaly counts for stories, profiles, and orphaned media.
+-   **Notification Settings**: Per-user notification preferences (gifts/matches/follows/messages/system toggles) stored as JSONB in users table. Settings UI at /settings/notifications.
+-   **Audit Feature Flags**: `patchCleanHouseV1` and `uiAuditV1` remote flags for gating audit patches.
+-   **Function Map**: Comprehensive `docs/qa/function-map.json` catalogs all 20+ modules, 160+ endpoints, test IDs, and 26 business invariants.
+-   **Venue Incentive Webhook**: Stripe webhook handler now fulfills `venue_incentive` category with boost/featured venue creation.
+-   **Boost Glow Enhancement**: Boosted users have pulsing amber glow ring animation on beacon cards.
+-   **Cosmetic Inventory**: `/api/users/:userId/cosmetics` endpoint. Profile page shows cosmetic items with sparkle badge on avatar.
+-   **ErrorBoundary**: Reusable component wrapping GiftSendModal, StoryViewerOverlay, MiniProfileModal, and overlay managers.
+-   **Rate Limiting**: In-memory rate limiter on login (10/15min), register (5/15min), password reset (3/15min).
+-   **Venue Query Optimization**: staleTime=30s on venue queries to prevent excessive refetching.
 
 ## External Dependencies
 -   **Frontend Framework**: React

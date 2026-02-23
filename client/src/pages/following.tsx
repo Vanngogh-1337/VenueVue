@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search, Check, X, ArrowRight } from "lucide-react";
+import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search, Check, X, ArrowRight, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { getFollowing, getFollowers, unfollowUser, getVenues } from "@/lib/api";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { FollowActionButton } from '@/components/FollowActionButton';
 import { MiniProfileModal } from '@/components/MiniProfileModal';
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { User, Venue } from "@shared/schema";
 
 type TabType = 'people' | 'venues';
@@ -45,8 +46,49 @@ export default function Following() {
   const [modalContext, setModalContext] = useState<'followingTab' | 'inYourVue' | 'peopleHere' | 'search' | 'messages'>('followingTab');
   const followFixEnabled = useFeatureFlag('followFixV1');
   const followBubbleEnabled = useFeatureFlag('followBubbleV1');
-  const [bubbleSubTab, setBubbleSubTab] = useState<'followers' | 'following'>('followers');
+  const [bubbleSubTab, setBubbleSubTab] = useState<'followers' | 'following'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const subtab = params.get('subtab');
+      if (subtab && ['followers', 'following'].includes(subtab)) {
+        return subtab as 'followers' | 'following';
+      }
+    }
+    return 'followers';
+  });
   const [seeAllOverlay, setSeeAllOverlay] = useState<'followers' | 'following' | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const globalSearchEnabled = debouncedSearch.length >= 3;
+
+  const { data: searchUsers = [], isLoading: searchUsersLoading } = useQuery<User[]>({
+    queryKey: ['/api/search/users', debouncedSearch],
+    queryFn: async () => {
+      const res = await fetch(`/api/search/users?q=${encodeURIComponent(debouncedSearch)}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Search failed');
+      return res.json();
+    },
+    enabled: globalSearchEnabled,
+  });
+
+  const { data: searchVenues = [], isLoading: searchVenuesLoading } = useQuery<Venue[]>({
+    queryKey: ['/api/search/venues', debouncedSearch],
+    queryFn: async () => {
+      const res = await fetch(`/api/search/venues?q=${encodeURIComponent(debouncedSearch)}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Search failed');
+      return res.json();
+    },
+    enabled: globalSearchEnabled,
+  });
+
+  const globalSearchLoading = searchUsersLoading || searchVenuesLoading;
 
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
     queryKey: ['/api/recently-met'],
@@ -105,14 +147,11 @@ export default function Following() {
   const { data: venues = [], isLoading: venuesLoading } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
-    enabled: activeTab === 'venues',
+    staleTime: 30_000,
   });
 
-  const { data: allVenues = [], isLoading: allVenuesLoading } = useQuery<Venue[]>({
-    queryKey: ['/api/venues', 'suggestions'],
-    queryFn: getVenues,
-    enabled: activeTab === 'people',
-  });
+  const allVenues = venues;
+  const allVenuesLoading = venuesLoading;
 
   const filteredFollowing = useMemo(() => {
     if (!searchQuery.trim()) return followingList;
@@ -172,7 +211,7 @@ export default function Following() {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-400/70" />
           <Input
             type="text"
-            placeholder={activeTab === 'people' ? "Search people..." : "Search venues..."}
+            placeholder="Search people & venues..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-11 pr-4 py-3 bg-transparent border-none focus:ring-0 focus:border-none placeholder:text-muted-foreground text-foreground"
@@ -207,6 +246,111 @@ export default function Following() {
           Venues
         </button>
       </div>
+
+      {/* Global Search Results */}
+      {globalSearchEnabled && (
+        <div className="space-y-4 mb-6" data-testid="global-search-results">
+          <div className="vv-trim-frame">
+            <section className="vv-glass vv-glass-v3 vv-glass-card p-5" data-glass="true">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-title flex items-center gap-2">
+                  <Search className="h-5 w-5 text-cyan-400" />
+                  Directory
+                </h3>
+                {globalSearchLoading && <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />}
+              </div>
+
+              {globalSearchLoading ? (
+                <div className="space-y-3">
+                  {[...Array(3)].map((_, i) => (
+                    <Skeleton key={i} className="h-14 rounded-xl" />
+                  ))}
+                </div>
+              ) : (searchUsers.length === 0 && searchVenues.length === 0) ? (
+                <div className="text-center py-6">
+                  <Search className="h-10 w-10 mx-auto text-gray-500 mb-2" />
+                  <p className="text-caption">No results for "{debouncedSearch}"</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {searchUsers.length > 0 && (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">People</p>
+                      <div className="space-y-2">
+                        {searchUsers.slice(0, 10).map((person: User) => (
+                          <button
+                            key={person.id}
+                            onClick={() => setLocation(`/u/${person.id}`)}
+                            className="w-full flex items-center gap-3 p-3 rounded-xl bg-white/5 dark:bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left min-h-[44px]"
+                          >
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-muted flex-shrink-0">
+                              {person.profilePictureUrl ? (
+                                <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <span className="text-sm font-bold text-muted-foreground">
+                                    {(person.username || '?').charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate text-foreground">
+                                {person.displayName || person.username}
+                              </p>
+                              {person.username && person.displayName && (
+                                <p className="text-xs text-muted-foreground truncate">@{person.username}</p>
+                              )}
+                            </div>
+                            {person.city && (
+                              <p className="text-xs text-muted-foreground flex items-center gap-1 flex-shrink-0">
+                                <MapPin className="h-3 w-3" />
+                                {person.city}
+                              </p>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {searchVenues.length > 0 && (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Venues</p>
+                      <div className="space-y-2">
+                        {searchVenues.slice(0, 10).map((venue: Venue) => (
+                          <button
+                            key={venue.id}
+                            onClick={() => setLocation(`/venue/${venue.id}`)}
+                            className="w-full flex items-center gap-3 p-3 rounded-xl bg-white/5 dark:bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left min-h-[44px]"
+                          >
+                            <div className="w-10 h-10 rounded-xl overflow-hidden bg-muted flex-shrink-0 border border-border">
+                              {(venue as any).venueImageUrl || venue.imageUrl ? (
+                                <img src={(venue as any).venueImageUrl || venue.imageUrl || ''} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-cyan-500/10 to-blue-500/10">
+                                  <MapPin className="h-4 w-4 text-cyan-400/50" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate text-foreground">{venue.name}</p>
+                              <p className="text-xs text-muted-foreground truncate">
+                                {(venue as any).venueType} {venue.city ? `· ${venue.city}` : ''}
+                              </p>
+                            </div>
+                            <ArrowRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
 
       {/* People Tab Content */}
       {activeTab === 'people' && (
@@ -961,11 +1105,13 @@ export default function Following() {
         document.body
       )}
       {selectedUserId && (
-        <MiniProfileModal
-          userId={selectedUserId}
-          context={modalContext}
-          onClose={() => setSelectedUserId(null)}
-        />
+        <ErrorBoundary>
+          <MiniProfileModal
+            userId={selectedUserId}
+            context={modalContext}
+            onClose={() => setSelectedUserId(null)}
+          />
+        </ErrorBoundary>
       )}
     </div>
   );

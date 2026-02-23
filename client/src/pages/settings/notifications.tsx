@@ -29,7 +29,12 @@ import {
   Save,
   Loader2,
   Zap,
+  Gift,
+  Users,
+  Settings,
 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface NotificationSettings {
   pushEnabled: boolean;
@@ -45,6 +50,14 @@ interface NotificationSettings {
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+}
+
+interface ServerNotificationPrefs {
+  gifts: boolean;
+  matches: boolean;
+  follows: boolean;
+  messages: boolean;
+  system: boolean;
 }
 
 const DEFAULT_SETTINGS: NotificationSettings = {
@@ -87,6 +100,37 @@ export default function NotificationSettings() {
   const [isSaving, setIsSaving] = useState(false);
   const [settings, setSettings] = useState<NotificationSettings>(DEFAULT_SETTINGS);
   const [initialSettings, setInitialSettings] = useState<NotificationSettings>(DEFAULT_SETTINGS);
+
+  const { data: serverPrefs, isLoading: prefsLoading } = useQuery<ServerNotificationPrefs>({
+    queryKey: ['/api/user/notification-prefs'],
+  });
+
+  const updatePrefsMutation = useMutation({
+    mutationFn: async (prefs: Partial<ServerNotificationPrefs>) => {
+      const res = await apiRequest('PATCH', '/api/user/notification-prefs', prefs);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user/notification-prefs'] });
+      toast({
+        title: "Preference Updated",
+        description: "Your notification preference has been saved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update notification preference.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleServerPrefToggle = (key: keyof ServerNotificationPrefs, value: boolean) => {
+    if (!serverPrefs) return;
+    const updated = { ...serverPrefs, [key]: value };
+    updatePrefsMutation.mutate(updated);
+  };
 
   useEffect(() => {
     const savedSettings = localStorage.getItem(STORAGE_KEY);
@@ -172,6 +216,14 @@ export default function NotificationSettings() {
     { key: "reservationUpdates" as const, label: "Reservation Updates", description: "Updates about your reservations", icon: CalendarCheck },
   ];
 
+  const serverPrefToggles: { key: keyof ServerNotificationPrefs; label: string; description: string; icon: typeof Gift }[] = [
+    { key: "gifts", label: "Gifts", description: "When someone sends you a gift", icon: Gift },
+    { key: "matches", label: "Matches", description: "When you get a new match", icon: Users },
+    { key: "follows", label: "Follows", description: "When someone follows you", icon: UserPlus },
+    { key: "messages", label: "Messages", description: "When you receive a new message", icon: MessageCircle },
+    { key: "system", label: "System", description: "System updates and announcements", icon: Settings },
+  ];
+
   if (isLoading) {
     return (
       <SettingsLayout>
@@ -187,6 +239,44 @@ export default function NotificationSettings() {
   return (
     <SettingsLayout>
       <div className="space-y-6">
+        {/* Server-side Notification Preferences */}
+        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+            <Bell className="h-5 w-5 text-[var(--neon-cyan)]" />
+            Notification Preferences
+          </h2>
+
+          {prefsLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {serverPrefToggles.map(({ key, label, description, icon: Icon }) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl"
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <Icon className="h-5 w-5 text-[var(--neon-cyan)] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{label}</p>
+                      <p className="text-xs text-[var(--text-3)] truncate">{description}</p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={serverPrefs?.[key] ?? true}
+                    onCheckedChange={(checked) => handleServerPrefToggle(key, checked)}
+                    disabled={updatePrefsMutation.isPending}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Master Toggles Section */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">

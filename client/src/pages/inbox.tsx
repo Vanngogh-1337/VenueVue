@@ -753,10 +753,18 @@ export default function InboxPage() {
                                 : 'hover:shadow-[0_0_12px_rgba(45,226,230,0.06)]'
                           }`}
                         >
-                          <div className="relative">
+                          <div
+                            className="relative"
+                            onClick={(e) => {
+                              if (!conversation.isSystemThread) {
+                                e.stopPropagation();
+                                setLocation(`/u/${conversation.otherUserId}`);
+                              }
+                            }}
+                          >
                             <div className={`w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ${
                               conversation.unreadCount > 0 ? 'ring-2 ring-[var(--neon-cyan)]/50' : 'ring-1 ring-border'
-                            }`}>
+                            } ${!conversation.isSystemThread ? 'cursor-pointer hover:ring-2 hover:ring-cyan-400/50 transition-all' : ''}`}>
                               {conversation.isSystemThread ? (
                                 <img src={logoImage} alt="VenueVue" className="w-full h-full object-contain bg-black/40 p-1" />
                               ) : conversation.otherProfilePicture ? (
@@ -789,7 +797,7 @@ export default function InboxPage() {
                                 {formatTime(conversation.lastMessageAt)}
                               </span>
                             </div>
-                            <p className={`text-xs truncate ${
+                            <p className={`text-xs truncate overflow-hidden text-ellipsis max-w-full ${
                               conversation.unreadCount > 0 ? 'text-foreground/70' : 'text-muted-foreground'
                             }`}>
                               {conversation.lastMessage}
@@ -943,14 +951,14 @@ export default function InboxPage() {
                                   )}
                                   <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[76%]`}>
                                     <div
-                                      className={`rounded-2xl px-3 py-2 break-words whitespace-pre-wrap ${
+                                      className={`rounded-2xl px-3 py-2 break-words whitespace-pre-wrap max-w-full ${
                                         isMe
                                           ? 'bg-cyan-500 text-white rounded-br-md'
                                           : 'bg-muted border border-border text-foreground rounded-bl-md'
                                       }`}
-                                      style={{ overflowWrap: 'anywhere' }}
+                                      style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                                     >
-                                      <p className="text-sm leading-relaxed">{msg.content}</p>
+                                      <p className="text-sm leading-relaxed break-words" style={{ overflowWrap: 'anywhere' }}>{msg.content}</p>
                                     </div>
                                     <span className="text-[10px] text-muted-foreground mt-1 px-1">
                                       {formatMessageTime(msg.createdAt)}

@@ -387,6 +387,9 @@ export async function seedEssentialData() {
       { key: 'scalpelPatchV1', value: { enabled: true, description: 'ScalpelPatch V1 improvements' }, isEnabled: true },
       // HealthGuard V1 (always-on, critical maintenance)
       { key: 'healthGuardV1', value: { enabled: true, description: 'HealthGuard compliance watchdog (always-on)' }, isEnabled: true },
+      // Feature Flags V5 — Audit & cleanup
+      { key: 'patchCleanHouseV1', value: { enabled: true, description: 'Enables Phase 1-8 audit patches: gift notifications, match overlays, text overflow fixes, username validation, media resolver, notification settings' }, isEnabled: true },
+      { key: 'uiAuditV1', value: { enabled: true, description: 'Enables UI audit improvements: click routing, error boundaries, global search directory' }, isEnabled: true },
     ];
 
     for (const flag of requiredFlags) {

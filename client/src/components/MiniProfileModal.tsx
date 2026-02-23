@@ -6,6 +6,7 @@ import { useFollowStatus } from '@/hooks/useFollowStatus';
 import { getPublicProfile, type PublicProfile } from '@/lib/api';
 import { FollowActionButton } from '@/components/FollowActionButton';
 import { GiftSendModal } from '@/components/GiftSendModal';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -153,7 +154,10 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
           ) : (
             <>
               {heroUrl ? (
-                <div className="relative h-48 bg-muted">
+                <div
+                  className={`relative h-48 bg-muted ${canViewProfile ? 'cursor-pointer' : ''}`}
+                  onClick={() => { if (canViewProfile) { onClose(); setLocation(`/u/${userId}`); } }}
+                >
                   <img src={heroUrl} alt={displayName} className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                   <div className="absolute bottom-3 left-4">
@@ -169,7 +173,10 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                   </div>
                 </div>
               ) : (
-                <div className="relative h-48 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center">
+                <div
+                  className={`relative h-48 bg-gradient-to-br from-cyan-500/20 to-purple-500/20 flex items-center justify-center ${canViewProfile ? 'cursor-pointer' : ''}`}
+                  onClick={() => { if (canViewProfile) { onClose(); setLocation(`/u/${userId}`); } }}
+                >
                   <span className="text-6xl font-bold text-foreground/20">{displayName.charAt(0)}</span>
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                   <div className="absolute bottom-3 left-4">
@@ -360,12 +367,14 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
             </>
           )}
 
-          <GiftSendModal
-            open={showGiftModal}
-            onClose={() => setShowGiftModal(false)}
-            receiverId={userId}
-            receiverName={user?.displayName || user?.username || 'User'}
-          />
+          <ErrorBoundary>
+            <GiftSendModal
+              open={showGiftModal}
+              onClose={() => setShowGiftModal(false)}
+              receiverId={userId}
+              receiverName={user?.displayName || user?.username || 'User'}
+            />
+          </ErrorBoundary>
         </div>
       </div>
     </div>

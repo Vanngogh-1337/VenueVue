@@ -38,8 +38,19 @@ const SERVER_FLAGS = {
   scalpelPatchV1: true,
 };
 
+const RESERVED_USERNAMES = ['admin', 'system', 'null', 'undefined', 'api', 'venue', 'user', 'settings', 'profile', 'help', 'support', 'mod', 'moderator', 'venuevue', 'official'];
+
 function normalizeUsername(username: string): string {
   return username.trim().toLowerCase().replace(/^@/, '').replace(/\s+/g, '_');
+}
+
+function validateUsername(username: string): { valid: boolean; reason?: string } {
+  if (username.length < 3) return { valid: false, reason: 'too_short' };
+  if (username.length > 30) return { valid: false, reason: 'too_long' };
+  if (!/^[a-zA-Z0-9_]+$/.test(username)) return { valid: false, reason: 'invalid_characters' };
+  if (username.startsWith('_') || username.endsWith('_')) return { valid: false, reason: 'invalid_format' };
+  if (RESERVED_USERNAMES.includes(username.toLowerCase())) return { valid: false, reason: 'reserved' };
+  return { valid: true };
 }
 
 async function enrichUserForMatch(userId: number): Promise<{
@@ -102,6 +113,35 @@ declare module 'express-session' {
     userId: number;
   }
 }
+
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: any, res: any, next: any) => {
+    const key = `${req.ip || req.connection.remoteAddress || 'unknown'}:${req.path}`;
+    const now = Date.now();
+    const record = rateLimitStore.get(key);
+
+    if (!record || now > record.resetAt) {
+      rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+
+    if (record.count >= maxRequests) {
+      return res.status(429).json({ message: 'Too many requests, please try again later' });
+    }
+
+    record.count++;
+    return next();
+  };
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, record] of rateLimitStore) {
+    if (now > record.resetAt) rateLimitStore.delete(key);
+  }
+}, 5 * 60 * 1000);
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -324,7 +364,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
 
   // User creation route
-  app.post('/api/users', async (req, res) => {
+  app.post('/api/users', rateLimit(5, 15 * 60 * 1000), async (req, res) => {
     console.log('Register request received:', req.body);
     try {
       const { 
@@ -356,6 +396,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ 
           success: false, 
           message: 'Username and password are required' 
+        });
+      }
+      
+      const usernameCheck = validateUsername(sanitizedUsername);
+      if (!usernameCheck.valid) {
+        const reasonMessages: Record<string, string> = {
+          too_short: 'Username must be at least 3 characters',
+          too_long: 'Username must be 30 characters or fewer',
+          invalid_characters: 'Username can only contain letters, numbers, and underscores',
+          invalid_format: 'Username cannot start or end with an underscore',
+          reserved: 'This username is reserved',
+        };
+        return res.status(400).json({
+          success: false,
+          message: reasonMessages[usernameCheck.reason!] || 'Invalid username',
+          reason: usernameCheck.reason,
         });
       }
       
@@ -528,7 +584,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/auth/login', async (req, res) => {
+  app.post('/api/auth/login', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
     try {
       const { username, password } = req.body;
       
@@ -677,7 +733,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // Password Reset Request
-  app.post('/api/auth/request-password-reset', async (req, res) => {
+  app.post('/api/auth/request-password-reset', rateLimit(3, 15 * 60 * 1000), async (req, res) => {
     try {
       const ip = req.ip || req.connection.remoteAddress || 'unknown';
       
@@ -1719,12 +1775,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Username is required', available: false });
       }
       
-      if (username.length < 3) {
-        return res.json({ available: false, reason: 'too_short' });
+      const usernameValidation = validateUsername(username);
+      if (!usernameValidation.valid) {
+        return res.json({ available: false, reason: usernameValidation.reason });
       }
       
-      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-        return res.json({ available: false, reason: 'invalid_characters' });
+      const norm = normalizeUsername(username);
+      const existingByNorm = await db.select().from(users).where(
+        and(eq(users.usernameNorm, norm), sql`${users.id} != ${req.user!.id}`)
+      ).limit(1);
+      if (existingByNorm.length > 0) {
+        return res.json({ available: false, reason: 'taken' });
       }
       
       const existingUser = await storage.getUserByUsername(username);
@@ -1859,6 +1920,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching user check-in:', error);
       res.status(500).json({ message: 'Failed to fetch user check-in' });
+    }
+  });
+
+  app.get('/api/users/:userId/cosmetics', async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) return res.status(400).json({ message: 'Invalid user ID' });
+
+      const cosmetics = await db.select({
+        id: userInventory.id,
+        skuId: userInventory.skuId,
+        qty: userInventory.qty,
+        skuCode: storeSkus.code,
+        skuName: storeSkus.title,
+        skuType: storeSkus.type,
+      })
+      .from(userInventory)
+      .leftJoin(storeSkus, eq(userInventory.skuId, storeSkus.id))
+      .where(and(
+        eq(userInventory.userId, userId),
+        sql`${userInventory.qty} > 0`,
+        or(
+          eq(storeSkus.type, 'cosmetic'),
+          eq(storeSkus.type, 'frame'),
+          eq(storeSkus.type, 'halo')
+        )
+      ));
+
+      res.json(cosmetics);
+    } catch (error) {
+      console.error('Error fetching user cosmetics:', error);
+      res.status(500).json({ message: 'Failed to fetch cosmetics' });
     }
   });
 
@@ -2022,15 +2115,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      if (profileData.username && SERVER_FLAGS.usernameUniquenessV1) {
-        const norm = normalizeUsername(profileData.username);
-        const existingByNorm = await db.select().from(users).where(
-          and(eq(users.usernameNorm, norm), sql`${users.id} != ${req.user!.id}`)
-        ).limit(1);
-        if (existingByNorm.length > 0) {
-          return res.status(409).json({ message: 'Username is already taken' });
+      if (profileData.username) {
+        const usernameCheck = validateUsername(profileData.username);
+        if (!usernameCheck.valid) {
+          const reasonMessages: Record<string, string> = {
+            too_short: 'Username must be at least 3 characters',
+            too_long: 'Username must be 30 characters or fewer',
+            invalid_characters: 'Username can only contain letters, numbers, and underscores',
+            invalid_format: 'Username cannot start or end with an underscore',
+            reserved: 'This username is reserved',
+          };
+          return res.status(400).json({ message: reasonMessages[usernameCheck.reason!] || 'Invalid username', reason: usernameCheck.reason });
         }
-        profileData.usernameNorm = norm;
+
+        if (SERVER_FLAGS.usernameUniquenessV1) {
+          const norm = normalizeUsername(profileData.username);
+          const existingByNorm = await db.select().from(users).where(
+            and(eq(users.usernameNorm, norm), sql`${users.id} != ${req.user!.id}`)
+          ).limit(1);
+          if (existingByNorm.length > 0) {
+            return res.status(409).json({ message: 'Username is already taken' });
+          }
+          profileData.usernameNorm = norm;
+        }
       }
 
       const updatedUser = await storage.updateUserProfile(req.user.id, profileData);
@@ -5136,20 +5243,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await storage.markMessagesAsRead(fromUserId, req.user.id);
       
-      // Create read receipt notification for the other user
-      try {
-        await storage.createNotification({
-          userId: fromUserId,
-          type: 'read_receipt',
-          title: 'Messages Read',
-          message: `${req.user.username || 'Someone'} read your messages`,
-          payload: JSON.stringify({ readBy: req.user.id, conversationWith: fromUserId }),
-          routeHint: `/chat/${req.user.id}?returnTo=/inbox`,
-        });
-      } catch (notifErr) {
-        // Non-critical, don't fail the request
-        console.error('Failed to create read receipt notification:', notifErr);
-      }
+      // Read receipts are tracked in-thread only, no HUD notification needed
       
       res.json({ success: true });
     } catch (error) {
@@ -6940,6 +7034,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Notification preferences endpoints
+  app.get('/api/user/notification-prefs', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const user = await storage.getUser(req.user!.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      const prefs = (user as any).notificationPrefs || {};
+      res.json({
+        gifts: prefs.gifts !== false,
+        matches: prefs.matches !== false,
+        follows: prefs.follows !== false,
+        messages: prefs.messages !== false,
+        system: prefs.system !== false,
+      });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch preferences' });
+    }
+  });
+
+  app.patch('/api/user/notification-prefs', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const prefs = req.body;
+      await db.update(users).set({ notificationPrefs: prefs }).where(eq(users.id, req.user!.id));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update preferences' });
+    }
+  });
+
   // Image upload route
   app.post('/api/upload/image', requireAuth, upload.single('image'), async (req: AuthRequest, res) => {
     try {
@@ -8182,6 +8304,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Object not found' });
       }
       res.status(500).json({ message: error.message || 'Failed to generate signed URL' });
+    }
+  });
+
+  app.get('/api/media/resolve', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { url } = req.query;
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ message: 'URL parameter required' });
+      }
+
+      if (url.startsWith('/') || url.startsWith('data:')) {
+        return res.json({ resolvedUrl: url });
+      }
+
+      if (url.includes('supabase') && url.includes('/storage/')) {
+        try {
+          const provider = getMediaStorageProvider();
+          const storageMatch = url.match(/\/storage\/v1\/object\/(?:public|sign)\/[^/]+\/(.+?)(?:\?|$)/);
+          if (storageMatch) {
+            const objectPath = decodeURIComponent(storageMatch[1]);
+            const bucketName = url.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\//)?.[1] || 'media';
+            const signedResult = await provider.getSignedUrl(objectPath, 3600);
+            if (signedResult) {
+              return res.json({ resolvedUrl: signedResult });
+            }
+          }
+        } catch (signErr) {
+          console.error('[MediaResolver] Failed to sign URL:', signErr);
+        }
+      }
+
+      res.json({ resolvedUrl: url });
+    } catch (error) {
+      console.error('Error resolving media URL:', error);
+      res.status(500).json({ message: 'Failed to resolve media URL' });
     }
   });
 
@@ -10333,6 +10490,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
           refType: 'gift_transaction',
           refId: String(txn.id),
         });
+      }
+
+      try {
+        const giftNotif = await storage.createNotification({
+          userId: receiverId,
+          type: 'gift_received',
+          title: 'Gift Received!',
+          message: `${sender?.displayName || sender?.username || 'Someone'} sent you ${gift.emoji || ''} ${gift.label}!`,
+          payload: JSON.stringify({ 
+            senderId, 
+            giftId, 
+            giftEmoji: gift.emoji, 
+            giftLabel: gift.label,
+            transactionId: txn.id,
+            conversationId: conversationId || null
+          }),
+          routeHint: '/gift-box',
+        });
+        try { broadcastNotification(receiverId, giftNotif); } catch {}
+      } catch (notifErr) {
+        console.error('Failed to create gift notification:', notifErr);
       }
 
       const responseBody = { success: true, transaction: txn, newBalance: result.newBalance, gift };

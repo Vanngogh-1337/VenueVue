@@ -123,7 +123,8 @@ export function CameraOverlay({ isOpen, onClose, onStoryCreated }: CameraOverlay
   const { data: venues = [] } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: () => getVenues(),
-    enabled: isOpen
+    enabled: isOpen,
+    staleTime: 30_000,
   });
 
   const { data: managedVenuesData } = useQuery({

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getDirectMessages, sendDirectMessage, markMessagesAsRead, blockUser, getUserById } from "@/lib/api";
@@ -378,13 +379,14 @@ export default function Chat() {
                           </div>
                         )}
                       </div>
-                      <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} relative`}>
+                      <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} relative max-w-[75%]`}>
                         <div
-                          className={`max-w-[75%] px-4 py-2.5 select-none ${
+                          className={`px-4 py-2.5 select-none break-words whitespace-pre-wrap max-w-full ${
                             isMe
                               ? "rounded-2xl rounded-br-md vv-glass-v3 bg-[hsla(187,40%,15%,0.6)] text-white border border-cyan-400/15 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
                               : "rounded-2xl rounded-bl-md vv-glass-v3 bg-[hsla(225,20%,10%,0.54)] border border-[hsla(187,92%,49%,0.15)] text-foreground backdrop-blur-sm"
                           }`}
+                          style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                           data-bubble={isMe ? "own" : "other"}
                           onMouseDown={() => startLongPress(msg.id)}
                           onMouseUp={cancelLongPress}
@@ -398,7 +400,7 @@ export default function Chat() {
                             }
                           }}
                         >
-                          <p className="text-sm">{msg.content}</p>
+                          <p className="text-sm break-words" style={{ overflowWrap: 'anywhere' }}>{msg.content}</p>
                         </div>
                         {reactionsEnabled && activePickerMsgId === msg.id && (
                           <ReactionPicker
@@ -469,13 +471,15 @@ export default function Chat() {
             </Button>
           </div>
         </div>
-        <GiftSendModal
-          open={showGiftModal}
-          onClose={() => setShowGiftModal(false)}
-          receiverId={userId}
-          receiverName={otherUser?.displayName || otherUser?.username || 'User'}
-          conversationId={String(userId)}
-        />
+        <ErrorBoundary>
+          <GiftSendModal
+            open={showGiftModal}
+            onClose={() => setShowGiftModal(false)}
+            receiverId={userId}
+            receiverName={otherUser?.displayName || otherUser?.username || 'User'}
+            conversationId={String(userId)}
+          />
+        </ErrorBoundary>
       </div>
     </div>
   );

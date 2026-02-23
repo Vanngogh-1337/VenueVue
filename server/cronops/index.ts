@@ -69,6 +69,8 @@ import './jobs/events_outbox_prune';
 import './jobs/venue_events_archive';
 import './jobs/presence_cache_cleanup';
 import './jobs/store_selfheal';
+import './jobs/media_thumbnail_selfheal';
+import './jobs/media_anomaly_logger';
 
 export {
   startScheduler,

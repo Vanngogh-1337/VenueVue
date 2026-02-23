@@ -578,13 +578,14 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                           </span>
                         </div>
                         <div
-                          className={`mt-1 rounded-2xl px-3 py-2 inline-block max-w-[85%] ${
+                          className={`mt-1 rounded-2xl px-3 py-2 inline-block max-w-[85%] break-words whitespace-pre-wrap ${
                             isOwnMessage
                               ? 'bg-cyan-500 text-white rounded-br-md'
                               : 'bg-muted border border-border text-foreground rounded-bl-md'
                           }`}
+                          style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                         >
-                          <p className="text-base">{msg.content}</p>
+                          <p className="text-base break-words" style={{ overflowWrap: 'anywhere' }}>{msg.content}</p>
                         </div>
                         
                         <div className="flex items-center gap-1 mt-1">

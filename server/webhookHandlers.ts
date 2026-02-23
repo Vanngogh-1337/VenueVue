@@ -1,6 +1,6 @@
 import { getStripeSync, getUncachableStripeClient } from './stripeClient';
 import { db } from './db';
-import { storeProducts, purchases, walletLedger, wallets, checkIns, proBadgeSlots } from '@shared/schema';
+import { storeProducts, purchases, walletLedger, wallets, checkIns, proBadgeSlots, venueEntitlements, venueBoosts, venues } from '@shared/schema';
 import { eq, and, sql } from 'drizzle-orm';
 
 async function fulfillCheckoutSession(sessionId: string): Promise<void> {
@@ -129,6 +129,60 @@ async function fulfillCheckoutSession(sessionId: string): Promise<void> {
       } catch (err: any) {
         if (!err.message?.includes('unique') && !err.message?.includes('duplicate')) {
           console.error('[Fulfillment] Error creating pro badge slot:', err.message);
+        }
+      }
+    } else if (product.category === 'venue_incentive') {
+      const venueId = session.metadata?.venueId ? parseInt(session.metadata.venueId) : null;
+      const incentiveType = meta.type || 'boost';
+      const durationHours = meta.duration_hours || 1;
+
+      if (!venueId) {
+        console.error(`[Fulfillment] venue_incentive missing venueId in metadata for session ${sessionId}`);
+      } else {
+        const [venue] = await db.select().from(venues).where(eq(venues.id, venueId));
+        if (!venue) {
+          console.error(`[Fulfillment] Venue ${venueId} not found for incentive ${productSlug}`);
+        } else {
+          if (incentiveType === 'boost' || incentiveType === 'featured') {
+            const now = new Date();
+            const endAt = new Date(now.getTime() + durationHours * 60 * 60 * 1000);
+
+            await db.insert(venueBoosts).values({
+              venueId,
+              createdByUserId: userId,
+              status: 'ACTIVE',
+              startAt: now,
+              endAt,
+              durationMinutes: durationHours * 60,
+              radiusKm: 5,
+              mode: 'SOCIAL',
+              promoType: incentiveType === 'featured' ? 'FEATURED_TONIGHTS_LOOK' : 'CUSTOM',
+              promoTitle: product.name,
+              promoDetails: product.description,
+              impressionsCap: 5000,
+              approvalsRequired: false,
+            });
+
+            const [entitlement] = await db.select().from(venueEntitlements).where(eq(venueEntitlements.venueId, venueId));
+            if (entitlement) {
+              await db.update(venueEntitlements).set({
+                boostCreditsLifetime: sql`${venueEntitlements.boostCreditsLifetime} + 1`,
+                lastPurchaseAt: now,
+                updatedAt: now,
+              }).where(eq(venueEntitlements.venueId, venueId));
+            } else {
+              await db.insert(venueEntitlements).values({
+                venueId,
+                boostCreditsBalance: 0,
+                boostCreditsLifetime: 1,
+                lastPurchaseAt: now,
+              });
+            }
+
+            console.log(`[Fulfillment] Activated venue ${incentiveType} for venue ${venueId} (${venue.name}), duration: ${durationHours}h`);
+          } else {
+            console.log(`[Fulfillment] Applied venue incentive type="${incentiveType}" for venue ${venueId} (${venue.name}), product=${productSlug}`);
+          }
         }
       }
     }

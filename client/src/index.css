@@ -3489,6 +3489,15 @@ body.vv-modal-open .ps5-bottom-nav {
   pointer-events: none;
 }
 
+@keyframes boost-pulse {
+  0%, 100% {
+    box-shadow: 0 0 24px rgba(251,191,36,0.25), 0 0 48px rgba(251,191,36,0.1);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(251,191,36,0.4), 0 0 64px rgba(251,191,36,0.18);
+  }
+}
+
 @keyframes boost-basic-rotate {
   to { filter: hue-rotate(360deg); }
 }

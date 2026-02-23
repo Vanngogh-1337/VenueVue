@@ -238,11 +238,38 @@ export default function StoriesCarousel({ venueId, isCheckedIn, onAddStory }: St
               </div>
 
               <div className="flex-1 flex items-center justify-center bg-black">
-                <img
-                  src={selectedStory.imageUrl}
-                  alt="Story"
-                  className="max-w-full max-h-full object-contain"
-                />
+                {(selectedStory as any).mediaType === 'video' ? (
+                  <video
+                    src={selectedStory.imageUrl}
+                    poster={(selectedStory as any).posterUrl || undefined}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="max-w-full max-h-full object-contain"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.dataset.retried) {
+                        target.dataset.retried = '1';
+                        target.load();
+                      }
+                    }}
+                  />
+                ) : (
+                  <img
+                    src={selectedStory.imageUrl}
+                    alt={selectedStory.caption || 'Story'}
+                    className="max-w-full max-h-full object-contain"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.dataset.retried) {
+                        target.dataset.retried = '1';
+                        target.src = selectedStory.imageUrl;
+                      } else {
+                        target.style.display = 'none';
+                      }
+                    }}
+                  />
+                )}
               </div>
 
               {selectedStory.caption && (

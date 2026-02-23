@@ -20,6 +20,7 @@ import {
 import type { Venue, VenueEvent } from "@shared/schema";
 import { InYourView } from '@/components/in-your-view';
 import { MiniProfileModal } from '@/components/MiniProfileModal';
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { BeaconCandidate } from '@/lib/api';
 import OnboardingTour from "@/components/onboarding/OnboardingTour";
 import { useOnboardingStore } from "@/lib/onboardingStore";
@@ -147,6 +148,7 @@ export default function Venues() {
   const { data: venues, isLoading, error, refetch: refetchVenues } = useQuery<Venue[]>({
     queryKey: ['/api/venues'],
     queryFn: getVenues,
+    staleTime: 30_000,
     refetchInterval: 30000,
     refetchOnWindowFocus: false,
   });
@@ -833,11 +835,13 @@ export default function Venues() {
       />
       <TooltipCoachmarks tabKey="explore" />
       {selectedBeaconUser && (
-        <MiniProfileModal
-          userId={selectedBeaconUser.id}
-          context="peopleHere"
-          onClose={() => setSelectedBeaconUser(null)}
-        />
+        <ErrorBoundary>
+          <MiniProfileModal
+            userId={selectedBeaconUser.id}
+            context="peopleHere"
+            onClose={() => setSelectedBeaconUser(null)}
+          />
+        </ErrorBoundary>
       )}
       <BeaconDebugOverlay />
     </div>
