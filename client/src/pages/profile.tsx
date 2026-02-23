@@ -415,9 +415,6 @@ export default function Profile() {
                       </div>
                     )}
                   </div>
-                  <button className="p-2 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
-                    <MoreHorizontal className="h-5 w-5" />
-                  </button>
                 </div>
                 
                 {userProfile?.city && (

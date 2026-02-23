@@ -5,11 +5,12 @@ import { useLocation } from 'wouter';
 import { useFollowStatus } from '@/hooks/useFollowStatus';
 import { getPublicProfile, type PublicProfile } from '@/lib/api';
 import { FollowActionButton } from '@/components/FollowActionButton';
+import { GiftSendModal } from '@/components/GiftSendModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon, AlertCircle, Hand, SmilePlus } from 'lucide-react';
+import { X, MapPin, MessageCircle, Eye, Lock, Sparkles, ImageIcon, AlertCircle, Hand, SmilePlus, Gift } from 'lucide-react';
 import { featureFlags } from '@/lib/featureFlags';
 import { apiRequest } from '@/lib/queryClient';
 
@@ -24,6 +25,7 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [waveSent, setWaveSent] = useState(false);
   const [hiSent, setHiSent] = useState(false);
+  const [showGiftModal, setShowGiftModal] = useState(false);
   const { relationship, isMutual } = useFollowStatus(userId);
 
   const waveMutation = useMutation({
@@ -335,20 +337,35 @@ export function MiniProfileModal({ userId, context, onClose }: MiniProfileModalP
                 </div>
               </div>
 
-              {canMessage && (
-                <div className="px-4 pb-4 pt-1 border-t border-border">
-                  <div className="flex gap-3 pt-2">
+              <div className="px-4 pb-4 pt-1 border-t border-border">
+                <div className="flex gap-3 pt-2">
+                  {canMessage && (
                     <Button
                       className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
                       onClick={() => { onClose(); setLocation(`/chat/${userId}?returnTo=/following`); }}
                     >
                       <MessageCircle className="h-4 w-4 mr-1.5" /> Message
                     </Button>
-                  </div>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="flex-shrink-0 border-pink-400/30 text-pink-400 hover:bg-pink-400/10"
+                    onClick={() => setShowGiftModal(true)}
+                    data-testid="mini-profile-send-gift-btn"
+                  >
+                    <Gift className="h-4 w-4 mr-1.5" /> Gift
+                  </Button>
                 </div>
-              )}
+              </div>
             </>
           )}
+
+          <GiftSendModal
+            open={showGiftModal}
+            onClose={() => setShowGiftModal(false)}
+            receiverId={userId}
+            receiverName={user?.displayName || user?.username || 'User'}
+          />
         </div>
       </div>
     </div>

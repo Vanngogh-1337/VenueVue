@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowLeft, Send, MessageCircle, Smile, Ban, VolumeX } from "lucide-react";
+import { ArrowLeft, Send, MessageCircle, Smile, Ban, VolumeX, Gift } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
@@ -20,6 +20,7 @@ import { ReactionPicker } from '@/ui/chat/ReactionPicker';
 import { ReactionRow } from '@/ui/chat/ReactionRow';
 import { useTranslation } from 'react-i18next';
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
+import { GiftSendModal } from '@/components/GiftSendModal';
 
 const VENUEVUE_SYSTEM_USER_ID = 20;
 
@@ -49,6 +50,7 @@ export default function Chat() {
   }, []);
   const [message, setMessage] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showGiftModal, setShowGiftModal] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [activePickerMsgId, setActivePickerMsgId] = useState<number | null>(null);
   const [longPressTimer, setLongPressTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
@@ -438,6 +440,16 @@ export default function Chat() {
                 <EmojiPicker onEmojiClick={handleEmojiClick} />
               </PopoverContent>
             </Popover>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              className="h-8 w-8 p-0"
+              onClick={() => setShowGiftModal(true)}
+              data-testid="chat-send-gift-btn"
+            >
+              <Gift className="h-5 w-5 text-pink-400" />
+            </Button>
             <Input
               ref={inputRef}
               placeholder={t('chat.typeMessage')}
@@ -457,6 +469,13 @@ export default function Chat() {
             </Button>
           </div>
         </div>
+        <GiftSendModal
+          open={showGiftModal}
+          onClose={() => setShowGiftModal(false)}
+          receiverId={userId}
+          receiverName={otherUser?.displayName || otherUser?.username || 'User'}
+          conversationId={String(userId)}
+        />
       </div>
     </div>
   );

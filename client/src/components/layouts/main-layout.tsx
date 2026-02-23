@@ -53,7 +53,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
       if (!res.ok) return { hasVenueAccess: false };
       return res.json();
     },
-    enabled: isAuthenticated && !user?.isAdmin,
+    enabled: isAuthenticated,
   });
 
   const { data: currentUser, refetch } = useQuery({

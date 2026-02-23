@@ -10,12 +10,13 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { useFollowStatus } from "@/hooks/useFollowStatus";
 import { FollowActionButton } from '@/components/FollowActionButton';
+import { GiftSendModal } from '@/components/GiftSendModal';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check, Clock, GraduationCap, Globe, Music, ThumbsUp, ThumbsDown, Zap, Award, X } from "lucide-react";
+import { MapPin, MessageCircle, Ban, Flag, Heart, Briefcase, Users, ArrowLeft, Sparkles, ImageIcon, MoreHorizontal, Check, Clock, GraduationCap, Globe, Music, ThumbsUp, ThumbsDown, Zap, Award, X, Gift } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { getBadgeDefinition } from '@/badges/badgeRegistry';
 import type { BadgeDefinition, EarnedBadge } from '@/badges/types';
@@ -46,6 +47,7 @@ export default function UserProfile() {
   const [reportReason, setReportReason] = useState("");
   const [showBlockDialog, setShowBlockDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
+  const [showGiftModal, setShowGiftModal] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
 
@@ -390,6 +392,13 @@ export default function UserProfile() {
                   <span>{t('profile.message')}</span>
                 </button>
               )}
+              <button
+                onClick={() => setShowGiftModal(true)}
+                className="vv-btn-outline text-sm py-2 px-3 flex items-center justify-center gap-1.5"
+                data-testid="user-profile-send-gift-btn"
+              >
+                <Gift className="h-4 w-4 text-pink-400" />
+              </button>
             </div>
           </div>
 
@@ -673,6 +682,13 @@ export default function UserProfile() {
           )}
         </DialogContent>
       </Dialog>
+
+      <GiftSendModal
+        open={showGiftModal}
+        onClose={() => setShowGiftModal(false)}
+        receiverId={userId}
+        receiverName={user?.displayName || user?.username || 'User'}
+      />
     </div>
   );
 }
