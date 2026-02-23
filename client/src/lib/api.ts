@@ -655,8 +655,9 @@ export interface BeaconCandidate {
   lastSeenAt: string | null;
 }
 
-export async function getBeaconCandidates(params?: { radius?: number; seed?: number; limit?: number }) {
+export async function getBeaconCandidates(params?: { radius?: number; seed?: number; limit?: number; mode?: string }) {
   const searchParams = new URLSearchParams();
+  if (params?.mode) searchParams.set('mode', params.mode);
   if (params?.radius) searchParams.set('radius', String(params.radius));
   if (params?.seed) searchParams.set('seed', String(params.seed));
   if (params?.limit) searchParams.set('limit', String(params.limit));

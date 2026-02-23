@@ -906,11 +906,34 @@ export const insertWaitlistEntrySchema = createInsertSchema(waitlistEntries).omi
 export type InsertWaitlistEntry = z.infer<typeof insertWaitlistEntrySchema>;
 export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 
+// Table Assignments - Track which checked-in users are assigned to tables (venue-side only)
+export const venueTableAssignments = pgTable("venue_table_assignments", {
+  id: serial("id").primaryKey(),
+  venueId: integer("venue_id").notNull(),
+  tableId: integer("table_id").notNull(),
+  checkInId: integer("check_in_id").notNull(),
+  guestName: text("guest_name").notNull(),
+  status: text("status").notNull().default("active"), // 'active', 'released'
+  assignedAt: timestamp("assigned_at").defaultNow(),
+  releasedAt: timestamp("released_at"),
+});
+
+export const insertVenueTableAssignmentSchema = createInsertSchema(venueTableAssignments).omit({
+  id: true,
+  assignedAt: true,
+  releasedAt: true,
+  status: true,
+});
+
+export type InsertVenueTableAssignment = z.infer<typeof insertVenueTableAssignmentSchema>;
+export type VenueTableAssignment = typeof venueTableAssignments.$inferSelect;
+
 // Venue Orders Table - Simple POS
 export const venueOrders = pgTable("venue_orders", {
   id: serial("id").primaryKey(),
   venueId: integer("venue_id").notNull(),
   tableId: integer("table_id"),
+  guestName: text("guest_name"),
   items: text("items").notNull(), // JSON string: [{ name, quantity, price, notes }]
   status: text("status").notNull().default("pending"), // 'pending', 'preparing', 'ready', 'served', 'paid', 'cancelled'
   subtotal: integer("subtotal").notNull().default(0), // In cents

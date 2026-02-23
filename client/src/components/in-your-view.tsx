@@ -171,7 +171,7 @@ export function InYourView({ onSelectUser, viewerId }: InYourViewProps) {
 
   const legacyQuery = useQuery({
     queryKey: ['/api/beacon/discover', mode, radiusMeters, seed],
-    queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined }),
+    queryFn: () => getBeaconCandidates({ radius: radiusMeters, seed: seed ?? undefined, mode }),
     enabled: featureFlags.enableBeaconingV1 && enabled,
     refetchInterval: 12000,
     staleTime: 10000,

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -2230,7 +2230,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ candidates: [], mode: user.beaconMode });
       }
       
-      const mode = user.beaconMode || 'social';
+      const requestedMode = req.query.mode as string;
+      const validModes = ['dating', 'business', 'social', 'academic'];
+      const mode = (requestedMode && validModes.includes(requestedMode)) ? requestedMode : (user.beaconMode || 'social');
 
       await mirrorShadowUsers(userId, user.username!, mode, user.latitude, user.longitude);
       const defaultDiscoverRadius = mode === 'dating' ? BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS : BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS;
@@ -10817,6 +10819,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting venue table:', error);
       res.status(500).json({ message: 'Failed to delete table' });
+    }
+  });
+
+  // Table Assignments - Checked-in users assigned to tables (venue-side only)
+  app.get('/api/venue-ops/:venueId/checkins', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid ID' });
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) return res.status(403).json({ message: 'Access denied' });
+      const venueCheckIns = await storage.getCheckIns(venueId);
+      res.json(venueCheckIns);
+    } catch (error) {
+      console.error('Error fetching venue check-ins:', error);
+      res.status(500).json({ message: 'Failed to fetch check-ins' });
+    }
+  });
+
+  app.get('/api/venue-ops/:venueId/table-assignments', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid ID' });
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) return res.status(403).json({ message: 'Access denied' });
+      const assignments = await db.select().from(venueTableAssignments)
+        .where(and(eq(venueTableAssignments.venueId, venueId), eq(venueTableAssignments.status, 'active')));
+      res.json(assignments);
+    } catch (error) {
+      console.error('Error fetching table assignments:', error);
+      res.status(500).json({ message: 'Failed to fetch assignments' });
+    }
+  });
+
+  app.post('/api/venue-ops/:venueId/table-assignments', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      if (isNaN(venueId)) return res.status(400).json({ message: 'Invalid ID' });
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) return res.status(403).json({ message: 'Access denied' });
+
+      const parsed = insertVenueTableAssignmentSchema.safeParse({ ...req.body, venueId });
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid assignment data', errors: parsed.error.errors });
+      }
+      const { tableId, checkInId, guestName } = parsed.data;
+
+      const existing = await db.select().from(venueTableAssignments)
+        .where(and(
+          eq(venueTableAssignments.venueId, venueId),
+          eq(venueTableAssignments.checkInId, checkInId),
+          eq(venueTableAssignments.status, 'active')
+        ));
+      if (existing.length > 0) {
+        return res.status(409).json({ message: 'User is already assigned to a table' });
+      }
+
+      const [assignment] = await db.insert(venueTableAssignments).values(parsed.data).returning();
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error('Error creating table assignment:', error);
+      res.status(500).json({ message: 'Failed to create assignment' });
+    }
+  });
+
+  app.delete('/api/venue-ops/:venueId/table-assignments/:id', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const assignmentId = parseInt(req.params.id);
+      if (isNaN(venueId) || isNaN(assignmentId)) return res.status(400).json({ message: 'Invalid ID' });
+      const hasAccess = await checkVenueAccess(req.user!.id, venueId, req.user!.isAdmin);
+      if (!hasAccess) return res.status(403).json({ message: 'Access denied' });
+
+      await db.update(venueTableAssignments)
+        .set({ status: 'released', releasedAt: new Date() })
+        .where(and(eq(venueTableAssignments.id, assignmentId), eq(venueTableAssignments.venueId, venueId)));
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error releasing table assignment:', error);
+      res.status(500).json({ message: 'Failed to release assignment' });
     }
   });
 

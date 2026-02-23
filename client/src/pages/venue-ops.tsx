@@ -78,7 +78,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar";
-import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest, VenueEvent } from "@shared/schema";
+import type { Venue, VenueTable, VenueOpsReservation, WaitlistEntry, VenueOrder, ServiceRequest, VenueEvent, VenueTableAssignment, CheckIn } from "@shared/schema";
 import { useBeaconStore, type BeaconMode } from "@/lib/beaconStore";
 
 type ModuleType = "overview" | "reservations" | "seating" | "orders" | "requests" | "events" | "team" | "settings" | "media" | "bulletins" | "menu";
@@ -212,6 +212,7 @@ export default function VenueOps() {
 
   const [newOrder, setNewOrder] = useState({
     tableId: null as number | null,
+    guestName: "",
     items: "",
     notes: "",
   });
@@ -360,6 +361,27 @@ export default function VenueOps() {
       const res = await fetch(`/api/venues/${selectedVenueId}/members`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch members');
       return res.json();
+    },
+    enabled: !!selectedVenueId && hasAccess,
+  });
+
+  const { data: venueCheckIns = [] } = useQuery({
+    queryKey: ["/api/venue-ops", selectedVenueId, "checkins"],
+    queryFn: async () => {
+      const res = await fetch(`/api/venue-ops/${selectedVenueId}/checkins`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch check-ins");
+      return res.json() as Promise<CheckIn[]>;
+    },
+    enabled: !!selectedVenueId && hasAccess,
+    refetchInterval: 15000,
+  });
+
+  const { data: tableAssignments = [] } = useQuery({
+    queryKey: ["/api/venue-ops", selectedVenueId, "table-assignments"],
+    queryFn: async () => {
+      const res = await fetch(`/api/venue-ops/${selectedVenueId}/table-assignments`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch table assignments");
+      return res.json() as Promise<VenueTableAssignment[]>;
     },
     enabled: !!selectedVenueId && hasAccess,
   });
@@ -535,7 +557,7 @@ export default function VenueOps() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/venue-ops", selectedVenueId, "orders"] });
       setShowCreateOrder(false);
-      setNewOrder({ tableId: null, items: "", notes: "" });
+      setNewOrder({ tableId: null, guestName: "", items: "", notes: "" });
       toast({ title: "Order Created" });
     },
     onError: () => {
@@ -568,6 +590,30 @@ export default function VenueOps() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update request", variant: "destructive" });
+    },
+  });
+
+  const assignToTableMutation = useMutation({
+    mutationFn: async ({ tableId, checkInId, guestName }: { tableId: number; checkInId: number; guestName: string }) => {
+      const res = await apiRequest("POST", `/api/venue-ops/${selectedVenueId}/table-assignments`, { tableId, checkInId, guestName });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/venue-ops", selectedVenueId, "table-assignments"] });
+      toast({ title: "Guest assigned to table" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to assign", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const unassignFromTableMutation = useMutation({
+    mutationFn: async (assignmentId: number) => {
+      await apiRequest("DELETE", `/api/venue-ops/${selectedVenueId}/table-assignments/${assignmentId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/venue-ops", selectedVenueId, "table-assignments"] });
+      toast({ title: "Guest unassigned from table" });
     },
   });
 
@@ -1409,6 +1455,14 @@ export default function VenueOps() {
                 <div className="text-2xl font-bold mb-1" style={{ color: "var(--text-1)" }}>{table.tableNumber}</div>
                 <div className="text-sm mb-2" style={{ color: "var(--text-muted)" }}>{table.capacity} seats</div>
                 <Badge className={TABLE_STATUS_COLORS[table.status] || ""}>{table.status}</Badge>
+                {(() => {
+                  const assignCount = tableAssignments.filter((a: VenueTableAssignment) => a.tableId === table.id).length;
+                  return assignCount > 0 ? (
+                    <div className="mt-2 text-xs flex items-center justify-center gap-1" style={{ color: "var(--accent-1)" }}>
+                      <UserCheck className="h-3 w-3" /> {assignCount} guest{assignCount !== 1 ? 's' : ''}
+                    </div>
+                  ) : null;
+                })()}
               </div>
             </div>
           ))}
@@ -1490,6 +1544,61 @@ export default function VenueOps() {
                   </Select>
                 </div>
               )}
+
+              {/* Assigned Guests Section */}
+              <div className="pt-4 space-y-3">
+                <Label style={{ color: "var(--text-muted)" }}>Assigned Guests</Label>
+                {(() => {
+                  const tableAssigns = tableAssignments.filter((a: VenueTableAssignment) => a.tableId === selectedTable.id);
+                  if (tableAssigns.length === 0) {
+                    return <p className="text-sm" style={{ color: "var(--text-muted)" }}>No guests assigned to this table</p>;
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {tableAssigns.map((a: VenueTableAssignment) => (
+                        <div key={a.id} className="flex items-center justify-between p-2 rounded-lg" style={{ background: "rgba(255,255,255,0.03)" }}>
+                          <div className="flex items-center gap-2">
+                            <UserCheck className="h-4 w-4" style={{ color: "var(--accent-1)" }} />
+                            <span className="text-sm" style={{ color: "var(--text-1)" }}>{a.guestName}</span>
+                          </div>
+                          <Button size="sm" variant="ghost" onClick={() => unassignFromTableMutation.mutate(a.id)} data-testid={`unassign-${a.id}`}>
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {/* Assign checked-in user to this table */}
+                {(() => {
+                  const assignedCheckInIds = new Set(tableAssignments.filter((a: VenueTableAssignment) => a.status === 'active').map((a: VenueTableAssignment) => a.checkInId));
+                  const unassignedCheckIns = venueCheckIns.filter((c: CheckIn) => !assignedCheckInIds.has(c.id));
+                  if (unassignedCheckIns.length === 0) return null;
+                  return (
+                    <Select
+                      onValueChange={(value) => {
+                        const checkIn = venueCheckIns.find((c: CheckIn) => c.id === parseInt(value));
+                        if (checkIn && selectedTable) {
+                          assignToTableMutation.mutate({ tableId: selectedTable.id, checkInId: checkIn.id, guestName: checkIn.displayName || `Guest #${checkIn.id}` });
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="mt-2 vv-glass-input" data-testid="assign-checkin-select" data-glass="true">
+                        <SelectValue placeholder="Assign checked-in guest..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {unassignedCheckIns.map((c: CheckIn) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.displayName} {c.tag ? `(${c.tag})` : ''} — {c.mode || 'chill'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  );
+                })()}
+              </div>
+
               <Button
                 variant="destructive"
                 className="w-full mt-4"
@@ -1585,11 +1694,18 @@ export default function VenueOps() {
                       <div key={order.id} className="p-3 rounded-lg" style={{ background: "rgba(255, 255, 255, 0.03)" }} data-testid={`order-card-${order.id}`}>
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-medium" style={{ color: "var(--text-1)" }}>#{order.id}</span>
-                          {order.tableId && (
-                            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                              Table {tables.find((t: VenueTable) => t.id === order.tableId)?.tableNumber || order.tableId}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {order.guestName && (
+                              <span className="text-xs" style={{ color: "var(--accent-1)" }}>
+                                {order.guestName}
+                              </span>
+                            )}
+                            {order.tableId && (
+                              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                                Table {tables.find((t: VenueTable) => t.id === order.tableId)?.tableNumber || order.tableId}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="text-sm mb-3" style={{ color: "var(--text-muted)" }}>
                           {items.map((item, i) => (
@@ -1643,6 +1759,17 @@ export default function VenueOps() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div>
+                <Label style={{ color: "var(--text-muted)" }}>Guest Name (Optional)</Label>
+                <Input
+                  data-testid="order-guest-name"
+                  value={newOrder.guestName}
+                  onChange={(e) => setNewOrder({ ...newOrder, guestName: e.target.value })}
+                  placeholder="Guest name"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
+                />
               </div>
               <div>
                 <Label style={{ color: "var(--text-muted)" }}>Items</Label>
