@@ -28,6 +28,7 @@ import {
   Clock,
   AlertCircle,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   UserPlus,
   Trash2,
@@ -204,6 +205,8 @@ export default function VenueOps() {
   const [importingMenu, setImportingMenu] = useState(false);
   const menuFileInputRef = useRef<HTMLInputElement>(null);
   const [editingItem, setEditingItem] = useState<{ id: number; name: string; description: string; priceCents: number; tags: string } | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
 
   const [newReservation, setNewReservation] = useState({
     guestName: "",
@@ -1972,7 +1975,88 @@ export default function VenueOps() {
     </div>
   );
 
-  const renderEventsModule = () => (
+  const renderEventsModule = () => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startDow = firstDay.getDay();
+    const daysInMonth = lastDay.getDate();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const getEventOccurrences = (event: VenueEvent, monthStart: Date, monthEnd: Date): Date[] => {
+      const dates: Date[] = [];
+      const start = new Date(event.startTime);
+      if (!event.recurrenceRule) {
+        if (start >= monthStart && start <= monthEnd) dates.push(start);
+        return dates;
+      }
+      const rule = event.recurrenceRule.toUpperCase();
+      let intervalDays = 7;
+      if (rule.includes('FREQ=DAILY')) intervalDays = 1;
+      else if (rule.includes('FREQ=WEEKLY')) intervalDays = 7;
+      else if (rule.includes('FREQ=BIWEEKLY') || rule.includes('INTERVAL=2')) intervalDays = 14;
+      else if (rule.includes('FREQ=MONTHLY')) {
+        let current = new Date(start);
+        while (current <= monthEnd) {
+          if (current >= monthStart) dates.push(new Date(current));
+          current = new Date(current.getFullYear(), current.getMonth() + 1, current.getDate(), current.getHours(), current.getMinutes());
+        }
+        return dates;
+      }
+      let current = new Date(start);
+      if (current > monthEnd) return dates;
+      while (current < monthStart) {
+        current = new Date(current.getTime() + intervalDays * 86400000);
+      }
+      while (current <= monthEnd) {
+        dates.push(new Date(current));
+        current = new Date(current.getTime() + intervalDays * 86400000);
+      }
+      return dates;
+    };
+
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0, 23, 59, 59);
+    const eventsByDate = new Map<string, VenueEvent[]>();
+    venueEvents.forEach((event: VenueEvent) => {
+      const occurrences = getEventOccurrences(event, monthStart, monthEnd);
+      occurrences.forEach((d) => {
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        if (!eventsByDate.has(key)) eventsByDate.set(key, []);
+        eventsByDate.get(key)!.push(event);
+      });
+    });
+
+    const filteredEvents = selectedCalendarDate
+      ? venueEvents.filter((e: VenueEvent) => {
+          const occurrences = getEventOccurrences(e, 
+            new Date(selectedCalendarDate.getFullYear(), selectedCalendarDate.getMonth(), selectedCalendarDate.getDate()),
+            new Date(selectedCalendarDate.getFullYear(), selectedCalendarDate.getMonth(), selectedCalendarDate.getDate(), 23, 59, 59)
+          );
+          return occurrences.length > 0;
+        })
+      : venueEvents;
+
+    const buildGoogleCalendarUrl = (event: VenueEvent) => {
+      const start = new Date(event.startTime);
+      const end = new Date(start.getTime() + (event.durationMinutes || 120) * 60000);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const fmt = (d: Date) => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: event.title,
+        dates: `${fmt(start)}/${fmt(end)}`,
+        details: event.description || '',
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    };
+
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    return (
     <div data-testid="venue-ops-module-events" className="space-y-6">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Events</h3>
@@ -1981,21 +2065,105 @@ export default function VenueOps() {
         </Button>
       </div>
 
+      {/* Monthly Calendar */}
+      <div className="vv-glass-v3 vv-glass-card p-4" data-glass="true">
+        <div className="flex items-center justify-between mb-4">
+          <Button variant="ghost" size="icon" onClick={() => { setCalendarMonth(new Date(year, month - 1, 1)); setSelectedCalendarDate(null); }} data-testid="cal-prev-month">
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+          <h4 className="text-base font-semibold" style={{ color: "var(--text-1)" }} data-testid="cal-month-label">
+            {monthNames[month]} {year}
+          </h4>
+          <Button variant="ghost" size="icon" onClick={() => { setCalendarMonth(new Date(year, month + 1, 1)); setSelectedCalendarDate(null); }} data-testid="cal-next-month">
+            <ChevronRight className="h-5 w-5" />
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1 mb-1">
+          {dayNames.map((d) => (
+            <div key={d} className="text-center text-xs font-medium py-1" style={{ color: "var(--text-muted)" }}>{d}</div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: startDow }).map((_, i) => (
+            <div key={`empty-${i}`} className="h-10" />
+          ))}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const day = i + 1;
+            const dateKey = `${year}-${month}-${day}`;
+            const hasEvents = eventsByDate.has(dateKey);
+            const eventsOnDay = eventsByDate.get(dateKey) || [];
+            const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
+            const isSelected = selectedCalendarDate &&
+              selectedCalendarDate.getFullYear() === year &&
+              selectedCalendarDate.getMonth() === month &&
+              selectedCalendarDate.getDate() === day;
+
+            return (
+              <button
+                key={day}
+                onClick={() => {
+                  const clickedDate = new Date(year, month, day);
+                  if (isSelected) {
+                    setSelectedCalendarDate(null);
+                  } else {
+                    setSelectedCalendarDate(clickedDate);
+                  }
+                }}
+                className={`h-10 rounded-lg flex flex-col items-center justify-center relative transition-all text-sm ${
+                  isSelected
+                    ? 'ring-2 ring-[var(--neon-cyan)] bg-[var(--neon-cyan)]/20'
+                    : isToday
+                    ? 'bg-white/10 font-bold'
+                    : 'hover:bg-white/5'
+                }`}
+                style={{ color: isSelected ? "var(--neon-cyan)" : "var(--text-1)" }}
+                data-testid={`cal-day-${day}`}
+              >
+                {day}
+                {hasEvents && (
+                  <div className="flex gap-0.5 mt-0.5">
+                    {eventsOnDay.slice(0, 3).map((_, idx) => (
+                      <div key={idx} className="w-1 h-1 rounded-full" style={{ background: "var(--neon-cyan)" }} />
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedCalendarDate && (
+          <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between">
+            <span className="text-sm" style={{ color: "var(--text-muted)" }}>
+              Showing events for {selectedCalendarDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedCalendarDate(null)} className="text-xs">
+              Show All
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Event Cards */}
       {eventsLoading ? (
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
         </div>
-      ) : venueEvents.length === 0 ? (
+      ) : filteredEvents.length === 0 ? (
         <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
           <CalendarDays className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
-          <p style={{ color: "var(--text-muted)" }}>No events scheduled</p>
+          <p style={{ color: "var(--text-muted)" }}>
+            {selectedCalendarDate ? 'No events on this date' : 'No events scheduled'}
+          </p>
           <Button onClick={() => setShowCreateEvent(true)} className="mt-4">
             <Plus className="h-4 w-4 mr-2" /> Create First Event
           </Button>
         </div>
       ) : (
         <div className="space-y-4">
-          {venueEvents.map((event: VenueEvent) => (
+          {filteredEvents.map((event: VenueEvent) => (
             <div key={event.id} className="vv-glass-v3 vv-glass-card p-4" data-testid={`event-card-${event.id}`} data-glass="true">
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-4">
@@ -2029,6 +2197,12 @@ export default function VenueOps() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                      <a href={buildGoogleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className="flex items-center" data-testid={`gcal-link-${event.id}`}>
+                        <Calendar className="h-4 w-4 mr-2" /> Add to Google Calendar
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem><Edit3 className="h-4 w-4 mr-2" /> Edit</DropdownMenuItem>
                     <DropdownMenuItem className="text-rose-400"><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>
                   </DropdownMenuContent>
@@ -2121,7 +2295,8 @@ export default function VenueOps() {
         </DialogContent>
       </Dialog>
     </div>
-  );
+    );
+  };
 
   const renderTeamModule = () => (
     <div data-testid="venue-ops-module-team" className="space-y-6">
