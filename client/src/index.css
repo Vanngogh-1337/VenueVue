@@ -826,8 +826,8 @@
 }
 
 .ps5-header-content {
-  @apply w-full px-2 sm:px-4 py-2 flex items-center justify-between;
-  overflow: hidden;
+  @apply w-full px-2 sm:px-4 py-2 flex items-center justify-between relative;
+  overflow: visible;
   gap: 0.25rem;
 }
 

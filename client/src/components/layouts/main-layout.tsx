@@ -260,17 +260,23 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* PS5 Header */}
       <header className="ps5-header">
         <div className="ps5-header-content">
-          <Link href="/venues" className="flex items-center space-x-2">
-            <img 
-              src={logoImage} 
-              alt="VenueVue" 
-              className="h-14 md:h-16 w-auto object-contain brand-ltr"
-              dir="ltr"
-            />
-          </Link>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <Link href="/venues" className="flex items-center space-x-2">
+              <img 
+                src={logoImage} 
+                alt="VenueVue" 
+                className="h-14 md:h-16 w-auto object-contain brand-ltr"
+                dir="ltr"
+              />
+            </Link>
+            {isAuthenticated && <BoostHudBubble />}
+          </div>
 
-          {isAuthenticated && <BoostHudBubble />}
-          {isAuthenticated && <HudBar />}
+          {isAuthenticated && (
+            <div className="absolute left-1/2 -translate-x-1/2">
+              <HudBar />
+            </div>
+          )}
           
           {isAuthenticated && (
             <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink min-w-0">
