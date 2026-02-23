@@ -2757,3 +2757,73 @@ export const insertUserGoogleCalendarTokenSchema = createInsertSchema(userGoogle
 
 export type InsertUserGoogleCalendarToken = z.infer<typeof insertUserGoogleCalendarTokenSchema>;
 export type UserGoogleCalendarToken = typeof userGoogleCalendarTokens.$inferSelect;
+
+// =====================================================================
+// GIFT TRANSACTIONS V1
+// =====================================================================
+export const giftTransactions = pgTable("gift_transactions", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  receiverId: integer("receiver_id").notNull(),
+  giftCatalogId: integer("gift_catalog_id").notNull(),
+  giftId: text("gift_id").notNull(),
+  costCredits: integer("cost_credits").notNull().default(0),
+  surface: text("surface").notNull(),
+  conversationId: text("conversation_id"),
+  status: text("status").notNull().default("delivered"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGiftTransactionSchema = createInsertSchema(giftTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertGiftTransaction = z.infer<typeof insertGiftTransactionSchema>;
+export type GiftTransaction = typeof giftTransactions.$inferSelect;
+
+// =====================================================================
+// PRO BADGE SLOTS V1
+// =====================================================================
+export const proBadgeSlots = pgTable("pro_badge_slots", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  slotIndex: integer("slot_index").notNull().default(0),
+  purchaseId: integer("purchase_id"),
+  badgeImageUrl: text("badge_image_url"),
+  badgeLabel: text("badge_label"),
+  attestation: text("attestation"),
+  status: text("status").notNull().default("empty"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("pro_badge_slots_user_slot_idx").on(table.userId, table.slotIndex),
+]);
+
+export const insertProBadgeSlotSchema = createInsertSchema(proBadgeSlots).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertProBadgeSlot = z.infer<typeof insertProBadgeSlotSchema>;
+export type ProBadgeSlot = typeof proBadgeSlots.$inferSelect;
+
+// =====================================================================
+// STORE SKU ↔ PRODUCT MAP V1
+// =====================================================================
+export const storeSkuProductMap = pgTable("store_sku_product_map", {
+  id: serial("id").primaryKey(),
+  skuId: integer("sku_id").notNull(),
+  productId: integer("product_id").notNull(),
+  stripePriceId: text("stripe_price_id"),
+  isCanonical: boolean("is_canonical").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("sku_product_map_sku_product_idx").on(table.skuId, table.productId),
+]);
+
+export const insertStoreSkuProductMapSchema = createInsertSchema(storeSkuProductMap).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertStoreSkuProductMap = z.infer<typeof insertStoreSkuProductMapSchema>;
+export type StoreSkuProductMap = typeof storeSkuProductMap.$inferSelect;

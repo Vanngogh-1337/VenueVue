@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search, Check, X } from "lucide-react";
+import { Users, MapPin, Building2, Dumbbell, GraduationCap, Calendar, Flame, UserPlus, Clock, UserMinus, Search, Check, X, ArrowRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,9 @@ export default function Following() {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [modalContext, setModalContext] = useState<'followingTab' | 'inYourVue' | 'peopleHere' | 'search' | 'messages'>('followingTab');
   const followFixEnabled = useFeatureFlag('followFixV1');
+  const followBubbleEnabled = useFeatureFlag('followBubbleV1');
+  const [bubbleSubTab, setBubbleSubTab] = useState<'followers' | 'following'>('followers');
+  const [seeAllOverlay, setSeeAllOverlay] = useState<'followers' | 'following' | null>(null);
 
   const { data: recentlyMet = [], isLoading: recentlyMetLoading } = useQuery<any[]>({
     queryKey: ['/api/recently-met'],
@@ -289,134 +293,299 @@ export default function Following() {
             </div>
           )}
 
-          {/* Followers Section */}
-          <div className="vv-trim-frame">
-            <section 
-              className="vv-glass vv-glass-v3 vv-glass-card p-5"
-              data-testid="followers-panel-surface"
-              data-glass="true"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-title flex items-center gap-2">
-                  <UserPlus className="h-5 w-5 text-cyan-400" />
-                  Followers <span className="text-cyan-400">{filteredFollowers.length}</span>
-                </h3>
-              </div>
-              
-              {followersLoading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {[...Array(4)].map((_, i) => (
-                    <Skeleton key={i} className="h-28 rounded-2xl" />
-                  ))}
+          {followBubbleEnabled ? (
+            /* Unified Followers/Following Bubble Card */
+            <div className="vv-trim-frame">
+              <section
+                className="vv-glass vv-glass-v3 vv-glass-card p-5"
+                data-testid="follow-bubble-unified-card"
+                data-glass="true"
+              >
+                <div className="flex gap-3 mb-4">
+                  <button
+                    onClick={() => setBubbleSubTab('followers')}
+                    className={`vv-btn-outline flex items-center gap-2 px-5 py-2 rounded-full font-medium text-sm transition-all duration-200 min-h-[40px] ${
+                      bubbleSubTab === 'followers'
+                        ? 'bg-cyan-500/10 border-cyan-400/50 text-cyan-400'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    Followers
+                    <span className={bubbleSubTab === 'followers' ? 'text-cyan-400' : 'text-muted-foreground'}>{filteredFollowers.length}</span>
+                  </button>
+                  <button
+                    onClick={() => setBubbleSubTab('following')}
+                    className={`vv-btn-outline flex items-center gap-2 px-5 py-2 rounded-full font-medium text-sm transition-all duration-200 min-h-[40px] ${
+                      bubbleSubTab === 'following'
+                        ? 'bg-cyan-500/10 border-cyan-400/50 text-cyan-400'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <Users className="h-4 w-4" />
+                    Following
+                    <span className={bubbleSubTab === 'following' ? 'text-cyan-400' : 'text-muted-foreground'}>{filteredFollowing.length}</span>
+                  </button>
                 </div>
-              ) : filteredFollowers.length === 0 ? (
-                <div className="text-center py-8">
-                  <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                  <p className="text-caption">{searchQuery ? 'No followers match your search' : 'No followers yet'}</p>
-                  {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1">
-                  {filteredFollowers.slice(0, 14).map((person: User) => (
-                    <div
-                      key={person.id}
-                      data-testid="mini-profile-view-profile-btn"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedUserId(person.id); setModalContext('followingTab'); } }}
-                      className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105 cursor-pointer"
-                    >
-                      <div className="vv-rgb-rim rounded-full p-[2px]">
-                        <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
-                          {person.profilePictureUrl ? (
-                            <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+
+                {bubbleSubTab === 'followers' && (
+                  <>
+                    {followersLoading ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {[...Array(4)].map((_, i) => (
+                          <Skeleton key={i} className="h-28 rounded-2xl" />
+                        ))}
+                      </div>
+                    ) : filteredFollowers.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                        <p className="text-caption">{searchQuery ? 'No followers match your search' : 'No followers yet'}</p>
+                        {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap gap-1">
+                          {filteredFollowers.slice(0, 12).map((person: User) => (
+                            <div
+                              key={person.id}
+                              data-testid="mini-profile-view-profile-btn"
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedUserId(person.id); setModalContext('followingTab'); } }}
+                              className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105 cursor-pointer"
+                            >
+                              <div className="vv-rgb-rim rounded-full p-[2px]">
+                                <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                                  {person.profilePictureUrl ? (
+                                    <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center">
+                                      <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                              {followFixEnabled && followingList.some(f => f.id === person.id) && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                              )}
+                              {!followingList.some(f => f.id === person.id) && (
+                                <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+                                  <FollowActionButton targetUserId={person.id} size="sm" compact />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        {filteredFollowers.length > 12 && (
+                          <button
+                            onClick={() => setSeeAllOverlay('followers')}
+                            className="mt-4 w-full flex items-center justify-center gap-2 text-sm font-medium text-cyan-400 hover:text-cyan-300 transition-colors py-2"
+                          >
+                            See All <ArrowRight className="h-4 w-4" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {bubbleSubTab === 'following' && (
+                  <>
+                    {followingLoading ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {[...Array(4)].map((_, i) => (
+                          <Skeleton key={i} className="h-28 rounded-2xl" />
+                        ))}
+                      </div>
+                    ) : filteredFollowing.length === 0 ? (
+                      <div className="text-center py-8">
+                        <UserPlus className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                        <p className="text-caption">{searchQuery ? 'No following match your search' : 'Not following anyone yet'}</p>
+                        {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap gap-1">
+                          {filteredFollowing.slice(0, 12).map((person: User) => (
+                            <div
+                              key={person.id}
+                              className="relative group flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105"
+                            >
+                              <button
+                                data-testid="mini-profile-view-profile-btn"
+                                onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
+                                className="flex flex-col items-center gap-1"
+                              >
+                                <div className="vv-rgb-rim rounded-full p-[2px]">
+                                  <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                                    {person.profilePictureUrl ? (
+                                      <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center">
+                                        <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                                {followFixEnabled && followersList.some(f => f.id === person.id) && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                                )}
+                              </button>
+                              <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                <FollowActionButton targetUserId={person.id} size="sm" compact variant="ghost" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        {filteredFollowing.length > 12 && (
+                          <button
+                            onClick={() => setSeeAllOverlay('following')}
+                            className="mt-4 w-full flex items-center justify-center gap-2 text-sm font-medium text-cyan-400 hover:text-cyan-300 transition-colors py-2"
+                          >
+                            See All <ArrowRight className="h-4 w-4" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </section>
+            </div>
+          ) : (
+            <>
+              {/* Followers Section (Legacy) */}
+              <div className="vv-trim-frame">
+                <section 
+                  className="vv-glass vv-glass-v3 vv-glass-card p-5"
+                  data-testid="followers-panel-surface"
+                  data-glass="true"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-title flex items-center gap-2">
+                      <UserPlus className="h-5 w-5 text-cyan-400" />
+                      Followers <span className="text-cyan-400">{filteredFollowers.length}</span>
+                    </h3>
+                  </div>
+                  
+                  {followersLoading ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {[...Array(4)].map((_, i) => (
+                        <Skeleton key={i} className="h-28 rounded-2xl" />
+                      ))}
+                    </div>
+                  ) : filteredFollowers.length === 0 ? (
+                    <div className="text-center py-8">
+                      <Users className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                      <p className="text-caption">{searchQuery ? 'No followers match your search' : 'No followers yet'}</p>
+                      {!searchQuery && <p className="text-xs text-gray-500 mt-1">Check into venues to meet people</p>}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {filteredFollowers.slice(0, 14).map((person: User) => (
+                        <div
+                          key={person.id}
+                          data-testid="mini-profile-view-profile-btn"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedUserId(person.id); setModalContext('followingTab'); } }}
+                          className="flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105 cursor-pointer"
+                        >
+                          <div className="vv-rgb-rim rounded-full p-[2px]">
+                            <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                              {person.profilePictureUrl ? (
+                                <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                          {followFixEnabled && followingList.some(f => f.id === person.id) && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                          )}
+                          {!followingList.some(f => f.id === person.id) && (
+                            <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+                              <FollowActionButton targetUserId={person.id} size="sm" compact />
                             </div>
                           )}
                         </div>
-                      </div>
-                      <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
-                      {followFixEnabled && followingList.some(f => f.id === person.id) && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
-                      )}
-                      {!followingList.some(f => f.id === person.id) && (
-                        <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
-                          <FollowActionButton targetUserId={person.id} size="sm" compact />
-                        </div>
-                      )}
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Following Section */}
-          <div className="vv-trim-frame">
-            <section 
-              className="vv-glass vv-glass-v3 vv-glass-card p-5"
-              data-testid="following-panel-surface"
-              data-glass="true"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-title flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-400" />
-                  Following <span className="text-blue-400">{filteredFollowing.length}</span>
-                </h3>
+                  )}
+                </section>
               </div>
-              
-              {followingLoading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {[...Array(4)].map((_, i) => (
-                    <Skeleton key={i} className="h-28 rounded-2xl" />
-                  ))}
-                </div>
-              ) : filteredFollowing.length === 0 ? (
-                <div className="text-center py-8">
-                  <UserPlus className="h-12 w-12 mx-auto text-gray-500 mb-3" />
-                  <p className="text-caption">{searchQuery ? 'No following match your search' : 'Not following anyone yet'}</p>
-                  {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1">
-                  {filteredFollowing.map((person: User) => (
-                    <div
-                      key={person.id}
-                      className="relative group flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105"
-                    >
-                      <button
-                        data-testid="mini-profile-view-profile-btn"
-                        onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
-                        className="flex flex-col items-center gap-1"
-                      >
-                        <div className="vv-rgb-rim rounded-full p-[2px]">
-                          <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
-                            {person.profilePictureUrl ? (
-                              <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+
+              {/* Following Section (Legacy) */}
+              <div className="vv-trim-frame">
+                <section 
+                  className="vv-glass vv-glass-v3 vv-glass-card p-5"
+                  data-testid="following-panel-surface"
+                  data-glass="true"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-title flex items-center gap-2">
+                      <Users className="h-5 w-5 text-blue-400" />
+                      Following <span className="text-blue-400">{filteredFollowing.length}</span>
+                    </h3>
+                  </div>
+                  
+                  {followingLoading ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {[...Array(4)].map((_, i) => (
+                        <Skeleton key={i} className="h-28 rounded-2xl" />
+                      ))}
+                    </div>
+                  ) : filteredFollowing.length === 0 ? (
+                    <div className="text-center py-8">
+                      <UserPlus className="h-12 w-12 mx-auto text-gray-500 mb-3" />
+                      <p className="text-caption">{searchQuery ? 'No following match your search' : 'Not following anyone yet'}</p>
+                      {!searchQuery && <p className="text-xs text-gray-500 mt-1">Follow people you meet at venues</p>}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {filteredFollowing.map((person: User) => (
+                        <div
+                          key={person.id}
+                          className="relative group flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105"
+                        >
+                          <button
+                            data-testid="mini-profile-view-profile-btn"
+                            onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
+                            className="flex flex-col items-center gap-1"
+                          >
+                            <div className="vv-rgb-rim rounded-full p-[2px]">
+                              <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                                {person.profilePictureUrl ? (
+                                  <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center">
+                                    <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                                  </div>
+                                )}
                               </div>
+                            </div>
+                            <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                            {followFixEnabled && followersList.some(f => f.id === person.id) && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
                             )}
+                          </button>
+                          <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                            <FollowActionButton targetUserId={person.id} size="sm" compact variant="ghost" />
                           </div>
                         </div>
-                        <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
-                        {followFixEnabled && followersList.some(f => f.id === person.id) && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
-                        )}
-                      </button>
-                      <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                        <FollowActionButton targetUserId={person.id} size="sm" compact variant="ghost" />
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
+                  )}
+                </section>
+              </div>
+            </>
+          )}
 
           <div className="vv-trim-frame">
             <section className="vv-glass vv-glass-v3 vv-glass-card p-5" data-testid="outgoing-requests-panel" data-glass="true">
@@ -722,6 +891,74 @@ export default function Following() {
             </section>
           </div>
         </div>
+      )}
+      {seeAllOverlay && createPortal(
+        <div
+          className="fixed inset-0 z-[9980] flex flex-col"
+          data-testid="see-all-overlay"
+        >
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={() => setSeeAllOverlay(null)} />
+          <div className="relative z-[1] flex flex-col h-full">
+            <div className="flex items-center justify-between p-4 border-b border-white/10">
+              <h2 className="text-lg font-bold text-foreground">
+                {seeAllOverlay === 'followers' ? `Followers (${filteredFollowers.length})` : `Following (${filteredFollowing.length})`}
+              </h2>
+              <button
+                onClick={() => setSeeAllOverlay(null)}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5 text-foreground" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4" style={{ overscrollBehavior: 'contain' }}>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {(seeAllOverlay === 'followers' ? filteredFollowers : filteredFollowing).map((person: User) => (
+                  <div
+                    key={person.id}
+                    className={`flex flex-col items-center gap-1 w-[72px] transition-all duration-200 hover:scale-105 ${seeAllOverlay === 'followers' ? 'cursor-pointer' : 'relative group'}`}
+                  >
+                    <button
+                      data-testid="mini-profile-view-profile-btn"
+                      onClick={() => { setSelectedUserId(person.id); setModalContext('followingTab'); }}
+                      className="flex flex-col items-center gap-1"
+                    >
+                      <div className="vv-rgb-rim rounded-full p-[2px]">
+                        <div className="w-16 h-16 rounded-full overflow-hidden bg-muted">
+                          {person.profilePictureUrl ? (
+                            <img src={person.profilePictureUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <span className="text-lg font-bold text-muted-foreground">{person.username?.charAt(0).toUpperCase()}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs font-medium truncate w-full text-center text-foreground">{person.username}</p>
+                      {followFixEnabled && seeAllOverlay === 'followers' && followingList.some(f => f.id === person.id) && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                      )}
+                      {followFixEnabled && seeAllOverlay === 'following' && followersList.some(f => f.id === person.id) && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-400/30">Mutual</span>
+                      )}
+                    </button>
+                    {seeAllOverlay === 'followers' && !followingList.some(f => f.id === person.id) && (
+                      <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+                        <FollowActionButton targetUserId={person.id} size="sm" compact />
+                      </div>
+                    )}
+                    {seeAllOverlay === 'following' && (
+                      <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                        <FollowActionButton targetUserId={person.id} size="sm" compact variant="ghost" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
       {selectedUserId && (
         <MiniProfileModal
