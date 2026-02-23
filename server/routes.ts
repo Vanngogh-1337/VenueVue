@@ -2702,6 +2702,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (mode) pgUpdates.beaconMode = normalizeBeaconMode(mode);
       storage.updateUserById(userId, pgUpdates).catch(() => {});
+
+      pool.query(`
+        INSERT INTO presence_sessions_cache (user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at, synced_at)
+        VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+        ON CONFLICT (user_id) DO UPDATE SET
+          beacon_on = true, mode = EXCLUDED.mode, presence = EXCLUDED.presence,
+          venue_id = EXCLUDED.venue_id, place_id = EXCLUDED.place_id,
+          lat = EXCLUDED.lat, lng = EXCLUDED.lng, accuracy_m = EXCLUDED.accuracy_m,
+          boost_active = EXCLUDED.boost_active, updated_at = NOW(), synced_at = NOW()
+      `, [
+        String(userId), normalizeBeaconMode(mode), normalizePresenceState(presence),
+        venue_id || null, place_id || null,
+        effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
+      ]).catch(() => {});
     }
     if (result.tableNotConfigured) {
       diagnostics.tableNotConfigured = true;
@@ -2718,6 +2732,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  app.post('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
+    if (!isPresenceAvailable()) {
+      return res.json({ ok: false, error: 'Presence backend not available', tableNotConfigured: true });
+    }
+
+    const userId = req.user!.id;
+    const schema = z.object({
+      mode: z.string(),
+      presence: z.string(),
+      venue_id: z.string().nullable().optional(),
+      place_id: z.string().nullable().optional(),
+      lat: z.number().nullable().optional(),
+      lng: z.number().nullable().optional(),
+      accuracy_m: z.number().nullable().optional(),
+      boost_active: z.boolean().optional(),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: 'Invalid payload' });
+    }
+
+    const { mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active } = parsed.data;
+
+    let effectiveLat = lat || null;
+    let effectiveLng = lng || null;
+    if (!effectiveLat || !effectiveLng) {
+      const user = await storage.getUser(userId);
+      if (user && user.latitude && user.longitude) {
+        effectiveLat = parseFloat(String(user.latitude));
+        effectiveLng = parseFloat(String(user.longitude));
+      }
+    }
+
+    const result = await upsertPresence({
+      user_id: String(userId),
+      beacon_on: true,
+      mode: normalizeBeaconMode(mode),
+      presence: normalizePresenceState(presence),
+      venue_id: venue_id || null,
+      place_id: place_id || null,
+      lat: effectiveLat,
+      lng: effectiveLng,
+      accuracy_m: accuracy_m || null,
+      boost_active: boost_active || false,
+    });
+
+    if (result.ok) {
+      const pgUpdates: Record<string, any> = { lastSeenAt: new Date() };
+      if (effectiveLat && effectiveLng) {
+        pgUpdates.latitude = String(effectiveLat);
+        pgUpdates.longitude = String(effectiveLng);
+      }
+      if (mode) pgUpdates.beaconMode = normalizeBeaconMode(mode);
+      storage.updateUserById(userId, pgUpdates).catch(() => {});
+
+      pool.query(`
+        INSERT INTO presence_sessions_cache (user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at, synced_at)
+        VALUES ($1, true, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+        ON CONFLICT (user_id) DO UPDATE SET
+          beacon_on = true, mode = EXCLUDED.mode, presence = EXCLUDED.presence,
+          venue_id = EXCLUDED.venue_id, place_id = EXCLUDED.place_id,
+          lat = EXCLUDED.lat, lng = EXCLUDED.lng, accuracy_m = EXCLUDED.accuracy_m,
+          boost_active = EXCLUDED.boost_active, updated_at = NOW(), synced_at = NOW()
+      `, [
+        String(userId), normalizeBeaconMode(mode), normalizePresenceState(presence),
+        venue_id || null, place_id || null,
+        effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
+      ]).catch(() => {});
+    }
+
+    res.json({ ok: result.ok, error: result.error });
+  });
+
   app.delete('/api/presence/heartbeat', requireAuth, async (req: AuthRequest, res) => {
     if (!isPresenceAvailable()) {
       return res.json({ ok: false, error: 'Presence backend not available' });
@@ -2725,6 +2813,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     const userId = req.user!.id;
     const result = await clearPresence(String(userId));
+    pool.query(
+      `UPDATE presence_sessions_cache SET beacon_on = false, updated_at = NOW(), synced_at = NOW() WHERE user_id = $1`,
+      [String(userId)]
+    ).catch(() => {});
     res.json(result);
   });
 
