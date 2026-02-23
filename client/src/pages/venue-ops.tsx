@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -2155,23 +2155,126 @@ export default function VenueOps() {
     </div>
   );
 
+  const venueMediaInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: venueMediaData, isLoading: venueMediaLoading } = useQuery<any[]>({
+    queryKey: ['/api/venues', selectedVenueId, 'media'],
+    queryFn: async () => {
+      if (!selectedVenueId) return [];
+      const res = await fetch(`/api/venues/${selectedVenueId}/media`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedVenueId,
+  });
+
+  const venueMediaList = venueMediaData || [];
+
+  const uploadVenueMediaMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'gallery');
+      const res = await fetch(`/api/venues/${selectedVenueId}/media`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Upload failed');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
+      toast({ title: "Media uploaded successfully" });
+    },
+    onError: () => {
+      toast({ title: "Upload failed", variant: "destructive" });
+    },
+  });
+
+  const deleteVenueMediaMutation = useMutation({
+    mutationFn: async (mediaId: number) => {
+      const res = await fetch(`/api/venues/${selectedVenueId}/media/${mediaId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Delete failed');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenueId, 'media'] });
+      toast({ title: "Media deleted" });
+    },
+    onError: () => {
+      toast({ title: "Delete failed", variant: "destructive" });
+    },
+  });
+
+  const handleVenueMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) uploadVenueMediaMutation.mutate(file);
+    if (venueMediaInputRef.current) venueMediaInputRef.current.value = '';
+  };
+
   const renderMediaModule = () => (
     <div data-testid="venue-ops-module-media" className="space-y-6">
+      <input
+        ref={venueMediaInputRef}
+        type="file"
+        accept="image/*,video/*"
+        onChange={handleVenueMediaUpload}
+        className="hidden"
+      />
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Media Gallery</h3>
-        <Button className="vv-btn-outline" data-testid="upload-media-btn">
-          <Upload className="h-4 w-4 mr-2" /> Upload
+        <Button 
+          className="vv-btn-outline" 
+          data-testid="upload-media-btn"
+          onClick={() => venueMediaInputRef.current?.click()}
+          disabled={uploadVenueMediaMutation.isPending}
+        >
+          <Upload className="h-4 w-4 mr-2" /> {uploadVenueMediaMutation.isPending ? 'Uploading...' : 'Upload'}
         </Button>
       </div>
 
-      <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
-        <Image className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
-        <p style={{ color: "var(--text-muted)" }}>No media uploaded yet</p>
-        <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>Upload photos and videos of your venue</p>
-        <Button className="mt-4" data-testid="upload-first-media-btn">
-          <Upload className="h-4 w-4 mr-2" /> Upload First Photo
-        </Button>
-      </div>
+      {venueMediaLoading ? (
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="aspect-square rounded-lg" />
+          ))}
+        </div>
+      ) : venueMediaList.length === 0 ? (
+        <div className="vv-glass-v3 vv-glass-card p-12 text-center" data-glass="true">
+          <Image className="h-12 w-12 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
+          <p style={{ color: "var(--text-muted)" }}>No media uploaded yet</p>
+          <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>Upload photos and videos of your venue</p>
+          <Button className="mt-4" data-testid="upload-first-media-btn" onClick={() => venueMediaInputRef.current?.click()}>
+            <Upload className="h-4 w-4 mr-2" /> Upload First Photo
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+          {venueMediaList.map((media: any) => (
+            <div key={media.id} className="relative aspect-square rounded-lg overflow-hidden group">
+              {media.url?.match(/\.(mp4|webm|mov)$/i) ? (
+                <video src={media.url} className="w-full h-full object-cover" muted playsInline preload="metadata" onLoadedData={(e) => { e.currentTarget.currentTime = 0.5; }} />
+              ) : (
+                <img src={media.url} alt="Venue media" className="w-full h-full object-cover" />
+              )}
+              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="bg-red-600 hover:bg-red-700"
+                  onClick={() => deleteVenueMediaMutation.mutate(media.id)}
+                  disabled={deleteVenueMediaMutation.isPending}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 

@@ -16,6 +16,7 @@ import { seedChipCatalog } from './seedChipCatalog';
 import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { seedDefaultProducts } from './seedStoreProducts';
 import { seedBoostPackages } from './seedBoostPackages';
+import { seedCities } from './seedCities';
 
 const app = express();
 
@@ -155,6 +156,7 @@ app.use((req, res, next) => {
       seedGiftsCatalog(),
       seedDefaultProducts(),
       seedBoostPackages(),
+      seedCities(),
     ]);
     console.log('[Seed] All catalog data seeded successfully');
   } catch (seedErr) {

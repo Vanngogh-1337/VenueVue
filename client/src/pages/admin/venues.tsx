@@ -198,12 +198,12 @@ export default function AdminVenues() {
 
   const capabilityToggles = [
     { field: "reservationsEnabled", label: "Reservations" },
-    { field: "waitlistEnabled", label: "Waitlist" },
-    { field: "tableSeatingEnabled", label: "Table Seating" },
+    { field: "seatingEnabled", label: "Seating" },
     { field: "orderingEnabled", label: "In-App Ordering" },
     { field: "serviceRequestsEnabled", label: "Service Requests" },
     { field: "eventsEnabled", label: "Events" },
-    { field: "customModulesEnabled", label: "Custom Modules" },
+    { field: "deliveryEnabled", label: "Delivery" },
+    { field: "rideshareIntegrationEnabled", label: "Rideshare Integration" },
   ] as const;
 
   useEffect(() => {
@@ -261,13 +261,25 @@ export default function AdminVenues() {
     },
   });
 
+  const { data: venueTogglesData } = useQuery<Record<string, boolean>>({
+    queryKey: ['/api/venues', selectedVenue?.id, 'toggles'],
+    queryFn: async () => {
+      if (!selectedVenue) return {};
+      const res = await fetch(`/api/venues/${selectedVenue.id}/settings/toggles`, { credentials: 'include' });
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: !!selectedVenue && drawerOpen,
+  });
+
   const updateCapabilitiesMutation = useMutation({
     mutationFn: async (data: Record<string, boolean>) => {
       if (!selectedVenue) return;
-      return apiRequest('PUT', `/api/admin/venues/${selectedVenue.id}/capabilities`, data);
+      return apiRequest('PATCH', `/api/venues/${selectedVenue.id}/settings/toggles`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/venues'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/venues', selectedVenue?.id, 'toggles'] });
       toast({ title: "Capabilities updated", description: "Venue capabilities have been saved" });
     },
     onError: () => {
@@ -277,7 +289,6 @@ export default function AdminVenues() {
 
   const handleCapabilityToggle = (field: string, checked: boolean) => {
     if (!selectedVenue) return;
-    setSelectedVenue({ ...selectedVenue, [field]: checked } as Venue);
     updateCapabilitiesMutation.mutate({ [field]: checked });
   };
 
@@ -1184,7 +1195,7 @@ export default function AdminVenues() {
                             <Label className="text-[var(--text-1)]">{toggle.label}</Label>
                             <Switch
                               data-testid={`venue-capabilities-toggle-${toggle.field}`}
-                              checked={selectedVenue[toggle.field as keyof Venue] === true}
+                              checked={venueTogglesData?.[toggle.field] === true}
                               onCheckedChange={(checked) => handleCapabilityToggle(toggle.field, checked)}
                               disabled={updateCapabilitiesMutation.isPending}
                             />

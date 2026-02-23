@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate, Building2 } from "lucide-react";
+import { MapPin, Users, Navigation, ExternalLink, AlertTriangle, MapPinOff, X, Search, Locate, Building2, ChevronDown } from "lucide-react";
 
 const libraries: ("places")[] = ["places"];
 
@@ -291,6 +291,58 @@ export default function MapPage() {
     return Array.from(citySet).sort();
   }, [venues]);
 
+  const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [citySearchQuery, setCitySearchQuery] = useState("");
+  const [citySearchResults, setCitySearchResults] = useState<Array<{ name: string; countryCode: string; latitude: number; longitude: number; population: number }>>([]);
+  const [isCitySearching, setIsCitySearching] = useState(false);
+  const cityDropdownRef = useRef<HTMLDivElement>(null);
+  const citySearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (cityDropdownRef.current && !cityDropdownRef.current.contains(e.target as Node)) {
+        setShowCityDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (showCityDropdown && citySearchQuery.length === 0) {
+      setIsCitySearching(true);
+      fetch('/api/cities/search?limit=20')
+        .then(r => r.json())
+        .then(data => setCitySearchResults(data.cities || []))
+        .catch(() => {})
+        .finally(() => setIsCitySearching(false));
+    }
+  }, [showCityDropdown]);
+
+  const handleCitySearch = (query: string) => {
+    setCitySearchQuery(query);
+    if (citySearchTimerRef.current) clearTimeout(citySearchTimerRef.current);
+    citySearchTimerRef.current = setTimeout(() => {
+      setIsCitySearching(true);
+      fetch(`/api/cities/search?q=${encodeURIComponent(query)}&limit=20`)
+        .then(r => r.json())
+        .then(data => setCitySearchResults(data.cities || []))
+        .catch(() => {})
+        .finally(() => setIsCitySearching(false));
+    }, 300);
+  };
+
+  const handleCitySelect = (city: { name: string; latitude: number; longitude: number }) => {
+    setSelectedCity(city.name);
+    setSelectedVenueId("all");
+    setShowCityDropdown(false);
+    setCitySearchQuery("");
+    if (map) {
+      map.panTo({ lat: city.latitude, lng: city.longitude });
+      map.setZoom(12);
+    }
+  };
+
   const filteredVenues = useMemo(() => {
     let filtered = venuesWithCoords;
     if (selectedCity !== "all") {
@@ -557,18 +609,64 @@ export default function MapPage() {
       </div>
 
       <div className="flex gap-2 mt-3 mb-2">
-        <Select value={selectedCity} onValueChange={handleCityChange}>
-          <SelectTrigger className="flex-1 vv-glass vv-glass-v3 h-9 text-sm">
-            <Building2 className="h-4 w-4 mr-1 opacity-60" />
-            <SelectValue placeholder="All Cities" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Cities</SelectItem>
-            {cities.map((city) => (
-              <SelectItem key={city} value={city}>{city}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="relative flex-1" ref={cityDropdownRef}>
+          <button
+            onClick={() => setShowCityDropdown(!showCityDropdown)}
+            className="w-full flex items-center justify-between h-9 px-3 text-sm rounded-md border border-border/40 vv-glass vv-glass-v3 text-foreground"
+          >
+            <span className="flex items-center gap-1 truncate">
+              <Building2 className="h-4 w-4 opacity-60 flex-shrink-0" />
+              {selectedCity === "all" ? "All Cities" : selectedCity}
+            </span>
+            <ChevronDown className={`h-4 w-4 opacity-60 transition-transform ${showCityDropdown ? 'rotate-180' : ''}`} />
+          </button>
+          {showCityDropdown && (
+            <div className="absolute top-full mt-1 w-72 vv-glass-v3 vv-glass-card rounded-xl z-50 border border-border/30 shadow-xl overflow-hidden">
+              <div className="p-2 border-b border-border/20">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <input
+                    type="text"
+                    placeholder="Search cities..."
+                    value={citySearchQuery}
+                    onChange={(e) => handleCitySearch(e.target.value)}
+                    className="w-full h-8 pl-8 pr-3 text-sm bg-transparent border border-border/30 rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+                    autoFocus
+                  />
+                </div>
+              </div>
+              <div className="max-h-60 overflow-y-auto">
+                <button
+                  onClick={() => { setSelectedCity("all"); setSelectedVenueId("all"); setShowCityDropdown(false); setCitySearchQuery(""); }}
+                  className={`w-full text-left px-3 py-2 text-sm hover:bg-white/10 transition-colors flex items-center gap-2 ${selectedCity === "all" ? "text-primary font-medium" : "text-foreground"}`}
+                >
+                  <MapPin className="h-3.5 w-3.5 opacity-60" />
+                  All Cities
+                </button>
+                {isCitySearching ? (
+                  <div className="flex items-center justify-center py-4">
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent" />
+                  </div>
+                ) : citySearchResults.length > 0 ? (
+                  citySearchResults.map((city, idx) => (
+                    <button
+                      key={`${city.name}-${city.countryCode}-${idx}`}
+                      onClick={() => handleCitySelect(city)}
+                      className={`w-full text-left px-3 py-2 text-sm hover:bg-white/10 transition-colors flex items-center justify-between ${selectedCity === city.name ? "text-primary font-medium" : "text-foreground"}`}
+                    >
+                      <span className="truncate">{city.name}</span>
+                      <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">{city.countryCode}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-3 py-4 text-sm text-muted-foreground text-center">
+                    No cities found
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
         <Select value={selectedVenueId} onValueChange={handleVenueSelect}>
           <SelectTrigger className="flex-1 vv-glass vv-glass-v3 h-9 text-sm">
             <MapPin className="h-4 w-4 mr-1 opacity-60" />

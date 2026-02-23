@@ -445,7 +445,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           <SheetHeader>
             <SheetTitle className="text-white">More</SheetTitle>
           </SheetHeader>
-          <div className="py-4 space-y-2">
+          <div className="py-4 space-y-2" style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-bottom) - 120px)', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom)', WebkitOverflowScrolling: 'touch' }}>
             {mobileOverflowItems.map((item) => {
               const Icon = item.icon;
               const badge = 'badge' in item ? (item.badge as number) : 0;

@@ -460,6 +460,7 @@ export interface IStorage {
   createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge>;
   deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean>;
   updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined>;
+  updateProfessionalBadgeEvidence(id: number, userId: number, evidenceUrl: string, credentialId?: string | null): Promise<UserProfessionalBadge | undefined>;
 
   // Moderation operations (Admin Control Tower V1)
   getModerationItems(filters: {
@@ -2428,6 +2429,7 @@ export class MemStorage implements IStorage {
   async createUserProfessionalBadge(data: InsertUserProfessionalBadge): Promise<UserProfessionalBadge> { throw new Error('Not implemented'); }
   async deleteUserProfessionalBadge(id: number, userId: number): Promise<boolean> { return false; }
   async updateProfessionalBadgeStatus(id: number, status: string, verifiedBy?: number): Promise<UserProfessionalBadge | undefined> { return undefined; }
+  async updateProfessionalBadgeEvidence(id: number, userId: number, evidenceUrl: string, credentialId?: string | null): Promise<UserProfessionalBadge | undefined> { return undefined; }
 
   // Moderation stubs
   async getModerationItems(): Promise<{ items: ModerationItem[]; total: number }> { return { items: [], total: 0 }; }
@@ -4956,6 +4958,14 @@ export class DatabaseStorage implements IStorage {
     }
     const [result] = await db.update(userProfessionalBadges).set(updates)
       .where(eq(userProfessionalBadges.id, id)).returning();
+    return result;
+  }
+
+  async updateProfessionalBadgeEvidence(id: number, userId: number, evidenceUrl: string, credentialId?: string | null): Promise<UserProfessionalBadge | undefined> {
+    const updates: any = { evidenceUrl, status: 'submitted' };
+    if (credentialId !== undefined) updates.credentialId = credentialId;
+    const [result] = await db.update(userProfessionalBadges).set(updates)
+      .where(and(eq(userProfessionalBadges.id, id), eq(userProfessionalBadges.userId, userId))).returning();
     return result;
   }
 

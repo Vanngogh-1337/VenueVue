@@ -2691,6 +2691,20 @@ export const presenceAnomalies = pgTable("presence_anomalies", {
   resolvedAt: timestamp("resolved_at"),
 });
 
+export const citiesIndex = pgTable("cities_index", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  asciiName: text("ascii_name").notNull(),
+  countryCode: text("country_code").notNull(),
+  admin1: text("admin1"),
+  latitude: doublePrecision("latitude").notNull(),
+  longitude: doublePrecision("longitude").notNull(),
+  population: integer("population").default(0),
+  timezone: text("timezone"),
+});
+
+export type CityIndex = typeof citiesIndex.$inferSelect;
+
 export const vvEventsOutbox = pgTable("vv_events_outbox", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(),

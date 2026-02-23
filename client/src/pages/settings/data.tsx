@@ -26,13 +26,14 @@ import {
   Loader2,
   FileJson,
 } from "lucide-react";
-import type { User as UserType, Story } from "@shared/schema";
+import type { User as UserType, Story, UserMedia } from "@shared/schema";
 
 interface UserStory {
   id: number;
   imageUrl: string;
   caption?: string;
   createdAt: string;
+  mediaType?: string;
 }
 
 export default function DataSettings() {
@@ -58,10 +59,21 @@ export default function DataSettings() {
     enabled: !!userProfile?.id,
   });
 
+  const { data: userMediaData } = useQuery<{ success: boolean; media: UserMedia[] }>({
+    queryKey: ['/api/users/me/media'],
+    enabled: !!userProfile?.id,
+  });
+
   const userStories = storiesData || [];
-  const userGallery = userProfile?.photoGallery || [];
-  const allMedia = [...userGallery.map((url, i) => ({ id: `gallery-${i}`, type: 'gallery', imageUrl: url })), 
-                    ...userStories.map(s => ({ id: `story-${s.id}`, type: 'story', imageUrl: s.imageUrl, storyId: s.id }))];
+  const userGallery = userMediaData?.media || [];
+  const legacyGallery = userProfile?.photoGallery || [];
+  const allMedia = [
+    ...userGallery.map((m) => ({ id: `media-${m.id}`, type: m.type || 'image', imageUrl: m.url, mediaId: m.id })),
+    ...legacyGallery
+      .filter(url => !userGallery.some(m => m.url === url))
+      .map((url, i) => ({ id: `gallery-${i}`, type: 'gallery', imageUrl: url })),
+    ...userStories.map(s => ({ id: `story-${s.id}`, type: s.mediaType === 'video' ? 'video' : 'story', imageUrl: s.imageUrl, storyId: s.id })),
+  ];
 
   const mockStorageUsed = 24.5;
   const mockStorageLimit = 100;
@@ -348,11 +360,27 @@ export default function DataSettings() {
                   key={item.id}
                   className="relative aspect-square rounded-lg overflow-hidden group"
                 >
-                  <img
-                    src={item.imageUrl}
-                    alt="Uploaded media"
-                    className="w-full h-full object-cover"
-                  />
+                  {item.type === 'video' || item.imageUrl?.match(/\.(mp4|webm|mov)$/i) ? (
+                    <video
+                      src={item.imageUrl}
+                      className="w-full h-full object-cover"
+                      muted
+                      playsInline
+                      preload="metadata"
+                      onLoadedData={(e) => { e.currentTarget.currentTime = 0.5; }}
+                    />
+                  ) : (
+                    <img
+                      src={item.imageUrl}
+                      alt="Uploaded media"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        target.onerror = null;
+                        target.src = `https://api.dicebear.com/7.x/shapes/svg?seed=${item.id}`;
+                      }}
+                    />
+                  )}
                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <Button
                       size="sm"
@@ -363,9 +391,9 @@ export default function DataSettings() {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                  {item.type === 'story' && (
+                  {(item.type === 'story' || item.type === 'video') && (
                     <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-black/50 rounded text-[10px] text-white">
-                      Story
+                      {item.type === 'video' ? 'Video' : 'Story'}
                     </div>
                   )}
                 </div>

@@ -941,13 +941,14 @@ export default function InboxPage() {
                                       )}
                                     </div>
                                   )}
-                                  <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[75%]`}>
+                                  <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[76%]`}>
                                     <div
-                                      className={`rounded-2xl px-4 py-2.5 ${
+                                      className={`rounded-2xl px-3 py-2 break-words whitespace-pre-wrap ${
                                         isMe
                                           ? 'bg-cyan-500 text-white rounded-br-md'
                                           : 'bg-muted border border-border text-foreground rounded-bl-md'
                                       }`}
+                                      style={{ overflowWrap: 'anywhere' }}
                                     >
                                       <p className="text-sm leading-relaxed">{msg.content}</p>
                                     </div>

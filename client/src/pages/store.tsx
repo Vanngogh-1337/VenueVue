@@ -108,6 +108,12 @@ export default function StorePage() {
   const [badgeImagePreview, setBadgeImagePreview] = useState<string | null>(null);
   const [badgeImageFile, setBadgeImageFile] = useState<File | null>(null);
   const [imageConsent, setImageConsent] = useState(false);
+  const [showProBadgeUpload, setShowProBadgeUpload] = useState(false);
+  const [uploadTargetBadge, setUploadTargetBadge] = useState<any>(null);
+  const [proBadgeImageFile, setProBadgeImageFile] = useState<File | null>(null);
+  const [proBadgeImagePreview, setProBadgeImagePreview] = useState<string | null>(null);
+  const [proBadgeCredentialUrl, setProBadgeCredentialUrl] = useState('');
+  const [proBadgeRightsChecked, setProBadgeRightsChecked] = useState(false);
   const proBadgesEnabled = useFeatureFlag('professionalBadgesV1');
 
   const { data: wallet, isLoading: walletLoading, isError: walletError, refetch: refetchWallet } = useQuery<Wallet>({
@@ -298,6 +304,55 @@ export default function StorePage() {
       toast({ title: "Purchase Failed", description: msg, variant: "destructive" });
     },
   });
+
+  const proBadgeUploadMutation = useMutation({
+    mutationFn: async ({ badgeId, file, credentialUrl, attestedRights }: { badgeId: number; file: File; credentialUrl?: string; attestedRights: boolean }) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('attestedRights', attestedRights ? 'true' : 'false');
+      if (credentialUrl) formData.append('credentialId', credentialUrl);
+      const res = await fetch(`/api/pro-badges/${badgeId}/upload-image`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'Upload failed');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pro-badges/mine'] });
+      setShowProBadgeUpload(false);
+      setUploadTargetBadge(null);
+      setProBadgeImageFile(null);
+      setProBadgeImagePreview(null);
+      setProBadgeCredentialUrl('');
+      setProBadgeRightsChecked(false);
+      toast({ title: "Badge Image Uploaded", description: "Your badge image has been submitted for review." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Upload Failed", description: err?.message || 'Failed to upload badge image', variant: "destructive" });
+    },
+  });
+
+  const handleProBadgeImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast({ title: "Invalid File", description: "Please upload a PNG, JPG, or WebP image.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "File Too Large", description: "Maximum file size is 5MB.", variant: "destructive" });
+      return;
+    }
+    setProBadgeImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setProBadgeImagePreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  };
 
   const handleBadgeImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -680,18 +735,40 @@ export default function StorePage() {
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   {(badgeCatalog || []).map((badge: any) => {
-                    const alreadyOwned = myProBadges?.some((b: any) => b.badgeId === badge.id);
+                    const ownedBadge = myProBadges?.find((b: any) => b.badgeId === badge.id);
                     const canAfford = (wallet?.balance ?? 0) >= 199;
+                    const hasImage = ownedBadge?.evidenceUrl;
                     return (
                       <div key={badge.id} className="vv-glass-card p-3 rounded-xl flex flex-col items-center text-center">
-                        <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center mb-1.5">
-                          <Briefcase className="w-5 h-5 text-blue-300" />
+                        <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center mb-1.5 overflow-hidden">
+                          {hasImage ? (
+                            <img src={ownedBadge.evidenceUrl} alt={badge.shortName} className="w-full h-full object-cover" />
+                          ) : (
+                            <Shield className="w-5 h-5 text-blue-300" />
+                          )}
                         </div>
                         <p className="text-[11px] font-semibold text-foreground leading-tight">{badge.shortName}</p>
-                        <p className="text-[9px] text-muted-foreground mt-0.5">{badge.vendor}</p>
+                        <p className="text-[9px] text-muted-foreground mt-0.5">{badge.displayName}</p>
+                        <p className="text-[8px] text-muted-foreground/70">{badge.vendor}</p>
                         <div className="mt-2 w-full">
-                          {alreadyOwned ? (
-                            <Badge className="w-full justify-center bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">Imported</Badge>
+                          {ownedBadge ? (
+                            hasImage ? (
+                              <Badge className="w-full justify-center bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">
+                                {ownedBadge.status === 'verified' ? '✓ Verified' : 'Submitted'}
+                              </Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full text-[10px] h-7 border-blue-400/30 text-blue-300"
+                                onClick={() => {
+                                  setUploadTargetBadge({ ...badge, userBadgeId: ownedBadge.id });
+                                  setShowProBadgeUpload(true);
+                                }}
+                              >
+                                <Upload className="w-3 h-3 mr-1" /> Upload Badge
+                              </Button>
+                            )
                           ) : (
                             <Button
                               size="sm"
@@ -699,7 +776,7 @@ export default function StorePage() {
                               onClick={() => proBadgePurchaseMutation.mutate({ badgeSlug: badge.slug })}
                               disabled={proBadgePurchaseMutation.isPending || !canAfford}
                             >
-                              <Coins className="w-3 h-3 mr-1 text-amber-400" /> 199
+                              <Coins className="w-3 h-3 mr-1 text-amber-400" /> Import 199
                             </Button>
                           )}
                         </div>
@@ -708,6 +785,81 @@ export default function StorePage() {
                   })}
                 </div>
               )}
+
+              <Dialog open={showProBadgeUpload} onOpenChange={(open) => {
+                setShowProBadgeUpload(open);
+                if (!open) {
+                  setUploadTargetBadge(null);
+                  setProBadgeImageFile(null);
+                  setProBadgeImagePreview(null);
+                  setProBadgeCredentialUrl('');
+                  setProBadgeRightsChecked(false);
+                }
+              }}>
+                <DialogContent className="vv-glass-card border-border max-w-sm">
+                  <DialogHeader>
+                    <DialogTitle className="text-foreground">Upload Badge Image — {uploadTargetBadge?.shortName}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 mt-2">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Badge Image</Label>
+                      <div className="mt-1 flex items-center gap-3">
+                        <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-dashed border-border bg-foreground/5 flex items-center justify-center shrink-0">
+                          {proBadgeImagePreview ? (
+                            <img src={proBadgeImagePreview} alt="Preview" className="w-full h-full object-cover" />
+                          ) : (
+                            <ImageIcon className="w-6 h-6 text-muted-foreground/40" />
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="pro-badge-image-upload" className="cursor-pointer">
+                            <Button size="sm" variant="outline" className="text-xs pointer-events-none">
+                              <Upload className="w-3 h-3 mr-1" /> Choose Image
+                            </Button>
+                          </label>
+                          <input id="pro-badge-image-upload" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleProBadgeImageSelect} />
+                          <p className="text-[9px] text-muted-foreground mt-1">PNG, JPG, or WebP. Max 5MB.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Credential URL (optional)</Label>
+                      <Input
+                        value={proBadgeCredentialUrl}
+                        onChange={(e) => setProBadgeCredentialUrl(e.target.value)}
+                        placeholder="https://credly.com/badges/..."
+                        className="mt-1 bg-foreground/5 border-border text-foreground text-sm"
+                      />
+                    </div>
+                    <div className="p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" checked={proBadgeRightsChecked} onChange={(e) => setProBadgeRightsChecked(e.target.checked)} className="mt-0.5" />
+                        <span className="text-[10px] text-yellow-400/90">
+                          I have the rights to upload and display this badge.
+                        </span>
+                      </label>
+                    </div>
+                    <div className="flex justify-end pt-2 border-t border-border">
+                      <Button
+                        onClick={() => {
+                          if (uploadTargetBadge && proBadgeImageFile) {
+                            proBadgeUploadMutation.mutate({
+                              badgeId: uploadTargetBadge.userBadgeId,
+                              file: proBadgeImageFile,
+                              credentialUrl: proBadgeCredentialUrl || undefined,
+                              attestedRights: proBadgeRightsChecked,
+                            });
+                          }
+                        }}
+                        disabled={!proBadgeImageFile || !proBadgeRightsChecked || proBadgeUploadMutation.isPending}
+                        className="text-xs"
+                      >
+                        {proBadgeUploadMutation.isPending ? 'Uploading...' : 'Submit Badge'}
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
         </>

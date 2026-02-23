@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -35,6 +35,7 @@ const SERVER_FLAGS = {
   usernameUniquenessV1: true,
   emailUniquenessUXV1: true,
   strictEmailPreflightDevOnlyV1: false,
+  scalpelPatchV1: true,
 };
 
 function normalizeUsername(username: string): string {
@@ -1198,6 +1199,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.get('/api/cities/search', async (req, res) => {
+    try {
+      const q = (req.query.q as string || '').trim();
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 100);
+
+      let results;
+      if (q.length > 0) {
+        results = await db.select({
+          name: citiesIndex.name,
+          countryCode: citiesIndex.countryCode,
+          latitude: citiesIndex.latitude,
+          longitude: citiesIndex.longitude,
+          population: citiesIndex.population,
+        }).from(citiesIndex)
+          .where(sql`${citiesIndex.name} ILIKE ${'%' + q + '%'} OR ${citiesIndex.asciiName} ILIKE ${'%' + q + '%'}`)
+          .orderBy(desc(citiesIndex.population))
+          .limit(limit);
+      } else {
+        results = await db.select({
+          name: citiesIndex.name,
+          countryCode: citiesIndex.countryCode,
+          latitude: citiesIndex.latitude,
+          longitude: citiesIndex.longitude,
+          population: citiesIndex.population,
+        }).from(citiesIndex)
+          .orderBy(desc(citiesIndex.population))
+          .limit(limit);
+      }
+
+      res.json({ cities: results });
+    } catch (error) {
+      console.error('Error searching cities:', error);
+      res.status(500).json({ message: 'Failed to search cities' });
+    }
+  });
+
   // Map venues endpoint (with coordinates) - must be before :id route
   app.get('/api/venues/map', async (req, res) => {
     try {
@@ -3692,6 +3729,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error uploading photos:', error);
       res.status(500).json({ message: 'Failed to upload photos' });
+    }
+  });
+
+  app.post('/api/user/profile-picture', requireAuth, upload.single('photo'), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+      const supaResult = await uploadToSupabase(req.file, 'profile-pictures');
+      const imageUrl = supaResult ? supaResult.url : `/uploads/${req.file.filename}`;
+      await db.update(users).set({ profilePictureUrl: imageUrl }).where(eq(users.id, req.user.id));
+      res.json({ success: true, imageUrl });
+    } catch (error) {
+      console.error('Error uploading profile picture:', error);
+      res.status(500).json({ message: 'Failed to upload profile picture' });
+    }
+  });
+
+  app.delete('/api/user/profile-picture', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      await db.update(users).set({ profilePictureUrl: null }).where(eq(users.id, req.user.id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error removing profile picture:', error);
+      res.status(500).json({ message: 'Failed to remove profile picture' });
+    }
+  });
+
+  // Venue media delete for owner/manager
+  app.delete('/api/venues/:venueId/media/:mediaId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const venueId = parseInt(req.params.venueId);
+      const mediaId = parseInt(req.params.mediaId);
+      if (isNaN(venueId) || isNaN(mediaId)) {
+        return res.status(400).json({ message: 'Invalid ID' });
+      }
+      const userId = req.user!.id;
+      const isAdmin = req.user!.isAdmin;
+      const venue = await storage.getVenue(venueId);
+      if (!venue) return res.status(404).json({ message: 'Venue not found' });
+      const isOwner = venue.ownerId === userId;
+      const canManage = await storage.canManageVenue(userId, venueId, 'manager');
+      if (!isAdmin && !isOwner && !canManage) {
+        return res.status(403).json({ message: 'Permission denied' });
+      }
+      const result = await storage.softDeleteVenueMedia(mediaId, userId);
+      if (!result) return res.status(404).json({ message: 'Media not found' });
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting venue media:', error);
+      res.status(500).json({ message: 'Failed to delete media' });
     }
   });
 
@@ -9788,6 +9882,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error rejecting pro badge:', error);
       res.status(500).json({ message: 'Failed to reject badge' });
+    }
+  });
+
+  app.post('/api/pro-badges/:badgeId/upload-image', requireAuth, upload.single('image'), async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const badgeId = parseInt(req.params.badgeId);
+      if (isNaN(badgeId)) return res.status(400).json({ message: 'Invalid badgeId' });
+
+      if (req.body.attestedRights !== 'true') {
+        return res.status(400).json({ message: 'You must attest that you have the rights to upload and display this badge.' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: 'No image file provided' });
+      }
+
+      const userBadges = await storage.getUserProfessionalBadges(userId);
+      const ownedBadge = userBadges.find(b => b.id === badgeId);
+      if (!ownedBadge) {
+        return res.status(404).json({ message: 'You do not own this badge' });
+      }
+
+      const supaResult = await uploadToSupabase(req.file, 'pro-badge-imports');
+      let imageUrl: string;
+      if (supaResult) {
+        imageUrl = supaResult.url;
+      } else {
+        imageUrl = `/uploads/${path.basename(req.file.path)}`;
+      }
+
+      const credentialId = req.body.credentialId || null;
+      const updated = await storage.updateProfessionalBadgeEvidence(badgeId, userId, imageUrl, credentialId);
+      if (!updated) {
+        return res.status(500).json({ message: 'Failed to update badge evidence' });
+      }
+
+      res.json({ success: true, badge: updated });
+    } catch (error) {
+      console.error('Error uploading pro badge image:', error);
+      res.status(500).json({ message: 'Failed to upload badge image' });
     }
   });
 

@@ -384,6 +384,7 @@ export async function seedEssentialData() {
       { key: 'mobileWebHardeningV2', value: { enabled: true, description: 'dvh units, auto-scroll, safe-area padding' }, isEnabled: true },
       { key: 'privacySettingsV2', value: { enabled: true, description: 'Four privacy columns with server enforcement' }, isEnabled: true },
       { key: 'venueOpsLinkingV2', value: { enabled: true, description: 'Backfilled venue_team_members and managed-venues' }, isEnabled: true },
+      { key: 'scalpelPatchV1', value: { enabled: true, description: 'ScalpelPatch V1 improvements' }, isEnabled: true },
       // HealthGuard V1 (always-on, critical maintenance)
       { key: 'healthGuardV1', value: { enabled: true, description: 'HealthGuard compliance watchdog (always-on)' }, isEnabled: true },
     ];

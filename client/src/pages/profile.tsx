@@ -80,6 +80,45 @@ export default function Profile() {
   const { user } = useAuth();
   const { toast } = useToast();
   const badgeCaseEnabled = useFeatureFlag('badgeCaseV1');
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('photo', file);
+    try {
+      const res = await fetch('/api/user/profile-picture', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      });
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+        toast({ title: "Profile photo updated" });
+      } else {
+        toast({ title: "Upload failed", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Upload failed", variant: "destructive" });
+    }
+    if (avatarInputRef.current) avatarInputRef.current.value = '';
+  };
+
+  const handleRemoveAvatar = async () => {
+    try {
+      const res = await fetch('/api/user/profile-picture', {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+        toast({ title: "Profile photo removed" });
+      }
+    } catch {
+      toast({ title: "Failed to remove photo", variant: "destructive" });
+    }
+  };
   
   const { data: currentCheckIn } = useQuery({
     queryKey: ['/api/user/current'],
@@ -324,17 +363,43 @@ export default function Profile() {
             data-golden="true"
           >
             <div className="flex items-start gap-4">
-              <div className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0`}>
-                {userProfile?.profilePictureUrl ? (
-                  <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
-                ) : (
-                  <div className="profile-avatar-inner bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                    <span className="text-3xl font-bold text-gray-600 dark:text-gray-300 uppercase">
-                      {(userProfile?.username || 'U').charAt(0)}
-                    </span>
-                  </div>
-                )}
-              </div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className={`vv-rgb-rim profile-avatar-ring ${hasActiveStory ? 'has-story' : ''} w-20 h-20 flex-shrink-0 relative group cursor-pointer`}>
+                    {userProfile?.profilePictureUrl ? (
+                      <img src={userProfile.profilePictureUrl} alt={userProfile.username} className="profile-avatar-inner" />
+                    ) : (
+                      <div className="profile-avatar-inner bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                        <span className="text-3xl font-bold text-gray-600 dark:text-gray-300 uppercase">
+                          {(userProfile?.username || 'U').charAt(0)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Camera className="h-5 w-5 text-white" />
+                    </div>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onClick={() => avatarInputRef.current?.click()}>
+                    <Camera className="h-4 w-4 mr-2" />
+                    Change Photo
+                  </DropdownMenuItem>
+                  {userProfile?.profilePictureUrl && (
+                    <DropdownMenuItem onClick={handleRemoveAvatar} className="text-red-400 focus:text-red-300 focus:bg-red-900/20">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Remove Photo
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
               
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
@@ -977,6 +1042,24 @@ function PhotoGalleryCard({
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      {media.type !== 'video' && !media.url?.match(/\.(mp4|webm|mov)$/i) && (
+                        <DropdownMenuItem
+                          onClick={async () => {
+                            try {
+                              const res = await apiRequest('PUT', '/api/user/profile', { profilePictureUrl: media.url });
+                              if (res.ok) {
+                                queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+                                toast({ title: "Profile photo updated" });
+                              }
+                            } catch {
+                              toast({ title: "Failed to set profile photo", variant: "destructive" });
+                            }
+                          }}
+                        >
+                          <Camera className="h-4 w-4 mr-2" />
+                          Set as Profile Photo
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem 
                         data-testid={`user-media-delete-${media.id}`}
                         onClick={() => setDeleteMediaId(media.id)}
@@ -1174,6 +1257,7 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
             const catalog = getCatalogEntry(badge.badgeId);
             const isVerified = badge.status === 'verified';
             const isSubmitted = badge.status === 'submitted';
+            const hasImage = !!badge.evidenceUrl;
             return (
               <div
                 key={badge.id}
@@ -1184,7 +1268,11 @@ function ProfessionalBadgesCard({ userId }: { userId: number }) {
                 }`}
                 title={isVerified ? 'Verified by admin' : 'Imported badge — not verified'}
               >
-                <Briefcase className="w-3 h-3" />
+                {hasImage ? (
+                  <img src={badge.evidenceUrl} alt={catalog?.shortName || 'Badge'} className="w-4 h-4 rounded-full object-cover" />
+                ) : (
+                  <Shield className="w-3 h-3" />
+                )}
                 <span className="font-medium">{catalog?.shortName || `Badge #${badge.badgeId}`}</span>
                 {isVerified && <Check className="w-3 h-3 text-amber-400" />}
                 {isSubmitted && <span className="text-[8px] text-cyan-400 ml-1">{t('profile.inReview')}</span>}
