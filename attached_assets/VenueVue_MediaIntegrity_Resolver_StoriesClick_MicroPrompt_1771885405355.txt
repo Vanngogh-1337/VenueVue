@@ -1,0 +1,37 @@
+REPLIT SUPPORTING PROMPT — MEDIA RESOLVER + STORY VIEWER CLICKABILITY + THUMBNAILS (FOCUSED)
+Generated: 2026-02-23
+Purpose: Replit keeps missing “viewer can’t click story / thumbs missing / broken links.” This prompt isolates it.
+
+NON-NEGOTIABLES
+- No redesign, no beaconing logic changes.
+
+REQUIREMENTS
+1) Add/confirm /api/media/resolve
+- Input: mediaId OR storagePath
+- Output: signed urls {imageUrl, thumbUrl, posterUrl}
+- Cache short TTL
+- Include failure reason if cannot resolve
+
+2) Replace all direct storage links across app with resolver:
+- profile gallery
+- stories viewer + thumbs
+- venue media
+- admin story management
+- inbox gift sticker cards
+- tagged media
+
+3) Story viewer for non-owner:
+- viewer can see Tonight’s Look thumbnail
+- viewer can click thumbnail to open StoryViewer overlay
+- permissions enforced (private/follow), but never silent fail
+- log uiAudit: viewerId, storyId, allow/deny reason, thumbResolved
+
+4) Self-heal:
+- detect missing thumb/poster for existing assets
+- regenerate if possible or mark anomaly
+- do not break UI (placeholder fallback)
+
+ACCEPTANCE
+- On another user’s profile, Tonight’s Look thumbnails load and are clickable.
+- No broken thumbnails in admin story management.
+- No broken images across multi-surface display.

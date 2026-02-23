@@ -1,0 +1,305 @@
+REPLIT MEGA DOCUMENT — VenueVue “NO-BS” QA + HARDENING + LIFECYCLE MANAGER PLAYBOOK (2026 STANDARD)
+Generated: 2026-02-23
+Purpose: Stop regressions forever. Cement the existing product. This is not reconstruction.
+Output required: full E2E validation + self-heal + evidence.
+
+COPY/PASTE INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SHORTEN. DO NOT SKIP.
+You MUST implement what you can and you MUST leave a verifiable test trail for what you can’t.
+
+================================================================================
+SECTION 1 — PRIME DIRECTIVE
+================================================================================
+1) Freeze product direction
+- No redesign, no route changes, no spacing drift, no “style rewrites”.
+- You may only: fix broken wiring, fix broken logic, fix broken UI interaction safety, add missing tests, add self-heal & health checks.
+
+2) Server truth rules (no fake success)
+- Client cannot assume a write worked.
+- Every write action must get server confirmation or roll back UI state.
+- All writes must have idempotency where double clicks are plausible (gifts, likes, follows, purchases).
+
+3) Regression prevention
+- Every bug fix must include:
+  - a Playwright test that fails pre-fix and passes post-fix
+  - a runtime invariant check (dev uiAudit)
+  - a “no layout drift” assertion for key screens
+
+4) Environments: dev/prod/test discipline
+- Add uiAudit “Environment Fingerprint”:
+  - Supabase URL/project ref (redacted safe)
+  - Stripe mode (test/live)
+  - build commit hash
+  - feature flags currently enabled
+- If dev/prod are “synced”, verify which DB is actually being written to.
+
+================================================================================
+SECTION 2 — CREATE A FUNCTION MAP (APP INVENTORY, REQUIRED)
+================================================================================
+Create: docs/qa/function-map.json
+For each module, list:
+- UI entry points (buttons/links) with data-testid
+- routes involved
+- API endpoints
+- DB tables + required columns
+- RLS policies required
+- Storage buckets required
+- invariants (things that must never break)
+- acceptance signals (what counts as “working”)
+
+Modules to include (minimum):
+A) Auth
+B) Profile (self view + other view)
+C) Chips/Badges/Preferences (single-select correctness)
+D) Directory Search (people + venues)
+E) Follow / Requested / Accepted / Unfollow / Block / Report
+F) Beaconing UI stability (DO NOT CHANGE BEACONING LOGIC HERE; validate only)
+G) Dating Like/Pass/Match (mutual match required)
+H) Matchbox (must mirror dating pool)
+I) Waves / Say Hi (privacy safe)
+J) Gifts / Inventory / Transactions / Gift notifications / Gift overlays
+K) Inbox: DMs + Requests + Matchbox tab + Read receipts
+L) Stories: user stories + Tonight’s Look + Venue stories + reactions + gifts in stories
+M) Venues: Venue page + People Here + Who’s Here + Venue Ops
+N) Store: SKU mapping + coin packs + gifts + boosts + venue packages + pro badges
+O) Stripe: checkout redirect + webhook fulfillment + refunds
+P) Admin: users, venues, moderation queue, money/stats, audit logs
+Q) Map: map view + list view + city selector
+
+Acceptance Gate: function-map.json is referenced by tests and kept in repo.
+
+================================================================================
+SECTION 3 — PLAYWRIGHT “HARD E2E” SUITE (MANDATORY)
+================================================================================
+Create: tests/e2e/
+Rules:
+- Everything clickable must have stable data-testid
+- Use ?freezeAnimations=1 and ?uiAudit=1 for deterministic tests
+- Use fixture accounts (including shadow accounts) as needed
+- Tests MUST validate:
+  - no UI freeze
+  - correct server result
+  - correct navigation
+  - correct permissions
+
+E2E PACKS (Minimum):
+
+PACK 1 — Auth & Profile Baseline
+- signup/login flows still work
+- profile loads (self view) with chips + badges + media
+- edit profile persists
+- username validation works (reject invalid)
+- chip system enforces single-select where required
+
+PACK 2 — Follow System & Permission Transitions (NO LOGIC GAPS)
+Scenarios:
+S1 Public account follow:
+- A taps Follow on B (public)
+- B instantly appears in A following; button becomes Following
+- A can view B profile
+S2 Private account follow:
+- A taps Follow on B (private)
+- A sees Requested; cannot view private content
+- B gets follow request notification (major)
+- B accepts -> both can view; button becomes Following
+S3 Unfollow:
+- Following -> Unfollow -> Follow
+S4 Block:
+- Block prevents follow, DM, gift, story access, venue contact surfaces
+
+PACK 3 — Inbox + Requests + DM transitions
+- message to non-followed user goes to requests
+- accept -> moves to main inbox
+- sender sees request pending archive
+- notification routing: request notification -> requests tab
+
+PACK 4 — Read Receipts (NO NOTIFICATION SPAM)
+- message shows ✓ sent, ✓✓ delivered, ✓✓ blue read
+- read receipts never appear in HUD notification feed
+
+PACK 5 — Gifts Everywhere (GAMIFICATION CORE)
+- inventory shows owned gifts
+- gift picker allows choosing rose/trophy/coffee etc
+- sending a gift:
+  - decrements sender inventory
+  - increments recipient (or logs “received” and displays in recipient gift box)
+  - creates GIFT_RECEIVED major notification if toggle enabled
+- gift reward overlay appears on click
+- gifts are usable in:
+  - story reactions
+  - DM action bar
+  - match overlay
+  - InYourVUE enlarged modal
+  - PeopleHere modal
+Permissions:
+- private accounts require permitted contact (mutual follow OR DM accepted OR match)
+- public accounts can receive gifts unless blocked
+
+PACK 6 — Dating Like/Match + Match Overlay + Post-Match Wave/Gift
+- like succeeds (no “operation unsuccessful”)
+- mutual like creates match record
+- match overlay triggers
+- pre-match: wave hidden
+- post-match: wave + gift visible and works
+
+PACK 7 — Matchbox Explore mirrors Dating pool
+- If not in dating beacon: empty state
+- If in dating beacon: matchbox explore renders EXACT same pool as InYourVUE (same refresh, sort, contents)
+
+PACK 8 — Stories (Viewer Access + Controls)
+- viewer sees story thumbs
+- clicking opens overlay within viewport (react bar visible)
+- can react + gift (if allowed)
+- can mute/preview audio before posting (if already built)
+- owner can delete their story
+- no duplicate story posts on double-click (button transitions Upload -> Uploading)
+
+PACK 9 — Venue + People Here modal actions + Performance
+- People Here stacks horizontally like Explore venue tiles
+- clicking a person opens stable overlay modal (does not scroll away)
+- wave/say hi/gift actions present where allowed
+- modal does not lag UI (profiling guard)
+
+PACK 10 — Map List View
+- map/list toggle exists
+- list view shows venues grouped by city (Stuttgart shows your venue)
+- selecting list item centers map and opens venue page
+
+PACK 11 — Store + Stripe Checkout Redirect + Webhook Fulfillment + Self-Heal
+- store SKUs come from server
+- Stripe redirect works
+- webhook fulfills exactly once (idempotent)
+- inventory reflects purchases
+- store self-heal can repair missing inventory references without duplication
+
+PACK 12 — Admin regression suite
+- admin functions remain working after other changes
+- moderation filters work
+- user/venue mapping correct
+- money/stats panels accurate
+
+Acceptance Gate:
+- Playwright report produced with screenshots, no flaky false passes.
+
+================================================================================
+SECTION 4 — NOTIFICATION SYSTEM “HUMAN IMPORTANCE” MODEL (CORE UX)
+================================================================================
+Define notification categories + tiers:
+
+MAJOR (HUD feed):
+- Gifts received
+- Match created
+- Follow request
+- Message request
+- Purchase receipt / payment events
+- Admin critical alerts (ops internal)
+MINOR (in-thread only):
+- Read receipts
+- Typing indicator
+- “Seen”
+Rule: read receipts never create HUD notifications.
+
+Notification Settings toggles:
+- Gifts
+- Matches
+- Follows/Requests
+- Message Requests
+- DMs (optional digest)
+- Venue alerts
+- Marketing opt-in
+
+Click routing:
+- follow request -> followers requests
+- message request -> inbox requests
+- gift -> gift reward overlay + thread
+- match -> match overlay + matchbox
+
+================================================================================
+SECTION 5 — MEDIA LINK INTEGRITY (NO BROKEN THUMBNAILS)
+================================================================================
+Implement a single media resolver:
+GET /api/media/resolve?mediaId=... OR path=...
+Returns signed URLs for image/thumb/poster with short TTL caching.
+
+Refactor all surfaces:
+- profile gallery
+- stories
+- venue media
+- admin story management
+- inbox gift sticker cards
+- tagged media
+
+Self-heal:
+- detect missing thumbs/posters
+- regenerate if possible
+- log anomalies (do not break rendering)
+
+================================================================================
+SECTION 6 — UI INTERACTION SAFETY (NO FREEZES / NO DEAD BUTTONS)
+================================================================================
+Every action must:
+- show loading state
+- disable while pending
+- have try/catch and user-readable toast
+- prevent double submit
+- use ErrorBoundary for overlays/modals
+Add dev “UI Freeze Watchdog” (uiAudit):
+- detects long main-thread blocks
+- detects repeated renders beyond threshold for modal components
+
+================================================================================
+SECTION 7 — LIFECYCLE MANAGER / HEALTH BROKER (SELF-HEAL + MONITORING)
+================================================================================
+Implement server “Health Broker” (no destructive behavior):
+- Runs scheduled checks with advisory locks
+- Writes to health_log
+- Exposes /api/health/summary (admin view)
+
+Jobs:
+1) Store reconciliation (unfulfilled purchases, missing inventory)
+2) Media thumb repair
+3) Notification dedupe & TTL cleanup
+4) Story TTL enforcement (24h)
+5) Venue chat epoch reset (if enabled)
+6) Orphan record detection (log only)
+
+Must include:
+- severity levels
+- last run timestamps
+- anomaly counts
+- admin “run now” buttons (gated)
+
+================================================================================
+SECTION 8 — BUG TICKETS LIST (MUST CLOSE WITH TESTS)
+================================================================================
+T1 Gifts: notification + reward overlay + setting toggle
+T2 Dating: like operation unsuccessful + match overlay missing
+T3 Gift buttons freezing UI
+T4 Inbox bubble clipping / overflow
+T5 Matchbox explore not tied to dating pool
+T6 Read receipts spamming HUD
+T7 Username overflow + validation constraints
+T8 Story thumb missing for viewer + not clickable
+T9 Media resolver missing leading to broken thumbs in multi-surfaces
+Each ticket must produce:
+- reproduction steps
+- root cause
+- fix
+- test
+
+================================================================================
+SECTION 9 — REQUIRED FINAL OUTPUT (NO EXCUSES)
+================================================================================
+- file list changed
+- migrations SQL (if added)
+- Playwright report and screenshots
+- docs/qa/function-map.json
+- /api/health/summary output screenshot
+- uiAudit proof screenshots (gift/match/story permissions/read receipt tiering)
+
+END. Execute in this order:
+1) build function-map.json + testIDs
+2) write failing tests first (red)
+3) implement minimal fixes (green)
+4) run full suite
+5) provide evidence

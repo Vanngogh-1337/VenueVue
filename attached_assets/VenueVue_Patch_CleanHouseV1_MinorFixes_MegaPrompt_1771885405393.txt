@@ -1,0 +1,203 @@
+REPLIT MEGA PROMPT (VenueVue) — PATCHSET “CLEAN HOUSE” V1 (NO RECONSTRUCTION)
+Scope: Fix regressions + broken behaviors WITHOUT redesigning layouts or changing core product direction.
+Stack: React + Vite (web), Express (server), Supabase (Auth/Postgres/Storage/Realtime), Stripe, Playwright.
+Mode: Agent / repo scan / minimal diffs only.
+
+COPY/PASTE INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP PHASES. DO NOT CLAIM SUCCESS WITHOUT EVIDENCE.
+This is a scalpel patch: smallest diffs possible, no route changes, no layout redesign, no beaconing changes unless explicitly required below.
+
+================================================================================
+0) PRIME DIRECTIVE / SAFETY RAILS
+================================================================================
+- DO NOT redesign UI. DO NOT change route structure. DO NOT change spacing/positioning.
+- DO NOT touch beaconing/presence logic in this prompt (it’s been stabilized already).
+- DO NOT change HUD bar layout/placement; only ADD requested behaviors.
+- Every fix must have:
+  (a) server-side correctness (authoritative truth),
+  (b) client-side UX (no freezes, correct loading states),
+  (c) an acceptance gate + Playwright test.
+- Feature flag everything:
+  featureFlags.patchCleanHouseV1 = true (dev ON, prod OFF until verified).
+- Add uiAudit panels to prove:
+  - last gift notification created (id + timestamp)
+  - last match created (id + timestamp)
+  - last like/pass result code (id + timestamp)
+  - last story viewer permission decision (allowed/denied + reason)
+  - last “UI freeze watchdog” signal (if any)
+
+================================================================================
+1) TARGETED ISSUES (EXACT FIX LIST — DO NOT DO EXTRA WORK)
+================================================================================
+
+A) GIFTS: missing notification + needs theatrical reward + toggle in settings
+1) Gift receipt must create a HUD notification (bell list).
+2) Add Notification Settings toggle: “Gifts” (ON by default).
+3) Clicking the gift notification must open a “Gift Reward Overlay”:
+   - highest z-index (above nav + HUD)
+   - glass panel with celebratory animation (PS5/Sackboy sticker feel)
+   - shows sender display name + gift art large (not tiny)
+   - CTA 1: “Message {sender}” -> opens DM thread
+   - CTA 2: “View Gifts” -> opens Inventory / Gift Box
+4) Gift display in inbox must be visually premium:
+   - gift message renders as “Sticker Card” style (bigger than normal bubble)
+   - consistent VV glass tokens, thick enough space, no cheap tiny icon.
+
+B) DATING: like fails (“operation unsuccessful”), UI still toggles; match never triggers
+Symptoms: server errors but client shows “liked”, mutual like never triggers match flow.
+Fix requirements:
+1) Client MUST NOT optimistically toggle “liked” state unless server returns success.
+2) If server returns failure:
+   - revert UI state immediately
+   - show toast with reason code (not generic)
+3) Server endpoints must be deterministic and idempotent:
+   - LikeAction(userA, userB, mode=dating) returns {ok:true} or {ok:false, reason}
+   - no duplicate likes; no duplicate matches; double-click safe
+4) Mutual like must create a MATCH record and emit MATCH_CREATED notification.
+5) “It’s a match!” reward overlay must appear:
+   - shows both profile photos (A + B)
+   - “Say Hi” CTA (creates/opens permitted contact thread)
+   - “Send Gift” CTA (opens GiftPicker modal)
+6) STRICT: in dating mode,
+   - BEFORE match: NO wave/say hi button on card modal
+   - AFTER match: enable wave/say hi + gifting.
+
+C) UI FREEZES: some Send Gift buttons lock interface (requires refresh)
+Fix requirements:
+1) All “send gift” buttons must:
+   - disable while pending
+   - show loading label (“Sending…”)
+   - prevent double submits with client-side lock + server idempotency key
+2) Fix modal state loops:
+   - no setState inside render
+   - no infinite refetch loops
+3) Add ErrorBoundary around:
+   - GiftPicker modal
+   - Profile modal
+   - Story viewer overlay
+So errors don’t white-screen the whole UI.
+
+D) INBOX BUBBLE REGRESSION: text overspans bubble / clips
+Fix requirements:
+- Message bubble must grow with text (auto height).
+- Wrap long text + URLs:
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  white-space:pre-wrap;
+- Remove fixed heights or hidden overflow causing clipping.
+- Add Playwright test: long text + URL + emojis.
+
+E) MATCHBOX EXPLORE TAB: must mirror In Your VUE dating pool
+Fix requirements:
+- Matchbox Explore == Dating pool (same dataset, same refresh cadence, same sort, same filtering).
+- If not beaconing Dating: show empty-state with CTA “Enable Dating beacon to see matches.”
+- Use a shared data hook/store:
+  useDatingPoolStore() used by both InYourVUE(Dating) and Matchbox Explore.
+
+F) READ RECEIPTS: misconfigured + polluting notifications
+Fix requirements:
+- Implement standard read receipt model:
+  ✓ = sent
+  ✓✓ = delivered
+  ✓✓ (blue) = read
+- Read receipts must NEVER create HUD notifications.
+- Notifications feed should reflect “human importance”:
+  MAJOR (HUD): gifts received, match, follow request, message request, purchases/receipts, critical ops alerts
+  MINOR (in-thread only): read receipts, typing, “seen”
+Rule: read receipts never create HUD notifications.
+
+G) FOLLOWERS UI: username length bleeds into other bubbles; add username restriction
+Fix requirements:
+- Username rules (server enforced):
+  length 3–30
+  allowed [a-z0-9_.]
+  must start with letter/number
+  no spaces
+  no trailing dot
+  no consecutive dots
+  stored normalized lowercase
+  uniqueness enforced (per existing plan)
+- UI MUST ellipsize usernames and never overlap tiles:
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+
+H) STORY VIEWING FROM OTHER USER PROFILE: Tonight’s Look thumbnail missing + story not clickable
+Fix requirements:
+- Viewer (non-owner) must see Tonight’s Look thumbnails via signed URL resolver.
+- Clicking story from another user profile must open story viewer overlay for viewer.
+- Add uiAudit “Story Access” log:
+  storyId, viewerId, allowed/denied reason, thumbResolved true/false.
+
+I) FOLLOWING TAB SEARCH must be GLOBAL directory search (people + venues)
+- Following tab search currently only searches follower list — fix:
+  it must search people AND venues in the global directory.
+- Group results: People / Venues.
+- Explore page placeholder must mention people:
+  “Search people, venues, cities…”
+
+J) MEDIA LINK INTEGRITY: thumbnails missing in multiple contexts
+Fix requirements:
+- Introduce a single Media Resolver (server):
+  GET /api/media/resolve?mediaId=... or path=...
+  returns signed urls for image/thumb/poster
+- Replace direct storage URLs across:
+  profile gallery, stories, venue media, admin story mgmt, inbox gift cards, tagged media.
+- Add “missing thumb/poster self-heal” (non-destructive):
+  detect missing thumb -> regenerate OR mark anomaly.
+
+K) REROUTING / CLICK BEHAVIOR (industry standard)
+- avatar/profile bubble click -> user profile
+- Followers count click -> Following page (Followers tab)
+- Following count click -> Following page (Following tab)
+- Gift notification click -> GiftReward overlay -> DM thread
+- Match notification click -> Match overlay -> Matchbox
+
+================================================================================
+2) REQUIRED REFERENCES (LINKS MUST APPEAR IN YOUR FINAL REPLIT RESPONSE)
+================================================================================
+- Playwright: https://playwright.dev/docs/intro
+- Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
+- Stripe webhooks: https://stripe.com/docs/webhooks
+- MDN overflow-wrap: https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap
+
+================================================================================
+3) PHASED EXECUTION (DO IN ORDER, STOP AFTER EACH PHASE WITH EVIDENCE)
+================================================================================
+PHASE 0 — AUDIT MAP ONLY (no code changes)
+- Identify exact files/endpoints/tables for: gifts, notifications, likes/matches, matchbox explore, read receipts, story resolver, media resolver.
+- Identify the root cause of “operation unsuccessful” on dating likes.
+
+PHASE 1 — Gifts: notification + toggle + reward overlay + inbox sticker card
+PHASE 2 — Dating: fix like errors + match creation + match overlay + post-match permissions
+PHASE 3 — Freeze hardening: loading locks + idempotency + error boundaries
+PHASE 4 — Inbox bubbles + read receipts model; remove read receipt notifications
+PHASE 5 — Matchbox Explore mirrors dating pool (shared store)
+PHASE 6 — Username validation + follower tile ellipsis
+PHASE 7 — Story viewer: viewer thumbs + clickable + uiAudit logging
+PHASE 8 — Following search global + Explore placeholder update
+PHASE 9 — Media resolver + missing thumb self-heal
+PHASE 10 — Routing polish
+
+================================================================================
+4) ACCEPTANCE GATES (MUST PROVIDE SCREENSHOTS + PLAYWRIGHT OUTPUTS)
+================================================================================
+- Gift receipt triggers HUD notification; clicking plays reward overlay; routes to thread; toggle works.
+- Dating like succeeds or fails deterministically; no false UI toggles; mutual like triggers match overlay.
+- Post-match: wave/gift enabled; pre-match: wave disabled.
+- Gift send no longer freezes UI.
+- Bubble text never clips.
+- Matchbox Explore mirrors dating pool exactly.
+- Read receipts never enter HUD.
+- Username never bleeds into other tiles; invalid usernames blocked.
+- Viewer sees Tonight’s Look thumbs and can open story.
+- Following search returns people + venues; Explore placeholder mentions people.
+- Thumbnails resolve across app consistently.
+
+================================================================================
+5) REQUIRED OUTPUT
+================================================================================
+- file list changed
+- migrations SQL (only if needed)
+- Playwright test list + results
+- screenshots for gift reward + match reward + story viewer
+- uiAudit screenshots proving events and permissions
+END.
