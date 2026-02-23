@@ -10680,12 +10680,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const menuVersionId = parseInt(req.params.menuVersionId);
       if (isNaN(menuVersionId)) return res.status(400).json({ error: "Invalid menu version ID" });
 
+      const menuVersion = await storage.getMenuVersion(menuVersionId);
+      if (!menuVersion) return res.status(404).json({ error: "Menu version not found" });
+
+      const hasAccess = await checkVenueAccess(req.user!.id, menuVersion.venueId, req.user!.isAdmin);
+      if (!hasAccess) return res.status(403).json({ error: "Access denied" });
+
       if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+      const allowedTypes = ['application/pdf', 'text/plain', 'text/csv'];
+      if (!allowedTypes.includes(req.file.mimetype)) {
+        return res.status(400).json({ error: "Unsupported file type. Use PDF, TXT, or CSV." });
+      }
+      if (req.file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ error: "File too large. Maximum 5MB." });
+      }
 
       let textContent = '';
       
       if (req.file.mimetype === 'application/pdf') {
-        const pdfParse = (await import('pdf-parse')).default;
+        const pdfParseModule = await import('pdf-parse');
+        const pdfParse = (pdfParseModule as any).default || pdfParseModule;
         const pdfData = await pdfParse(req.file.buffer);
         textContent = pdfData.text;
       } else {

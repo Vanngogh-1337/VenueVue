@@ -200,6 +200,10 @@ export default function VenueOps() {
   const [reservationStatusFilter, setReservationStatusFilter] = useState<string>("all");
   const [showCreateBulletin, setShowCreateBulletin] = useState(false);
   const [newBulletin, setNewBulletin] = useState({ title: '', body: '', type: 'news' as string });
+  const [showImportMenu, setShowImportMenu] = useState(false);
+  const [importingMenu, setImportingMenu] = useState(false);
+  const menuFileInputRef = useRef<HTMLInputElement>(null);
+  const [editingItem, setEditingItem] = useState<{ id: number; name: string; description: string; priceCents: number; tags: string } | null>(null);
 
   const [newReservation, setNewReservation] = useState({
     guestName: "",
@@ -811,6 +815,65 @@ export default function VenueOps() {
       return res.json();
     },
     onSuccess: () => { refetchMenuItems(); },
+  });
+
+  const importMenuMutation = useMutation({
+    mutationFn: async (file: File) => {
+      if (!activeMenuVersionId) {
+        const createRes = await apiRequest('POST', `/api/venues/${selectedVenueId}/menu-versions`, { name: 'Imported Menu' });
+        const newVersion = await createRes.json();
+        const formData = new FormData();
+        formData.append('menuFile', file);
+        const res = await fetch(`/api/menu-versions/${newVersion.id}/import`, {
+          method: 'POST',
+          credentials: 'include',
+          body: formData,
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'Import failed');
+        }
+        return res.json();
+      }
+      const formData = new FormData();
+      formData.append('menuFile', file);
+      const res = await fetch(`/api/menu-versions/${activeMenuVersionId}/import`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Import failed');
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      refetchMenuVersions();
+      refetchMenuSections();
+      refetchMenuItems();
+      toast({ title: 'Menu Imported', description: `${data.sectionsCreated} sections and ${data.itemsCreated} items imported.` });
+    },
+    onError: (err: any) => {
+      toast({ title: 'Import Failed', description: err.message, variant: 'destructive' });
+    },
+  });
+
+  const updateItemMutation = useMutation({
+    mutationFn: async (data: { id: number; name: string; description: string | null; priceCents: number; tags: string[] | null }) => {
+      const res = await apiRequest('PATCH', `/api/menu-items/${data.id}`, {
+        name: data.name,
+        description: data.description,
+        priceCents: data.priceCents,
+        tags: data.tags,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchMenuItems();
+      setEditingItem(null);
+      toast({ title: 'Item Updated' });
+    },
   });
 
   const updateTogglesMutation = useMutation({
@@ -1547,7 +1610,9 @@ export default function VenueOps() {
 
               {/* Assigned Guests Section */}
               <div className="pt-4 space-y-3">
-                <Label style={{ color: "var(--text-muted)" }}>Assigned Guests</Label>
+                <div className="flex items-center justify-between">
+                  <Label style={{ color: "var(--text-muted)" }}>Assigned Guests</Label>
+                </div>
                 {(() => {
                   const tableAssigns = tableAssignments.filter((a: VenueTableAssignment) => a.tableId === selectedTable.id);
                   if (tableAssigns.length === 0) {
@@ -1570,31 +1635,35 @@ export default function VenueOps() {
                   );
                 })()}
 
-                {/* Assign checked-in user to this table */}
                 {(() => {
                   const assignedCheckInIds = new Set(tableAssignments.filter((a: VenueTableAssignment) => a.status === 'active').map((a: VenueTableAssignment) => a.checkInId));
                   const unassignedCheckIns = venueCheckIns.filter((c: CheckIn) => !assignedCheckInIds.has(c.id));
                   if (unassignedCheckIns.length === 0) return null;
                   return (
-                    <Select
-                      onValueChange={(value) => {
-                        const checkIn = venueCheckIns.find((c: CheckIn) => c.id === parseInt(value));
-                        if (checkIn && selectedTable) {
-                          assignToTableMutation.mutate({ tableId: selectedTable.id, checkInId: checkIn.id, guestName: checkIn.displayName || `Guest #${checkIn.id}` });
-                        }
-                      }}
-                    >
-                      <SelectTrigger className="mt-2 vv-glass-input" data-testid="assign-checkin-select" data-glass="true">
-                        <SelectValue placeholder="Assign checked-in guest..." />
-                      </SelectTrigger>
-                      <SelectContent>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="w-full mt-2" data-testid="assign-checkin-btn">
+                          <Plus className="h-4 w-4 mr-2" /> Assign Guest
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="w-64 max-h-60 overflow-y-auto">
                         {unassignedCheckIns.map((c: CheckIn) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.displayName} {c.tag ? `(${c.tag})` : ''} — {c.mode || 'chill'}
-                          </SelectItem>
+                          <DropdownMenuItem
+                            key={c.id}
+                            onClick={() => {
+                              if (selectedTable) {
+                                assignToTableMutation.mutate({ tableId: selectedTable.id, checkInId: c.id, guestName: c.displayName || `Guest #${c.id}` });
+                              }
+                            }}
+                            data-testid={`assign-guest-${c.id}`}
+                          >
+                            <UserPlus className="h-4 w-4 mr-2" />
+                            <span>{c.displayName || `Guest #${c.id}`}</span>
+                            {c.tag && <span className="ml-auto text-xs opacity-60">({c.tag})</span>}
+                          </DropdownMenuItem>
                         ))}
-                      </SelectContent>
-                    </Select>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   );
                 })()}
               </div>
@@ -1671,9 +1740,31 @@ export default function VenueOps() {
       <div data-testid="venue-ops-module-orders" className="space-y-6">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold" style={{ color: "var(--text-1)" }}>Order Queue</h3>
-          <Button onClick={() => setShowCreateOrder(true)} className="vv-btn-outline" data-testid="create-order-btn">
-            <Plus className="h-4 w-4 mr-2" /> New Order
-          </Button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={menuFileInputRef}
+              type="file"
+              accept=".pdf,.txt,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) importMenuMutation.mutate(file);
+                e.target.value = '';
+              }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => menuFileInputRef.current?.click()}
+              disabled={importMenuMutation.isPending}
+              data-testid="import-menu-btn"
+            >
+              {importMenuMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+              Import Menu
+            </Button>
+            <Button onClick={() => setShowCreateOrder(true)} className="vv-btn-outline" data-testid="create-order-btn">
+              <Plus className="h-4 w-4 mr-2" /> New Order
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -2569,12 +2660,32 @@ export default function VenueOps() {
                         </div>
                         <div className="flex items-center gap-2 ml-3">
                           <span className="text-sm font-bold text-foreground whitespace-nowrap">€{(item.priceCents / 100).toFixed(2)}</span>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => toggleItemAvailabilityMutation.mutate({ id: item.id, isAvailable: !item.isAvailable })}>
-                            {item.isAvailable ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-rose-400" onClick={() => deleteItemMutation.mutate(item.id)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" data-testid={`menu-item-actions-${item.id}`}>
+                                <MoreVertical className="h-3.5 w-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => setEditingItem({
+                                id: item.id,
+                                name: item.name,
+                                description: item.description || '',
+                                priceCents: item.priceCents / 100,
+                                tags: Array.isArray(item.tags) ? item.tags.join(', ') : '',
+                              })}>
+                                <Edit3 className="h-3.5 w-3.5 mr-2" /> Edit Item
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => toggleItemAvailabilityMutation.mutate({ id: item.id, isAvailable: !item.isAvailable })}>
+                                {item.isAvailable ? <EyeOff className="h-3.5 w-3.5 mr-2" /> : <Eye className="h-3.5 w-3.5 mr-2" />}
+                                {item.isAvailable ? 'Mark Unavailable' : 'Mark Available'}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem className="text-rose-400" onClick={() => deleteItemMutation.mutate(item.id)}>
+                                <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete Item
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </div>
                     ))}
@@ -2583,6 +2694,73 @@ export default function VenueOps() {
             ))
           )}
         </div>
+      )}
+      {editingItem && (
+        <Dialog open={!!editingItem} onOpenChange={(open) => { if (!open) setEditingItem(null); }}>
+          <DialogContent className="vv-glass-v3 vv-glass-card border-0" style={{ background: "var(--surface-1)" }} data-glass="true">
+            <DialogHeader>
+              <DialogTitle style={{ color: "var(--text-1)" }}>Edit Menu Item</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label style={{ color: "var(--text-muted)" }}>Item Name</Label>
+                <Input
+                  value={editingItem.name}
+                  onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
+                />
+              </div>
+              <div>
+                <Label style={{ color: "var(--text-muted)" }}>Description</Label>
+                <Textarea
+                  value={editingItem.description}
+                  onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
+                />
+              </div>
+              <div>
+                <Label style={{ color: "var(--text-muted)" }}>Price (EUR)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editingItem.priceCents}
+                  onChange={(e) => setEditingItem({ ...editingItem, priceCents: parseFloat(e.target.value) || 0 })}
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
+                />
+              </div>
+              <div>
+                <Label style={{ color: "var(--text-muted)" }}>Tags (comma-separated)</Label>
+                <Input
+                  value={editingItem.tags}
+                  onChange={(e) => setEditingItem({ ...editingItem, tags: e.target.value })}
+                  placeholder="e.g., Vegetarian, Gluten-Free"
+                  className="mt-1 vv-glass-input"
+                  data-glass="true"
+                />
+              </div>
+              <Button
+                className="w-full"
+                onClick={() => {
+                  const tagsArr = editingItem.tags ? editingItem.tags.split(',').map(t => t.trim()).filter(Boolean) : null;
+                  updateItemMutation.mutate({
+                    id: editingItem.id,
+                    name: editingItem.name,
+                    description: editingItem.description || null,
+                    priceCents: Math.round(editingItem.priceCents * 100),
+                    tags: tagsArr,
+                  });
+                }}
+                disabled={!editingItem.name.trim() || updateItemMutation.isPending}
+              >
+                {updateItemMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}
+                Save Changes
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

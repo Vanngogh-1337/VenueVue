@@ -39,6 +39,7 @@ Core architectural decisions and features include:
 -   **Username & Email Uniqueness**: Case-insensitive username uniqueness and graceful handling of email uniqueness during signup.
 -   **HealthGuard Watchdog**: Independent interval-based compliance monitor for hard metrics and auto-recovery.
 -   **Table Assignment System**: Venue-ops feature allowing venues to assign checked-in guests to tables. Orders can be attributed to either a table or a named guest. Schema: `venue_table_assignments` table with check-in tracking. APIs: GET/POST/DELETE table-assignments, GET venue checkins.
+-   **Menu Import & Management**: AI-powered menu import from PDF/TXT/CSV files using OpenAI GPT-5. Full CRUD menu item editing with three-dot action menus (edit name, description, price, tags; toggle availability; delete). Import endpoint: POST /api/menu-versions/:id/import with venue access control.
 
 ## External Dependencies
 -   **Frontend Framework**: React
