@@ -13,14 +13,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import SettingsLayout from "@/components/layouts/settings-layout";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -59,6 +51,7 @@ const AVAILABLE_LANGUAGES = [
 interface FormData {
   displayName: string;
   username: string;
+  email: string;
   bio: string;
   city: string;
   languages: string[];
@@ -72,16 +65,16 @@ export default function AccountSettings() {
   const [formData, setFormData] = useState<FormData>({
     displayName: "",
     username: "",
+    email: "",
     bio: "",
     city: "",
     languages: [],
   });
   
-  const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
-  const [newEmail, setNewEmail] = useState("");
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
@@ -102,12 +95,18 @@ export default function AccountSettings() {
       setFormData({
         displayName: userProfile.displayName || "",
         username: userProfile.username || "",
+        email: userProfile.email || "",
         bio: userProfile.bio || "",
         city: userProfile.city || "",
         languages: userProfile.languages || [],
       });
     }
   }, [userProfile]);
+
+  const emailChanged = useMemo(() => {
+    if (!userProfile) return false;
+    return formData.email !== (userProfile.email || "");
+  }, [formData.email, userProfile]);
 
   const hasChanges = useMemo(() => {
     if (!userProfile) return false;
@@ -116,9 +115,10 @@ export default function AccountSettings() {
       formData.username !== (userProfile.username || "") ||
       formData.bio !== (userProfile.bio || "") ||
       formData.city !== (userProfile.city || "") ||
-      JSON.stringify(formData.languages) !== JSON.stringify(userProfile.languages || [])
+      JSON.stringify(formData.languages) !== JSON.stringify(userProfile.languages || []) ||
+      emailChanged
     );
-  }, [formData, userProfile]);
+  }, [formData, userProfile, emailChanged]);
 
   useEffect(() => {
     if (!userProfile) return;
@@ -153,10 +153,38 @@ export default function AccountSettings() {
     return () => clearTimeout(timeoutId);
   }, [formData.username, userProfile]);
 
+  useEffect(() => {
+    if (!userProfile) return;
+    if (formData.email === (userProfile.email || "")) {
+      setEmailStatus('idle');
+      return;
+    }
+
+    if (!formData.email) {
+      setEmailStatus('invalid');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setEmailStatus('invalid');
+      return;
+    }
+
+    setEmailStatus('available');
+  }, [formData.email, userProfile]);
+
+  const invalidateAllUserQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/user/managed-venues'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/user/venue-roles'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/user/boost-status'] });
+  };
+
   const updateProfileMutation = useMutation({
     mutationFn: (data: Partial<FormData>) => updateUserProfile(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      invalidateAllUserQueries();
       toast({
         title: "Profile Updated",
         description: "Your account settings have been saved.",
@@ -177,15 +205,17 @@ export default function AccountSettings() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-      setShowChangeEmailModal(false);
-      setNewEmail("");
+      invalidateAllUserQueries();
+      setEmailStatus('idle');
       toast({
         title: "Email Updated",
-        description: "Your email address has been changed.",
+        description: "Your email address has been changed across all services.",
       });
     },
     onError: (error: Error) => {
+      if (error.message?.toLowerCase().includes('already in use')) {
+        setEmailStatus('taken');
+      }
       toast({
         title: "Update Failed",
         description: error.message || "Failed to update email.",
@@ -235,7 +265,7 @@ export default function AccountSettings() {
     },
   });
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (usernameStatus === 'taken' || usernameStatus === 'invalid') {
       toast({
         title: "Invalid Username",
@@ -244,7 +274,41 @@ export default function AccountSettings() {
       });
       return;
     }
-    updateProfileMutation.mutate(formData);
+    if (emailStatus === 'taken' || emailStatus === 'invalid') {
+      toast({
+        title: "Invalid Email",
+        description: emailStatus === 'taken' ? "This email is already in use." : "Please enter a valid email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const { email, ...profileFields } = formData;
+
+    const profileChanged =
+      profileFields.displayName !== (userProfile?.displayName || "") ||
+      profileFields.username !== (userProfile?.username || "") ||
+      profileFields.bio !== (userProfile?.bio || "") ||
+      profileFields.city !== (userProfile?.city || "") ||
+      JSON.stringify(profileFields.languages) !== JSON.stringify(userProfile?.languages || []);
+
+    try {
+      if (emailChanged) {
+        await new Promise<void>((resolve, reject) => {
+          updateEmailMutation.mutate(email, {
+            onSuccess: () => resolve(),
+            onError: (err) => reject(err),
+          });
+        });
+      }
+
+      if (profileChanged) {
+        updateProfileMutation.mutate(profileFields);
+      } else if (emailChanged) {
+        invalidateAllUserQueries();
+      }
+    } catch {
+    }
   };
 
   const handleLanguageToggle = (language: string) => {
@@ -391,37 +455,60 @@ export default function AccountSettings() {
           </div>
         </div>
 
-        {/* Account Links Section */}
+        {/* Email & Contact Section */}
         <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2 mb-5">
+          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
             <Mail className="h-5 w-5 text-[var(--neon-cyan)]" />
-            Account Links
+            Email Address
           </h2>
           
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 bg-[var(--surface-2)] rounded-xl">
-              <div className="flex items-center gap-3">
-                <Mail className="h-5 w-5 text-[var(--text-3)]" />
-                <div>
-                  <p className="text-sm font-medium text-white">Email</p>
-                  <p className="text-xs text-[var(--text-3)]">{userProfile?.email || "Not set"}</p>
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-[var(--text-2)]">Email</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-3)]" />
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value.trim() }))}
+                  placeholder="your@email.com"
+                  className="pl-9 bg-[var(--surface-2)] border-[var(--border-soft)] text-[var(--text-1)] pr-10"
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  {emailStatus === 'checking' && (
+                    <Loader2 className="h-4 w-4 text-gray-400 animate-spin" />
+                  )}
+                  {emailStatus === 'available' && (
+                    <Check className="h-4 w-4 text-green-500" />
+                  )}
+                  {emailStatus === 'taken' && (
+                    <X className="h-4 w-4 text-red-500" />
+                  )}
+                  {emailStatus === 'invalid' && (
+                    <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                  )}
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowChangeEmailModal(true)}
-                className="border-[var(--neon-cyan)]/30 text-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/10"
-              >
-                Change
-              </Button>
+              {emailStatus === 'taken' && (
+                <p className="text-xs text-red-400">This email is already in use by another account</p>
+              )}
+              {emailStatus === 'invalid' && (
+                <p className="text-xs text-yellow-400">Please enter a valid email address</p>
+              )}
+              {emailStatus === 'available' && emailChanged && (
+                <p className="text-xs text-green-400">New email will be saved when you click Save Changes</p>
+              )}
+              {emailStatus === 'idle' && !emailChanged && formData.email && (
+                <p className="text-xs text-[var(--text-3)]">Your current email address</p>
+              )}
             </div>
 
             <div className="flex items-center justify-between p-3 bg-[var(--surface-2)] rounded-xl">
               <div className="flex items-center gap-3">
                 <Phone className="h-5 w-5 text-[var(--text-3)]" />
                 <div>
-                  <p className="text-sm font-medium text-white">Phone</p>
+                  <p className="text-sm font-medium text-[var(--text-1)]">Phone</p>
                   <p className="text-xs text-[var(--text-3)]">Not connected</p>
                 </div>
               </div>
@@ -480,10 +567,10 @@ export default function AccountSettings() {
         <div className="flex justify-end">
           <Button
             onClick={handleSave}
-            disabled={!hasChanges || updateProfileMutation.isPending || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'checking'}
+            disabled={!hasChanges || updateProfileMutation.isPending || updateEmailMutation.isPending || usernameStatus === 'taken' || usernameStatus === 'invalid' || usernameStatus === 'checking' || emailStatus === 'taken' || emailStatus === 'invalid' || emailStatus === 'checking'}
             className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/90 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {updateProfileMutation.isPending ? (
+            {(updateProfileMutation.isPending || updateEmailMutation.isPending) ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Saving...
@@ -539,54 +626,6 @@ export default function AccountSettings() {
           </div>
         </div>
       </div>
-
-      {/* Change Email Modal */}
-      <Dialog open={showChangeEmailModal} onOpenChange={setShowChangeEmailModal}>
-        <DialogContent className="bg-[var(--surface-1)] border-[var(--border-soft)]">
-          <DialogHeader>
-            <DialogTitle className="text-white">Change Email Address</DialogTitle>
-            <DialogDescription className="text-[var(--text-2)]">
-              Enter your new email address. You may need to verify it.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="newEmail" className="text-[var(--text-2)]">New Email</Label>
-              <Input
-                id="newEmail"
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="your@email.com"
-                className="bg-[var(--surface-2)] border-[var(--border-soft)] text-white"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowChangeEmailModal(false);
-                setNewEmail("");
-              }}
-              className="border-[var(--border-soft)] text-[var(--text-2)]"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => updateEmailMutation.mutate(newEmail)}
-              disabled={!newEmail || updateEmailMutation.isPending}
-              className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/90"
-            >
-              {updateEmailMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                "Update Email"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Deactivate Dialog */}
       <AlertDialog open={showDeactivateDialog} onOpenChange={setShowDeactivateDialog}>
