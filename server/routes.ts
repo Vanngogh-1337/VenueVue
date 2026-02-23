@@ -10674,6 +10674,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Menu Import - Parse PDF/text file to extract menu items using AI
+  app.post("/api/menu-versions/:menuVersionId/import", requireAuth, upload.single('menuFile'), async (req: AuthRequest, res) => {
+    try {
+      const menuVersionId = parseInt(req.params.menuVersionId);
+      if (isNaN(menuVersionId)) return res.status(400).json({ error: "Invalid menu version ID" });
+
+      if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+      let textContent = '';
+      
+      if (req.file.mimetype === 'application/pdf') {
+        const pdfParse = (await import('pdf-parse')).default;
+        const pdfData = await pdfParse(req.file.buffer);
+        textContent = pdfData.text;
+      } else {
+        textContent = req.file.buffer.toString('utf-8');
+      }
+
+      if (!textContent.trim()) {
+        return res.status(400).json({ error: "Could not extract text from file" });
+      }
+
+      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [
+          {
+            role: "system",
+            content: "You are a menu parser. Extract all menu items from the provided text. Return a JSON object with a 'sections' array. Each section has a 'name' (string) and 'items' array. Each item has 'name' (string), 'description' (string or null), 'priceCents' (integer, price in cents - convert from dollars/euros to cents), and 'tags' (array of strings like 'Vegetarian', 'Gluten-Free', 'Spicy', etc. or empty array). If no clear sections exist, use a single section called 'Menu'. Always return valid JSON."
+          },
+          {
+            role: "user",
+            content: `Parse this menu:\n\n${textContent.substring(0, 8000)}`
+          }
+        ],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 4096,
+      });
+
+      const parsed = JSON.parse(response.choices[0].message.content || '{}');
+      
+      if (!parsed.sections || !Array.isArray(parsed.sections)) {
+        return res.status(400).json({ error: "Failed to parse menu structure from file" });
+      }
+
+      let totalItems = 0;
+      let totalSections = 0;
+
+      for (const section of parsed.sections) {
+        const createdSection = await storage.createMenuSection({
+          menuVersionId,
+          name: section.name || 'Uncategorized',
+          sortOrder: totalSections,
+        });
+        totalSections++;
+
+        if (section.items && Array.isArray(section.items)) {
+          for (let i = 0; i < section.items.length; i++) {
+            const item = section.items[i];
+            await storage.createMenuItem({
+              menuSectionId: createdSection.id,
+              name: item.name || 'Unknown Item',
+              description: item.description || null,
+              priceCents: typeof item.priceCents === 'number' ? item.priceCents : 0,
+              currency: 'EUR',
+              tags: Array.isArray(item.tags) ? item.tags : null,
+              imageUrl: null,
+              isAvailable: true,
+              sortOrder: i,
+            });
+            totalItems++;
+          }
+        }
+      }
+
+      res.json({ success: true, sectionsCreated: totalSections, itemsCreated: totalItems });
+    } catch (err: any) {
+      console.error('Menu import error:', err);
+      res.status(500).json({ error: "Failed to import menu: " + err.message });
+    }
+  });
+
   // =====================================================================
   // VENUE OPS MODULE ROUTES
   // =====================================================================
