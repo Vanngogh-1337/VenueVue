@@ -1,0 +1,334 @@
+REPLIT MEGA PROMPT (VenueVue) — “SCALPEL FIX” PATCHSET V1.1 (NO REGRESSIONS) + REAL PROFESSIONAL BADGE IMPORT (PAID) + PROFILE/ VENUE PHOTO ADD/REMOVE GUARANTEE
+Generated: 2026-02-23
+Stack: React + Vite (web), Express server, Supabase (Auth/Postgres/Storage/Realtime)
+Mode: Agent / repo scan / minimal diffs
+
+COPY/PASTE THIS ENTIRE PROMPT INTO REPLIT AGENT MODE.
+DO NOT SUMMARIZE. DO NOT SKIP. DO NOT CLAIM SUCCESS UNTIL ACCEPTANCE GATES PASS WITH EVIDENCE.
+IMPORTANT: These are “surgical patches”: smallest diffs possible, zero layout redesign, zero beaconing regressions.
+
+================================================================================
+0) NON‑NEGOTIABLES / SAFETY RAILS
+================================================================================
+- Do NOT change route structure or page layout spacing. No visual redesign.
+- Do NOT modify beaconing/discovery logic (it’s working). Only touch items listed in this prompt.
+- All changes behind one feature flag:
+  featureFlags.scalpelPatchV1 = true (dev ON, prod OFF until verified).
+- No false pass:
+  - Provide file list + DB migrations + screenshots + Playwright outputs.
+  - If any test fails, fix it—do not delete features to “pass”.
+- Legal/IP safety for professional badges:
+  - We WILL NOT scrape or embed copyrighted/trademark logos without explicit license.
+  - “Real badge import” means: user uploads their own badge/certificate image OR provides a public URL they have rights to use.
+  - App must show a short attestation checkbox: “I have rights to upload this badge asset.”
+
+================================================================================
+1) WHAT IS BROKEN / REQUIRED (EXACT ITEMS TO FIX)
+================================================================================
+A) Venue Ops dashboard and Admin “Venue Dashboard” are NOT linked:
+   - Both display, but changing settings in one does not update the other.
+   - Unify venue settings source of truth and wire both UIs to it.
+
+B) Profile pictures add/remove is still broken:
+   - MUST allow add/remove profile pictures for USERS and for VENUES.
+   - This includes user avatar + user gallery media, venue cover + venue gallery media.
+   - Remove must correctly remove DB links and update UI instantly.
+
+C) Professional badge imports must be reinvented (major change, but surgical):
+   - Price MUST be $1.99 (199 cents) ONLY — fixed price, server enforced.
+   - We must STOP advertising “VenueVue generated” professional badges.
+   - Instead: each $1.99 purchase unlocks an “Import Official Badge” flow for a certification.
+   - “Official badge” comes from the USER’s upload (image) or user-provided credential URL.
+   - We can include a curated catalog of cert names (SEC+, CCNA, etc.) as TEXT ONLY (no logos).
+   - Provide a future “licensed asset pack” hook but do not include logos now.
+
+D) Inbox bubble layout:
+   - Some bubbles inconsistent size; text cut off.
+
+E) “More” overflow → Account Settings → Dating settings:
+   - Partially hidden; toggles not linked to main settings (duplicate state).
+
+F) Account Settings → Data Storage → Managed uploads:
+   - Thumbnails not showing for media items (bad URL routing / poster mapping).
+
+G) Map page → “All cities” dropdown:
+   - Needs transparent search bubble at top.
+   - Needs large global city list (server-backed) without bloating client bundle.
+
+================================================================================
+2) REQUIRED INDUSTRY REFERENCES (INCLUDE THESE LINKS IN YOUR FINAL REPLIT RESPONSE)
+================================================================================
+- Supabase Storage: https://supabase.com/docs/guides/storage
+- Supabase Image transforms: https://supabase.com/docs/guides/storage/image-transformations
+- MDN overflow: https://developer.mozilla.org/en-US/docs/Web/CSS/overflow
+- MDN safe-area env vars: https://developer.mozilla.org/en-US/docs/Web/CSS/env
+- MDN overflow-wrap: https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap
+- GeoNames city datasets: https://www.geonames.org/export/
+- Material menus/search patterns: https://m3.material.io/components/menus/overview
+
+================================================================================
+3) PHASE 0 — PATCH MAP (NO CODE CHANGES YET)
+================================================================================
+Output a “Patch Map”:
+- For each item A–G:
+  - file paths
+  - current data source (DB table / store / storage bucket)
+  - what is wrong (1 sentence)
+  - minimal patch plan (1 sentence)
+Confirm explicitly: beaconing code paths will NOT be touched.
+
+================================================================================
+4) PHASE 1 — UNIFY VENUE SETTINGS SOURCE OF TRUTH (A)
+================================================================================
+Create/confirm canonical table: venue_settings
+Schema:
+- venue_id (PK, FK venues.id)
+- settings jsonb NOT NULL default '{}'::jsonb
+- updated_at timestamptz NOT NULL default now()
+- updated_by_user_id uuid nullable
+RLS:
+- venue_staff owner/manager can update
+- employees read unless explicitly allowed
+- admin can read/write all
+
+Server endpoints (single API used by BOTH UIs):
+- GET /api/venues/:venueId/settings
+- PATCH /api/venues/:venueId/settings
+Rules:
+- auth required
+- verify staff/admin
+- merge patch server-side (jsonb merge) to avoid overwriting unrelated keys
+
+Wire BOTH dashboards (Venue Ops + Admin Venue Dashboard) to:
+- read from GET
+- write via PATCH
+- reflect updates immediately (realtime subscription or cache invalidation + refetch)
+
+Acceptance Gate A:
+- Change setting in Venue Ops → Admin shows updated (and vice versa).
+- Provide screenshots proving both directions.
+
+================================================================================
+5) PHASE 2 — GUARANTEED USER + VENUE PROFILE PHOTO ADD/REMOVE (B) + MANAGED UPLOADS THUMBNAILS (F)
+================================================================================
+This phase MUST end with: “I can add/remove profile pictures for users and venues.”
+
+5.1 Canonical media model (reuse if exists)
+Prefer using existing media_assets table if present. Otherwise implement minimal tables:
+- user_media(id, user_id, storage_path, media_type, created_at, is_primary, metadata jsonb, deleted_at)
+- venue_media(id, venue_id, storage_path, media_type, created_at, is_cover, metadata jsonb, deleted_at)
+
+Hard rules:
+- User avatar: exactly one PRIMARY image (is_primary=true).
+- User gallery: multiple items.
+- Venue cover: exactly one COVER image (is_cover=true).
+- Venue gallery: multiple items.
+- Delete/remove must be scoped to the correct owner (user_id or venue_id). No cross-account leakage.
+
+5.2 Storage buckets & RLS
+- Discover existing buckets used (avatars, media, uploads, etc.).
+- If missing, create:
+  - user-media
+  - venue-media
+  - pro-badge-imports
+RLS:
+- user can write to their folder prefix user/{user_id}/...
+- venue staff can write to venue/{venue_id}/...
+- admin can write all.
+
+5.3 Upload flow (users + venues)
+Implement a single upload utility that:
+- uploads file to Supabase Storage (with proper path)
+- inserts DB row with storage_path and metadata
+- for videos, creates/records poster_path in metadata (or uses existing processing pipeline)
+- returns signed URLs for immediate display
+
+UI behaviors:
+- User Profile “Edit Profile” -> Manage Photos:
+  - Add photo
+  - Remove photo
+  - Set as primary
+- Venue Ops -> Manage Venue Media:
+  - Add venue cover
+  - Remove venue cover
+  - Add gallery photo
+  - Remove gallery photo
+
+5.4 Remove flow
+- On remove, soft delete DB row (deleted_at) and optionally delete storage object (configurable).
+- UI must update instantly (optimistic update + refetch).
+- Managed uploads view must reflect deletion.
+
+5.5 Managed uploads thumbnails (F)
+- Query user_media + venue_media (+ stories media if included).
+- Render thumbnails via signedUrl:
+  - image -> storage_path
+  - video -> metadata.poster_path required; if missing, generate placeholder and log anomaly.
+
+Acceptance Gate B/F:
+- User can add/remove profile photos, set primary, and it persists.
+- Venue can add/remove venue cover/gallery photos and it persists.
+- Managed uploads shows thumbnails for image and video items.
+- Provide screenshots AND the corresponding DB rows showing correct user_id/venue_id linkage.
+
+================================================================================
+6) PHASE 3 — PROFESSIONAL BADGES V2: “IMPORT OFFICIAL BADGE” ($1.99 ONLY) (C)
+================================================================================
+We are replacing the existing “VenueVue generated professional badges” store concept.
+We will KEEP the professional badge concept, but only as “paid import of an official badge asset” supplied by the user.
+
+6.1 Catalog (TEXT ONLY, NO LOGOS)
+Create table: professional_badge_catalog
+Fields:
+- catalog_id text pk (e.g., 'sec_plus', 'ccna', 'aws_saa')
+- display_name text (e.g., 'CompTIA Security+')
+- short_code text (e.g., 'SEC+')
+- issuer_name text (text only: 'CompTIA', 'Cisco', 'AWS')
+- category text (Security, Networking, Cloud, etc.)
+- is_active bool default true
+- sort_order int
+NO image fields here (avoid distributing logos).
+
+Seed an initial catalog list (start 15–30 common certs), but keep it editable by admin.
+
+6.2 User owned imported badges
+Create table: user_professional_badges
+Fields:
+- id uuid pk
+- user_id uuid not null
+- catalog_id text fk professional_badge_catalog
+- badge_image_path text not null (Supabase Storage path)
+- credential_url text nullable (optional)
+- verified_status enum('unverified','pending','verified','rejected') default 'unverified'
+- attested_rights bool not null default false
+- created_at timestamptz
+Unique constraint:
+- unique(user_id, catalog_id)  (one imported badge per cert, unless you explicitly allow duplicates)
+
+6.3 Store SKU & pricing enforcement
+Replace existing pro badge SKUs with:
+- PRO_BADGE_IMPORT_<catalog_id>  (sku_type='pro_badge_import')
+Price:
+- MUST be 199 cents ALWAYS (server enforced).
+Server rules:
+- if sku_type='pro_badge_import':
+  - validate price_cents == 199 in server canonical SKU
+  - reject any client-supplied price
+  - purchase grants entitlement to upload for that catalog_id
+
+Entitlements model:
+Option A: purchases table references sku_id; user can upload once after purchase.
+Option B: user_entitlements table with (user_id, entitlement_type, catalog_id, remaining_count)
+Pick whichever matches your existing payments system.
+
+6.4 “Import Official Badge” UX (no redesign)
+In Store -> Professional Badges:
+- list certs (text only)
+- each has “Import $1.99” button
+After purchase success:
+- open upload modal:
+  - choose image file (PNG/JPG/WebP)
+  - optional: credential URL field
+  - required checkbox: “I have the rights to upload and display this badge.”
+  - Submit uploads to pro-badge-imports bucket and inserts user_professional_badges row
+Display:
+- Profile -> Professional Badges section shows imported badge tiles:
+  - generic shield background + the USER-UPLOADED badge image
+  - label (SEC+, CCNA)
+- Business/Professional Beacon Card shows small pro badge chips if present.
+
+6.5 Remove/replace badge
+- user can replace imported badge image (updates badge_image_path)
+- user can delete imported badge (deletes row; optionally keeps purchase as “used” — must be consistent)
+
+Acceptance Gate C:
+- Pro badge imports are $1.99 only (199 cents) everywhere.
+- Store shows text-only catalog; no VenueVue-generated “fake” pro badges are sold.
+- User purchase -> upload -> badge appears in profile and business beacon card.
+- No trademark logos shipped by us; assets come from user upload or licensed pack (not implemented now).
+
+================================================================================
+7) PHASE 4 — INBOX BUBBLE CLIP/WIDTH FIXES (D)
+================================================================================
+Fix bubble styling:
+- max-width clamp (e.g., 76%)
+- consistent padding
+- allow auto height
+- prevent clipping:
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  white-space:pre-wrap;
+Remove any fixed heights causing cut off.
+Add Playwright: long paragraph + URL + emoji run must not clip.
+
+Acceptance Gate D:
+- No clipped words; consistent bubble sizing.
+
+================================================================================
+8) PHASE 5 — “MORE” OVERFLOW SETTINGS VISIBILITY + DATING SETTINGS LINKAGE (E)
+================================================================================
+Visibility:
+- Overflow sheet must scroll:
+  max-height: calc(100dvh - safe-area);
+  overflow:auto;
+  padding-bottom: env(safe-area-inset-bottom);
+
+Single source of truth:
+- Dating settings toggles MUST read/write the same persisted settings store as main settings.
+- Remove duplicated local state that doesn't persist.
+
+Acceptance Gate E:
+- Dating settings fully visible.
+- Toggles persist and reflect across the whole app.
+
+================================================================================
+9) PHASE 6 — ALL CITIES DROPDOWN + SEARCH + GLOBAL INDEX (G)
+================================================================================
+Do NOT ship a huge JSON city list to the client.
+Use server-backed city index.
+
+Recommended: GeoNames cities dataset import to Postgres table cities_index:
+- geoname_id pk
+- name, ascii_name, country_code, admin1
+- lat, lng, population, timezone
+Indexes:
+- pg_trgm on name/ascii_name for fast search
+- population for ranking
+
+API:
+- GET /api/cities/search?q=stutt&limit=30
+
+UI:
+- Dropdown opens -> transparent search bubble at top (glass style).
+- Debounced search -> call API.
+- Selecting city centers/zooms map; optionally save preference.
+
+Acceptance Gate G:
+- Search fast and global.
+- Selecting city updates map reliably.
+- Client bundle does NOT balloon.
+
+================================================================================
+10) REQUIRED OUTPUT / EVIDENCE
+================================================================================
+Replit must provide:
+- file list changed (small diffs)
+- DB migrations SQL (venue_settings, media tables/buckets/RLS, professional badges tables, cities_index)
+- screenshots for each fix
+- Playwright outputs:
+  - inbox long text not clipped
+  - settings toggle persists
+  - city search returns results
+  - pro badge import flow works
+  - add/remove user and venue photos works
+- Explicit confirmation: beaconing not touched; no regressions.
+
+START ORDER:
+1) Phase 0 Patch Map
+2) Phase 1 venue settings sync
+3) Phase 2 media add/remove + thumbnails
+4) Phase 3 pro badges V2 import system ($1.99, user-uploaded official badge)
+5) Phase 4 inbox bubble fixes
+6) Phase 5 settings overflow + linkage
+7) Phase 6 cities dropdown + search
+END.
