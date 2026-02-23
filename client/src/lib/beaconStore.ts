@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { updateBeaconState } from './api';
+import { queryClient } from './queryClient';
 import { startHeartbeat, stopHeartbeat, startLocationWatch, stopLocationWatch, updateHeartbeatParams, isHeartbeatRunning } from './presenceService';
 import { featureFlags } from './featureFlags';
 import { normalizeBeaconMode, normalizePresenceState } from './presenceNormalize';
@@ -252,6 +253,17 @@ export const useBeaconStore = create<BeaconState>()(
         set({ syncing: true });
         try {
           await updateBeaconState(enabled, mode);
+          queryClient.setQueryData(['/api/auth/user'], (old: any) => {
+            if (!old?.user) return old;
+            return {
+              ...old,
+              user: {
+                ...old.user,
+                beaconEnabled: enabled,
+                beaconMode: mode,
+              },
+            };
+          });
         } catch (error) {
           console.error('Failed to sync beacon state:', error);
         } finally {
@@ -261,6 +273,7 @@ export const useBeaconStore = create<BeaconState>()(
 
       initFromUser: (beaconEnabled, beaconMode, userId?) => {
         const current = get();
+        if (current.syncing) return;
         const newEnabled = beaconEnabled ?? false;
         const newMode = (beaconMode as BeaconMode) ?? 'social';
         const newUserId = userId ?? null;
