@@ -109,6 +109,12 @@ export const featureFlags = {
   mobileWebHardeningV2: true,
   privacySettingsV2: true,
   venueOpsLinkingV2: true,
+  followBubbleV1: true,
+  proBadgeSlotsUSD199V1: true,
+  storeMappingV1: true,
+  giftsEverywhereV1: true,
+  mapListViewV1: true,
+  storeSelfHealV1: true,
 };
 
 if (import.meta.env.DEV) {

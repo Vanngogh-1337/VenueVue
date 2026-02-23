@@ -1,0 +1,326 @@
+REPLIT MEGA PROMPT (VenueVue) — MVP FINAL HARDENING V1
+Followers/Following “One Bubble Tabs” + Pro Badge Slots ($199 USD, NO COINS) + Store Backend Mapping + Stripe Redirect Fix + Gifts Everywhere + Map List View + Store Self-Heal
+Generated: 2026-02-23
+Stack: React + Vite (web) + Express + Supabase (Auth/Postgres/Storage/Realtime) + Stripe
+Mode: Agent / full repo scan / minimal diffs (NO layout redesign)
+
+COPY/PASTE INTO REPLIT AGENT MODE. DO NOT SUMMARIZE. DO NOT SKIP.
+NO FALSE PASS: you must include hard checks, Playwright E2E, DB migrations, and screenshots.
+
+================================================================================
+0) PRIME DIRECTIVE / NON‑NEGOTIABLES
+================================================================================
+- DO NOT redesign the app. DO NOT change route structure. DO NOT move spacing/positioning.
+- Beaconing is working: DO NOT touch beaconing logic or presence tables in this prompt.
+- Changes must be “scalpel precision” unless explicitly stated.
+- All changes behind feature flags (dev ON, prod OFF until verified):
+  featureFlags.followBubbleV1
+  featureFlags.proBadgeSlotsUSD199V1
+  featureFlags.storeMappingV1
+  featureFlags.giftsV1
+  featureFlags.mapListViewV1
+  featureFlags.storeSelfHealV1
+  featureFlags.uiAuditV1 (must remain)
+- Server is authoritative for pricing and SKU mapping. Client must never be trusted.
+- Must work on: desktop web + mobile web sizing.
+- Provide: file list, migrations SQL, Playwright outputs, and uiAudit screenshots.
+
+================================================================================
+1) WHAT IS BROKEN / WHAT WE MUST FIX (DO NOT CHANGE ANYTHING ELSE)
+================================================================================
+A) FOLLOWERS/FOLLOWING consolidation:
+- Followers and Following must be condensed into ONE larger bubble/box on the Following page.
+- Inside that one bubble, switch between Followers vs Following using tabs (like Matchbox).
+- The bubble shows up to:
+  - “preview grid” shows up to 12 users in the bubble view
+  - “expanded preview list” shows 20–30 max visible in the bubble
+  - then a “See all” control opens a full list view (sheet/page) for full browsing.
+- DO NOT modify any other aspects of the Following tab/page beyond this consolidation + see all.
+
+B) Professional Badge system:
+- Remove coins from the professional badge process completely.
+- Professional badge slots must be $199 USD EACH (real currency; NOT coins).
+- Each slot = one badge hosted on profile (user buys as many slots as they need).
+- We are NOT selling “VenueVue-generated” resume badges.
+- We are selling slot hosting + display, and user imports the real badge asset they are legally allowed to upload.
+- “Real cert from CompTIA/Cisco/etc.” must be implemented legally:
+  - We cannot scrape or embed official logos ourselves without a license.
+  - The “real badge asset” must come from the user upload OR an explicit licensed asset pack provided by admin later.
+  - User must attest they have rights to upload the badge image.
+  - Optional: add “Verified” status later, but do not block MVP.
+
+C) Store backend mapping is broken:
+- Store items (coins, gifts, stickers, boosts, venue packages) are not mapped properly on backend.
+- Fix canonical SKU mapping, enforce prices, fix inventory, fix purchase records.
+- Ensure store UI uses backend data rather than hardcoded client enums.
+
+D) Stripe verification / redirection is not working:
+- Fix Stripe Checkout redirect flow end-to-end:
+  - creating session
+  - redirecting to stripe
+  - success/cancel return
+  - webhook confirmation
+  - purchase fulfillment (inventory + slots)
+- Must NOT break current DevStub provider if used in dev. Stripe can be “fallback when configured.”
+
+E) Gifts system is broken and has no home:
+- Users must be able to select which gift to send (rose/trophy/chocolate/coffee/etc).
+- Gifting must be integrated into all relevant interaction surfaces:
+  - In-venue “People Here” modal actions
+  - “In Your VUE” enlarged modal actions
+  - Inbox (conversation action bar)
+  - Story reactions panel
+  - Matchbox / dating match flow
+- Gifts must respect privacy & contact permissions:
+  - Public accounts can receive gifts from anyone (unless blocked).
+  - Private accounts require permitted contact (mutual follow OR DM accepted OR match) before gifts can be sent.
+- Gifts must be coin-based (fine), but professional badges are NOT coins.
+
+F) Map List View missing:
+- Map page must have a Map/List toggle.
+- List view must show venues grouped by city; at minimum it must show existing DB venues (e.g., Stuttgart venue).
+- Selecting list item must center map and open venue page.
+
+G) Store self-healing:
+- Create a reconciliation job that repairs broken SKU mappings/inventory refs safely.
+- It must detect missing SKU rows, missing inventory rows, unfulfilled purchases, and reconcile.
+- It must be non-destructive and fully logged.
+- It must run with a lock so it doesn’t run twice.
+
+================================================================================
+2) REQUIRED REFERENCES (INCLUDE IN YOUR FINAL REPLIT RESPONSE)
+================================================================================
+Stripe Checkout (redirect): https://stripe.com/docs/payments/checkout
+Stripe Webhooks: https://stripe.com/docs/webhooks
+Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
+OWASP file upload: https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+MDN overflow-wrap: https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap
+
+================================================================================
+3) PHASE 0 — AUDIT MAP (NO CODE CHANGES YET)
+================================================================================
+Output a “Patch Map” section in your response:
+- For each item A–G:
+  - file paths involved
+  - current data source (DB tables / stores)
+  - exact failure mode
+  - minimal patch plan
+
+Confirm explicitly:
+- Beaconing code paths will not be modified.
+- Following page changes limited strictly to “one bubble + tabs + see all”.
+
+================================================================================
+4) PHASE 1 — FOLLOWERS/FOLLOWING ONE BUBBLE WITH TABS (A) (SCALPEL)
+================================================================================
+4.1 UI behavior (exact)
+- Following page renders ONE GlassCard bubble:
+  Header: “Connections”
+  Tabs: Followers | Following
+- Bubble content:
+  - Preview mode: first 12 user tiles (same tile style as current followers cards)
+  - “See all” button visible if count > 12
+- “See all” opens:
+  - glass sheet overlay with search + full list view (followers or following depending on active tab)
+  - list can render many rows (virtualize if needed) but keep style consistent
+- Maintain all existing actions/permissions; do not alter follow logic here.
+
+4.2 Data
+- Use existing followers/following queries; do not rework follow model in this prompt.
+- Only restructure presentation and add the sheet.
+
+Acceptance Gate A:
+- No other Following page UI changes besides this consolidation.
+- Bubble shows 12 preview and see all expands.
+- Tabs switch correctly.
+
+================================================================================
+5) PHASE 2 — STORE CANONICAL SKU MODEL + BACKEND MAPPING (C) (FOUNDATIONAL)
+================================================================================
+We need server-truth store definitions.
+
+5.1 Canonical tables (Supabase migrations)
+(A) store_skus (authoritative)
+- sku_id text PK
+- sku_type text (coin_pack | gift_item | sticker_pack | boost_user | boost_venue | venue_badge | pro_badge_slot | etc.)
+- title text
+- description text
+- price_cents int (real currency price if sold via Stripe; 0 if coins-only)
+- currency text default 'USD'
+- coin_cost int (coins cost if coin-based; null if currency-based)
+- is_active boolean default true
+- role_gate text default 'user' (user|venue_staff|admin)
+- metadata jsonb default '{}'::jsonb
+- created_at, updated_at
+
+(B) purchases
+- id uuid pk
+- user_id uuid
+- sku_id text fk store_skus
+- provider text (stripe|devstub)
+- provider_ref text (stripe_session_id or payment_intent)
+- amount_cents int
+- currency text
+- status text (pending|paid|failed|refunded)
+- created_at, updated_at
+
+(C) inventory
+- user_id uuid
+- sku_id text
+- quantity int
+- updated_at
+PK(user_id, sku_id)
+
+(D) gift_transactions
+- id uuid pk
+- sender_user_id uuid
+- recipient_user_id uuid
+- sku_id text fk store_skus (must be gift_item)
+- quantity int
+- message text null
+- context text (story|dm|venue|vue|match)
+- created_at
+
+(E) pro_badge_slots
+- slot_id uuid pk
+- user_id uuid
+- purchased_purchase_id uuid fk purchases
+- created_at
+- occupied_badge_id uuid null
+- is_active boolean default true
+
+(F) user_professional_badges
+- badge_id uuid pk
+- user_id uuid
+- slot_id uuid unique fk pro_badge_slots
+- badge_label text
+- issuer_name text null
+- credential_url text null
+- badge_image_path text not null
+- badge_thumb_path text not null
+- attested_rights boolean not null
+- created_at, updated_at
+
+RLS:
+- users read/write their own inventory/purchases/slots/badges
+- gift_transactions readable by sender and recipient; insert only by sender through server
+- admin read all
+
+5.2 Server APIs
+- GET /api/store/skus
+- POST /api/store/checkout-session
+- GET /api/store/inventory
+- POST /api/store/gift/send
+
+Acceptance Gate C:
+- Store UI is driven from /api/store/skus (no hardcoded SKU list).
+- Purchases and inventory persist correctly.
+
+================================================================================
+6) PHASE 3 — STRIPE CHECKOUT REDIRECT FIX (D)
+================================================================================
+6.1 Replit Secrets required
+- STRIPE_SECRET_KEY
+- STRIPE_WEBHOOK_SECRET
+- APP_PUBLIC_URL
+
+6.2 Implement correct Stripe flow
+- Client clicks Buy (currency SKU):
+  - calls POST /api/store/checkout-session with sku_id
+  - server validates sku_id is currency-priced and active
+  - server creates Stripe Checkout Session with:
+    - mode='payment'
+    - success_url = {APP_PUBLIC_URL}/store/success?session_id={CHECKOUT_SESSION_ID}
+    - cancel_url  = {APP_PUBLIC_URL}/store/cancel
+    - metadata: user_id, sku_id, env, db_fingerprint
+  - returns session.url
+- Client redirects to session.url
+- Webhook endpoint verifies signature:
+  - on checkout.session.completed:
+    - upsert purchases row status=paid
+    - fulfill inventory/slots exactly once (idempotent)
+
+Acceptance Gate D:
+- Stripe redirect works.
+- Webhook fulfills exactly once.
+- DB shows paid purchase and the correct fulfillment.
+
+================================================================================
+7) PHASE 4 — PRO BADGE SLOTS ($199 USD, NO COINS) + REAL BADGE IMPORT (B)
+================================================================================
+7.1 SKU
+- sku_id: PRO_BADGE_SLOT_USD_199
+- sku_type: pro_badge_slot
+- price_cents: 19900
+- currency: USD
+- coin_cost: NULL
+
+7.2 Slot fulfillment
+- Each paid PRO_BADGE_SLOT_USD_199 purchase creates 1 empty pro_badge_slots row.
+
+7.3 Badge-only import (legal)
+- Users upload their own official badge image (they must have rights).
+- Enforce: images only, crop-to-square, size limits, attestation required.
+- Storage bucket: pro-badge-imports
+  path: pro-badges/user/{user_id}/{slot_id}/badge.webp + thumb.webp
+- Server validates with sharp and writes user_professional_badges bound to slot_id.
+
+Acceptance Gate B:
+- $199 USD purchase creates slot.
+- Upload binds to slot and displays in profile.
+- No coins used anywhere in this flow.
+
+================================================================================
+8) PHASE 5 — GIFTS V1: SELECTABLE + EVERYWHERE + PERMISSIONED (E)
+================================================================================
+8.1 Gifts are SKUs with coin_cost
+8.2 Implement <GiftPickerModal/> showing gifts user owns + quantities.
+8.3 Add entry points (gift icon button) in:
+- People Here modal
+- In Your VUE enlarged modal
+- Inbox conversation bar
+- Story reactions panel
+- Matchbox overlay
+8.4 Permission rules (server enforced):
+- allowed if recipient public OR permitted contact (mutual follow OR dm accepted OR match)
+- block always denies
+
+Acceptance Gate E:
+- User selects gift type and sends.
+- Inventory updates; recipient receives; private rules enforced.
+
+================================================================================
+9) PHASE 6 — MAP LIST VIEW (F)
+================================================================================
+- Add Map/List toggle.
+- List groups venues by city.
+- Selecting a venue centers map and navigates to venue page.
+
+Acceptance Gate F:
+- List view exists and shows at least Stuttgart venue(s).
+
+================================================================================
+10) PHASE 7 — STORE SELF-HEAL (G)
+================================================================================
+Implement reconcile job with pg_advisory_lock:
+- detect unfulfilled paid purchases and fulfill once
+- detect missing inventory rows and recreate from purchases + gifts
+- log to store_reconcile_log
+Add admin “Store Health” panel with “Run now”.
+
+Acceptance Gate G:
+- Reconcile can fix missing inventory without duplicating fulfillment.
+
+================================================================================
+11) PLAYWRIGHT / HARD GATES (MANDATORY)
+================================================================================
+Create Playwright E2E:
+- Follow bubble tabs + see all
+- Stripe checkout session creation (mock in CI ok)
+- Fulfillment idempotency
+- Pro badge slot creation + badge-only upload rejection cases
+- Gift picker selection + send
+- Map list view renders venues
+- Reconcile repairs missing inventory row
+
+END. Start with Phase 0 audit only, then implement in order.
