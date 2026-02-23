@@ -243,22 +243,6 @@ export function UserMenuPopover({ isOpen, onClose, triggerRef }: UserMenuPopover
       <div className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {theme === "dark" ? (
-              <Moon className="h-5 w-5 text-[var(--neon-cyan)]" />
-            ) : (
-              <Sun className="h-5 w-5 text-amber-400" />
-            )}
-            <span className="text-sm text-[var(--text-1)]">{t('userMenu.darkMode')}</span>
-          </div>
-          <Switch
-            checked={theme === "dark"}
-            onCheckedChange={toggleTheme}
-            aria-label="Toggle dark mode"
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
             <Radio className={`h-5 w-5 ${beaconing ? "text-green-400" : "text-[var(--text-muted)]"}`} />
             <span className="text-sm text-[var(--text-1)]">{t('userMenu.beaconing')}</span>
           </div>

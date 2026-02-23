@@ -205,43 +205,7 @@ export default function AppearanceSettings() {
           </div>
         </div>
 
-        {/* Theme Mode */}
-        <div className="vv-glass p-6 rounded-2xl" data-glass="true">
-          <h2 className="text-lg font-semibold text-[var(--text-1)] flex items-center gap-2 mb-5">
-            <Palette className="h-5 w-5 text-[var(--neon-cyan)]" />
-            {t('settings.theme')}
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            {themeOptions.map((option) => {
-              const Icon = option.icon;
-              const isActive = theme === option.value;
-              return (
-                <button
-                  key={option.value}
-                  onClick={() => handleThemeChange(option.value)}
-                  className={`relative flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 transition-all duration-200 ${
-                    isActive
-                      ? "border-[var(--neon-cyan)] bg-[var(--neon-cyan)]/10 shadow-accent"
-                      : "border-[var(--border-soft)] bg-[var(--surface-2)] hover:border-[var(--neon-cyan)]/50 hover:bg-[var(--surface-3)]"
-                  }`}
-                >
-                  <Icon className={`h-6 w-6 ${isActive ? "text-[var(--neon-cyan)]" : "text-[var(--text-2)]"}`} />
-                  <span className={`text-sm font-medium ${isActive ? "text-[var(--neon-cyan)]" : "text-[var(--text-2)]"}`}>
-                    {option.label}
-                  </span>
-                  {isActive && (
-                    <div className="absolute inset-0 rounded-xl border-2 border-[var(--neon-cyan)] animate-pulse opacity-50 pointer-events-none" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-4 p-3 rounded-lg bg-[var(--surface-2)]">
-            <p className="text-xs text-[var(--text-3)]">
-              {theme === "system" ? t('settings.themeMatchesDevice') : t('settings.currentlyUsing', { mode: theme })}
-            </p>
-          </div>
-        </div>
+        {/* Theme Mode — hidden until light mode is production-ready */}
 
         {/* Accent Color — uses ColorTunePanel */}
         <ColorTunePanel

@@ -21,8 +21,11 @@ function getSystemTheme(): ResolvedTheme {
   return "dark";
 }
 
+const FORCE_DARK_MODE = true;
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
+    if (FORCE_DARK_MODE) return "dark";
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
       return stored || "dark";
@@ -84,10 +87,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
+    if (FORCE_DARK_MODE) return;
     setThemeState(newTheme);
   };
 
   const toggleTheme = () => {
+    if (FORCE_DARK_MODE) return;
     setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
   };
 
