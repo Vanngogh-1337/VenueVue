@@ -73,6 +73,9 @@ Core architectural decisions and features include:
 -   **E2E Test Fixtures**: `server/seed-e2e.ts` seeds test users (u_admin, u_venueOwner, u_staff, u_userA, u_userB, u_minor16) and shadow venues for automated testing.
 -   **Infrastructure Assessment**: Full audit documented in `docs/INFRASTRUCTURE_ASSESSMENT.md` covering 8 critical failure points, 10 security gaps, competitive analysis, and $275-725/mo financial model.
 
+## White Glove Protocol
+Owner-invoked quality assurance process for maintaining state integrity. Invoke by saying: **"Run White Glove"**. Full documentation at `docs/WHITE_GLOVE_PROTOCOL.md`. Verification script at `scripts/white-glove.ts`. Business invariants at `docs/invariants.json`. The protocol runs 6 layers of verification: Invariant Gate, Impact Trace, Server-Side Guards, E2E Regression, Deployment Log Audit, and Desired State Confirmation. It produces a pass/fail scorecard against the 26 business invariants.
+
 ## External Dependencies
 -   **Frontend Framework**: React
 -   **Styling**: Tailwind CSS, shadcn/ui

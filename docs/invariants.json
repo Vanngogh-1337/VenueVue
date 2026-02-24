@@ -1,0 +1,238 @@
+{
+  "version": "1.0",
+  "created": "2026-02-24",
+  "description": "VenueVue Business Invariants — 26 rules that must never break",
+  "invariants": [
+    {
+      "id": 1,
+      "rule": "Blocked users never appear in beacon discovery",
+      "category": "safety",
+      "enforcement": "server",
+      "endpoints": ["/api/beacon/discover"],
+      "testable": true
+    },
+    {
+      "id": 2,
+      "rule": "Minors cannot access dating mode",
+      "category": "coppa",
+      "enforcement": "server",
+      "endpoints": ["/api/beacon/discover", "/api/beacon/like"],
+      "guard": "checkMinorRestrictions(user, 'dating')",
+      "testable": true
+    },
+    {
+      "id": 3,
+      "rule": "Romance gifts blocked for minor accounts",
+      "category": "coppa",
+      "enforcement": "server",
+      "endpoints": ["/api/gifts/send"],
+      "testable": true
+    },
+    {
+      "id": 4,
+      "rule": "Gift transactions always debit sender wallet",
+      "category": "payments",
+      "enforcement": "server",
+      "endpoints": ["/api/gifts/send"],
+      "guard": "db.transaction()",
+      "testable": true
+    },
+    {
+      "id": 5,
+      "rule": "Match creation requires mutual likes",
+      "category": "social",
+      "enforcement": "server",
+      "endpoints": ["/api/beacon/like"],
+      "testable": true
+    },
+    {
+      "id": 6,
+      "rule": "Private profiles visible only to matches/followers",
+      "category": "privacy",
+      "enforcement": "server",
+      "endpoints": ["/api/users/:id"],
+      "testable": true
+    },
+    {
+      "id": 7,
+      "rule": "Story privacy enforced: public/followers/mutuals/private",
+      "category": "privacy",
+      "enforcement": "server",
+      "endpoints": ["/api/stories"],
+      "testable": true
+    },
+    {
+      "id": 8,
+      "rule": "Username uniqueness enforced case-insensitively",
+      "category": "auth",
+      "enforcement": "server",
+      "endpoints": ["/api/users", "/api/check-username"],
+      "testable": true
+    },
+    {
+      "id": 9,
+      "rule": "Check-in creates recently-met records",
+      "category": "social",
+      "enforcement": "server",
+      "endpoints": ["/api/checkin"],
+      "testable": true
+    },
+    {
+      "id": 10,
+      "rule": "Read receipts are in-thread only (no HUD)",
+      "category": "messaging",
+      "enforcement": "server",
+      "endpoints": ["/api/conversations"],
+      "testable": false
+    },
+    {
+      "id": 11,
+      "rule": "Notification preferences respected for notification creation",
+      "category": "notifications",
+      "enforcement": "server",
+      "endpoints": ["/api/notifications"],
+      "testable": false
+    },
+    {
+      "id": 12,
+      "rule": "Banned users cannot log in",
+      "category": "auth",
+      "enforcement": "server",
+      "endpoints": ["/api/auth/login"],
+      "testable": true
+    },
+    {
+      "id": 13,
+      "rule": "Users under 13 cannot register",
+      "category": "coppa",
+      "enforcement": "server",
+      "endpoints": ["/api/users", "/api/register"],
+      "testable": true
+    },
+    {
+      "id": 14,
+      "rule": "Minor accounts require guardian consent before using features",
+      "category": "coppa",
+      "enforcement": "server",
+      "endpoints": ["multiple"],
+      "guard": "checkMinorRestrictions()",
+      "testable": true
+    },
+    {
+      "id": 15,
+      "rule": "Minor curfew: beacon/message/story blocked 10PM-6AM",
+      "category": "coppa",
+      "enforcement": "server",
+      "endpoints": ["multiple"],
+      "guard": "checkMinorRestrictions() hour check",
+      "testable": false,
+      "note": "Time-dependent, cannot be reliably tested without clock mocking"
+    },
+    {
+      "id": 16,
+      "rule": "Venue chat messages reset at 4AM epoch",
+      "category": "messaging",
+      "enforcement": "server",
+      "endpoints": ["/api/venues/:id/messages"],
+      "testable": false,
+      "note": "Time-dependent"
+    },
+    {
+      "id": 17,
+      "rule": "Only venue owners/managers can modify venue ops",
+      "category": "authorization",
+      "enforcement": "server",
+      "endpoints": ["/api/venue-ops/*"],
+      "testable": true
+    },
+    {
+      "id": 18,
+      "rule": "Admin endpoints require isAdmin flag on user",
+      "category": "authorization",
+      "enforcement": "server",
+      "endpoints": ["/api/admin/*"],
+      "guard": "requireAdmin middleware",
+      "testable": true
+    },
+    {
+      "id": 19,
+      "rule": "Follow requests required when user profile is private",
+      "category": "privacy",
+      "enforcement": "server",
+      "endpoints": ["/api/follow"],
+      "testable": true
+    },
+    {
+      "id": 20,
+      "rule": "Wallet balance cannot go negative on purchase",
+      "category": "payments",
+      "enforcement": "server",
+      "endpoints": ["/api/store/purchase", "/api/gifts/send"],
+      "testable": true
+    },
+    {
+      "id": 21,
+      "rule": "Boost expiry enforced by CronOps job",
+      "category": "commerce",
+      "enforcement": "server",
+      "endpoints": ["CronOps: boost_expiry"],
+      "testable": false,
+      "note": "Requires CronOps execution"
+    },
+    {
+      "id": 22,
+      "rule": "Stories auto-expire after 24 hours",
+      "category": "content",
+      "enforcement": "server",
+      "endpoints": ["CronOps: story_expiry"],
+      "testable": false,
+      "note": "Requires CronOps execution"
+    },
+    {
+      "id": 23,
+      "rule": "Check-in visibility respects user privacy settings",
+      "category": "privacy",
+      "enforcement": "server",
+      "endpoints": ["/api/venues/:id/users"],
+      "testable": true
+    },
+    {
+      "id": 24,
+      "rule": "DM reactions limited to safe emoji set",
+      "category": "safety",
+      "enforcement": "server",
+      "endpoints": ["/api/messages/:id/reactions"],
+      "testable": true
+    },
+    {
+      "id": 25,
+      "rule": "Idempotency keys prevent duplicate purchases",
+      "category": "payments",
+      "enforcement": "server",
+      "endpoints": ["/api/boost", "/api/follow", "/api/gifts/send"],
+      "guard": "idempotencyKeys table",
+      "testable": true
+    },
+    {
+      "id": 26,
+      "rule": "Email uniqueness enforced at registration",
+      "category": "auth",
+      "enforcement": "server",
+      "endpoints": ["/api/users", "/api/register"],
+      "testable": true
+    }
+  ],
+  "categories": {
+    "coppa": { "count": 5, "ids": [2, 3, 13, 14, 15] },
+    "auth": { "count": 3, "ids": [8, 12, 26] },
+    "safety": { "count": 2, "ids": [1, 24] },
+    "privacy": { "count": 4, "ids": [6, 7, 19, 23] },
+    "payments": { "count": 3, "ids": [4, 20, 25] },
+    "social": { "count": 2, "ids": [5, 9] },
+    "messaging": { "count": 2, "ids": [10, 16] },
+    "authorization": { "count": 2, "ids": [17, 18] },
+    "notifications": { "count": 1, "ids": [11] },
+    "commerce": { "count": 1, "ids": [21] },
+    "content": { "count": 1, "ids": [22] }
+  }
+}
