@@ -71,6 +71,14 @@ Key architectural components and features include:
 -   **Database Read Replica Routing**: `DATABASE_READ_URL` env var support with automatic fallback to primary. High-traffic reads (search, venues, users, notifications) route to replica.
 -   **Resumable/Chunked Uploads**: Large media uploads (up to 100MB) can be split into 2MB chunks with resume capability. Init/chunk/complete/status endpoints with DB-backed session tracking and CronOps cleanup for abandoned uploads.
 -   **Field-Level Encryption**: AES-256-GCM encryption for sensitive data at rest (DMs, 2FA secrets, OAuth tokens, push notification auth). Uses `ENCRYPTION_KEY` env var with `scrypt` key derivation. Backward compatible with existing plaintext data via prefix-based detection. Graceful passthrough when key not set.
+-   **Query Resilience**: React Query defaults: staleTime 30s, retry 1 with delay, refetchOnWindowFocus true, returnNull on 401. QueryCache/MutationCache error logging. Per-query staleTime overrides (auth 60s, store catalog 5min).
+-   **Overlay Safety**: Gift/Match celebration overlays have hard dismiss timers (6.5s/7s) and explicit Dismiss buttons. NotificationDropdown auto-closes after 30s.
+-   **Top-Level ErrorBoundary**: Wraps MainLayout+Router to prevent white-screen crashes.
+-   **Presence Self-Repair**: Heartbeat restart preserves boost_active state. Check-in always clears stale placeId.
+-   **Webhook Validation**: Stripe webhook validates JSON shape and evt_ prefix before dedup insert.
+-   **Remote Flags Fail-Open**: Critical features (placeShadowVenues, harmonyBroker, datingSemantics, presenceGrouping) default to true in production.
+-   **Follow State Consistency**: UserCard follow button shows "Requested" (amber/clock) for pending requests on private accounts.
+-   **Venue Chat Glass Bubbles**: Outgoing venue chat messages use translucent glass style matching DM bubbles.
 
 ## External Dependencies
 -   **Frontend Framework**: React

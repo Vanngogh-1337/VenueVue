@@ -143,7 +143,7 @@ export default function InboxPage() {
     queryKey: ['/api/dm', selectedConversation?.otherUserId],
     queryFn: () => getDirectMessages(selectedConversation!.otherUserId),
     enabled: !!selectedConversation?.otherUserId,
-    refetchInterval: 3000,
+    refetchInterval: 10000,
   });
 
   const { data: otherUser } = useQuery<UserType>({
@@ -510,7 +510,7 @@ export default function InboxPage() {
               </div>
 
               {/* Filter Pills */}
-              <div className="flex gap-2">
+              <div className="flex gap-2 overflow-x-auto flex-nowrap scrollbar-hide pb-1">
                 {[
                   { id: "all" as FilterType, label: t('inbox.all'), count: conversations?.length || 0, testId: "inbox-filter-chip-all" },
                   { id: "unread" as FilterType, label: t('inbox.unread'), count: unreadMessageCount, testId: "inbox-filter-chip-unread" },

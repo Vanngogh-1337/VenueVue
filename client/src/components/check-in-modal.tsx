@@ -68,9 +68,7 @@ export default function CheckInModal({
 
       const beaconState = useBeaconStore.getState();
       beaconState.setVenueId(venueId);
-      if (placeId) {
-        beaconState.setPlaceId(placeId);
-      }
+      beaconState.setPlaceId(placeId ?? null);
       
       onSuccess();
       // Reset form

@@ -102,7 +102,20 @@ app.post(
         return res.status(500).json({ error: 'Webhook processing error' });
       }
 
-      const event = JSON.parse(req.body.toString());
+      let event: { id?: string; type?: string };
+      try {
+        event = JSON.parse(req.body.toString());
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON payload' });
+      }
+
+      if (!event.id || typeof event.id !== 'string' || !event.id.startsWith('evt_')) {
+        return res.status(400).json({ error: 'Invalid event format' });
+      }
+      if (!event.type || typeof event.type !== 'string') {
+        return res.status(400).json({ error: 'Invalid event format' });
+      }
+
       const [existing] = await db.select().from(processedWebhookEvents)
         .where(eq(processedWebhookEvents.eventId, event.id));
       if (existing) {

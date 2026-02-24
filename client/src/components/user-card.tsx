@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createReaction, likeUser, CheckInWithProfile, followUser, unfollowUser, getFollowStatus } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Heart, UserPlus, UserCheck, Loader2, User } from "lucide-react";
+import { Heart, UserPlus, UserCheck, Loader2, User, Clock } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 import { tryAwardWaveBadge, tryAwardReactionBadge, tryAwardLikeBadge, tryAwardFollowBadge } from '@/badges/badgeService';
 
@@ -333,21 +333,25 @@ export default function UserCard({
               variant="ghost"
               size="sm"
               onClick={() => followMutation.mutate()}
-              disabled={followMutation.isPending}
+              disabled={followMutation.isPending || followStatus?.relationship === 'requested'}
               className={`press-scale text-sm rounded-full px-3 transition-colors ${
-                followStatus?.isFollowing
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500/30'
-                  : 'text-muted-foreground hover:text-foreground bg-[hsl(225,12%,15%)] hover:bg-[hsl(225,12%,20%)] border border-[hsl(225,10%,18%)]'
+                followStatus?.relationship === 'requested'
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                  : followStatus?.isFollowing
+                    ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50 hover:bg-cyan-500/30'
+                    : 'text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80 border border-border'
               }`}
             >
               {followMutation.isPending ? (
                 <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+              ) : followStatus?.relationship === 'requested' ? (
+                <Clock className="h-3 w-3 mr-1" />
               ) : followStatus?.isFollowing ? (
                 <UserCheck className="h-3 w-3 mr-1" />
               ) : (
                 <UserPlus className="h-3 w-3 mr-1" />
               )}
-              {followMutation.isPending ? '...' : followStatus?.isFollowing ? 'Following' : 'Follow'}
+              {followMutation.isPending ? '...' : followStatus?.relationship === 'requested' ? 'Requested' : followStatus?.isFollowing ? 'Following' : 'Follow'}
             </Button>
           )}
           

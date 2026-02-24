@@ -72,6 +72,7 @@ export function useAuth(): AuthState & {
       }
     },
     retry: false,
+    staleTime: 60_000,
     refetchOnWindowFocus: true
   });
 

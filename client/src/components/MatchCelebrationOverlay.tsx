@@ -9,8 +9,11 @@ interface MatchCelebrationOverlayProps {
 export function MatchCelebrationOverlay({ match, onDismiss }: MatchCelebrationOverlayProps) {
   useEffect(() => {
     if (!match) return;
-    const timer = setTimeout(onDismiss, 5000);
-    return () => clearTimeout(timer);
+    const soft = setTimeout(onDismiss, 5000);
+    const hard = setTimeout(() => {
+      try { onDismiss(); } catch (e) { console.error('[MatchOverlay] dismiss failed', e); }
+    }, 7000);
+    return () => { clearTimeout(soft); clearTimeout(hard); };
   }, [match, onDismiss]);
 
   if (!match) return null;
@@ -25,6 +28,8 @@ export function MatchCelebrationOverlay({ match, onDismiss }: MatchCelebrationOv
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md"
       onClick={onDismiss}
+      role="dialog"
+      aria-modal="true"
       data-testid="match-celebration-overlay"
     >
       <div className="flex flex-col items-center gap-6 animate-in zoom-in-75 duration-500 px-8">
@@ -40,7 +45,13 @@ export function MatchCelebrationOverlay({ match, onDismiss }: MatchCelebrationOv
           {title}
         </h2>
         <p className="text-white/80 text-center">{subtitle}</p>
-        <p className="text-white/40 text-xs mt-4">Tap anywhere to dismiss</p>
+        <button
+          onClick={onDismiss}
+          className="mt-4 text-white/40 text-xs underline underline-offset-2 hover:text-white/60 transition-colors"
+          aria-label="Dismiss match notification"
+        >
+          Dismiss
+        </button>
       </div>
     </div>,
     document.body

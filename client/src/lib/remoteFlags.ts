@@ -59,7 +59,13 @@ export const useRemoteFlagsStore = create<RemoteFlagsState>((set, get) => ({
   getFlag: (key: string) => {
     const state = get();
     if (key in state.flags) return state.flags[key];
-    // Default: ON in dev, OFF in prod
+    const PROD_DEFAULT_TRUE_FLAGS = new Set([
+      'placeShadowVenuesEnabled',
+      'harmonyBrokerV1',
+      'datingSemanticsV1',
+      'presenceGroupingV2',
+    ]);
+    if (!isDev && PROD_DEFAULT_TRUE_FLAGS.has(key)) return true;
     return isDev;
   },
 }));

@@ -9,8 +9,11 @@ interface GiftReceivedOverlayProps {
 export function GiftReceivedOverlay({ gift, onDismiss }: GiftReceivedOverlayProps) {
   useEffect(() => {
     if (!gift) return;
-    const timer = setTimeout(onDismiss, 4000);
-    return () => clearTimeout(timer);
+    const soft = setTimeout(onDismiss, 4000);
+    const hard = setTimeout(() => {
+      try { onDismiss(); } catch (e) { console.error('[GiftOverlay] dismiss failed', e); }
+    }, 6500);
+    return () => { clearTimeout(soft); clearTimeout(hard); };
   }, [gift, onDismiss]);
 
   if (!gift) return null;
@@ -19,6 +22,8 @@ export function GiftReceivedOverlay({ gift, onDismiss }: GiftReceivedOverlayProp
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md"
       onClick={onDismiss}
+      role="dialog"
+      aria-modal="true"
       data-testid="gift-received-overlay"
     >
       <div className="flex flex-col items-center gap-4 animate-in zoom-in-75 duration-500">
@@ -29,7 +34,13 @@ export function GiftReceivedOverlay({ gift, onDismiss }: GiftReceivedOverlayProp
           {gift.label}
         </h2>
         <p className="text-white/70 text-sm">From {gift.senderName}</p>
-        <p className="text-white/40 text-xs mt-4">Tap anywhere to dismiss</p>
+        <button
+          onClick={onDismiss}
+          className="mt-4 text-white/40 text-xs underline underline-offset-2 hover:text-white/60 transition-colors"
+          aria-label="Dismiss gift notification"
+        >
+          Dismiss
+        </button>
       </div>
     </div>,
     document.body

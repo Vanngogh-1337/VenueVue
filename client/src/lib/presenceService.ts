@@ -333,10 +333,9 @@ function runSelfRepairCheck() {
         logRepair('HEARTBEAT_RESTART', { userId: uid });
         _lastRepairAttempt = now;
         stopHeartbeat();
-        // Note: boost_active is not available in _debugState, passing false as fallback
         startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
           _debugState.venueId ? parseInt(_debugState.venueId) : null,
-          false, _debugState.placeId);
+          _currentBoostActive, _debugState.placeId);
       }
     }
   }
@@ -352,10 +351,9 @@ function runSelfRepairCheck() {
       attemptLocationRecovery();
       setTimeout(() => {
         _repairInProgress = false;
-        // Note: boost_active is not available in _debugState, passing false as fallback
         startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
           _debugState.venueId ? parseInt(_debugState.venueId) : null,
-          false, _debugState.placeId);
+          _currentBoostActive, _debugState.placeId);
       }, 2000);
       return;
     }

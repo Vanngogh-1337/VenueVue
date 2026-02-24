@@ -124,6 +124,7 @@ export default function StorePage() {
   const { data: products, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useQuery<StoreProduct[]>({
     queryKey: ['/api/store/items'],
     enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
   });
 
   const { data: history } = useQuery<LedgerEntry[]>({
@@ -822,7 +823,7 @@ export default function StorePage() {
                         </div>
                         <div>
                           <label htmlFor="pro-badge-image-upload" className="cursor-pointer">
-                            <Button size="sm" variant="outline" className="text-xs pointer-events-none">
+                            <Button size="sm" variant="outline" className="text-xs cursor-pointer" tabIndex={-1}>
                               <Upload className="w-3 h-3 mr-1" /> Choose Image
                             </Button>
                           </label>
@@ -1065,7 +1066,7 @@ export default function StorePage() {
                                 </div>
                                 <div>
                                   <label htmlFor="badge-image-upload" className="cursor-pointer">
-                                    <Button size="sm" variant="outline" className="text-xs pointer-events-none" data-testid="venue-badge-upload">
+                                    <Button size="sm" variant="outline" className="text-xs cursor-pointer" data-testid="venue-badge-upload" tabIndex={-1}>
                                       <Upload className="w-3 h-3 mr-1" /> Upload Image
                                     </Button>
                                   </label>

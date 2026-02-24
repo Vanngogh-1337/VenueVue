@@ -580,7 +580,7 @@ export default function VenueChat({ venueId, isCheckedInHere }: VenueChatProps) 
                         <div
                           className={`mt-1 rounded-2xl px-3 py-2 inline-block max-w-[85%] break-words whitespace-pre-wrap ${
                             isOwnMessage
-                              ? 'bg-cyan-500 text-white rounded-br-md'
+                              ? 'bg-[hsla(187,40%,15%,0.6)] text-white border border-cyan-400/15 backdrop-blur-md rounded-br-md'
                               : 'bg-muted border border-border text-foreground rounded-bl-md'
                           }`}
                           style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}

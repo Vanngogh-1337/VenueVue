@@ -49,6 +49,12 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const safety = setTimeout(onClose, 30_000);
+    return () => clearTimeout(safety);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
