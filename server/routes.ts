@@ -371,7 +371,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username, 
         password,
         email,
-        dob,
+        dob: rawDob,
+        dateOfBirth,
         userType,
         venueName,
         venueDescription,
@@ -380,6 +381,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         venueCity,
         venueImageUrl
       } = req.body;
+      const dob = rawDob || dateOfBirth;
       
       // Sanitize input strings
       const sanitizedUsername = sanitizeInput(username);
@@ -444,6 +446,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      if (!dob) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Date of birth is required for registration' 
+        });
+      }
+
       let calculatedAge: number | null = null;
       let calculatedIsMinor = false;
       if (dob) {
