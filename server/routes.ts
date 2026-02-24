@@ -42,6 +42,7 @@ import { mobileAuthMiddleware, signToken } from './mobileAuth';
 import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, transcodeMultiResolution, type VideoProbeResult, type MultiResolutionResult } from './videoProcessing';
 import path from "path";
 import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, sendPushToUser, isWebPushEnabled } from './webPush';
+import { initFirebasePush, saveFcmToken, removeFcmToken, isFirebasePushEnabled } from './firebasePush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
 
 const SERVER_FLAGS = {
@@ -160,6 +161,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
   initWebPush();
+  initFirebasePush();
   
   app.set('trust proxy', 1);
   
@@ -15802,6 +15804,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error removing push subscription:', error);
       res.status(500).json({ message: 'Failed to remove subscription' });
+    }
+  });
+
+  app.post('/api/push/fcm/register', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user?.id) return res.status(401).json({ message: 'Authentication required' });
+      const { token, platform, deviceId } = req.body;
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ message: 'FCM token is required' });
+      }
+      const result = await saveFcmToken(req.user.id, token, platform || 'web', deviceId);
+      res.json({ ok: true, id: result?.id });
+    } catch (error) {
+      console.error('Error registering FCM token:', error);
+      res.status(500).json({ message: 'Failed to register FCM token' });
+    }
+  });
+
+  app.delete('/api/push/fcm/unregister', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { token } = req.body;
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ message: 'FCM token is required' });
+      }
+      await removeFcmToken(token);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Error unregistering FCM token:', error);
+      res.status(500).json({ message: 'Failed to unregister FCM token' });
     }
   });
 

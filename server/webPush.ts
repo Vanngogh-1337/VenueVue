@@ -44,29 +44,36 @@ export async function removeSubscription(endpoint: string) {
   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
 }
 
-export async function sendPushToUser(userId: number, payload: { title: string; body: string; icon?: string; url?: string }) {
-  if (!_initialized) return;
+export async function sendPushToUser(userId: number, payload: { title: string; body: string; icon?: string; url?: string; data?: Record<string, string> }) {
+  if (_initialized) {
+    const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
 
-  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+    const payloadStr = JSON.stringify(payload);
 
-  const payloadStr = JSON.stringify(payload);
-
-  for (const sub of subs) {
-    try {
-      await webPush.sendNotification(
-        {
-          endpoint: sub.endpoint,
-          keys: { p256dh: sub.p256dh, auth: sub.auth }
-        },
-        payloadStr
-      );
-    } catch (err: any) {
-      if (err.statusCode === 404 || err.statusCode === 410) {
-        await removeSubscription(sub.endpoint);
-      } else {
-        console.error('[WebPush] Send error:', err.message);
+    for (const sub of subs) {
+      try {
+        await webPush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth }
+          },
+          payloadStr
+        );
+      } catch (err: any) {
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          await removeSubscription(sub.endpoint);
+        } else {
+          console.error('[WebPush] Send error:', err.message);
+        }
       }
     }
+  }
+
+  try {
+    const { sendFcmToUser } = await import('./firebasePush');
+    await sendFcmToUser(userId, payload);
+  } catch (err: any) {
+    console.error('[WebPush] FCM fallback error:', err.message);
   }
 }
 

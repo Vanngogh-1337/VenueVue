@@ -2141,6 +2141,21 @@ export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 
+// FCM Tokens Table (Firebase Cloud Messaging)
+export const fcmTokens = pgTable("fcm_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  platform: text("platform").notNull().default("web"),
+  deviceId: text("device_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  lastUsedAt: timestamp("last_used_at"),
+});
+
+export const insertFcmTokenSchema = createInsertSchema(fcmTokens).omit({ id: true, createdAt: true, lastUsedAt: true });
+export type InsertFcmToken = z.infer<typeof insertFcmTokenSchema>;
+export type FcmToken = typeof fcmTokens.$inferSelect;
+
 // Media Assets Table (Media Transcode V1)
 export const mediaAssets = pgTable("media_assets", {
   id: serial("id").primaryKey(),
