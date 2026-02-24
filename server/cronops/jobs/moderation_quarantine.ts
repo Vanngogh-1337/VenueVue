@@ -17,7 +17,9 @@ registerJob({
          RETURNING id`
       );
       repaired += storiesResult.rowCount ?? 0;
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:moderation_quarantine] Stories update failed:', err.message);
+    }
 
     try {
       const mediaResult = await pool.query(
@@ -26,7 +28,9 @@ registerJob({
          RETURNING id`
       );
       repaired += mediaResult.rowCount ?? 0;
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:moderation_quarantine] User media update failed:', err.message);
+    }
 
     return { rowsAffected: repaired, meta: { repaired_visibility: repaired } };
   },

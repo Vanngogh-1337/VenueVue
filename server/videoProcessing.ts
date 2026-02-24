@@ -175,7 +175,9 @@ export function cleanupFile(filePath: string): void {
     if (filePath && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
-  } catch {}
+  } catch (err) {
+    console.error('[VideoProcessing] File cleanup failed:', filePath, err);
+  }
 }
 
 export function cleanupFiles(...paths: string[]): void {

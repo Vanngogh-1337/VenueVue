@@ -308,7 +308,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
               )}
               
               {/* Desktop user info */}
-              <span className="hidden md:inline-block text-white/90 font-medium">
+              <span className="hidden md:inline-block text-foreground/90 font-medium">
                 {user?.username || (currentUser && currentUser.displayName)}
               </span>
               
@@ -441,9 +441,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
       {/* More Sheet for overflow nav items */}
       <Sheet open={showMoreSheet} onOpenChange={setShowMoreSheet}>
-        <SheetContent side="bottom" className="bg-black/90 backdrop-blur-xl border-t border-white/10 rounded-t-2xl">
+        <SheetContent side="bottom" className="bg-background/90 dark:bg-black/90 backdrop-blur-xl border-t border-border rounded-t-2xl">
           <SheetHeader>
-            <SheetTitle className="text-white">More</SheetTitle>
+            <SheetTitle className="text-foreground">More</SheetTitle>
           </SheetHeader>
           <div className="py-4 space-y-2" style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-bottom) - 120px)', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom)', WebkitOverflowScrolling: 'touch' }}>
             {mobileOverflowItems.map((item) => {
@@ -456,7 +456,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                   href={item.href}
                   onClick={() => setShowMoreSheet(false)}
                 >
-                  <div className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]' : 'text-white/80 hover:bg-white/5'}`}>
+                  <div className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-[var(--neon-cyan)]/10 text-[var(--neon-cyan)]' : 'text-foreground/80 hover:bg-foreground/5'}`}>
                     <Icon className="h-5 w-5" />
                     <span className="font-medium">{item.label}</span>
                     {badge > 0 && (

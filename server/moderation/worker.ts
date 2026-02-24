@@ -141,7 +141,9 @@ async function processJob(job: typeof moderationJobs.$inferSelect): Promise<void
 
       try {
         await setTargetState(job.targetType, job.targetId, 'review', {}, [], ['max_retries_exceeded'], 0, 'error_fallback');
-      } catch {}
+      } catch (fallbackErr) {
+        console.error('[ModerationWorker] Failed to set error fallback state:', fallbackErr);
+      }
     } else {
       const nextRunAt = new Date(Date.now() + BACKOFF_BASE_MS * Math.pow(2, attempts - 1));
       await db.update(moderationJobs)
@@ -165,7 +167,9 @@ async function processStory(job: typeof moderationJobs.$inferSelect, provider: a
         if (objectPath) {
           signedUrl = await storageProvider.getSignedUrl(objectPath, 120);
         }
-      } catch {}
+      } catch (err) {
+        console.error('[ModerationWorker] Story signed URL failed:', err);
+      }
     } else {
       signedUrl = resolveMediaUrl(signedUrl);
     }
@@ -198,7 +202,9 @@ async function processUserMedia(job: typeof moderationJobs.$inferSelect, provide
       if (objectPath) {
         scanUrl = await storageProvider.getSignedUrl(objectPath, 120);
       }
-    } catch {}
+    } catch (err) {
+      console.error('[ModerationWorker] User media signed URL failed:', err);
+    }
   } else {
     scanUrl = resolveMediaUrl(scanUrl);
   }
@@ -218,7 +224,9 @@ async function processVenueMedia(job: typeof moderationJobs.$inferSelect, provid
       if (objectPath) {
         scanUrl = await storageProvider.getSignedUrl(objectPath, 120);
       }
-    } catch {}
+    } catch (err) {
+      console.error('[ModerationWorker] Venue media signed URL failed:', err);
+    }
   } else {
     scanUrl = resolveMediaUrl(scanUrl);
   }
@@ -267,7 +275,9 @@ async function getOwnerInfo(targetType: string, targetId: string): Promise<{ use
       if (user?.age != null && user.age < 18) {
         isMinor = true;
       }
-    } catch {}
+    } catch (err) {
+      console.error('[ModerationWorker] Minor check failed for userId:', userId, err);
+    }
   }
 
   return { userId, isMinor };

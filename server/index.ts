@@ -145,6 +145,36 @@ app.post(
   }
 );
 
+app.get('/api/health', async (_req, res) => {
+  const uptime = process.uptime();
+  let dbConnected = false;
+  try {
+    const { sql } = await import('drizzle-orm');
+    await db.execute(sql`SELECT 1`);
+    dbConnected = true;
+  } catch (err) {
+    console.error('[Health] DB check failed:', err);
+  }
+  let redisConnected = false;
+  try {
+    const { isRedisEnabled } = await import('./redis');
+    redisConnected = isRedisEnabled();
+  } catch (err) {
+    console.error('[Health] Redis check failed:', err);
+  }
+  res.json({
+    status: 'ok',
+    version: '1.0.0',
+    instanceId: INSTANCE_ID,
+    uptime: Math.round(uptime),
+    env: process.env.NODE_ENV || 'development',
+    serverTime: new Date().toISOString(),
+    dbConnected,
+    redisConnected,
+    pid: process.pid,
+  });
+});
+
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false,
@@ -293,7 +323,9 @@ app.use((req, res, next) => {
           const { remoteFlags } = await import('@shared/schema');
           const { eq } = await import('drizzle-orm');
           await cronDb.update(remoteFlags).set({ isEnabled: true }).where(eq(remoteFlags.key, 'cronOpsV1'));
-        } catch (_) {}
+        } catch (flagErr) {
+          console.error('[Server] Failed to force-enable cronOpsV1 flag:', flagErr);
+        }
 
         // Run admin_daily_coins job immediately on startup
         try {

@@ -112,7 +112,7 @@ export function GiftSendModal({
             isAnimatingIn ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={handleClose}
-          style={{ pointerEvents: isAnimatingIn ? 'auto' : 'none' }}
+          style={{ pointerEvents: 'auto' }}
         />
       )}
 

@@ -105,7 +105,7 @@ async function uploadToSupabase(file: Express.Multer.File, folder: string): Prom
       contentType: file.mimetype,
       cacheControl: '3600',
     });
-    try { fs.unlinkSync(file.path); } catch {}
+    try { fs.unlinkSync(file.path); } catch (err) { console.error('[MediaStorage] File cleanup failed:', err); }
     return { url: result.publicUrl, objectPath };
   } catch (err) {
     console.error('[MediaStorage] Supabase upload failed, using local fallback:', err);
@@ -432,7 +432,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const count = meta.story_count || 0;
         productMap.set(p.slug, count);
         productMap.set(String(p.id), count);
-      } catch {}
+      } catch (err) {
+        console.error('[StorySlots] Failed to parse product metadata:', err);
+      }
     }
     
     let extraSlots = 0;
@@ -2625,7 +2627,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               lastSeenAt: new Date(),
             } as any);
           }
-        } catch {}
+        } catch (err) {
+          console.error('[ShadowMirror] Failed to update shadow presence:', err);
+        }
       })
     );
   }
@@ -2657,7 +2661,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             updated_at: new Date().toISOString(),
           });
         }
-      } catch {}
+      } catch (err) {
+        console.error(`[ShadowMirror] Failed to get shadow candidate '${pair.shadowUsername}':`, err);
+      }
     }
     return rows;
   }
@@ -2929,7 +2935,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               payload: JSON.stringify({ matchedUserId: userId, mode, matchId: createdMatchId }),
               routeHint: '/inbox?tab=matchbox',
             });
-            try { broadcastNotification(toUserId, notif1); } catch {}
+            try { broadcastNotification(toUserId, notif1); } catch (err) { console.error('[Beacon] Match notification broadcast failed:', err); }
             const notif2 = await storage.createNotification({
               userId,
               type: 'match',
@@ -2938,7 +2944,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               payload: JSON.stringify({ matchedUserId: toUserId, mode, matchId: createdMatchId }),
               routeHint: '/inbox?tab=matchbox',
             });
-            try { broadcastNotification(userId, notif2); } catch {}
+            try { broadcastNotification(userId, notif2); } catch (err) { console.error('[Beacon] Match notification broadcast failed:', err); }
           }
         }
       }
@@ -3193,7 +3199,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pgUpdates.longitude = String(effectiveLng);
       }
       if (mode) pgUpdates.beaconMode = normalizeBeaconMode(mode);
-      storage.updateUserById(userId, pgUpdates).catch(() => {});
+      storage.updateUserById(userId, pgUpdates).catch((err) => { console.error('[Presence] User update failed:', err); });
 
       pool.query(`
         INSERT INTO presence_sessions_cache (user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at, synced_at)
@@ -3207,7 +3213,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         String(userId), normalizeBeaconMode(mode), normalizePresenceState(presence),
         venue_id || null, place_id || null,
         effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
-      ]).catch(() => {});
+      ]).catch((err) => { console.error('[Presence] Cache upsert failed:', err); });
 
       if (effectiveLat && effectiveLng) {
         redisSetPresence(userId, {
@@ -3215,7 +3221,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           lng: effectiveLng,
           venueId: venue_id ? parseInt(venue_id) : undefined,
           status: normalizePresenceState(presence),
-        }, 180).catch(() => {});
+        }, 180).catch((err) => { console.error('[Presence] Redis set failed:', err); });
       }
     }
     if (result.tableNotConfigured) {
@@ -3292,7 +3298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pgUpdates.longitude = String(effectiveLng);
       }
       if (mode) pgUpdates.beaconMode = normalizeBeaconMode(mode);
-      storage.updateUserById(userId, pgUpdates).catch(() => {});
+      storage.updateUserById(userId, pgUpdates).catch((err) => { console.error('[Heartbeat] User update failed:', err); });
 
       pool.query(`
         INSERT INTO presence_sessions_cache (user_id, beacon_on, mode, presence, venue_id, place_id, lat, lng, accuracy_m, boost_active, updated_at, synced_at)
@@ -3306,7 +3312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         String(userId), normalizeBeaconMode(mode), normalizePresenceState(presence),
         venue_id || null, place_id || null,
         effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
-      ]).catch(() => {});
+      ]).catch((err) => { console.error('[Heartbeat] Cache upsert failed:', err); });
 
       if (effectiveLat && effectiveLng) {
         redisSetPresence(userId, {
@@ -3314,7 +3320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           lng: effectiveLng,
           venueId: venue_id ? parseInt(venue_id) : undefined,
           status: normalizePresenceState(presence),
-        }, 180).catch(() => {});
+        }, 180).catch((err) => { console.error('[Heartbeat] Redis set failed:', err); });
       }
     }
 
@@ -3331,8 +3337,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     pool.query(
       `UPDATE presence_sessions_cache SET beacon_on = false, updated_at = NOW(), synced_at = NOW() WHERE user_id = $1`,
       [String(userId)]
-    ).catch(() => {});
-    redisDeletePresence(userId).catch(() => {});
+    ).catch((err) => { console.error('[Presence] Cache clear failed:', err); });
+    redisDeletePresence(userId).catch((err) => { console.error('[Presence] Redis delete failed:', err); });
     res.json(result);
   });
 
@@ -3549,7 +3555,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             datingIncludePreferNot: user.datingIncludePreferNot ?? false,
           };
         }
-      } catch {}
+      } catch (err) {
+        console.error('[BeaconDiscover] Failed to enrich user data:', err);
+      }
     }
 
     if (mode === 'dating' && user) {
@@ -3710,7 +3718,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (!keepUserIds.includes(String(row.user_id))) {
             await clearPresence(String(row.user_id));
             const uid = parseInt(row.user_id);
-            if (!isNaN(uid)) redisDeletePresence(uid).catch(() => {});
+            if (!isNaN(uid)) redisDeletePresence(uid).catch((err) => { console.error('[Admin] Redis presence delete failed:', err); });
             cleared++;
           }
         }
@@ -4780,7 +4788,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payload: JSON.stringify({ fromUserId: senderId, reactionType, venueId }),
         routeHint: '/stories',
       });
-      try { broadcastNotification(receiverUserId, reactionNotif); } catch {}
+      try { broadcastNotification(receiverUserId, reactionNotif); } catch (err) { console.error('[Reactions] Notification broadcast failed:', err); }
       
       res.status(201).json(reaction);
     } catch (error) {
@@ -6278,7 +6286,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id }),
           routeHint: `/venues`,
         });
-        try { broadcastNotification(venue.ownerId, resNotif); } catch {}
+        try { broadcastNotification(venue.ownerId, resNotif); } catch (err) { console.error('[Reservations] Owner notification broadcast failed:', err); }
       }
       
       // Notify all admin users
@@ -6294,7 +6302,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           payload: JSON.stringify({ reservationId: reservation.id, venueId: venue.id }),
           routeHint: `/venues`,
         });
-        try { broadcastNotification(admin.id, adminResNotif); } catch {}
+        try { broadcastNotification(admin.id, adminResNotif); } catch (err) { console.error('[Reservations] Admin notification broadcast failed:', err); }
       }
       
       res.status(201).json(reservation);
@@ -7195,7 +7203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             payload: JSON.stringify({ reservationId: updatedReservation.id, venueId: updatedReservation.venueId }),
             routeHint: '/venues',
           });
-          try { broadcastNotification(user.id, resStatusNotif); } catch {}
+          try { broadcastNotification(user.id, resStatusNotif); } catch (err) { console.error('[Reservations] Status notification broadcast failed:', err); }
         }
       }
       
@@ -7711,7 +7719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             cacheControl: '3600',
           });
           fileUrl = result.publicUrl;
-          try { fs.unlinkSync(finalPath); } catch {}
+          try { fs.unlinkSync(finalPath); } catch (err) { console.error('[ChunkedUpload] File cleanup failed:', err); }
         } catch (uploadErr) {
           console.error('[ChunkedUpload] Supabase upload failed, using local file:', uploadErr);
         }
@@ -8031,7 +8039,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       if (req.file && imageUrl && !imageUrl.startsWith('/uploads/')) {
-        try { fs.unlinkSync(req.file.path); } catch {}
+        try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Stories] File cleanup failed:', err); }
       }
       
       const sessionId = req.user.id.toString();
@@ -8227,7 +8235,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           try {
             const [p] = await db.select().from(places).where(eq(places.placeId, story.placeId)).limit(1);
             if (p) place = { placeId: p.placeId, name: p.name, address: p.address };
-          } catch {}
+          } catch (err) {
+            console.error('[Stories] Place lookup failed:', err);
+          }
         }
         const authorDisplayName = user ? (user.displayName ?? user.username) : 'Unknown';
         return {
@@ -8505,7 +8515,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const provider = getMediaStorageProvider();
           providerName = provider.name;
-        } catch {}
+        } catch (err) {
+          console.error('[Media] Provider name check failed:', err);
+        }
         const check = await checkMediaTables();
         tablesReady = check.ok;
         tablesError = check.error;
@@ -8535,7 +8547,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userStories = await storage.getStoriesByUser(req.user.id);
       const activeStories = userStories.filter(s => new Date(s.expiresAt) > new Date());
       if (activeStories.length >= maxStories) {
-        if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+        if (req.file) { try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); } }
         return res.status(429).json({ message: `Maximum ${maxStories} active stories allowed. ${maxStories > 5 ? 'You have bonus slots from story packs.' : 'Purchase a Story Pack for extra slots, or'} delete an existing story or wait for one to expire.`, maxStories });
       }
 
@@ -8544,7 +8556,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const provider = getMediaStorageProvider();
       const supabase = getSupabaseClientForMedia();
       if (!supabase) {
-        try { fs.unlinkSync(req.file.path); } catch {}
+        try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
         return res.status(503).json({ message: 'Supabase client unavailable' });
       }
 
@@ -8573,12 +8585,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             status: 'REJECTED',
             error_reason: `Probe failed: ${probeErr.message || probeErr}`,
           });
-          try { fs.unlinkSync(req.file.path); } catch {}
+          try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
           return res.status(500).json({ error: 'Video probe failed', message: probeErr.message || 'Could not analyze video' });
         }
 
         if (probe.duration_s > 60) {
-          try { fs.unlinkSync(req.file.path); } catch {}
+          try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
           return res.status(400).json({ error: "Story videos must be 60 seconds or less.", duration_s: probe.duration_s });
         }
 
@@ -8602,7 +8614,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             status: 'REJECTED',
             error_reason: `Processing failed: ${processErr.message || processErr}`,
           });
-          try { fs.unlinkSync(req.file.path); } catch {}
+          try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
           return res.status(500).json({ error: 'Video processing failed', message: processErr.message || 'Could not process video' });
         }
 
@@ -8651,7 +8663,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
 
-        try { fs.unlinkSync(req.file.path); } catch {}
+        try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
 
         const { data: inserted, error: insertError } = await supabase
           .from('story_media')
@@ -8700,7 +8712,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           cacheControl: '3600',
         });
 
-        try { fs.unlinkSync(req.file.path); } catch {}
+        try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
 
         const { data: inserted, error: insertError } = await supabase
           .from('story_media')
@@ -8736,7 +8748,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error('[Media] Story upload error:', error);
-      if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); } }
       res.status(500).json({ message: 'Failed to upload story media' });
     } finally {
       cleanupFiles(...tempFiles);
@@ -8761,7 +8773,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (mediaType === 'video') {
         const duration = parseInt(durationSeconds);
         if (duration && duration > 120) {
-          try { fs.unlinkSync(req.file.path); } catch {}
+          try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
           return res.status(400).json({ message: 'Profile video duration cannot exceed 120 seconds' });
         }
       }
@@ -8796,7 +8808,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      try { fs.unlinkSync(req.file.path); } catch {}
+      try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); }
 
       const supabase = getSupabaseClientForMedia();
       if (!supabase) {
@@ -8836,7 +8848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('[Media] Profile upload error:', error);
-      if (req.file) { try { fs.unlinkSync(req.file.path); } catch {} }
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (err) { console.error('[Media] File cleanup failed:', err); } }
       res.status(500).json({ message: 'Failed to upload profile media' });
     }
   });
@@ -9207,7 +9219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
             routeHint: '/following?tab=people',
           });
-          try { broadcastNotification(targetUserId, followNotif); } catch {}
+          try { broadcastNotification(targetUserId, followNotif); } catch (err) { console.error('[Follow] Notification broadcast failed:', err); }
         } else {
           const followerNotif = await storage.createNotification({
             userId: targetUserId,
@@ -9217,7 +9229,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             payload: JSON.stringify({ followId: follow.id, fromUserId: currentUserId }),
             routeHint: '/following?tab=people',
           });
-          try { broadcastNotification(targetUserId, followerNotif); } catch {}
+          try { broadcastNotification(targetUserId, followerNotif); } catch (err) { console.error('[Follow] Notification broadcast failed:', err); }
         }
       } catch (notifError) {
         console.error('Error creating follow notification:', notifError);
@@ -9382,8 +9394,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Invalid user ID' });
       }
 
-      await storage.unfollowUser(req.user.id, targetUserId).catch(() => {});
-      await storage.unfollowUser(targetUserId, req.user.id).catch(() => {});
+      await storage.unfollowUser(req.user.id, targetUserId).catch((err) => { console.error('[Block] Unfollow failed:', err); });
+      await storage.unfollowUser(targetUserId, req.user.id).catch((err) => { console.error('[Block] Unfollow failed:', err); });
 
       await storage.followUser(req.user.id, targetUserId, 'blocked');
 
@@ -10660,7 +10672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (product.category === 'boost') {
         try {
           let meta: any = {};
-          try { meta = product.metadata ? JSON.parse(product.metadata as string) : {}; } catch {}
+          try { meta = product.metadata ? JSON.parse(product.metadata as string) : {}; } catch (err) { console.error('[Store] Failed to parse boost metadata:', err); }
           const durationMinutes = meta.duration_minutes || 30;
           const boostExpiry = new Date(Date.now() + durationMinutes * 60 * 1000);
           const sessionIdStr = userId.toString();
@@ -11205,7 +11217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }),
           routeHint: '/gift-box',
         });
-        try { broadcastNotification(receiverId, giftNotif); } catch {}
+        try { broadcastNotification(receiverId, giftNotif); } catch (err) { console.error('[Gifts] Notification broadcast failed:', err); }
       } catch (notifErr) {
         console.error('Failed to create gift notification:', notifErr);
       }
@@ -14032,9 +14044,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: trimmedMessage.length > 80 ? trimmedMessage.slice(0, 77) + '...' : trimmedMessage,
             routeHint: '/inbox',
           });
-          try { broadcastNotification(u.id, broadcastMsgNotif); } catch {}
+          try { broadcastNotification(u.id, broadcastMsgNotif); } catch (err) { console.error('[Broadcast] Notification broadcast failed:', err); }
           sentCount++;
-        } catch {}
+        } catch (err) {
+          console.error('[Broadcast] Failed to send message to user:', err);
+        }
       }
 
       await storage.createAuditLog({
@@ -15594,7 +15608,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           [String(venueId)]
         );
         currentCount = presenceResult.rows[0]?.count || 0;
-      } catch {}
+      } catch (err) {
+        console.error('[VenueAnalytics] Presence count query failed:', err);
+      }
 
       res.json({
         venueId,
@@ -15662,7 +15678,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: `🏆 You earned the "${badgeKey}" trophy!`,
           routeHint: '/profile/achievements',
         });
-        try { broadcastNotification(userId, badgeNotif); } catch {}
+        try { broadcastNotification(userId, badgeNotif); } catch (err) { console.error('[Badge] Notification broadcast failed:', err); }
       } catch (e) {
         console.error('[Badge] Notification creation failed:', e);
       }
@@ -16877,7 +16893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           payload: JSON.stringify({ fromUserId: senderId, interactionType: 'wave' }),
           routeHint: `/u/${senderId}`,
         });
-        try { broadcastNotification(targetUserId, notif); } catch {}
+        try { broadcastNotification(targetUserId, notif); } catch (err) { console.error('[Wave] Notification broadcast failed:', err); }
       } catch (notifErr) {
         console.error('[Wave] notification error:', notifErr);
       }
@@ -16934,7 +16950,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           payload: JSON.stringify({ fromUserId: senderId, interactionType: 'say-hi' }),
           routeHint: `/u/${senderId}`,
         });
-        try { broadcastNotification(targetUserId, notif); } catch {}
+        try { broadcastNotification(targetUserId, notif); } catch (err) { console.error('[SayHi] Notification broadcast failed:', err); }
       } catch (notifErr) {
         console.error('[SayHi] notification error:', notifErr);
       }
@@ -17043,7 +17059,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           `SELECT mode, COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true GROUP BY mode`
         );
         activeByMode = result.rows.map((r: any) => ({ mode: r.mode || 'unknown', count: parseInt(r.count) }));
-      } catch {}
+      } catch (err) {
+        console.error('[PresenceHealth] Active by mode query failed:', err);
+      }
 
       let staleSessions = 0;
       try {
@@ -17051,7 +17069,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           `SELECT COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true AND updated_at < NOW() - INTERVAL '3 minutes'`
         );
         staleSessions = parseInt(result.rows[0]?.count || '0');
-      } catch {}
+      } catch (err) {
+        console.error('[PresenceHealth] Stale sessions query failed:', err);
+      }
 
       let totalActive = 0;
       try {
@@ -17059,7 +17079,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           `SELECT COUNT(*)::int as count FROM presence_sessions_cache WHERE beacon_on = true`
         );
         totalActive = parseInt(result.rows[0]?.count || '0');
-      } catch {}
+      } catch (err) {
+        console.error('[PresenceHealth] Total active query failed:', err);
+      }
 
       let recentAnomalies: any[] = [];
       try {
@@ -17067,7 +17089,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           `SELECT * FROM presence_anomalies ORDER BY detected_at DESC LIMIT 10`
         );
         recentAnomalies = result.rows;
-      } catch {}
+      } catch (err) {
+        console.error('[PresenceHealth] Recent anomalies query failed:', err);
+      }
 
       const shadowUsernames = ['bmorexbetty', 'Paris_pete', 'shadow_tester'];
       const shadowVerification: any[] = [];

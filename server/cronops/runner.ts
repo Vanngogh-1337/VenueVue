@@ -99,7 +99,7 @@ export async function runJob(jobKey: string, source: RunSource): Promise<{ statu
 
     return { status: 'failed', durationMs, error: errorMsg };
   } finally {
-    await releaseJobLock(jobKey).catch(() => {});
+    await releaseJobLock(jobKey).catch((err) => { console.error(`[CronOps] Failed to release lock for job '${jobKey}':`, err); });
   }
 }
 

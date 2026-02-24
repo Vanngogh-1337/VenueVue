@@ -79,6 +79,11 @@ Key architectural components and features include:
 -   **Remote Flags Fail-Open**: Critical features (placeShadowVenues, harmonyBroker, datingSemantics, presenceGrouping) default to true in production.
 -   **Follow State Consistency**: UserCard follow button shows "Requested" (amber/clock) for pending requests on private accounts.
 -   **Venue Chat Glass Bubbles**: Outgoing venue chat messages use translucent glass style matching DM bubbles.
+-   **Health Endpoint**: GET `/api/health` returns status, version, uptime, dbConnected, redisConnected for Cloudflare/LB probes.
+-   **X-Request-Id Correlation**: Client sends `X-Request-Id` UUID on every API call; server echoes it in response headers and logs for end-to-end tracing.
+-   **Silent Catch Elimination**: All server-side `.catch(() => {})` patterns replaced with logged catches including context tags.
+-   **Light Mode Contrast**: Hard-coded dark colors replaced with theme tokens (popover, foreground, muted-foreground, border) across TooltipCoachmarks, BadgeCase, HUD, main-layout, user-profile.
+-   **GiftSendModal Safety**: Backdrop pointer-events always active when modal is open, eliminating animation race condition.
 
 ## External Dependencies
 -   **Frontend Framework**: React

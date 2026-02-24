@@ -38,7 +38,9 @@ async function tryAdvisoryLock(): Promise<boolean> {
 async function releaseAdvisoryLock(): Promise<void> {
   try {
     await pool.query(`SELECT pg_advisory_unlock($1)`, [ADVISORY_LOCK_ID]);
-  } catch {}
+  } catch (err) {
+    console.error('[PresenceJanitor] Advisory lock release failed:', err);
+  }
 }
 
 async function runSweep() {

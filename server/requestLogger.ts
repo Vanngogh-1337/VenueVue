@@ -3,6 +3,7 @@ import { INSTANCE_ID } from './db';
 
 export interface RequestLog {
   traceId: string;
+  requestId: string;
   instanceId: string;
   method: string;
   path: string;
@@ -65,11 +66,14 @@ export function getLogStats(): {
 
 export function requestLoggerMiddleware() {
   return (req: any, res: any, next: any) => {
-    const traceId = crypto.randomUUID().slice(0, 8);
+    const clientRequestId = req.headers['x-request-id'] as string | undefined;
+    const traceId = clientRequestId || crypto.randomUUID().slice(0, 8);
     const start = Date.now();
     
     req.traceId = traceId;
+    req.requestId = traceId;
     res.setHeader('x-trace-id', traceId);
+    res.setHeader('x-request-id', traceId);
     
     const originalEnd = res.end;
     res.end = function(...args: any[]) {
@@ -78,6 +82,7 @@ export function requestLoggerMiddleware() {
       if (req.path.startsWith('/api/')) {
         const log: RequestLog = {
           traceId,
+          requestId: traceId,
           instanceId: INSTANCE_ID,
           method: req.method,
           path: req.path,

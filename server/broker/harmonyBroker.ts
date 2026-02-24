@@ -25,7 +25,8 @@ async function tryAdvisoryLock(lockId: number): Promise<boolean> {
   try {
     const result = await pool.query(`SELECT pg_try_advisory_lock($1) as locked`, [lockId]);
     return result.rows[0]?.locked === true;
-  } catch {
+  } catch (err) {
+    console.error('[HarmonyBroker] Advisory lock acquire failed:', err);
     return false;
   }
 }
@@ -33,7 +34,9 @@ async function tryAdvisoryLock(lockId: number): Promise<boolean> {
 async function releaseAdvisoryLock(lockId: number): Promise<void> {
   try {
     await pool.query(`SELECT pg_advisory_unlock($1)`, [lockId]);
-  } catch {}
+  } catch (err) {
+    console.error('[HarmonyBroker] Advisory lock release failed:', err);
+  }
 }
 
 async function runAnomalyWatchdog() {
@@ -66,7 +69,9 @@ async function runAnomalyWatchdog() {
             `INSERT INTO presence_anomalies (anomaly_type, user_id, details, detected_at) VALUES ($1, $2, $3, NOW())`,
             [a.type, a.userId || null, JSON.stringify(a.details)]
           );
-        } catch {}
+        } catch (insertErr) {
+          console.error('[HarmonyBroker] Failed to insert anomaly record:', insertErr);
+        }
       }
       console.log(`[HarmonyBroker] Anomaly watchdog found ${anomalies.length} issues`);
     }
@@ -104,7 +109,9 @@ export async function writeOutboxEvent(type: string, payload: any, dedupeKey?: s
         [type, JSON.stringify(payload)]
       );
     }
-  } catch {}
+  } catch (err) {
+    console.error('[HarmonyBroker] writeOutboxEvent failed:', err);
+  }
 }
 
 async function runHealthCheck() {
@@ -162,7 +169,8 @@ async function runHealthCheck() {
         } else {
           shadowUserStatus.push({ username, beaconEnabled: false, hasActiveSession: false });
         }
-      } catch {
+      } catch (err) {
+        console.error(`[HarmonyBroker] Shadow user check failed for '${username}':`, err);
         shadowUserStatus.push({ username, beaconEnabled: false, hasActiveSession: false });
       }
     }

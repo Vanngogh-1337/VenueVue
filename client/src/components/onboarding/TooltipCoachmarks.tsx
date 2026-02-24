@@ -143,7 +143,7 @@ export default function TooltipCoachmarks({ tabKey }: TooltipCoachmarksProps) {
   return createPortal(
     <div
       ref={tooltipRef}
-      className="fixed z-[9999] max-w-xs w-72 rounded-xl bg-gray-900 text-white shadow-2xl p-4"
+      className="fixed z-[9999] max-w-xs w-72 rounded-xl bg-popover text-popover-foreground shadow-2xl p-4"
       style={{
         top: position.top,
         left: position.left,
@@ -152,7 +152,7 @@ export default function TooltipCoachmarks({ tabKey }: TooltipCoachmarksProps) {
       role="tooltip"
     >
       <div
-        className="absolute w-3 h-3 bg-gray-900 rotate-45"
+        className="absolute w-3 h-3 bg-popover rotate-45"
         style={{
           left: position.arrowLeft,
           ...(position.above
@@ -162,11 +162,11 @@ export default function TooltipCoachmarks({ tabKey }: TooltipCoachmarksProps) {
       />
 
       <p className="font-bold text-sm mb-1">{step.title}</p>
-      <p className="text-sm text-gray-300 mb-3">{step.description}</p>
+      <p className="text-sm text-muted-foreground mb-3">{step.description}</p>
 
       <div className="flex items-center justify-between">
         <button
-          className="text-xs text-gray-400 hover:text-white transition-colors"
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
           onClick={dismiss}
         >
           Skip
@@ -174,12 +174,12 @@ export default function TooltipCoachmarks({ tabKey }: TooltipCoachmarksProps) {
 
         <div className="flex items-center gap-3">
           {visibleSteps.length > 1 && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground/70">
               {currentVisibleIdx + 1} of {visibleSteps.length}
             </span>
           )}
           <button
-            className="text-xs font-semibold bg-white text-gray-900 px-3 py-1 rounded-lg hover:bg-gray-200 transition-colors"
+            className="text-xs font-semibold bg-primary text-primary-foreground px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
             onClick={isLast ? dismiss : advance}
           >
             {isLast ? 'Got it' : 'Next'}

@@ -38,7 +38,9 @@ registerJob({
           totalAnomalies += cnt;
           await recordAnomaly('warn', check.name, check.name.split('_')[0], null, { count: cnt });
         }
-      } catch (_: any) {}
+      } catch (err: any) {
+        console.error(`[CronOps:referential_integrity] Check '${check.name}' failed:`, err.message);
+      }
     }
 
     return {

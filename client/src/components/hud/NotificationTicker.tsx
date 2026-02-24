@@ -29,7 +29,7 @@ export function NotificationTicker({ notification, onClick }: NotificationTicker
         style={isPaused ? { animationPlayState: 'paused' } : undefined}
       >
         <span className="text-sm">{emoji}</span>
-        <span className="text-xs text-white/70 group-hover:text-white/90 transition-colors">
+        <span className="text-xs text-foreground/70 group-hover:text-foreground/90 transition-colors">
           {summary}
         </span>
       </div>

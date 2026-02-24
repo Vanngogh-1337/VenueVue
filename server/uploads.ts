@@ -128,7 +128,7 @@ export function mergeChunks(chunksDir: string, totalChunks: number, outputFilena
     const chunkPath = getChunkPath(chunksDir, i);
     if (!fs.existsSync(chunkPath)) {
       writeStream.close();
-      try { fs.unlinkSync(outputPath); } catch {}
+      try { fs.unlinkSync(outputPath); } catch (err) { console.error('[ChunkedUpload] Failed to cleanup partial output:', err); }
       throw new Error(`Missing chunk ${i}`);
     }
     const chunkData = fs.readFileSync(chunkPath);
@@ -144,9 +144,9 @@ export function cleanupChunksDir(chunksDir: string): void {
     if (fs.existsSync(chunksDir)) {
       const files = fs.readdirSync(chunksDir);
       for (const file of files) {
-        try { fs.unlinkSync(path.join(chunksDir, file)); } catch {}
+        try { fs.unlinkSync(path.join(chunksDir, file)); } catch (err) { console.error('[ChunkedUpload] Failed to cleanup chunk file:', err); }
       }
-      try { fs.rmdirSync(chunksDir); } catch {}
+      try { fs.rmdirSync(chunksDir); } catch (err) { console.error('[ChunkedUpload] Failed to remove chunks dir:', err); }
     }
   } catch (err) {
     console.error('[ChunkedUpload] Failed to cleanup chunks dir:', err);

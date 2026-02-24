@@ -133,7 +133,7 @@ export default function BadgeCase() {
                   <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
                 </button>
               </SheetTrigger>
-              <SheetContent data-testid="badgecase-editor" className="w-[380px] sm:w-[420px] bg-black/95 backdrop-blur-xl border-white/10 overflow-y-auto">
+              <SheetContent data-testid="badgecase-editor" className="w-[380px] sm:w-[420px] bg-background/95 dark:bg-black/95 backdrop-blur-xl border-border overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle className="text-foreground">Edit Badge Case</SheetTitle>
                 </SheetHeader>
@@ -172,7 +172,7 @@ export default function BadgeCase() {
                     </div>
                   </div>
 
-                  <div className="border-t border-white/10 pt-4">
+                  <div className="border-t border-border pt-4">
                     <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
                       All Earned Badges
                     </span>

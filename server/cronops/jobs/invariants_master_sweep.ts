@@ -25,7 +25,9 @@ registerJob({
           count: staleStoryCount,
         });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Stories expiry check failed:', err.message);
+    }
 
     try {
       const blockedMedia = await pool.query(
@@ -39,7 +41,9 @@ registerJob({
           count: blockedVisibleCount,
         });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Blocked media check failed:', err.message);
+    }
 
     try {
       const negativeWallets = await pool.query(
@@ -52,7 +56,9 @@ registerJob({
           count: negativeCount,
         });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Negative wallet check failed:', err.message);
+    }
 
     try {
       const negPriceItems = await pool.query(
@@ -63,7 +69,9 @@ registerJob({
         anomaliesFound += negPriceCount;
         await recordAnomaly('warn', 'negative_menu_item_price', 'menu_items', null, { count: negPriceCount });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Menu item price check failed:', err.message);
+    }
 
     try {
       const badOrders = await pool.query(
@@ -74,7 +82,9 @@ registerJob({
         anomaliesFound += badOrderCount;
         await recordAnomaly('warn', 'negative_order_total', 'venue_orders', null, { count: badOrderCount });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Order total check failed:', err.message);
+    }
 
     try {
       const orphanAssignments = await pool.query(
@@ -86,7 +96,9 @@ registerJob({
         anomaliesFound += orphanCount;
         await recordAnomaly('warn', 'orphan_table_assignments', 'venue_table_assignments', null, { count: orphanCount });
       }
-    } catch (_: any) {}
+    } catch (err: any) {
+      console.error('[CronOps:invariants] Orphan table assignments check failed:', err.message);
+    }
 
     return {
       rowsAffected: anomaliesFound,

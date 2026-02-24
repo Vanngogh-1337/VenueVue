@@ -71,7 +71,9 @@ registerJob({
                 }, 180);
                 redisSynced++;
               }
-            } catch {}
+            } catch (redisErr) {
+              console.error(`[PresenceCacheSync] Redis set failed for user ${row.user_id}:`, redisErr);
+            }
           }
         } catch (err: any) {
           console.error(`[PresenceCacheSync] Error syncing user ${row.user_id}:`, err.message);
@@ -86,7 +88,9 @@ registerJob({
             if (!isNaN(userId)) {
               await redisDeletePresence(userId);
             }
-          } catch {}
+          } catch (err) {
+            console.error(`[PresenceCacheSync] Redis delete failed for user ${row.user_id}:`, err);
+          }
         }
       }
 

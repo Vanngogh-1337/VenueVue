@@ -22,7 +22,7 @@ export function HudBar() {
         style={{ zIndex: 10 }}
         aria-label="Open notifications"
       >
-        <Bell className="h-5 w-5 text-white/80" />
+        <Bell className="h-5 w-5 text-foreground/80" />
         {unreadCount > 0 && (
           <span
             data-testid="hud-unread-dot"

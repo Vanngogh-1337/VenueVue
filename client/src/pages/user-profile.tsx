@@ -417,8 +417,8 @@ export default function UserProfile() {
             <div className="space-y-2.5">
               {aboutFields.map((field, i) => (
                 <div key={field.label} className="flex items-start gap-3 text-sm">
-                  <span className="text-gray-400 w-24 flex-shrink-0">{field.label}</span>
-                  <span className="text-cyan-300">{field.value}</span>
+                  <span className="text-muted-foreground w-24 flex-shrink-0">{field.label}</span>
+                  <span className="text-foreground">{field.value}</span>
                 </div>
               ))}
 
@@ -427,7 +427,7 @@ export default function UserProfile() {
               )}
             </div>
 
-            <div className="mt-4 pt-4 border-t border-white/10" data-testid="chips-viewed-user" data-user-id={user.id} data-chips-render-source="viewedUser">
+            <div className="mt-4 pt-4 border-t border-border" data-testid="chips-viewed-user" data-user-id={user.id} data-chips-render-source="viewedUser">
               <ProfileChipsSections profile={user} />
             </div>
           </div>

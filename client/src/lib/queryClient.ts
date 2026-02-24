@@ -17,12 +17,20 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+function generateRequestId(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export async function apiRequest(
   method: string,
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
   const headers: Record<string, string> = data ? { "Content-Type": "application/json" } : {};
+  headers['x-request-id'] = generateRequestId();
   
   const csrfToken = getCsrfToken();
   if (csrfToken && method !== 'GET') {
@@ -48,6 +56,7 @@ export const getQueryFn: <T>(options: {
   async ({ queryKey }) => {
     const res = await fetch(queryKey[0] as string, {
       credentials: "include",
+      headers: { 'x-request-id': generateRequestId() },
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
