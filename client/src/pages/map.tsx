@@ -574,10 +574,24 @@ export default function MapPage() {
 
   if (isLoading) {
     return (
-      <div className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)] flex items-center justify-center">
-        <div className="text-center">
-          <Skeleton className="h-12 w-12 rounded-full mx-auto mb-4" />
-          <Skeleton className="h-4 w-32 mx-auto" />
+      <div className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)] flex items-center justify-center px-4">
+        <div className="w-full max-w-lg space-y-3">
+          <div className="animate-pulse rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+            <div className="h-40 rounded bg-white/10 mb-3" />
+            <div className="h-4 rounded bg-white/10 mb-2 w-3/4" />
+            <div className="h-3 rounded bg-white/10 w-1/2" />
+          </div>
+          <div className="animate-pulse rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-white/10" />
+              <div className="flex-1">
+                <div className="h-4 w-24 rounded bg-white/10 mb-1" />
+                <div className="h-3 w-16 rounded bg-white/10" />
+              </div>
+            </div>
+            <div className="h-3 rounded bg-white/10 mb-2 w-full" />
+            <div className="h-3 rounded bg-white/10 w-2/3" />
+          </div>
         </div>
       </div>
     );

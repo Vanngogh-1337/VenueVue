@@ -1,41 +1,56 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii } from '../theme/tokens';
+import api from '../api';
 
 import ExploreScreen from '../screens/ExploreScreen';
 import MapScreen from '../screens/MapScreen';
-import StoriesScreen from '../screens/StoriesScreen';
-import MessagesScreen from '../screens/MessagesScreen';
+import BeaconDiscoveryScreen from '../screens/BeaconDiscoveryScreen';
+import InboxScreen from '../screens/InboxScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
-
-function TabIcon({ name, focused }: { name: string; focused: boolean }) {
-  const iconMap: Record<string, string> = {
-    Explore: '🔍',
-    Map: '🗺️',
-    Stories: '📖',
-    Messages: '💬',
-    Profile: '👤',
-  };
-
-  return (
-    <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
-      <Text style={styles.iconText}>{iconMap[name] || '•'}</Text>
-    </View>
-  );
-}
 
 interface BottomTabsProps {
   onLogout?: () => Promise<void>;
 }
 
 export default function BottomTabs({ onLogout }: BottomTabsProps) {
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+
+  useEffect(() => {
+    const fetchNotifCount = () => {
+      api.getNotifications().then((data: any) => {
+        const notifs = Array.isArray(data) ? data : data?.notifications || [];
+        const unread = notifs.filter((n: any) => !n.read).length;
+        setUnreadNotifCount(unread);
+      }).catch(() => {});
+    };
+    fetchNotifCount();
+    const interval = setInterval(fetchNotifCount, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused }) => <TabIcon name={route.name} focused={focused} />,
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName: keyof typeof Ionicons.glyphMap = 'ellipse-outline';
+          switch (route.name) {
+            case 'Explore': iconName = focused ? 'compass' : 'compass-outline'; break;
+            case 'Map': iconName = focused ? 'map' : 'map-outline'; break;
+            case 'Beacon': iconName = focused ? 'radio' : 'radio-outline'; break;
+            case 'Inbox': iconName = focused ? 'chatbubbles' : 'chatbubbles-outline'; break;
+            case 'Profile': iconName = focused ? 'person' : 'person-outline'; break;
+          }
+          return (
+            <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
+              <Ionicons name={iconName} size={22} color={focused ? colors.neon.cyan : colors.text.muted} />
+            </View>
+          );
+        },
         tabBarShowLabel: false,
         tabBarStyle: styles.tabBar,
         tabBarActiveTintColor: colors.neon.cyan,
@@ -56,20 +71,24 @@ export default function BottomTabs({ onLogout }: BottomTabsProps) {
         options={{ title: 'Map' }}
       />
       <Tab.Screen
-        name="Stories"
-        component={StoriesScreen}
-        options={{ title: 'Stories' }}
+        name="Beacon"
+        component={BeaconDiscoveryScreen}
+        options={{ title: 'Beacon' }}
       />
       <Tab.Screen
-        name="Messages"
-        component={MessagesScreen}
+        name="Inbox"
+        component={InboxScreen}
         options={{ title: 'Messages' }}
       />
       <Tab.Screen
         name="Profile"
-        options={{ title: 'Profile' }}
+        options={{
+          title: 'Profile',
+          tabBarBadge: unreadNotifCount > 0 ? unreadNotifCount : undefined,
+          tabBarBadgeStyle: styles.badge,
+        }}
       >
-        {() => <ProfileScreen onLogout={onLogout} />}
+        {(props) => <ProfileScreen {...props} onLogout={onLogout} />}
       </Tab.Screen>
     </Tab.Navigator>
   );
@@ -109,13 +128,13 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  icon: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  iconText: {
-    fontSize: 22,
+  badge: {
+    backgroundColor: colors.neon.cyan,
+    color: '#000',
+    fontSize: 10,
+    fontWeight: '700',
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
   },
 });

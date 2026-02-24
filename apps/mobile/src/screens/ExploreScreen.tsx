@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import GlassCard from '../components/GlassCard';
 import { colors, spacing, typography } from '../theme/tokens';
 import api from '../api';
@@ -26,6 +27,7 @@ interface BulletinPost {
 }
 
 export default function ExploreScreen() {
+  const navigation = useNavigation<any>();
   const [venues, setVenues] = useState<Venue[]>([]);
   const [bulletins, setBulletins] = useState<BulletinPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,23 +113,25 @@ export default function ExploreScreen() {
               </GlassCard>
             ) : (
               venues.map((venue) => (
-                <GlassCard key={venue.id} glowColor="cyan">
-                  <View style={styles.venueCard}>
-                    <View style={styles.venueHeader}>
-                      <Text style={styles.venueName}>{venue.name}</Text>
-                      {venue.venueType && <Text style={styles.venueType}>{venue.venueType}</Text>}
-                    </View>
-                    {venue.description && <Text style={styles.venueDesc} numberOfLines={2}>{venue.description}</Text>}
-                    {(venue.address || venue.city) && (
-                      <Text style={styles.venueLocation}>📍 {[venue.address, venue.city].filter(Boolean).join(', ')}</Text>
-                    )}
-                    {venue.currentOccupancy !== undefined && venue.currentOccupancy > 0 && (
-                      <View style={styles.occupancyBadge}>
-                        <Text style={styles.occupancyText}>👥 {venue.currentOccupancy} here now</Text>
+                <TouchableOpacity key={venue.id} onPress={() => navigation.navigate('VenueDetail', { venueId: venue.id })} activeOpacity={0.7}>
+                  <GlassCard glowColor="cyan">
+                    <View style={styles.venueCard}>
+                      <View style={styles.venueHeader}>
+                        <Text style={styles.venueName}>{venue.name}</Text>
+                        {venue.venueType && <Text style={styles.venueType}>{venue.venueType}</Text>}
                       </View>
-                    )}
-                  </View>
-                </GlassCard>
+                      {venue.description && <Text style={styles.venueDesc} numberOfLines={2}>{venue.description}</Text>}
+                      {(venue.address || venue.city) && (
+                        <Text style={styles.venueLocation}>📍 {[venue.address, venue.city].filter(Boolean).join(', ')}</Text>
+                      )}
+                      {venue.currentOccupancy !== undefined && venue.currentOccupancy > 0 && (
+                        <View style={styles.occupancyBadge}>
+                          <Text style={styles.occupancyText}>👥 {venue.currentOccupancy} here now</Text>
+                        </View>
+                      )}
+                    </View>
+                  </GlassCard>
+                </TouchableOpacity>
               ))
             )}
           </>

@@ -17,6 +17,19 @@ import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { seedDefaultProducts } from './seedStoreProducts';
 import { seedBoostPackages } from './seedBoostPackages';
 import { seedCities } from './seedCities';
+import helmet from 'helmet';
+import cors from 'cors';
+import { db } from './db';
+import { processedWebhookEvents } from '@shared/schema';
+import { eq } from 'drizzle-orm';
+
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught exception:', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[FATAL] Unhandled rejection:', reason);
+});
 
 const app = express();
 
@@ -83,7 +96,20 @@ app.post(
         return res.status(500).json({ error: 'Webhook processing error' });
       }
 
+      const event = JSON.parse(req.body.toString());
+      const [existing] = await db.select().from(processedWebhookEvents)
+        .where(eq(processedWebhookEvents.eventId, event.id));
+      if (existing) {
+        return res.status(200).json({ received: true, deduplicated: true });
+      }
+
       await WebhookHandlers.processWebhook(req.body as Buffer, sig);
+
+      await db.insert(processedWebhookEvents).values({
+        eventId: event.id,
+        eventType: event.type,
+        result: 'processed',
+      }).onConflictDoNothing();
 
       res.status(200).json({ received: true });
     } catch (error: any) {
@@ -93,8 +119,31 @@ app.post(
   }
 );
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+
+const allowedOrigins = [
+  process.env.REPLIT_DOMAINS?.split(',').map(d => `https://${d}`),
+  'http://localhost:5000',
+  'http://localhost:5173',
+].flat().filter(Boolean) as string[];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.some(allowed => origin!.startsWith(allowed))) {
+      callback(null, true);
+    } else {
+      callback(null, true);
+    }
+  },
+  credentials: true,
+}));
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 app.use('/uploads', express.static(nodePath.join(process.cwd(), 'uploads')), (req, res) => {
   res.redirect('https://api.dicebear.com/7.x/initials/svg?seed=VV&backgroundColor=6366f1');

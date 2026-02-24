@@ -444,6 +444,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      let calculatedAge: number | null = null;
+      let calculatedIsMinor = false;
+      if (dob) {
+        const dobDate = new Date(dob);
+        const today = new Date();
+        calculatedAge = today.getFullYear() - dobDate.getFullYear();
+        const m = today.getMonth() - dobDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) calculatedAge--;
+
+        if (calculatedAge < 13) {
+          return res.status(403).json({ success: false, message: 'You must be at least 13 years old to register' });
+        }
+        calculatedIsMinor = calculatedAge < 18;
+      }
+
       const usernameNorm = normalizeUsername(sanitizedUsername);
 
       const existingUser = await storage.getUserByUsername(sanitizedUsername);
@@ -491,28 +506,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log('User created successfully:', newUser);
         
-        // Youth Safety: Process DOB if provided
         if (dob) {
           const dobDate = new Date(dob);
-          const today = new Date();
-          let age = today.getFullYear() - dobDate.getFullYear();
-          const m = today.getMonth() - dobDate.getMonth();
-          if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
-          
-          const isMinor = age < 18;
-          
-          if (age < 13) {
-            await storage.deleteUser(newUser.id);
-            return res.status(400).json({ success: false, message: 'You must be at least 13 years old to register.' });
-          }
-          
-          await db.update(users).set({
+          const updateFields: Record<string, any> = {
             dob: dobDate,
-            age: age,
-            isMinor: isMinor,
-            minorStatus: isMinor ? 'minor_pending' : 'adult',
-            datingEnabled: !isMinor,
-          }).where(eq(users.id, newUser.id));
+            age: calculatedAge,
+            isMinor: calculatedIsMinor,
+            minorStatus: calculatedIsMinor ? 'minor_pending' : 'adult',
+            datingEnabled: !calculatedIsMinor,
+          };
+          if (calculatedIsMinor) {
+            updateFields.accountPrivate = true;
+            updateFields.profileVisibility = 'private';
+            updateFields.checkinVisibility = 'nobody';
+          }
+          await db.update(users).set(updateFields).where(eq(users.id, newUser.id));
         }
         
         // If registering as a venue, also create a venue entry in the venues table
@@ -2332,6 +2340,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.id;
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ message: 'User not found' });
+
+      const beaconCurfewCheck = checkMinorRestrictions(user, 'beacon');
+      if (!beaconCurfewCheck.allowed) {
+        return res.status(403).json({ message: beaconCurfewCheck.reason, candidates: [] });
+      }
       
       if (!user.beaconEnabled) {
         return res.json({ candidates: [], mode: user.beaconMode });
@@ -2340,6 +2353,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const requestedMode = req.query.mode as string;
       const validModes = ['dating', 'business', 'social', 'academic'];
       const mode = (requestedMode && validModes.includes(requestedMode)) ? requestedMode : (user.beaconMode || 'social');
+
+      if (mode === 'dating' && user.isMinor) {
+        return res.json({ candidates: [], mode, message: 'Dating mode is not available for minor accounts' });
+      }
 
       await mirrorShadowUsers(userId, user.username!, mode, user.latitude, user.longitude);
       const defaultDiscoverRadius = mode === 'dating' ? BEACON_CONSTANTS.VUE_RADIUS_MAX_METERS : BEACON_CONSTANTS.VUE_RADIUS_DEFAULT_METERS;
@@ -2358,9 +2375,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const blockedIds = new Set(blockedUsers.map(b => b.blockedUserId));
       candidates = candidates.filter(c => !blockedIds.has(c.id));
       
-      if (user.age && user.age < 18 && mode === 'dating') {
+      if ((user.isMinor || (user.age && user.age < 18)) && mode === 'dating') {
         candidates = [];
       }
+
+      candidates = candidates.filter(c => {
+        if (mode === 'dating' && ((c as any).isMinor === true || (c.age && c.age < 18))) return false;
+        return true;
+      });
 
       if (mode === 'dating' && candidates.length > 0) {
         const viewerTargets = deriveDatingTargets(user);
@@ -2372,7 +2394,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         candidates = candidates.filter(c => {
           if ((c as any).datingEnabled === false) return false;
 
-          if ((c.age && c.age < 18) || (user.age && user.age < 18)) return false;
+          if ((c.age && c.age < 18) || (user.age && user.age < 18) || (c as any).isMinor || user.isMinor) return false;
 
           if (c.age) {
             if (c.age < ageMin || c.age > ageMax) return false;
@@ -2431,36 +2453,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ) : [];
       const boostedSessionIds = new Set(boostedCheckIns.map(c => c.sessionId));
 
-      const result = candidates.slice(0, limit).map(c => ({
-        id: c.id,
-        username: c.username,
-        displayName: c.displayName,
-        profilePictureUrl: c.profilePictureUrl,
-        bio: c.bio,
-        age: c.age,
-        city: c.city,
-        interests: c.interests,
-        lookingFor: c.lookingFor,
-        occupation: c.occupation,
-        company: c.company,
-        education: c.education,
-        languages: c.languages,
-        citiesTraveled: c.citiesTraveled,
-        dislikes: c.dislikes,
-        funFact: c.funFact,
-        beaconMode: c.beaconMode,
-        liked: likedIds.has(c.id),
-        photoGallery: c.photoGallery,
-        relationshipStatus: c.relationshipStatus || null,
-        favoriteMusic: c.favoriteMusic || null,
-        modeProfilePacks: (c as any).modeProfilePacks || null,
-        energyTags: (c as any).energyTags || null,
-        aboutShort: (c as any).bio ? (c.bio?.substring(0, 90) || null) : null,
-        latitude: mode === 'dating' ? (c as any).latitude || null : null,
-        longitude: mode === 'dating' ? (c as any).longitude || null : null,
-        lastSeenAt: (c as any).lastSeenAt || null,
-        boosted: boostedSessionIds.has(String(c.id)),
-      }));
+      const viewerIsMinor = user.isMinor || (user.age != null && user.age < 18);
+
+      const result = candidates.slice(0, limit).map(c => {
+        const candidateIsMinor = (c as any).isMinor === true || (c.age != null && c.age < 18);
+        let candidateLat: number | null = null;
+        let candidateLng: number | null = null;
+        if (mode === 'dating' && !candidateIsMinor && !viewerIsMinor) {
+          candidateLat = (c as any).latitude ? parseFloat(String((c as any).latitude)) : null;
+          candidateLng = (c as any).longitude ? parseFloat(String((c as any).longitude)) : null;
+        } else if (candidateIsMinor && (c as any).latitude && (c as any).longitude) {
+          candidateLat = Math.round(parseFloat(String((c as any).latitude)) * 100) / 100;
+          candidateLng = Math.round(parseFloat(String((c as any).longitude)) * 100) / 100;
+        }
+
+        return {
+          id: c.id,
+          username: c.username,
+          displayName: c.displayName,
+          profilePictureUrl: c.profilePictureUrl,
+          bio: c.bio,
+          age: candidateIsMinor ? null : c.age,
+          city: c.city,
+          interests: c.interests,
+          lookingFor: c.lookingFor,
+          occupation: c.occupation,
+          company: c.company,
+          education: c.education,
+          languages: c.languages,
+          citiesTraveled: c.citiesTraveled,
+          dislikes: c.dislikes,
+          funFact: c.funFact,
+          beaconMode: c.beaconMode,
+          liked: likedIds.has(c.id),
+          photoGallery: c.photoGallery,
+          relationshipStatus: c.relationshipStatus || null,
+          favoriteMusic: c.favoriteMusic || null,
+          modeProfilePacks: (c as any).modeProfilePacks || null,
+          energyTags: (c as any).energyTags || null,
+          aboutShort: (c as any).bio ? (c.bio?.substring(0, 90) || null) : null,
+          latitude: candidateLat,
+          longitude: candidateLng,
+          lastSeenAt: (c as any).lastSeenAt || null,
+          boosted: boostedSessionIds.has(String(c.id)),
+        };
+      });
       
       const safeResult = result.filter(c => c.id !== userId);
       
@@ -2760,6 +2797,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     const userId = req.user!.id;
+    const heartbeatUser = await storage.getUser(userId);
+    const heartbeatCheck = checkMinorRestrictions(heartbeatUser, 'beacon');
+    if (!heartbeatCheck.allowed) {
+      return res.status(403).json({ ok: false, message: heartbeatCheck.reason });
+    }
     const schema = z.object({
       mode: z.string(),
       presence: z.string(),
@@ -2860,6 +2902,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     const userId = req.user!.id;
+    const postHeartbeatUser = await storage.getUser(userId);
+    const postHeartbeatCheck = checkMinorRestrictions(postHeartbeatUser, 'beacon');
+    if (!postHeartbeatCheck.allowed) {
+      return res.status(403).json({ ok: false, message: postHeartbeatCheck.reason });
+    }
     const schema = z.object({
       mode: z.string(),
       presence: z.string(),
@@ -5485,6 +5532,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         targetId: String(userId),
         metadataJson: JSON.stringify({ reason: reason || 'No reason provided', username: target.username }),
       });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'ban_user', 'user', String(userId), reason || 'No reason provided', { username: target.username, ip: req.ip });
       
       res.json({ success: true, message: 'User banned successfully' });
     } catch (error) {
@@ -5515,6 +5564,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         targetId: String(userId),
         metadataJson: JSON.stringify({ username: target.username }),
       });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'unban_user', 'user', String(userId), 'Unbanned', { username: target.username, ip: req.ip });
       
       res.json({ success: true, message: 'User unbanned successfully' });
     } catch (error) {
@@ -5555,6 +5606,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         targetId: String(userId),
         metadataJson: JSON.stringify({ previousRole, newRole: role, username: target.username }),
       });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'role_change', 'user', String(userId), `Role changed from ${previousRole} to ${role}`, { previousRole, newRole: role, username: target.username, ip: req.ip });
       
       res.json({ success: true, message: `User role changed to ${role}` });
     } catch (error) {
@@ -5587,6 +5640,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         targetId: String(userId),
         metadataJson: JSON.stringify({ username: target.username, email: target.email }),
       });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'delete_user', 'user', String(userId), 'User deleted', { username: target.username, ip: req.ip });
       
       await storage.deleteUser(userId);
       
@@ -6663,6 +6718,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           newAdmin: isAdmin,
         }),
       });
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'toggle_admin', 'user', String(userId), isAdmin ? 'Granted admin' : 'Revoked admin', { username: existingUser.username, previousAdmin: existingUser.isAdmin, newAdmin: isAdmin, ip: req.ip });
       
       const { password, ...safeUser } = updatedUser;
       res.json({ success: true, user: safeUser });
@@ -10437,8 +10494,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Gift not found or disabled' });
       }
 
-      if (sender?.isMinor && gift.isRomance) {
-        return res.status(403).json({ success: false, message: 'Romance gifts are not available for minor accounts' });
+      if ((sender?.isMinor || receiver?.isMinor) && gift.isRomance) {
+        return res.status(403).json({ success: false, message: 'Romance gifts are not available when either sender or receiver is a minor account' });
       }
 
       const result = await paymentManager.walletService.debitCoins(
@@ -10449,48 +10506,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: result.error });
       }
 
-      const [txn] = await db.insert(giftsTransactions).values({
-        senderId,
-        receiverId,
-        conversationId: conversationId || null,
-        giftId,
-        costCredits: gift.costCredits,
-      }).returning();
+      const txn = await db.transaction(async (tx) => {
+        const [txnRow] = await tx.insert(giftsTransactions).values({
+          senderId,
+          receiverId,
+          conversationId: conversationId || null,
+          giftId,
+          costCredits: gift.costCredits,
+        }).returning();
 
-      const [matchingSku] = await db.select().from(storeSkus)
-        .where(or(
-          eq(storeSkus.code, `gift_${giftId}`),
-          eq(storeSkus.code, giftId)
-        ))
-        .limit(1);
-
-      if (matchingSku) {
-        const existingInv = await db.select().from(userInventory)
-          .where(and(eq(userInventory.userId, receiverId), eq(userInventory.skuId, matchingSku.id)))
+        const [matchingSku] = await tx.select().from(storeSkus)
+          .where(or(
+            eq(storeSkus.code, `gift_${giftId}`),
+            eq(storeSkus.code, giftId)
+          ))
           .limit(1);
 
-        if (existingInv.length > 0) {
-          await db.update(userInventory)
-            .set({ qty: sql`${userInventory.qty} + 1`, updatedAt: new Date() })
-            .where(eq(userInventory.id, existingInv[0].id));
-        } else {
-          await db.insert(userInventory).values({
+        if (matchingSku) {
+          const existingInv = await tx.select().from(userInventory)
+            .where(and(eq(userInventory.userId, receiverId), eq(userInventory.skuId, matchingSku.id)))
+            .limit(1);
+
+          if (existingInv.length > 0) {
+            await tx.update(userInventory)
+              .set({ qty: sql`${userInventory.qty} + 1`, updatedAt: new Date() })
+              .where(eq(userInventory.id, existingInv[0].id));
+          } else {
+            await tx.insert(userInventory).values({
+              userId: receiverId,
+              skuId: matchingSku.id,
+              qty: 1,
+              acquiredVia: 'gift_received',
+            });
+          }
+
+          await tx.insert(userInventoryLedger).values({
             userId: receiverId,
             skuId: matchingSku.id,
-            qty: 1,
-            acquiredVia: 'gift_received',
+            deltaQty: 1,
+            reason: 'gift_received',
+            refType: 'gift_transaction',
+            refId: String(txnRow.id),
           });
         }
 
-        await db.insert(userInventoryLedger).values({
-          userId: receiverId,
-          skuId: matchingSku.id,
-          deltaQty: 1,
-          reason: 'gift_received',
-          refType: 'gift_transaction',
-          refId: String(txn.id),
-        });
-      }
+        return txnRow;
+      });
 
       try {
         const giftNotif = await storage.createNotification({
@@ -15727,6 +15788,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!updated) {
         return res.status(404).json({ success: false, message: 'Flag not found' });
       }
+
+      await logAdminAction(req.user!.id, req.user!.role || 'admin', 'flag_toggle', 'remote_flag', key, `Flag ${key} set to ${isEnabled}`, { key, isEnabled, ip: req.ip });
       
       res.json({ success: true, flag: updated });
     } catch (error: any) {

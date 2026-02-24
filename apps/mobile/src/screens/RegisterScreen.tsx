@@ -8,20 +8,57 @@ interface RegisterScreenProps {
   onNavigateLogin: () => void;
 }
 
+function calculateAge(dateOfBirth: string): number {
+  const dob = new Date(dateOfBirth);
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age--;
+  }
+  return age;
+}
+
 export default function RegisterScreen({ onRegister, onNavigateLogin }: RegisterScreenProps) {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [loading, setLoading] = useState(false);
+  const [ageWarning, setAgeWarning] = useState('');
+
+  const handleDobChange = (text: string) => {
+    setDateOfBirth(text);
+    setAgeWarning('');
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (dateRegex.test(text)) {
+      const age = calculateAge(text);
+      if (age < 13) {
+        setAgeWarning('You must be at least 13 years old to use VenueVue.');
+      } else if (age >= 13 && age < 18) {
+        setAgeWarning('Users aged 13-17 require guardian consent to use VenueVue.');
+      }
+    }
+  };
 
   const handleRegister = async () => {
-    if (!username.trim() || !email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
+    if (!username.trim() || !email.trim() || !password.trim() || !dateOfBirth.trim()) {
+      Alert.alert('Error', 'Please fill in all fields including date of birth');
       return;
     }
     if (password !== confirmPassword) {
       Alert.alert('Error', 'Passwords do not match');
+      return;
+    }
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dateRegex.test(dateOfBirth)) {
+      Alert.alert('Error', 'Please enter date of birth in YYYY-MM-DD format');
+      return;
+    }
+    const age = calculateAge(dateOfBirth);
+    if (age < 13) {
+      Alert.alert('Age Restriction', 'You must be at least 13 years old to create an account.');
       return;
     }
     setLoading(true);
@@ -46,6 +83,21 @@ export default function RegisterScreen({ onRegister, onNavigateLogin }: Register
           <View style={styles.form}>
             <TextInput style={styles.input} placeholder="Username" placeholderTextColor={colors.text.muted} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
             <TextInput style={styles.input} placeholder="Email" placeholderTextColor={colors.text.muted} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+            <TextInput
+              style={styles.input}
+              placeholder="Date of Birth (YYYY-MM-DD)"
+              placeholderTextColor={colors.text.muted}
+              value={dateOfBirth}
+              onChangeText={handleDobChange}
+              autoCapitalize="none"
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+            />
+            {ageWarning !== '' && (
+              <Text style={[styles.ageWarning, calculateAge(dateOfBirth) < 13 ? styles.ageError : styles.ageNotice]}>
+                {ageWarning}
+              </Text>
+            )}
             <TextInput style={styles.input} placeholder="Password" placeholderTextColor={colors.text.muted} value={password} onChangeText={setPassword} secureTextEntry />
             <TextInput style={styles.input} placeholder="Confirm Password" placeholderTextColor={colors.text.muted} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
             <TouchableOpacity style={styles.registerBtn} onPress={handleRegister} disabled={loading}>
@@ -82,4 +134,7 @@ const styles = StyleSheet.create({
   loginLink: { alignItems: 'center', marginTop: spacing.xxl, marginBottom: spacing.xxxl },
   loginText: { color: colors.text.secondary, fontSize: typography.fontSize.sm },
   loginHighlight: { color: colors.neon.cyan, fontWeight: '600' },
+  ageWarning: { fontSize: typography.fontSize.xs, paddingHorizontal: spacing.xs, marginTop: -spacing.xs },
+  ageError: { color: colors.status.error },
+  ageNotice: { color: colors.status.warning },
 });

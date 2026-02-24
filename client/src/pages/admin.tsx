@@ -288,9 +288,14 @@ export default function Admin() {
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px] pt-16" data-glass="true">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400 mx-auto mb-4"></div>
-          <p className="text-white/50">Loading...</p>
+        <div className="w-full max-w-md space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="animate-pulse rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+              <div className="h-4 rounded bg-white/10 mb-2 w-full" />
+              <div className="h-3 rounded bg-white/10 mb-2 w-3/4" />
+              <div className="h-3 rounded bg-white/10 w-1/2" />
+            </div>
+          ))}
         </div>
       </div>
     );

@@ -69,6 +69,7 @@ import { useViewportVars } from "@/lib/useViewportVars";
 import { GiftReceivedOverlay } from "@/components/GiftReceivedOverlay";
 import { MatchCelebrationOverlay } from "@/components/MatchCelebrationOverlay";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { OfflineBanner } from "@/components/ui/offline-banner";
 
 function OverlayManager() {
   const [giftOverlay, setGiftOverlay] = useState<{ emoji: string; label: string; senderName: string } | null>(null);
@@ -450,6 +451,7 @@ function App() {
         <VVThemeProvider>
           <TooltipProvider>
             <ActorProvider>
+              <OfflineBanner />
               <ScrollToTop />
               <AppBackground />
               <MainLayout>

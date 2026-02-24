@@ -2828,3 +2828,11 @@ export const insertStoreSkuProductMapSchema = createInsertSchema(storeSkuProduct
 });
 export type InsertStoreSkuProductMap = z.infer<typeof insertStoreSkuProductMapSchema>;
 export type StoreSkuProductMap = typeof storeSkuProductMap.$inferSelect;
+
+export const processedWebhookEvents = pgTable("processed_webhook_events", {
+  id: serial("id").primaryKey(),
+  eventId: varchar("event_id", { length: 255 }).notNull().unique(),
+  eventType: varchar("event_type", { length: 255 }),
+  processedAt: timestamp("processed_at").defaultNow(),
+  result: text("result"),
+});

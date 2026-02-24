@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import GlassCard from '../components/GlassCard';
 import { colors, spacing, typography, radii } from '../theme/tokens';
 import api from '../api';
@@ -21,6 +23,7 @@ interface ProfileScreenProps {
 }
 
 export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
+  const navigation = useNavigation<any>();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -76,6 +79,29 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
           </View>
         </GlassCard>
 
+        <GlassCard>
+          <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('Notifications')}>
+            <Ionicons name="notifications-outline" size={20} color={colors.neon.cyan} />
+            <Text style={styles.menuText}>Notifications</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('BadgeCase')}>
+            <Ionicons name="trophy-outline" size={20} color={colors.neon.cyan} />
+            <Text style={styles.menuText}>Badge Case</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('Store')}>
+            <Ionicons name="cart-outline" size={20} color={colors.neon.cyan} />
+            <Text style={styles.menuText}>Store</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.menuRow, styles.menuRowLast]} onPress={() => navigation.navigate('Settings')}>
+            <Ionicons name="settings-outline" size={20} color={colors.neon.cyan} />
+            <Text style={styles.menuText}>Settings</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+        </GlassCard>
+
         {onLogout && (
           <GlassCard>
             <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
@@ -104,6 +130,16 @@ const styles = StyleSheet.create({
   statValue: { fontSize: typography.fontSize.lg, fontWeight: '700', color: colors.text.primary },
   statLabel: { fontSize: typography.fontSize.xs, color: colors.text.muted, marginTop: 2 },
   statDivider: { width: 1, backgroundColor: colors.border.soft },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.soft,
+    gap: spacing.md,
+  },
+  menuRowLast: { borderBottomWidth: 0 },
+  menuText: { flex: 1, fontSize: typography.fontSize.base, color: colors.text.primary },
   logoutBtn: { alignItems: 'center', paddingVertical: spacing.md, borderWidth: 1, borderColor: colors.status.error, borderRadius: radii.md },
   logoutText: { color: colors.status.error, fontSize: typography.fontSize.base, fontWeight: '600' },
 });

@@ -341,8 +341,15 @@ export default function Chat() {
         <div className="flex-1 flex flex-col">
           <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
             {isLoading ? (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                Loading messages...
+              <div className="p-4 space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className={`flex ${i % 2 === 0 ? 'justify-end' : 'justify-start'}`}>
+                    <div className="animate-pulse rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-md max-w-[70%]">
+                      <div className="h-3 rounded bg-white/10 mb-2 w-32" />
+                      <div className="h-3 rounded bg-white/10 w-20" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : messagesError ? (
               <div className="flex flex-col items-center justify-center h-full p-8 text-center">

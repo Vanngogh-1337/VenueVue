@@ -257,6 +257,58 @@ class ApiClient {
   async startBoost(clientRequestId?: string): Promise<unknown> {
     return this.post('/api/boost', clientRequestId ? { clientRequestId } : undefined);
   }
+
+  // Wallet
+  async getWallet(): Promise<unknown> {
+    return this.get('/api/wallet');
+  }
+
+  // Badges
+  async getBadgeCase(): Promise<unknown> {
+    return this.get('/api/badges/case');
+  }
+
+  // Dating
+  async sendLike(targetUserId: number): Promise<unknown> {
+    return this.post('/api/dating/like', { targetUserId });
+  }
+
+  async getMatches(): Promise<unknown[]> {
+    return this.get('/api/matches');
+  }
+
+  async getMatchThread(matchId: number): Promise<unknown> {
+    return this.get(`/api/matches/${matchId}/thread`);
+  }
+
+  // Notification preferences
+  async updateNotificationPrefs(prefs: Record<string, boolean>): Promise<unknown> {
+    return this.patch('/api/user/notification-preferences', prefs);
+  }
+
+  // Venue details
+  async getVenueEvents(venueId: number): Promise<unknown[]> {
+    return this.get(`/api/venues/${venueId}/events`);
+  }
+
+  async getVenueCheckins(venueId: number): Promise<unknown[]> {
+    return this.get(`/api/venues/${venueId}/checkins`);
+  }
+
+  // Store purchase
+  async purchaseItem(productSlug: string): Promise<unknown> {
+    return this.post('/api/store/purchase', { productSlug });
+  }
+
+  // Gift catalog
+  async getGiftCatalog(): Promise<unknown[]> {
+    return this.get('/api/gifts/catalog');
+  }
+
+  // Mark notification read
+  async markNotificationRead(notificationId: number): Promise<unknown> {
+    return this.patch(`/api/notifications/${notificationId}/read`);
+  }
 }
 
 export class ApiError extends Error {
