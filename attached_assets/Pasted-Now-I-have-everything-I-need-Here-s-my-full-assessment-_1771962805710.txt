@@ -1,0 +1,185 @@
+Now I have everything I need. Here's my full assessment:
+
+---
+
+## Comprehensive Prompt Review
+
+### SECTION 0 — THE SUCCESS METRIC
+
+**Good but missing a critical qualifier.** The prompt says "~95% visually complete but functionally brittle" — that's accurate. But it doesn't define what "core product loop" means concretely. An AI agent will interpret this differently each run.
+
+**Fix:** Add an explicit numbered list:
+```
+Core Product Loop (in order of priority):
+1. Sign up / Log in → lands on /venues
+2. Browse venues → tap → check in
+3. See "People Here" / "In Your VUE" (nearby users at same venue/place)
+4. Swipe/like/pass on nearby users → match → start chat
+5. Send gifts from store → recipient sees overlay
+6. Venue owner: upload menu, manage team, see dashboard
+```
+Without this, the agent has no way to prioritize which of the 8 phases matters most.
+
+---
+
+### SECTION 2 — REPO ASSUMPTIONS: 4 Things Wrong
+
+**1. "Legacy /api/beacon/* vs /api/presence/*" is mischaracterized.**
+Both endpoint families are **actively used and intentionally separate**:
+- `/api/beacon/discover`, `/api/beacon/like`, `/api/beacon/location`, `/api/beacon/matches` — these are the **matching/dating discovery** endpoints
+- `/api/presence/heartbeat`, `/api/presence/nearby`, `/api/presence/status` — these are **real-time location presence** endpoints
+
+They're not legacy vs new. They're different domains. The prompt's instruction to "kill/forward /api/beacon/* to /api/presence/*" in Phase 1.2 would **break the entire dating/matching system**. The `in-your-view.tsx` component actually queries BOTH because it needs both presence data and match candidates.
+
+**Fix:** Remove the /api/beacon deprecation mandate. Instead say: "Audit which endpoints are called vs which exist on the server. Flag any dead endpoints. Do NOT merge beacon and presence — they serve different purposes."
+
+**2. "apps/mobile/ (Expo stub; web is primary)" is wrong.**
+The mobile app is a real Expo app with 15 screens, navigation, auth, hooks, and theme tokens. It's not a stub — it's an actual companion app. The prompt should acknowledge this exists and explicitly say "DO NOT TOUCH apps/mobile/ during stabilization."
+
+**3. "/api/media/resolve doesn't exist yet."**
+The prompt's Phase 5 assumes you're implementing a new endpoint. Zero client code references `/api/media/resolve`. The entire media system currently works differently. Phase 5 is essentially asking to build a new feature (media resolver), not fix a bug. This contradicts "NO NEW FEATURES" in Section 0.
+
+**4. "In-memory-only state causes falls out of sync" → Redis/Upstash not present.**
+There's zero Redis, Upstash, or BullMQ in the codebase. Phase 8's Redis integration is a greenfield infrastructure project, not a stability fix. Same contradiction with "NO NEW FEATURES."
+
+---
+
+### SECTION 3 — NON-NEGOTIABLE OUTPUTS: Overscoped
+
+**Problem: 7 mandatory artifacts will consume 80% of the agent's context window and time budget writing infrastructure instead of fixing bugs.**
+
+Specifically:
+- `route-inventory.json` — useful but Phase 1 of the prompt spends all its time building tooling instead of fixing the click-blocking bugs that are the #1 user-facing issue
+- `function-map.json` — a regex-based call graph of a 3500+ line routes.ts is busy work with low signal
+- Unified typed API client — rewriting every `fetch` call in the app is a massive refactor, not a stability fix
+- Playwright E2E pack — no Playwright config or dependency exists. Installing, configuring, and writing 6 E2E tests is days of work
+
+**Fix:** Split mandatory outputs into two tiers:
+```
+TIER 1 (must do): Fix the bugs. Commit. Push.
+TIER 2 (do after bugs are fixed): route-inventory, API client, E2E tests.
+```
+
+The prompt's phases are ordered wrong — Phase 0 and 1 are infrastructure/observability, but the actual user-facing bugs (clicks not working, queries cached forever) don't get addressed until Phase 2-3. An agent running this prompt would spend its entire budget on route inventories while users still can't click buttons.
+
+---
+
+### SECTION 4 — PHASED IMPLEMENTATION: Ordering Problems
+
+**Phase 0 (Observability) before Phase 2 (Clicks Work) is backwards.**
+
+The health endpoint, uiAudit upgrades, request correlation, and error normalization are all valuable but NONE of them fix the bugs users are experiencing. The prompt should be:
+
+```
+Phase 0 → Fix click-blocking overlays + ErrorBoundary (currently Phase 2)
+Phase 1 → Fix QueryClient defaults (currently Phase 3)
+Phase 2 → Fix presence/beacon state bugs (currently Phase 4)
+Phase 3 → Stripe webhook ordering (currently Phase 6)
+Phase 4 → THEN add observability (currently Phase 0)
+Phase 5 → THEN add inventories/tooling (currently Phase 1)
+Phase 6-8 → Media, E2E, Redis (new feature work)
+```
+
+---
+
+### SPECIFIC PHASE ISSUES
+
+**Phase 1.2 — "Kill /api/beacon/*"**
+As proven above: **this would break dating/matching**. The client actively uses `/api/beacon/discover`, `/api/beacon/like`, `/api/beacon/matches`. The server has them all registered. Killing these routes nukes the core product loop.
+
+**Phase 1.3 — Unified apiClient**
+This is a refactor of ~50+ fetch calls across the entire app. It will touch nearly every file. This is the OPPOSITE of "surgical fixes." It should be Phase 8, not Phase 1.
+
+**Phase 4.1 — Check-in contract misdescribed:**
+The prompt says:
+> "If shadow venue → beaconStore.setPlaceId(placeId) and clear venueId"
+> "If internal venue → beaconStore.setVenueId(venueId) and clear placeId"
+
+But looking at the actual check-in code, BOTH venueId and placeId can be set simultaneously for a shadow venue (the DB venue row created from a Google Place has both a numeric `venueId` in the VenueVue DB and a `placeId` from Google). The "one or the other" model is wrong. The real fix (confirmed in my Phase 3 analysis) is: always set placeId (even if null) to clear stale values.
+
+**Phase 4.3 — "Require exactly one of venueId or placeId (not both; not neither)"**
+This is wrong. The presence heartbeat can legitimately have:
+- `venueId` only (internal venue, no Google Place)
+- `placeId` only (user at a Google Place not yet in the venue DB)
+- Both (shadow venue = DB venue created from a Google Place)
+- Neither (user is beaconing in "geo" mode, not at a venue)
+
+The "exactly one" constraint would break all four use cases. The server already handles all four — the prompt shouldn't add a constraint that doesn't match the domain.
+
+**Phase 5 — "/api/media/resolve"**
+This endpoint doesn't exist. Building it + refactoring ALL image call sites + adding a self-heal job + adding lint rules is a multi-day feature project. It's labeled as bug fixing but it's new infrastructure. The actual image bug is much simpler: add `onError` fallbacks to `<img>` tags (as I described in my Phase 5.1).
+
+**Phase 6.3 — Stripe webhook: "Verify signature BEFORE parsing body"**
+The prompt is correct that this is the right order, but it's wrong about the current state. Looking at `server/index.ts:99-106`, the code actually does:
+1. `JSON.parse(req.body.toString())` — parse to get event ID
+2. Check dedup table
+3. `WebhookHandlers.processWebhook(req.body, sig)` — THIS is where signature verification happens
+
+So the signature IS verified, but the dedup check runs on unverified data. The fix is more subtle than the prompt describes — it's about reordering the dedup check to after `processWebhook`, not about "adding" signature verification.
+
+**Phase 8 — Redis + Sentry + FCM**
+- Zero Redis in the codebase. This is greenfield.
+- Sentry is referenced in exactly 1 file (`client/src/components/dev/UIAuditOverlay.tsx`) and not actually integrated.
+- FCM is entirely absent.
+- This is 3 infrastructure projects. NOT stability work.
+
+---
+
+### CRITICAL BUGS THE PROMPT MISSES ENTIRELY
+
+**1. `store.tsx` upload buttons with `pointer-events-none` (lines 825, 1068)**
+Two `<Button>` elements in the Store page are literally unclickable by CSS. The prompt never mentions this. It's a trivial one-line fix per button.
+
+**2. Self-repair heartbeat loses boost state**
+`presenceService.ts:337,356` hardcodes `false` for `boost_active` during reconnection. Paid boosts silently deactivate after the app reconnects. Not mentioned in the prompt.
+
+**3. Remote flags default to `false` in production on API failure**
+`remoteFlags.ts` getFlag returns `isDev` (which is `false` in prod) when the flag API fails. Shadow venues, harmony broker, dating semantics — all silently disable on any transient server issue. The prompt mentions remote flags as something to display in uiAudit but never addresses the incorrect default behavior.
+
+**4. OverlayManager processes only one notification per poll cycle**
+The `return` inside the for-loop in `App.tsx:98,112` exits after processing the first matching notification. If both a gift AND match notification arrive, the second is never shown. Not mentioned.
+
+**5. Duplicate `scrollTo(0,0)` on every navigation**
+Both `ScrollToTop` in App.tsx AND `main-layout.tsx:38` fire `window.scrollTo(0, 0)` on location change. Redundant, causes scroll flash on mobile. Minor but the prompt doesn't mention it.
+
+**6. `GiftSendModal` backdrop pointer-events race condition**
+`GiftSendModal.tsx:115` toggles `pointerEvents` based on `isAnimatingIn` state. During animation transitions, the backdrop can block clicks but not accept dismiss clicks. Not mentioned.
+
+---
+
+### STRUCTURAL PROMPT PROBLEMS
+
+**1. Too many phases for an AI agent's context window.**
+8 phases × 10+ steps each = 80+ discrete actions. By Phase 4, any agent (Replit or Claude) will have compressed or lost the context from Phase 0-1. The acceptance gates say "STOP. Provide proof" — but the agent can't show you screenshots. This works for a human dev, not an AI agent.
+
+**Fix:** Reduce to 4 phases. Merge observability (Phase 0) into each fix phase (add logging as part of the fix, not as a separate pass).
+
+**2. "NO NEW FEATURES" contradicts Phases 5, 7, and 8.**
+The `/api/media/resolve` endpoint, the reconcile cron job, the Redis integration, and the full Playwright suite are all new features/infrastructure. The prompt should honestly label these as "new infrastructure required for stability" and separate them from "fix existing bugs."
+
+**3. Missing: which specific pages/flows are broken.**
+The prompt says "clicks no-op" but doesn't say WHERE. An agent will waste cycles searching the whole app. Telling it "the Store upload buttons, the dating card swipe, and the gift overlay dismiss are the three known broken click paths" would save hours.
+
+**4. Missing: the mobile app exists and could be affected.**
+`apps/mobile/` shares the same API. Any route rename or breaking change in the server affects it. The prompt should say "DO NOT break /api/* contract for mobile clients."
+
+---
+
+### RECOMMENDED REWRITE STRUCTURE
+
+```
+Section 0: Success metric + explicit core loop definition
+Section 1: Design invariants (keep as-is, it's good)
+Section 2: Repo layout (FIX the beacon/presence misunderstanding, acknowledge mobile app)
+Section 3: Known bugs with exact file:line references (from my Phase 1-5 analysis)
+Section 4: 4 Phases:
+  Phase A — Fix bugs (overlays, QueryClient, pointer-events, state bugs)
+  Phase B — Add observability (health endpoint, request correlation, uiAudit upgrades)
+  Phase C — Add regression protection (route inventory, API client, build checks)
+  Phase D — New infrastructure (media resolver, Redis, Playwright, Sentry)
+Section 5: Acceptance gates per phase (keep, but make them agent-executable, not screenshot-based)
+Section 6: Guardrails (keep as-is, good)
+Section 7: What to return (keep but reduce to: files changed, commands to run, known remaining issues)
+```
+
+This puts the highest-value work first and doesn't burn the agent's budget on tooling before the bugs are fixed.
