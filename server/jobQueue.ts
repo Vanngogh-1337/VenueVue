@@ -1,4 +1,4 @@
-import { db } from './db';
+import { db, INSTANCE_ID } from './db';
 import { backgroundJobs } from '@shared/schema';
 import { eq, and, lte, sql, asc } from 'drizzle-orm';
 
@@ -88,7 +88,7 @@ async function processJob(job: any) {
       .where(eq(backgroundJobs.id, job.id));
 
     if (!canRetry) {
-      console.error(`[JobQueue] Job ${job.id} (${job.queue}) permanently failed: ${err.message}`);
+      console.error(`[JobQueue][${INSTANCE_ID}] Job ${job.id} (${job.queue}) permanently failed: ${err.message}`);
     }
   }
 }
@@ -110,7 +110,7 @@ export function startJobQueue() {
   if (_running) return;
   _running = true;
   pollInterval = setInterval(() => poll().catch(console.error), POLL_MS);
-  console.log(`[JobQueue] Worker started (poll=${POLL_MS}ms, concurrency=${MAX_CONCURRENT})`);
+  console.log(`[JobQueue][${INSTANCE_ID}] Worker started (poll=${POLL_MS}ms, concurrency=${MAX_CONCURRENT})`);
 }
 
 export function stopJobQueue() {
@@ -119,7 +119,7 @@ export function stopJobQueue() {
     clearInterval(pollInterval);
     pollInterval = null;
   }
-  console.log('[JobQueue] Worker stopped');
+  console.log(`[JobQueue][${INSTANCE_ID}] Worker stopped`);
 }
 
 export async function getQueueStats() {

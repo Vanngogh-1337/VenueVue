@@ -65,6 +65,9 @@ Key architectural components and features include:
 -   **Fuzzy Search (pg_trgm)**: Typo-tolerant search using PostgreSQL trigram indexes on users and venues. Ranked by similarity score.
 -   **Video Transcoding Pipeline**: Multi-resolution video variants (360p/720p/1080p) stored as JSONB on stories with frontend quality selector.
 -   **2FA Login Flow**: Complete TOTP two-factor authentication with login challenge UI, QR code setup, backup codes, and security settings page.
+-   **Recommendation Engine**: Collaborative filtering "People you might like" using shared followers, followings, and venue co-presence. Pre-computed every 4 hours via CronOps.
+-   **Multi-Instance Readiness**: Instance ID tagging on all logs/cron runs/job queue, `x-instance-id` response header, `/api/instance` health endpoint, distributed lock safety verified.
+-   **Database Read Replica Routing**: `DATABASE_READ_URL` env var support with automatic fallback to primary. High-traffic reads (search, venues, users, notifications) route to replica.
 
 ## External Dependencies
 -   **Frontend Framework**: React

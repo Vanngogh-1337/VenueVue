@@ -71,6 +71,7 @@ import './jobs/presence_cache_cleanup';
 import './jobs/store_selfheal';
 import './jobs/media_thumbnail_selfheal';
 import './jobs/media_anomaly_logger';
+import './jobs/compute_recommendations';
 
 export {
   startScheduler,

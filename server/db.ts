@@ -1,9 +1,13 @@
 import { Pool, neonConfig } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-serverless';
 import ws from "ws";
+import crypto from "crypto";
 import * as schema from "@shared/schema";
 
 neonConfig.webSocketConstructor = ws;
+
+export const INSTANCE_ID = process.env.INSTANCE_ID || `inst-${crypto.randomBytes(4).toString('hex')}`;
+export const INSTANCE_STARTED_AT = new Date().toISOString();
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -69,3 +73,44 @@ export async function shutdownPool() {
 startPoolHealthCheck();
 
 export const db = drizzle({ client: pool, schema });
+
+const READ_URL = process.env.DATABASE_READ_URL;
+const hasReadReplica = !!READ_URL;
+
+const readPool = hasReadReplica
+  ? new Pool({
+      connectionString: READ_URL,
+      max: MAX_POOL_SIZE,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+      allowExitOnIdle: false,
+    })
+  : pool;
+
+if (hasReadReplica) {
+  console.log('[DB] Read replica pool configured via DATABASE_READ_URL');
+  readPool.on('error', (err) => {
+    console.error('[DB ReadPool] Unexpected error on idle client:', err.message);
+  });
+}
+
+export const dbRead = drizzle({ client: readPool, schema });
+
+export function isReadReplicaConfigured(): boolean {
+  return hasReadReplica;
+}
+
+export function getReadPoolStats() {
+  if (!hasReadReplica) return getPoolStats();
+  return {
+    totalCount: readPool.totalCount,
+    idleCount: readPool.idleCount,
+    waitingCount: readPool.waitingCount,
+  };
+}
+
+export async function shutdownReadPool() {
+  if (hasReadReplica) {
+    await readPool.end();
+  }
+}

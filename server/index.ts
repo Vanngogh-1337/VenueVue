@@ -20,19 +20,21 @@ import { seedBoostPackages } from './seedBoostPackages';
 import { seedCities } from './seedCities';
 import helmet from 'helmet';
 import cors from 'cors';
-import { db } from './db';
+import { db, INSTANCE_ID, INSTANCE_STARTED_AT } from './db';
 import { processedWebhookEvents } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import { captureException } from './sentry';
 
+console.log(`[Instance] ID=${INSTANCE_ID} started=${INSTANCE_STARTED_AT} pid=${process.pid}`);
+
 process.on('uncaughtException', (err) => {
-  console.error('[FATAL] Uncaught exception:', err);
-  captureException(err instanceof Error ? err : new Error(String(err)), { source: 'uncaughtException' });
+  console.error(`[FATAL][${INSTANCE_ID}] Uncaught exception:`, err);
+  captureException(err instanceof Error ? err : new Error(String(err)), { source: 'uncaughtException', instanceId: INSTANCE_ID });
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[FATAL] Unhandled rejection:', reason);
-  captureException(reason instanceof Error ? reason : new Error(String(reason)), { source: 'unhandledRejection' });
+  console.error(`[FATAL][${INSTANCE_ID}] Unhandled rejection:`, reason);
+  captureException(reason instanceof Error ? reason : new Error(String(reason)), { source: 'unhandledRejection', instanceId: INSTANCE_ID });
 });
 
 const app = express();
@@ -174,13 +176,13 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      let logLine = `[${INSTANCE_ID}] ${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
+      if (logLine.length > 100) {
+        logLine = logLine.slice(0, 99) + "…";
       }
 
       log(logLine);

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import cookieParser from 'cookie-parser';
 import { storage } from "./storage";
 import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots, loginActivity } from "@shared/schema";
-import { db, pool } from "./db";
+import { db, dbRead, pool, INSTANCE_ID, INSTANCE_STARTED_AT, getPoolStats, getReadPoolStats, isReadReplicaConfigured } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
 import session from "express-session";
@@ -187,11 +187,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.set('trust proxy', 1);
   
   app.use((req: Request, _res: Response, next: NextFunction) => {
+    _res.setHeader('x-instance-id', INSTANCE_ID);
     const cfIp = req.headers['cf-connecting-ip'];
     if (cfIp && typeof cfIp === 'string') {
       (req as any)._realIp = cfIp;
     }
     next();
+  });
+
+  app.get('/api/instance', (_req: Request, res: Response) => {
+    res.json({
+      instanceId: INSTANCE_ID,
+      startedAt: INSTANCE_STARTED_AT,
+      pid: process.pid,
+      uptime: process.uptime(),
+      pool: getPoolStats(),
+      readPool: getReadPoolStats(),
+      readReplicaConfigured: isReadReplicaConfigured(),
+      nodeVersion: process.version,
+      env: process.env.NODE_ENV || 'development',
+    });
   });
   
   app.use(cookieParser());
@@ -16854,6 +16869,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.use(getSentryErrorHandler());
+
+  // Recommendation engine endpoint
+  app.get('/api/recommendations/people', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+
+      const recs = await storage.getRecommendationsForUser(userId, limit);
+
+      const enriched = await Promise.all(
+        recs.map(async (rec) => {
+          const user = await storage.getUser(rec.recommendedUserId);
+          if (!user || user.isBanned || user.ghostMode) return null;
+          return {
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName || user.username,
+            profilePictureUrl: user.profilePictureUrl,
+            bio: user.bio,
+            city: user.city,
+            age: user.age,
+            score: rec.score,
+            reason: rec.reason,
+          };
+        })
+      );
+
+      res.json(enriched.filter(Boolean));
+    } catch (error: any) {
+      if (error?.message?.includes('does not exist')) {
+        return res.json([]);
+      }
+      console.error('[Recommendations] Error:', error);
+      res.status(500).json({ message: 'Failed to fetch recommendations' });
+    }
+  });
 
   // Places cache proxy endpoint
   app.get('/api/places/details/:placeId', requireAuth, async (req: AuthRequest, res) => {

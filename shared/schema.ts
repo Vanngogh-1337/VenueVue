@@ -2877,6 +2877,29 @@ export const insertLoginActivitySchema = createInsertSchema(loginActivity).omit(
 export type InsertLoginActivity = z.infer<typeof insertLoginActivitySchema>;
 export type LoginActivity = typeof loginActivity.$inferSelect;
 
+// =====================================================================
+// USER RECOMMENDATIONS TABLE (Collaborative Filtering)
+// =====================================================================
+export const userRecommendations = pgTable("user_recommendations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  recommendedUserId: integer("recommended_user_id").notNull(),
+  score: doublePrecision("score").notNull().default(0),
+  reason: text("reason"),
+  computedAt: timestamp("computed_at").defaultNow(),
+}, (table) => [
+  index("idx_user_recs_user_id").on(table.userId),
+  index("idx_user_recs_score").on(table.userId, table.score),
+  uniqueIndex("idx_user_recs_unique_pair").on(table.userId, table.recommendedUserId),
+]);
+
+export const insertUserRecommendationSchema = createInsertSchema(userRecommendations).omit({
+  id: true,
+  computedAt: true,
+});
+export type InsertUserRecommendation = z.infer<typeof insertUserRecommendationSchema>;
+export type UserRecommendation = typeof userRecommendations.$inferSelect;
+
 export const backgroundJobs = pgTable("background_jobs", {
   id: serial("id").primaryKey(),
   queue: text("queue").notNull(),

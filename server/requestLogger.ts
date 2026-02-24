@@ -1,7 +1,9 @@
 import crypto from 'crypto';
+import { INSTANCE_ID } from './db';
 
 export interface RequestLog {
   traceId: string;
+  instanceId: string;
   method: string;
   path: string;
   statusCode: number;
@@ -76,6 +78,7 @@ export function requestLoggerMiddleware() {
       if (req.path.startsWith('/api/')) {
         const log: RequestLog = {
           traceId,
+          instanceId: INSTANCE_ID,
           method: req.method,
           path: req.path,
           statusCode: res.statusCode,
@@ -91,9 +94,9 @@ export function requestLoggerMiddleware() {
         }
         
         if (res.statusCode >= 500) {
-          console.error(`[${traceId}] ${req.method} ${req.path} ${res.statusCode} ${duration}ms user=${req.user?.id || 'anon'}`);
+          console.error(`[${INSTANCE_ID}][${traceId}] ${req.method} ${req.path} ${res.statusCode} ${duration}ms user=${req.user?.id || 'anon'}`);
         } else if (duration > 2000) {
-          console.warn(`[${traceId}] SLOW: ${req.method} ${req.path} ${res.statusCode} ${duration}ms`);
+          console.warn(`[${INSTANCE_ID}][${traceId}] SLOW: ${req.method} ${req.path} ${res.statusCode} ${duration}ms`);
         }
       }
       

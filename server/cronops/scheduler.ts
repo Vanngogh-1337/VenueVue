@@ -1,6 +1,7 @@
 import * as cron from 'node-cron';
 import { getAllJobs } from './registry';
 import { runJob } from './runner';
+import { INSTANCE_ID } from '../db';
 
 const scheduledTasks = new Map<string, ReturnType<typeof cron.schedule>>();
 let isRunning = false;
@@ -12,7 +13,7 @@ export function startScheduler(): void {
   }
 
   const jobs = getAllJobs();
-  console.log(`[CronOps] Starting scheduler with ${jobs.length} registered jobs`);
+  console.log(`[CronOps][${INSTANCE_ID}] Starting scheduler with ${jobs.length} registered jobs`);
 
   for (const job of jobs) {
     if (job.devOnly && process.env.NODE_ENV === 'production') {
@@ -36,7 +37,7 @@ export function startScheduler(): void {
   }
 
   isRunning = true;
-  console.log(`[CronOps] Scheduler started, ${scheduledTasks.size} jobs scheduled`);
+  console.log(`[CronOps][${INSTANCE_ID}] Scheduler started, ${scheduledTasks.size} jobs scheduled`);
 }
 
 export function stopScheduler(): void {

@@ -1,4 +1,4 @@
-import { db } from '../db';
+import { db, INSTANCE_ID } from '../db';
 import { cronRuns, cronJobState, systemHealthSnapshots } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
 import { acquireJobLock, releaseJobLock } from './locks';
@@ -37,6 +37,7 @@ export async function runJob(jobKey: string, source: RunSource): Promise<{ statu
     runSource: source,
     status: 'running',
     locked: true,
+    meta: { instanceId: INSTANCE_ID },
   }).returning();
 
   const startTime = Date.now();

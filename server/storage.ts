@@ -65,7 +65,7 @@ import {
   datingPasses,
   userGoogleCalendarTokens, type UserGoogleCalendarToken, type InsertUserGoogleCalendarToken,
 } from "@shared/schema";
-import { db } from "./db";
+import { db, dbRead } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
 
 // This is a memory storage implementation
@@ -546,6 +546,10 @@ export interface IStorage {
   // Fuzzy search operations (pg_trgm)
   searchUsersFuzzy(query: string, limit?: number): Promise<{ id: number; username: string; displayName: string | null; profilePictureUrl: string | null; city: string | null; bio: string | null; similarity: number }[]>;
   searchVenuesFuzzy(query: string, limit?: number): Promise<{ id: number; name: string; imageUrl: string; venueType: string | null; city: string | null; location: string; activeUsers: number | null; similarity: number }[]>;
+
+  // Recommendation operations
+  getRecommendationsForUser(userId: number, limit?: number): Promise<{ recommendedUserId: number; score: number; reason: string | null }[]>;
+  clearRecommendationsForUser(userId: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -2520,6 +2524,11 @@ export class MemStorage implements IStorage {
       .slice(0, limit)
       .map(v => ({ id: v.id, name: v.name, imageUrl: v.imageUrl, venueType: v.venueType, city: v.city, location: v.location, activeUsers: v.activeUsers, similarity: 1 }));
   }
+
+  async getRecommendationsForUser(_userId: number, _limit = 20): Promise<{ recommendedUserId: number; score: number; reason: string | null }[]> {
+    return [];
+  }
+  async clearRecommendationsForUser(_userId: number): Promise<void> {}
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -2559,21 +2568,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUser(id: number): Promise<User | undefined> {
-    const result = await db.query.users.findFirst({
+    const result = await dbRead.query.users.findFirst({
       where: eq(users.id, id)
     });
     return result;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const result = await db.query.users.findFirst({
+    const result = await dbRead.query.users.findFirst({
       where: ilike(users.username, username)
     });
     return result;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const result = await db.query.users.findFirst({
+    const result = await dbRead.query.users.findFirst({
       where: ilike(users.email, email)
     });
     return result;
@@ -2628,17 +2637,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getVenues(): Promise<Venue[]> {
-    return db.query.venues.findMany();
+    return dbRead.query.venues.findMany();
   }
 
   async getVenue(id: number): Promise<Venue | undefined> {
-    return db.query.venues.findFirst({
+    return dbRead.query.venues.findFirst({
       where: eq(venues.id, id)
     });
   }
 
   async getVenueByCheckInCode(code: string): Promise<Venue | undefined> {
-    return db.query.venues.findFirst({
+    return dbRead.query.venues.findFirst({
       where: ilike(venues.checkInCode, code)
     });
   }
@@ -2714,7 +2723,7 @@ export class DatabaseStorage implements IStorage {
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     
     if (venueId) {
-      return db.query.checkIns.findMany({
+      return dbRead.query.checkIns.findMany({
         where: and(
           eq(checkIns.venueId, venueId),
           gt(checkIns.createdAt, twoHoursAgo)
@@ -2722,14 +2731,14 @@ export class DatabaseStorage implements IStorage {
       });
     }
     
-    return db.query.checkIns.findMany({
+    return dbRead.query.checkIns.findMany({
       where: gt(checkIns.createdAt, twoHoursAgo)
     });
   }
 
   async getCheckInBySessionId(sessionId: string): Promise<CheckIn | undefined> {
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    return db.query.checkIns.findFirst({
+    return dbRead.query.checkIns.findFirst({
       where: and(
         eq(checkIns.sessionId, sessionId),
         gt(checkIns.createdAt, twoHoursAgo)
@@ -3286,7 +3295,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getFollowers(userId: number): Promise<User[]> {
-    const followersList = await db.query.follows.findMany({
+    const followersList = await dbRead.query.follows.findMany({
       where: and(
         eq(follows.followingId, userId),
         eq(follows.status, 'approved')
@@ -3300,13 +3309,13 @@ export class DatabaseStorage implements IStorage {
     }
 
     const conditions = followerIds.map(id => eq(users.id, id));
-    return db.query.users.findMany({
+    return dbRead.query.users.findMany({
       where: conditions.length === 1 ? conditions[0] : or(...conditions)
     });
   }
 
   async getFollowing(userId: number): Promise<User[]> {
-    const followingList = await db.query.follows.findMany({
+    const followingList = await dbRead.query.follows.findMany({
       where: and(
         eq(follows.followerId, userId),
         eq(follows.status, 'approved')
@@ -3320,7 +3329,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     const conditions = followingIds.map(id => eq(users.id, id));
-    return db.query.users.findMany({
+    return dbRead.query.users.findMany({
       where: conditions.length === 1 ? conditions[0] : or(...conditions)
     });
   }
@@ -3602,7 +3611,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getNotifications(userId: number): Promise<Notification[]> {
-    return db.query.notifications.findMany({
+    return dbRead.query.notifications.findMany({
       where: eq(notifications.userId, userId),
       orderBy: desc(notifications.createdAt)
     });
@@ -3617,7 +3626,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUnreadNotificationCount(userId: number): Promise<number> {
-    const result = await db.select({ count: sql<number>`count(*)` })
+    const result = await dbRead.select({ count: sql<number>`count(*)` })
       .from(notifications)
       .where(and(
         eq(notifications.userId, userId),
@@ -3679,7 +3688,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllUsers(): Promise<User[]> {
-    return db.query.users.findMany({
+    return dbRead.query.users.findMany({
       orderBy: asc(users.id)
     });
   }
@@ -5400,7 +5409,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async searchUsersFuzzy(query: string, limit = 20): Promise<{ id: number; username: string; displayName: string | null; profilePictureUrl: string | null; city: string | null; bio: string | null; similarity: number }[]> {
-    const results = await db.execute(sql`
+    const results = await dbRead.execute(sql`
       SELECT id, username, display_name, profile_picture_url, city, bio,
         GREATEST(
           similarity(username, ${query}),
@@ -5427,7 +5436,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async searchVenuesFuzzy(query: string, limit = 20): Promise<{ id: number; name: string; imageUrl: string; venueType: string | null; city: string | null; location: string; activeUsers: number | null; similarity: number }[]> {
-    const results = await db.execute(sql`
+    const results = await dbRead.execute(sql`
       SELECT id, name, image_url, venue_type, city, location, active_users,
         GREATEST(
           similarity(name, ${query}),
@@ -5454,6 +5463,25 @@ export class DatabaseStorage implements IStorage {
       activeUsers: r.active_users,
       similarity: parseFloat(r.sim) || 0,
     }));
+  }
+
+  async getRecommendationsForUser(userId: number, limit = 20): Promise<{ recommendedUserId: number; score: number; reason: string | null }[]> {
+    const { userRecommendations } = await import("@shared/schema");
+    const results = await db.select({
+      recommendedUserId: userRecommendations.recommendedUserId,
+      score: userRecommendations.score,
+      reason: userRecommendations.reason,
+    })
+    .from(userRecommendations)
+    .where(eq(userRecommendations.userId, userId))
+    .orderBy(desc(userRecommendations.score))
+    .limit(limit);
+    return results;
+  }
+
+  async clearRecommendationsForUser(userId: number): Promise<void> {
+    const { userRecommendations } = await import("@shared/schema");
+    await db.delete(userRecommendations).where(eq(userRecommendations.userId, userId));
   }
 }
 
