@@ -63,6 +63,15 @@ Core architectural decisions and features include:
 -   **ErrorBoundary**: Reusable component wrapping GiftSendModal, StoryViewerOverlay, MiniProfileModal, and overlay managers.
 -   **Rate Limiting**: In-memory rate limiter on login (10/15min), register (5/15min), password reset (3/15min).
 -   **Venue Query Optimization**: staleTime=30s on venue queries to prevent excessive refetching.
+-   **Infrastructure Security Hardening**: Helmet middleware for HTTP security headers, CORS whitelist configuration, 1MB body size limits, global crash handlers (uncaughtException/unhandledRejection), admin audit logging for all admin actions.
+-   **Webhook Idempotency**: `idempotency_keys` table with deduplication on boost, follow, and gift-send endpoints. Stripe webhook handlers check for duplicate event processing.
+-   **Gift Transaction Safety**: Gift send operations wrapped in `db.transaction()` with row-level locks to prevent double-spend and ensure atomicity.
+-   **CronOps Timeout Enforcement**: All CronOps jobs have 5-minute timeout enforcement to prevent runaway processes.
+-   **COPPA Compliance (Server-Side)**: Registration requires date of birth (accepts both `dob` and `dateOfBirth` fields), rejects under-13 with HTTP 403. `checkMinorRestrictions()` enforced on 15+ endpoints covering beacon, dating, messaging, stories, and heartbeat. Curfew enforcement (10PM-6AM) blocks beacon/message/story for minors. Romance gifts blocked if sender OR receiver is minor. New minor accounts default to private profiles. Dating mode excludes ALL minors.
+-   **Mobile App Feature Parity**: 16+ screens including InboxScreen, ChatScreen, SettingsScreen, NotificationsScreen, BeaconDiscoveryScreen, StoreScreen, VenueDetailScreen, BadgeCaseScreen, GiftSendModal. Ionicons navigation, minor safety gates (age check, dating block, romance gift block, curfew overlay).
+-   **Web Zero-Downtime UX**: SkeletonCard loading states on chat/admin/map pages, ProgressiveImage component with blur-up placeholders, OfflineBanner with TanStack Query auto-retry on reconnect.
+-   **E2E Test Fixtures**: `server/seed-e2e.ts` seeds test users (u_admin, u_venueOwner, u_staff, u_userA, u_userB, u_minor16) and shadow venues for automated testing.
+-   **Infrastructure Assessment**: Full audit documented in `docs/INFRASTRUCTURE_ASSESSMENT.md` covering 8 critical failure points, 10 security gaps, competitive analysis, and $275-725/mo financial model.
 
 ## External Dependencies
 -   **Frontend Framework**: React
