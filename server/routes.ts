@@ -136,7 +136,8 @@ function rateLimit(maxRequests: number, windowMs: number) {
   const windowSeconds = Math.ceil(windowMs / 1000);
 
   return async (req: any, res: any, next: any) => {
-    const key = `${req.ip || req.connection.remoteAddress || 'unknown'}:${req.path}`;
+    const ip = (req as any)._realIp || req.ip || req.connection.remoteAddress || 'unknown';
+    const key = `${ip}:${req.path}`;
 
     if (isRedisEnabled()) {
       try {
@@ -184,6 +185,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   initFirebasePush();
   
   app.set('trust proxy', 1);
+  
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (cfIp && typeof cfIp === 'string') {
+      (req as any)._realIp = cfIp;
+    }
+    next();
+  });
   
   app.use(cookieParser());
   
@@ -720,7 +729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           await db.insert(loginActivity).values({
             userId: 0,
-            ipAddress: req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
+            ipAddress: (req as any)._realIp || req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
             userAgent: req.headers['user-agent'] || 'unknown',
             success: false,
             failureReason: 'invalid_credentials',
@@ -797,7 +806,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         await db.insert(loginActivity).values({
           userId: user.id,
-          ipAddress: req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
+          ipAddress: (req as any)._realIp || req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
           userAgent: req.headers['user-agent'] || 'unknown',
           success: true,
         });
