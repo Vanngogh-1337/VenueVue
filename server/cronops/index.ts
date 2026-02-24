@@ -72,6 +72,7 @@ import './jobs/store_selfheal';
 import './jobs/media_thumbnail_selfheal';
 import './jobs/media_anomaly_logger';
 import './jobs/compute_recommendations';
+import './jobs/upload_sessions_cleanup';
 
 export {
   startScheduler,

@@ -3,6 +3,7 @@ import webPush from 'web-push';
 import { db } from './db';
 import { pushSubscriptions } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { encrypt, decrypt } from './encryption';
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
@@ -35,7 +36,7 @@ export async function saveSubscription(userId: number, subscription: { endpoint:
     userId,
     endpoint: subscription.endpoint,
     p256dh: subscription.keys.p256dh,
-    auth: subscription.keys.auth,
+    auth: encrypt(subscription.keys.auth),
   }).returning();
   return result;
 }
@@ -55,7 +56,7 @@ export async function sendPushToUser(userId: number, payload: { title: string; b
         await webPush.sendNotification(
           {
             endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth }
+            keys: { p256dh: sub.p256dh, auth: decrypt(sub.auth) }
           },
           payloadStr
         );

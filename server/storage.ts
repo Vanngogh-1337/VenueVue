@@ -67,6 +67,7 @@ import {
 } from "@shared/schema";
 import { db, dbRead } from "./db";
 import { eq, and, or, desc, asc, sql, gt, lt, ne, isNull, ilike, gte, like, inArray, count } from "drizzle-orm";
+import { encrypt, decrypt, encryptIfEnabled, decryptIfNeeded } from "./encryption";
 
 // This is a memory storage implementation
 export interface IStorage {
@@ -3012,18 +3013,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createDirectMessage(insertDM: InsertDirectMessage): Promise<DirectMessage> {
-    const [dm] = await db.insert(directMessages).values(insertDM).returning();
+    const encryptedDM = { ...insertDM, content: encrypt(insertDM.content) };
+    const [dm] = await db.insert(directMessages).values(encryptedDM).returning();
+    dm.content = decrypt(dm.content);
     return dm;
   }
 
+  private decryptDM(dm: DirectMessage): DirectMessage {
+    return { ...dm, content: decrypt(dm.content) };
+  }
+
   async getDirectMessages(userId1: number, userId2: number): Promise<DirectMessage[]> {
-    return db.query.directMessages.findMany({
+    const results = await db.query.directMessages.findMany({
       where: or(
         and(eq(directMessages.fromUserId, userId1), eq(directMessages.toUserId, userId2)),
         and(eq(directMessages.fromUserId, userId2), eq(directMessages.toUserId, userId1))
       ),
       orderBy: asc(directMessages.createdAt)
     });
+    return results.map(dm => this.decryptDM(dm));
   }
 
   async getConversations(userId: number): Promise<{ userId: number; lastMessage: DirectMessage; unreadCount: number }[]> {
@@ -3046,7 +3054,7 @@ export class DatabaseStorage implements IStorage {
         ).length;
         
         conversationMap.set(otherUserId, {
-          lastMessage: dm,
+          lastMessage: this.decryptDM(dm),
           unreadCount
         });
       }
@@ -3083,9 +3091,10 @@ export class DatabaseStorage implements IStorage {
   async getDirectMessagesInTimeWindow(hoursAgo: number): Promise<DirectMessage[]> {
     const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
     
-    return db.query.directMessages.findMany({
+    const results = await db.query.directMessages.findMany({
       where: gt(directMessages.createdAt, cutoffTime)
     });
+    return results.map(dm => this.decryptDM(dm));
   }
 
   async updateUserAdmin(userId: number, isAdmin: boolean): Promise<User | undefined> {
@@ -5101,9 +5110,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDirectMessageById(id: number): Promise<DirectMessage | undefined> {
-    return db.query.directMessages.findFirst({
+    const dm = await db.query.directMessages.findFirst({
       where: eq(directMessages.id, id)
     });
+    return dm ? this.decryptDM(dm) : undefined;
   }
 
   async toggleDMReaction(messageId: number, userId: number, emoji: string): Promise<{ added: boolean; reaction?: MessageReaction }> {
@@ -5385,22 +5395,35 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  private decryptGCalToken(token: UserGoogleCalendarToken): UserGoogleCalendarToken {
+    return {
+      ...token,
+      accessToken: decrypt(token.accessToken),
+      refreshToken: token.refreshToken ? decrypt(token.refreshToken) : token.refreshToken,
+    };
+  }
+
   async getGoogleCalendarToken(userId: number): Promise<UserGoogleCalendarToken | undefined> {
     const [token] = await db.select().from(userGoogleCalendarTokens).where(eq(userGoogleCalendarTokens.userId, userId));
-    return token;
+    return token ? this.decryptGCalToken(token) : undefined;
   }
 
   async upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken> {
-    const existing = await this.getGoogleCalendarToken(data.userId);
-    if (existing) {
+    const encData = {
+      ...data,
+      accessToken: encrypt(data.accessToken),
+      refreshToken: data.refreshToken ? encrypt(data.refreshToken) : data.refreshToken,
+    };
+    const existing = await db.select().from(userGoogleCalendarTokens).where(eq(userGoogleCalendarTokens.userId, data.userId));
+    if (existing.length > 0) {
       const [updated] = await db.update(userGoogleCalendarTokens)
-        .set({ ...data, updatedAt: new Date() })
+        .set({ ...encData, updatedAt: new Date() })
         .where(eq(userGoogleCalendarTokens.userId, data.userId))
         .returning();
-      return updated;
+      return this.decryptGCalToken(updated);
     }
-    const [created] = await db.insert(userGoogleCalendarTokens).values(data).returning();
-    return created;
+    const [created] = await db.insert(userGoogleCalendarTokens).values(encData).returning();
+    return this.decryptGCalToken(created);
   }
 
   async deleteGoogleCalendarToken(userId: number): Promise<boolean> {

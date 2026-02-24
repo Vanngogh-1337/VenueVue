@@ -58,8 +58,9 @@ Key architectural components and features include:
 -   **Login Activity Monitoring**: Tracks IP, user-agent, success/failure for login attempts.
 -   **TOTP Two-Factor Authentication**: Full 2FA setup, verification, disable, and backup codes.
 -   **Spatial Query Optimization**: B-tree indexes for geo and activity queries. Bounding-box pre-filter for beacon discovery reduces full table scans.
--   **Upstash Redis Integration**: Used for durable rate limiting, presence caching, and generic cache operations.
--   **Cloudflare-Ready IP Detection**: Middleware to accurately detect user IPs behind Cloudflare.
+-   **Upstash Redis Integration**: Used for durable rate limiting, presence caching (heartbeat write-through), and generic cache operations.
+-   **Redis-Backed Presence Cache**: Heartbeat endpoints write-through to Redis with 180s TTL. CronOps sync job populates Redis alongside PG cache. Graceful fallback to PostgreSQL when Redis is unavailable.
+-   **Cloudflare-Ready IP Detection**: Middleware to accurately detect user IPs behind Cloudflare. Full CDN setup guide at `docs/CLOUDFLARE_SETUP.md`.
 -   **Background Job Queue**: DB-backed async job queue with priority, retry, exponential backoff, and timeout. Stripe webhooks processed via queue instead of blocking main thread.
 -   **Database Connection Pooling**: Hardened Neon Pool with explicit max connections, idle timeout, connection health monitoring, and graceful shutdown.
 -   **Fuzzy Search (pg_trgm)**: Typo-tolerant search using PostgreSQL trigram indexes on users and venues. Ranked by similarity score.
@@ -68,6 +69,8 @@ Key architectural components and features include:
 -   **Recommendation Engine**: Collaborative filtering "People you might like" using shared followers, followings, and venue co-presence. Pre-computed every 4 hours via CronOps.
 -   **Multi-Instance Readiness**: Instance ID tagging on all logs/cron runs/job queue, `x-instance-id` response header, `/api/instance` health endpoint, distributed lock safety verified.
 -   **Database Read Replica Routing**: `DATABASE_READ_URL` env var support with automatic fallback to primary. High-traffic reads (search, venues, users, notifications) route to replica.
+-   **Resumable/Chunked Uploads**: Large media uploads (up to 100MB) can be split into 2MB chunks with resume capability. Init/chunk/complete/status endpoints with DB-backed session tracking and CronOps cleanup for abandoned uploads.
+-   **Field-Level Encryption**: AES-256-GCM encryption for sensitive data at rest (DMs, 2FA secrets, OAuth tokens, push notification auth). Uses `ENCRYPTION_KEY` env var with `scrypt` key derivation. Backward compatible with existing plaintext data via prefix-based detection. Graceful passthrough when key not set.
 
 ## External Dependencies
 -   **Frontend Framework**: React

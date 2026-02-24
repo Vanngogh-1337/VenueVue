@@ -1,9 +1,10 @@
 import { registerJob } from '../registry';
 import { pool } from '../../db';
+import { isRedisEnabled, setPresence as redisSetPresence, deletePresence as redisDeletePresence } from '../../redis';
 
 registerJob({
   jobKey: 'presence_cache_sync',
-  description: 'Sync presence data from Supabase presence_sessions into local presence_sessions_cache for fast PG queries',
+  description: 'Sync presence data from Supabase presence_sessions into local presence_sessions_cache and Redis for fast queries',
   cronExpression: '*/2 * * * *',
   timeoutMs: 30000,
   priority: 'P0',
@@ -11,6 +12,7 @@ registerJob({
   handler: async () => {
     let synced = 0;
     let removed = 0;
+    let redisSynced = 0;
 
     try {
       const { getAllPresenceRowsUnfiltered } = await import('../../supabasePresence');
@@ -56,8 +58,35 @@ registerJob({
             row.updated_at || new Date().toISOString(),
           ]);
           synced++;
+
+          if (isRedisEnabled() && row.beacon_on && row.lat != null && row.lng != null) {
+            try {
+              const userId = parseInt(row.user_id);
+              if (!isNaN(userId)) {
+                await redisSetPresence(userId, {
+                  lat: row.lat,
+                  lng: row.lng,
+                  venueId: row.venue_id ? parseInt(row.venue_id) : undefined,
+                  status: row.presence || 'active',
+                }, 180);
+                redisSynced++;
+              }
+            } catch {}
+          }
         } catch (err: any) {
           console.error(`[PresenceCacheSync] Error syncing user ${row.user_id}:`, err.message);
+        }
+      }
+
+      if (isRedisEnabled()) {
+        for (const row of rows) {
+          if (!row.user_id || row.beacon_on) continue;
+          try {
+            const userId = parseInt(row.user_id);
+            if (!isNaN(userId)) {
+              await redisDeletePresence(userId);
+            }
+          } catch {}
         }
       }
 
@@ -78,13 +107,13 @@ registerJob({
       }
 
       if (synced > 0 || removed > 0) {
-        console.log(`[PresenceCacheSync] Synced ${synced} rows, removed ${removed} stale cache entries`);
+        console.log(`[PresenceCacheSync] Synced ${synced} rows (${redisSynced} to Redis), removed ${removed} stale cache entries`);
       }
     } catch (err: any) {
       console.error('[PresenceCacheSync] Sync failed:', err.message);
       return { rowsAffected: 0, meta: { error: err.message } };
     }
 
-    return { rowsAffected: synced, meta: { synced, removed } };
+    return { rowsAffected: synced, meta: { synced, removed, redisSynced } };
   },
 });

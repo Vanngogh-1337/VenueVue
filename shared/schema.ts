@@ -2927,3 +2927,40 @@ export const insertBackgroundJobSchema = createInsertSchema(backgroundJobs).omit
 });
 export type InsertBackgroundJob = z.infer<typeof insertBackgroundJobSchema>;
 export type BackgroundJob = typeof backgroundJobs.$inferSelect;
+
+// =====================================================================
+// UPLOAD SESSIONS TABLE (Resumable/Chunked Media Uploads)
+// =====================================================================
+export const uploadSessions = pgTable("upload_sessions", {
+  id: serial("id").primaryKey(),
+  uploadId: text("upload_id").notNull().unique(),
+  userId: integer("user_id").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  totalSize: integer("total_size").notNull(),
+  chunkSize: integer("chunk_size").notNull(),
+  totalChunks: integer("total_chunks").notNull(),
+  receivedChunks: integer("received_chunks").notNull().default(0),
+  context: text("context").notNull().default("profile"),
+  status: text("status").notNull().default("pending"),
+  chunksDir: text("chunks_dir").notNull(),
+  finalPath: text("final_path"),
+  finalUrl: text("final_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_upload_sessions_upload_id").on(table.uploadId),
+  index("idx_upload_sessions_user_id").on(table.userId),
+  index("idx_upload_sessions_status").on(table.status),
+]);
+
+export const insertUploadSessionSchema = createInsertSchema(uploadSessions).omit({
+  id: true,
+  receivedChunks: true,
+  finalPath: true,
+  finalUrl: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertUploadSession = z.infer<typeof insertUploadSessionSchema>;
+export type UploadSession = typeof uploadSessions.$inferSelect;

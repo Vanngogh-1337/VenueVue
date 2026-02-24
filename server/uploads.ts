@@ -1,10 +1,16 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 
 const uploadsDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const chunksBaseDir = path.join(process.cwd(), "uploads", "chunks");
+if (!fs.existsSync(chunksBaseDir)) {
+  fs.mkdirSync(chunksBaseDir, { recursive: true });
 }
 
 const ALLOWED_MIME_TYPES = [
@@ -76,5 +82,80 @@ export const mediaUpload = multer({
   fileFilter: mediaFileFilter,
   limits: {
     fileSize: MEDIA_MAX_FILE_SIZE,
+  },
+});
+
+export const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2MB per chunk
+export const MAX_CHUNKED_FILE_SIZE = 100 * 1024 * 1024; // 100MB max for chunked uploads
+export const CHUNK_UPLOAD_MAX_SIZE = 5 * 1024 * 1024; // 5MB max per individual chunk request
+
+export const CHUNKED_ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+];
+
+export function generateUploadId(): string {
+  return crypto.randomUUID();
+}
+
+export function createChunksDir(uploadId: string): string {
+  const dir = path.join(chunksBaseDir, uploadId);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
+export function getChunkPath(chunksDir: string, chunkIndex: number): string {
+  return path.join(chunksDir, `chunk_${String(chunkIndex).padStart(6, '0')}`);
+}
+
+export function saveChunk(chunksDir: string, chunkIndex: number, data: Buffer): void {
+  const chunkPath = getChunkPath(chunksDir, chunkIndex);
+  fs.writeFileSync(chunkPath, data);
+}
+
+export function mergeChunks(chunksDir: string, totalChunks: number, outputFilename: string): string {
+  const outputPath = path.join(uploadsDir, outputFilename);
+  const writeStream = fs.createWriteStream(outputPath);
+
+  for (let i = 0; i < totalChunks; i++) {
+    const chunkPath = getChunkPath(chunksDir, i);
+    if (!fs.existsSync(chunkPath)) {
+      writeStream.close();
+      try { fs.unlinkSync(outputPath); } catch {}
+      throw new Error(`Missing chunk ${i}`);
+    }
+    const chunkData = fs.readFileSync(chunkPath);
+    writeStream.write(chunkData);
+  }
+
+  writeStream.end();
+  return outputPath;
+}
+
+export function cleanupChunksDir(chunksDir: string): void {
+  try {
+    if (fs.existsSync(chunksDir)) {
+      const files = fs.readdirSync(chunksDir);
+      for (const file of files) {
+        try { fs.unlinkSync(path.join(chunksDir, file)); } catch {}
+      }
+      try { fs.rmdirSync(chunksDir); } catch {}
+    }
+  } catch (err) {
+    console.error('[ChunkedUpload] Failed to cleanup chunks dir:', err);
+  }
+}
+
+export const chunkUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: CHUNK_UPLOAD_MAX_SIZE,
   },
 });

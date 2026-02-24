@@ -1,6 +1,7 @@
 import { db } from './db';
 import { fcmTokens } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { encrypt, decrypt } from './encryption';
 
 let _firebaseInitialized = false;
 let _messaging: any = null;
@@ -55,8 +56,9 @@ export async function sendFcmToUser(
 
     for (const tokenRecord of tokens) {
       try {
+        const decryptedToken = decrypt(tokenRecord.token);
         await _messaging.send({
-          token: tokenRecord.token,
+          token: decryptedToken,
           notification: {
             title: payload.title,
             body: payload.body,

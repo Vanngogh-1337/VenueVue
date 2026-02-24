@@ -2,13 +2,13 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import cookieParser from 'cookie-parser';
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots, loginActivity } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots, loginActivity, uploadSessions } from "@shared/schema";
 import { db, dbRead, pool, INSTANCE_ID, INSTANCE_STARTED_AT, getPoolStats, getReadPoolStats, isReadReplicaConfigured } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
 import session from "express-session";
 import pgSession from "connect-pg-simple";
-import { upload, mediaUpload } from "./uploads";
+import { upload, mediaUpload, chunkUpload, generateUploadId, createChunksDir, saveChunk, mergeChunks, cleanupChunksDir, DEFAULT_CHUNK_SIZE, MAX_CHUNKED_FILE_SIZE, CHUNKED_ALLOWED_MIME_TYPES, CHUNK_UPLOAD_MAX_SIZE } from "./uploads";
 import { getMediaStorageProvider, isMediaStorageAvailable, checkMediaTables, getSupabaseClientForMedia } from "./mediaStorage";
 import fs from "fs";
 import QRCode from "qrcode";
@@ -45,7 +45,8 @@ import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, s
 import { initFirebasePush, saveFcmToken, removeFcmToken, isFirebasePushEnabled } from './firebasePush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
 import { initSentry, captureException, getSentryErrorHandler, setUser as setSentryUser } from './sentry';
-import { initRedis, checkRateLimit, isRedisEnabled } from './redis';
+import { initRedis, checkRateLimit, isRedisEnabled, setPresence as redisSetPresence, deletePresence as redisDeletePresence, getPresence as redisGetPresence } from './redis';
+import { encrypt, decrypt, encryptIfEnabled, decryptIfNeeded } from './encryption';
 
 const SERVER_FLAGS = {
   usernameUniquenessV1: true,
@@ -769,18 +770,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
         
-        // Check TOTP code
-        let isValid2FA = totpAuth.verify({ token: twoFactorCode, secret: user.twoFactorSecret });
+        const decrypted2FASecret = decrypt(user.twoFactorSecret);
+        let isValid2FA = totpAuth.verify({ token: twoFactorCode, secret: decrypted2FASecret });
         
-        // Check backup codes if TOTP fails
         if (!isValid2FA && user.twoFactorBackupCodes) {
-          const backupCodes: string[] = JSON.parse(user.twoFactorBackupCodes);
+          const backupCodes: string[] = JSON.parse(decrypt(user.twoFactorBackupCodes));
           const codeIndex = backupCodes.indexOf(twoFactorCode);
           if (codeIndex !== -1) {
             isValid2FA = true;
             backupCodes.splice(codeIndex, 1);
             await db.update(users).set({ 
-              twoFactorBackupCodes: JSON.stringify(backupCodes) 
+              twoFactorBackupCodes: encrypt(JSON.stringify(backupCodes)) 
             }).where(eq(users.id, user.id));
           }
         }
@@ -1114,7 +1114,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const secret = totpAuth.generateSecret();
       const otpauth = totpAuth.keyuri(user.username, 'VenueVue', secret);
       
-      await db.update(users).set({ twoFactorSecret: secret }).where(eq(users.id, user.id));
+      await db.update(users).set({ twoFactorSecret: encrypt(secret) }).where(eq(users.id, user.id));
       
       const qrDataUrl = await QRCode.toDataURL(otpauth);
       
@@ -1140,7 +1140,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user.twoFactorSecret) return res.status(400).json({ message: 'Please setup 2FA first' });
       if (user.twoFactorEnabled) return res.status(400).json({ message: '2FA is already enabled' });
       
-      const isValid = totpAuth.verify({ token: code, secret: user.twoFactorSecret });
+      const decryptedSecret = decrypt(user.twoFactorSecret);
+      const isValid = totpAuth.verify({ token: code, secret: decryptedSecret });
       if (!isValid) {
         return res.status(400).json({ message: 'Invalid verification code' });
       }
@@ -1151,7 +1152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await db.update(users).set({ 
         twoFactorEnabled: true,
-        twoFactorBackupCodes: JSON.stringify(backupCodes)
+        twoFactorBackupCodes: encrypt(JSON.stringify(backupCodes))
       }).where(eq(users.id, user.id));
       
       return res.json({ 
@@ -1177,7 +1178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: '2FA is not enabled' });
       }
       
-      const isValid = totpAuth.verify({ token: code, secret: user.twoFactorSecret });
+      const isValid = totpAuth.verify({ token: code, secret: decrypt(user.twoFactorSecret) });
       if (!isValid) {
         return res.status(400).json({ message: 'Invalid verification code' });
       }
@@ -3207,6 +3208,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         venue_id || null, place_id || null,
         effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
       ]).catch(() => {});
+
+      if (effectiveLat && effectiveLng) {
+        redisSetPresence(userId, {
+          lat: effectiveLat,
+          lng: effectiveLng,
+          venueId: venue_id ? parseInt(venue_id) : undefined,
+          status: normalizePresenceState(presence),
+        }, 180).catch(() => {});
+      }
     }
     if (result.tableNotConfigured) {
       diagnostics.tableNotConfigured = true;
@@ -3297,6 +3307,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         venue_id || null, place_id || null,
         effectiveLat, effectiveLng, accuracy_m || null, boost_active || false,
       ]).catch(() => {});
+
+      if (effectiveLat && effectiveLng) {
+        redisSetPresence(userId, {
+          lat: effectiveLat,
+          lng: effectiveLng,
+          venueId: venue_id ? parseInt(venue_id) : undefined,
+          status: normalizePresenceState(presence),
+        }, 180).catch(() => {});
+      }
     }
 
     res.json({ ok: result.ok, error: result.error });
@@ -3313,6 +3332,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       `UPDATE presence_sessions_cache SET beacon_on = false, updated_at = NOW(), synced_at = NOW() WHERE user_id = $1`,
       [String(userId)]
     ).catch(() => {});
+    redisDeletePresence(userId).catch(() => {});
     res.json(result);
   });
 
@@ -3689,6 +3709,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         for (const row of allRows.rows) {
           if (!keepUserIds.includes(String(row.user_id))) {
             await clearPresence(String(row.user_id));
+            const uid = parseInt(row.user_id);
+            if (!isNaN(uid)) redisDeletePresence(uid).catch(() => {});
             cleared++;
           }
         }
@@ -7518,6 +7540,237 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error uploading media:', error);
       res.status(500).json({ message: 'Failed to upload media' });
+    }
+  });
+
+  app.post('/api/media/upload/init', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { filename, mimeType, totalSize, context } = req.body;
+
+      if (!filename || !mimeType || !totalSize) {
+        return res.status(400).json({ message: 'filename, mimeType, and totalSize are required' });
+      }
+
+      if (!CHUNKED_ALLOWED_MIME_TYPES.includes(mimeType)) {
+        return res.status(400).json({ message: `File type ${mimeType} not supported. Allowed: ${CHUNKED_ALLOWED_MIME_TYPES.join(', ')}` });
+      }
+
+      if (totalSize > MAX_CHUNKED_FILE_SIZE) {
+        return res.status(400).json({ message: `File too large. Maximum size is ${MAX_CHUNKED_FILE_SIZE / (1024 * 1024)}MB` });
+      }
+
+      const chunkSize = DEFAULT_CHUNK_SIZE;
+      const totalChunks = Math.ceil(totalSize / chunkSize);
+      const uploadId = generateUploadId();
+      const chunksDir = createChunksDir(uploadId);
+
+      await db.insert(uploadSessions).values({
+        uploadId,
+        userId,
+        filename: String(filename),
+        mimeType: String(mimeType),
+        totalSize,
+        chunkSize,
+        totalChunks,
+        context: context || 'profile',
+        status: 'pending',
+        chunksDir,
+      });
+
+      res.json({
+        success: true,
+        uploadId,
+        chunkSize,
+        totalChunks,
+        maxChunkSize: CHUNK_UPLOAD_MAX_SIZE,
+      });
+    } catch (error) {
+      console.error('[ChunkedUpload] Init error:', error);
+      res.status(500).json({ message: 'Failed to initialize upload session' });
+    }
+  });
+
+  app.post('/api/media/upload/chunk/:uploadId', requireAuth, chunkUpload.single('chunk'), async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { uploadId } = req.params;
+      const chunkIndex = parseInt(req.body.chunkIndex);
+
+      if (isNaN(chunkIndex) || chunkIndex < 0) {
+        return res.status(400).json({ message: 'Valid chunkIndex is required' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: 'No chunk data uploaded' });
+      }
+
+      const [uploadSession] = await db.select().from(uploadSessions)
+        .where(and(eq(uploadSessions.uploadId, uploadId), eq(uploadSessions.userId, userId)));
+
+      if (!uploadSession) {
+        return res.status(404).json({ message: 'Upload session not found' });
+      }
+
+      if (uploadSession.status === 'completed') {
+        return res.status(400).json({ message: 'Upload session already completed' });
+      }
+
+      if (uploadSession.status === 'failed') {
+        return res.status(400).json({ message: 'Upload session has failed' });
+      }
+
+      if (chunkIndex >= uploadSession.totalChunks) {
+        return res.status(400).json({ message: `Invalid chunk index ${chunkIndex}. Total chunks: ${uploadSession.totalChunks}` });
+      }
+
+      saveChunk(uploadSession.chunksDir, chunkIndex, req.file.buffer);
+
+      await db.update(uploadSessions)
+        .set({
+          receivedChunks: sql`${uploadSessions.receivedChunks} + 1`,
+          status: 'uploading',
+          updatedAt: new Date(),
+        })
+        .where(eq(uploadSessions.uploadId, uploadId));
+
+      const [updated] = await db.select({ receivedChunks: uploadSessions.receivedChunks })
+        .from(uploadSessions)
+        .where(eq(uploadSessions.uploadId, uploadId));
+
+      res.json({
+        success: true,
+        chunkIndex,
+        receivedChunks: updated?.receivedChunks || chunkIndex + 1,
+        totalChunks: uploadSession.totalChunks,
+        complete: (updated?.receivedChunks || 0) >= uploadSession.totalChunks,
+      });
+    } catch (error) {
+      console.error('[ChunkedUpload] Chunk upload error:', error);
+      res.status(500).json({ message: 'Failed to upload chunk' });
+    }
+  });
+
+  app.post('/api/media/upload/complete/:uploadId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { uploadId } = req.params;
+
+      const [uploadSession] = await db.select().from(uploadSessions)
+        .where(and(eq(uploadSessions.uploadId, uploadId), eq(uploadSessions.userId, userId)));
+
+      if (!uploadSession) {
+        return res.status(404).json({ message: 'Upload session not found' });
+      }
+
+      if (uploadSession.status === 'completed') {
+        return res.json({
+          success: true,
+          url: uploadSession.finalUrl,
+          message: 'Upload already completed',
+        });
+      }
+
+      if (uploadSession.receivedChunks < uploadSession.totalChunks) {
+        return res.status(400).json({
+          message: `Not all chunks received. Got ${uploadSession.receivedChunks}/${uploadSession.totalChunks}`,
+          receivedChunks: uploadSession.receivedChunks,
+          totalChunks: uploadSession.totalChunks,
+        });
+      }
+
+      await db.update(uploadSessions)
+        .set({ status: 'merging', updatedAt: new Date() })
+        .where(eq(uploadSessions.uploadId, uploadId));
+
+      const ext = path.extname(uploadSession.filename).toLowerCase() || '.bin';
+      const outputFilename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+
+      let finalPath: string;
+      try {
+        finalPath = mergeChunks(uploadSession.chunksDir, uploadSession.totalChunks, outputFilename);
+      } catch (mergeErr: any) {
+        await db.update(uploadSessions)
+          .set({ status: 'failed', updatedAt: new Date() })
+          .where(eq(uploadSessions.uploadId, uploadId));
+        console.error('[ChunkedUpload] Merge error:', mergeErr);
+        return res.status(500).json({ message: `Failed to merge chunks: ${mergeErr.message}` });
+      }
+
+      let fileUrl = `/uploads/${outputFilename}`;
+
+      if (isMediaStorageAvailable()) {
+        try {
+          const provider = getMediaStorageProvider();
+          const objectPath = `media/${uploadSession.context}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+          const fileBuffer = fs.readFileSync(finalPath);
+          const result = await provider.uploadFile({
+            objectPath,
+            data: fileBuffer,
+            contentType: uploadSession.mimeType,
+            cacheControl: '3600',
+          });
+          fileUrl = result.publicUrl;
+          try { fs.unlinkSync(finalPath); } catch {}
+        } catch (uploadErr) {
+          console.error('[ChunkedUpload] Supabase upload failed, using local file:', uploadErr);
+        }
+      }
+
+      cleanupChunksDir(uploadSession.chunksDir);
+
+      await db.update(uploadSessions)
+        .set({
+          status: 'completed',
+          finalPath: finalPath,
+          finalUrl: fileUrl,
+          updatedAt: new Date(),
+        })
+        .where(eq(uploadSessions.uploadId, uploadId));
+
+      const isVideo = uploadSession.mimeType.startsWith('video/');
+      res.json({
+        success: true,
+        url: fileUrl,
+        mediaType: isVideo ? 'video' : 'image',
+        mimeType: uploadSession.mimeType,
+        size: uploadSession.totalSize,
+        context: uploadSession.context,
+      });
+    } catch (error) {
+      console.error('[ChunkedUpload] Complete error:', error);
+      res.status(500).json({ message: 'Failed to complete upload' });
+    }
+  });
+
+  app.get('/api/media/upload/status/:uploadId', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { uploadId } = req.params;
+
+      const [uploadSession] = await db.select().from(uploadSessions)
+        .where(and(eq(uploadSessions.uploadId, uploadId), eq(uploadSessions.userId, userId)));
+
+      if (!uploadSession) {
+        return res.status(404).json({ message: 'Upload session not found' });
+      }
+
+      res.json({
+        uploadId: uploadSession.uploadId,
+        status: uploadSession.status,
+        receivedChunks: uploadSession.receivedChunks,
+        totalChunks: uploadSession.totalChunks,
+        totalSize: uploadSession.totalSize,
+        chunkSize: uploadSession.chunkSize,
+        filename: uploadSession.filename,
+        mimeType: uploadSession.mimeType,
+        context: uploadSession.context,
+        finalUrl: uploadSession.finalUrl,
+        createdAt: uploadSession.createdAt,
+      });
+    } catch (error) {
+      console.error('[ChunkedUpload] Status error:', error);
+      res.status(500).json({ message: 'Failed to get upload status' });
     }
   });
 
