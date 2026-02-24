@@ -4,7 +4,7 @@ import { pool } from '../../db';
 registerJob({
   jobKey: 'presence_reconcile_missing',
   description: 'Backfill place_id/venue_id for active presence rows missing location data',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/5 * * * *',
   timeoutMs: 30000,
   priority: 'P0',
   subsystem: 'presence',

@@ -1,0 +1,371 @@
+================================================================================
+VENUEVUE FIX PLAN — PHASE 3: FIX P1 BUGS (STATE CORRECTNESS)
+================================================================================
+Priority: HIGH — These are data integrity and server-side correctness issues.
+Risk:     LOW-MEDIUM — Scoped changes. Each fix is self-contained.
+Depends:  Phase 1 and 2 recommended first (better error surfacing makes these
+          easier to verify), but not strictly required.
+================================================================================
+
+
+ROOT CAUSE SUMMARY
+------------------
+Beyond click/UI issues, there are several logic bugs causing incorrect
+application state. These can cause features to silently fail, produce wrong
+data, or create security issues. Each is documented with file + line + fix.
+
+
+================================================================================
+FIX 3.1 — Clear Stale `placeId` on Check-In
+================================================================================
+File:   client/src/components/check-in-modal.tsx
+Lines:  69-73
+
+Problem:
+  When a user checks into a venue, the beacon state is updated:
+
+    beaconState.setVenueId(venueId);
+    if (placeId) {
+      beaconState.setPlaceId(placeId);
+    }
+
+  The `if (placeId)` guard means: if a user previously checked into a venue
+  WITH a placeId, then checks into a different venue WITHOUT a placeId, the
+  old placeId remains in the beacon store. This causes heartbeats to be sent
+  with the wrong place scope, which:
+    - Distorts the "nearby users" results (scoped to wrong place)
+    - Causes presence grouping to place the user in the wrong venue context
+    - The UIAuditOverlay shows "scopeKey: place:OLDID" which confirms the bug
+
+Change:
+  Always explicitly set the placeId, even when it is null:
+
+  Current code:
+    beaconState.setVenueId(venueId);
+    if (placeId) {
+      beaconState.setPlaceId(placeId);
+    }
+
+  Updated code:
+    beaconState.setVenueId(venueId);
+    beaconState.setPlaceId(placeId ?? null);   // always set; clears stale value
+
+Why this is safe:
+  setPlaceId(null) is already a valid operation in the beacon store. The store
+  handles null by falling back to geo-scoped presence. This is the correct
+  behavior when a venue has no associated placeId.
+
+
+================================================================================
+FIX 3.2 — Self-Repair Service Preserves `boostActive` State
+================================================================================
+File:   client/src/lib/presenceService.ts
+Lines:  337, 356
+
+Problem:
+  The presence self-repair service restarts the heartbeat when it detects
+  staleness or consecutive failures. However it hardcodes `false` for the
+  `boost_active` parameter:
+
+    Line 337:
+      startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+        _debugState.venueId ? parseInt(_debugState.venueId) : null,
+        false,                     // <-- hardcoded! loses boost state
+        _debugState.placeId);
+
+    Line 356 (full recovery path):
+      startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+        _debugState.venueId ? parseInt(_debugState.venueId) : null,
+        false,                     // <-- same bug
+        _debugState.placeId);
+
+  Effect: Any time the presence system self-repairs (e.g., after the app
+  is backgrounded for 60+ seconds), the user's boost is silently deactivated
+  in the heartbeat payload, even though they paid for it. Their visibility
+  drops without any notification.
+
+Change:
+  The module already maintains a `_currentBoostActive` boolean that is updated
+  by the normal heartbeat flow. Use it instead of hardcoding false.
+
+  Check for _currentBoostActive variable name in presenceService.ts. If it is
+  stored under a different name (e.g., _boostActive, _debugState.boostActive),
+  locate the correct reference.
+
+  Updated line 337:
+    startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+      _debugState.venueId ? parseInt(_debugState.venueId) : null,
+      _currentBoostActive,         // was: false
+      _debugState.placeId);
+
+  Updated line 356:
+    startHeartbeat(uid, _debugState.beaconMode, _debugState.presenceState,
+      _debugState.venueId ? parseInt(_debugState.venueId) : null,
+      _currentBoostActive,         // was: false
+      _debugState.placeId);
+
+  If _currentBoostActive is not available at module scope, add it:
+    let _currentBoostActive = false;
+
+  And set it in the heartbeat function when boost_active is passed:
+    _currentBoostActive = boost_active;
+
+Why this is safe:
+  Only affects behavior during self-repair events (heartbeat staleness or
+  5+ consecutive failures). Normal heartbeat flow is unchanged. Users who have
+  an active boost will no longer silently lose it during reconnection.
+
+
+================================================================================
+FIX 3.3 — Stripe Webhook: Parse After Signature Verification
+================================================================================
+File:   server/index.ts (or server/routes.ts — locate the Stripe webhook handler)
+Lines:  ~99-112 (the /api/webhooks/stripe route)
+
+Problem:
+  The webhook handler attempts to JSON.parse the raw body to extract the event
+  ID for deduplication BEFORE verifying the Stripe signature. This means:
+
+    1. A malformed or malicious payload can cause JSON.parse to throw,
+       resulting in an unhandled exception and a 500 response to Stripe.
+       Stripe will retry the webhook multiple times, creating a storm.
+
+    2. The deduplication check (early return if event already processed) runs
+       on UNVERIFIED data. A replay attacker could construct a fake event ID
+       to bypass deduplication and trigger duplicate payment processing.
+
+  Correct order of operations:
+    1. Read raw body (buffer)
+    2. Verify Stripe signature → get verified event object
+    3. Check event.id for deduplication
+    4. Process event
+
+Change:
+  Move the dedup check to AFTER stripe.webhooks.constructEvent():
+
+  Pseudo-code of updated handler:
+    app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
+      const sig = req.headers['stripe-signature'];
+      let event;
+
+      try {
+        event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+      } catch (err) {
+        console.error('[Stripe] Signature verification failed:', err.message);
+        return res.status(400).json({ error: 'Invalid signature' });
+      }
+
+      // NOW check deduplication on the verified event
+      if (processedWebhookIds.has(event.id)) {
+        return res.status(200).json({ received: true, duplicate: true });
+      }
+      processedWebhookIds.add(event.id);
+
+      // Process event...
+    });
+
+  Also add try/catch around the body parse if it's still needed before
+  constructEvent for any reason:
+    let rawEventId: string | undefined;
+    try {
+      rawEventId = JSON.parse(req.body.toString())?.id;
+    } catch {
+      return res.status(400).json({ error: 'Invalid JSON payload' });
+    }
+
+Why this is safe:
+  This is a security improvement. It makes the dedup check run on verified
+  data only. Stripe always sends valid JSON, so valid webhooks are unaffected.
+  Only malformed/malicious requests see different behavior (400 vs 500).
+
+
+================================================================================
+FIX 3.4 — Remote Flags: Default Critical Flags to `true` in Production
+================================================================================
+File:   client/src/lib/remoteFlags.ts
+Lines:  ~59-64 (the getFlag function)
+
+Problem:
+  The current getFlag implementation falls back to `isDev` when a flag is not
+  present in the fetched flags object:
+
+    getFlag: (key: string) => {
+      const state = get();
+      if (key in state.flags) return state.flags[key];
+      return isDev;   // <-- false in production when flag fetch fails
+    }
+
+  Effect: If the remote flags API (/api/feature-flags) fails or returns an
+  empty response, ALL feature flags default to false in production. This means:
+    - Shadow venues disabled
+    - Harmony broker disabled
+    - Dating semantics disabled
+    - Map venue selection disabled
+  All at once, silently, whenever there's a transient server issue.
+
+  This is particularly bad for `placeShadowVenuesEnabled` — if shadow venues
+  are disabled, users at venues without a placeId lose all presence features.
+
+Change:
+  Define a set of "critical" flags that should default to true (enabled) in
+  production when the remote config is unavailable:
+
+  Current getFlag:
+    getFlag: (key: string) => {
+      const state = get();
+      if (key in state.flags) return state.flags[key];
+      return isDev;
+    }
+
+  Updated getFlag:
+    const PROD_DEFAULT_TRUE_FLAGS = new Set([
+      'placeShadowVenuesEnabled',
+      'harmonyBrokerV1',
+      'datingSemanticsV1',
+      'presenceGroupingV2',
+    ]);
+
+    getFlag: (key: string) => {
+      const state = get();
+      if (key in state.flags) return state.flags[key];
+      // In prod, fail-open for critical features; fail-closed in dev
+      if (!isDev && PROD_DEFAULT_TRUE_FLAGS.has(key)) return true;
+      return isDev;
+    }
+
+  This is the "fail-open" strategy for features that should always be on in
+  production unless explicitly disabled. Features that should be opt-in (e.g.,
+  experimental UI) should NOT be in PROD_DEFAULT_TRUE_FLAGS.
+
+Why this is safe:
+  Only affects behavior when the remote flags API fails AND in production.
+  When the API succeeds (normal operation), getFlag still returns the actual
+  fetched value. In development, behavior is unchanged (still defaults to isDev
+  which is true for devs, false for prod builds in dev mode).
+
+
+================================================================================
+FIX 3.5 — OverlayManager: Process All Pending Notifications, Not Just First
+================================================================================
+File:   client/src/App.tsx
+Lines:  79-116 (OverlayManager component)
+
+Problem:
+  The notification polling loop processes ONE notification per 10-second
+  interval and then returns:
+
+    for (const notif of notifications) {
+      if (notif.read) continue;
+      if (notif.id <= lastProcessedRef.current) continue;
+
+      if (notif.type === 'gift_received' && notif.payload) {
+        ...
+        lastProcessedRef.current = notif.id;
+        return;   // <-- exits after first match!
+      }
+
+      if (notif.type === 'match' && notif.payload) {
+        ...
+        lastProcessedRef.current = notif.id;
+        return;   // <-- exits after first match!
+      }
+    }
+
+  Effect: If both a gift AND a match notification arrive between poll intervals:
+    - The gift shows (assuming it comes first in the array)
+    - lastProcessedRef is set to the gift's ID
+    - The match notification has a HIGHER id, but... wait, we returned!
+    - Next poll: both notifications are still unread (we only set lastProcessed,
+      we didn't mark them read on the server)
+    - Actually the gift shows AGAIN on the next poll (if its id > lastProcessed)
+
+  The logic is subtly broken: lastProcessedRef tracks the highest-seen ID,
+  but we process notifications in array order (which may not be ID order).
+
+  Additionally, showing overlays for notifications the user already saw in
+  their notification feed is confusing UX.
+
+Change:
+  1. Only show overlays for notifications received in the LAST 30 seconds
+     (recently created), not all unread notifications.
+  2. Queue multiple overlays and show them sequentially.
+  3. Mark notifications as read on the server when shown as overlays.
+
+  Updated logic:
+    const OVERLAY_MAX_AGE_MS = 30_000; // only overlay recent notifications
+
+    for (const notif of notifications) {
+      if (notif.read) continue;
+      if (notif.id <= lastProcessedRef.current) continue;
+
+      // Skip notifications older than 30 seconds
+      const age = Date.now() - new Date(notif.createdAt).getTime();
+      if (age > OVERLAY_MAX_AGE_MS) {
+        lastProcessedRef.current = Math.max(lastProcessedRef.current, notif.id);
+        continue;
+      }
+
+      if (notif.type === 'gift_received' && notif.payload) {
+        try {
+          const data = JSON.parse(notif.payload);
+          setGiftOverlay({ ... });
+          lastProcessedRef.current = Math.max(lastProcessedRef.current, notif.id);
+          // don't return — continue to find match overlay too
+        } catch {}
+      }
+
+      if (notif.type === 'match' && notif.payload) {
+        try {
+          const data = JSON.parse(notif.payload);
+          setMatchOverlay({ ... });
+          lastProcessedRef.current = Math.max(lastProcessedRef.current, notif.id);
+        } catch {}
+      }
+    }
+
+  Note: If both overlays are set in the same pass, the gift shows first
+  (it renders on top), then the match shows after the gift is dismissed.
+  This requires the overlays to be sequenced — when giftOverlay dismisses,
+  check if matchOverlay is pending and show it. This can be a follow-up.
+
+Why this is safe:
+  The 30-second age filter prevents showing overlays for old notifications
+  that the user already saw in their notification feed. New notifications
+  still show as overlays. The lastProcessedRef is updated correctly.
+
+
+================================================================================
+VERIFICATION STEPS AFTER PHASE 3
+================================================================================
+
+1. Check In Bug (Fix 3.1):
+   - Check in to Venue A (with placeId).
+   - Check out and check in to Venue B (without placeId).
+   - Open UIAuditOverlay (?uiAudit=1). Confirm scopeKey shows "venue:B" or
+     "geo", NOT "place:OLDID".
+
+2. Boost Repair Bug (Fix 3.2):
+   - Activate a boost.
+   - Open the app in the background for 60+ seconds.
+   - Return to the app. Confirm the boost timer still shows in the header.
+   - Confirm the UIAuditOverlay shows boost: YES after reconnection.
+
+3. Stripe Webhook (Fix 3.3):
+   - Send a POST to /api/webhooks/stripe with a malformed body.
+   - Confirm response is 400 (not 500).
+   - Send a valid Stripe test event with the Stripe CLI.
+   - Confirm it processes normally.
+
+4. Remote Flags (Fix 3.4):
+   - Temporarily disable the /api/feature-flags endpoint (return 500).
+   - Reload the app. Confirm placeShadowVenuesEnabled shows as ON in
+     the UIAuditOverlay (not OFF).
+
+5. Overlay Queue (Fix 3.5):
+   - Check the OverlayManager logs when there are multiple unread
+     notifications of different types. Confirm both are displayed in
+     sequence, not dropped.
+
+================================================================================
+END OF PHASE 3
+================================================================================

@@ -5,7 +5,7 @@ import { writeHealthSnapshot } from '../report';
 registerJob({
   jobKey: 'media_auth_audit',
   description: 'Check for recent failed upload attempts by querying system_health_snapshots for media-related failures in the last hour',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/10 * * * *',
   timeoutMs: 15000,
   priority: 'P0',
   subsystem: 'media',

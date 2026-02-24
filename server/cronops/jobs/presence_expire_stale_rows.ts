@@ -4,7 +4,7 @@ import { pool } from '../../db';
 registerJob({
   jobKey: 'presence_expire_stale_rows',
   description: 'Expire stale presence rows older than 120s and delete rows older than 24h',
-  cronExpression: '*/1 * * * *',
+  cronExpression: '*/3 * * * *',
   timeoutMs: 15000,
   priority: 'P0',
   subsystem: 'presence',

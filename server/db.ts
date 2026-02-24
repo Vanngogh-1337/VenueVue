@@ -15,7 +15,8 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-const MAX_POOL_SIZE = parseInt(process.env.DB_POOL_MAX ?? "20", 10);
+const MAX_POOL_SIZE = parseInt(process.env.DB_POOL_MAX ?? "12", 10);
+const READ_POOL_MAX = parseInt(process.env.DB_READ_POOL_MAX ?? "25", 10);
 const IDLE_TIMEOUT_MS = parseInt(process.env.DB_IDLE_TIMEOUT ?? "30000", 10);
 const CONNECTION_TIMEOUT_MS = parseInt(process.env.DB_CONNECTION_TIMEOUT ?? "10000", 10);
 
@@ -57,6 +58,32 @@ export function stopPoolHealthCheck() {
   }
 }
 
+let readPoolHealthCheckInterval: ReturnType<typeof setInterval> | null = null;
+
+export function startReadPoolHealthCheck(intervalMs = 60_000) {
+  if (!hasReadReplica || readPoolHealthCheckInterval) return;
+  readPoolHealthCheckInterval = setInterval(async () => {
+    try {
+      const client = await readPool.connect();
+      try {
+        await client.query('SELECT 1');
+      } finally {
+        client.release();
+      }
+    } catch (err: any) {
+      console.error('[DB ReadPool] Health check failed:', err.message);
+    }
+  }, intervalMs);
+  if (readPoolHealthCheckInterval.unref) readPoolHealthCheckInterval.unref();
+}
+
+export function stopReadPoolHealthCheck() {
+  if (readPoolHealthCheckInterval) {
+    clearInterval(readPoolHealthCheckInterval);
+    readPoolHealthCheckInterval = null;
+  }
+}
+
 export function getPoolStats() {
   return {
     totalCount: pool.totalCount,
@@ -67,7 +94,9 @@ export function getPoolStats() {
 
 export async function shutdownPool() {
   stopPoolHealthCheck();
+  stopReadPoolHealthCheck();
   await pool.end();
+  await shutdownReadPool();
 }
 
 startPoolHealthCheck();
@@ -80,7 +109,7 @@ const hasReadReplica = !!READ_URL;
 const readPool = hasReadReplica
   ? new Pool({
       connectionString: READ_URL,
-      max: MAX_POOL_SIZE,
+      max: READ_POOL_MAX,
       idleTimeoutMillis: IDLE_TIMEOUT_MS,
       connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
       allowExitOnIdle: false,
@@ -92,6 +121,7 @@ if (hasReadReplica) {
   readPool.on('error', (err) => {
     console.error('[DB ReadPool] Unexpected error on idle client:', err.message);
   });
+  startReadPoolHealthCheck();
 }
 
 export const dbRead = drizzle({ client: readPool, schema });

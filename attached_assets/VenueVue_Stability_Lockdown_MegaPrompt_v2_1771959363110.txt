@@ -1,0 +1,390 @@
+VENUEVUE “STABILITY LOCKDOWN” MEGA PROMPT (v2)
+For: Replit AI + Claude Code (or any coding agent)
+Goal: Stop drift. Make the app reliably functional end-to-end. No “fixed then broken again.”
+
+──────────────────────────────────────────────────────────────────────────────
+0) READ THIS FIRST — THE ONLY SUCCESS METRIC
+VenueVue is ~95% visually complete but functionally brittle: clicks no-op, “invalid operation”, broken media, Stripe checkout regressions, venue menu upload/import broken, beaconing/matching drifting, and optimistic UI lying about success.
+Your job is to stabilize the core product loop and lock it behind hard regression gates.
+
+DONE = ALL acceptance gates pass, repeatedly, after a clean restart and a fresh deploy.
+
+NO RE-DESIGN. NO NEW FEATURES unless required for correctness. NO VAGUE ADVICE.
+You MUST implement surgical fixes + tests + inventories so future mega-prompts cannot drift contracts again.
+
+──────────────────────────────────────────────────────────────────────────────
+1) PRODUCT + DESIGN INTENT (DO NOT DRIFT)
+VenueVue is a social-location app anchored to venues:
+- User checks-in to a venue (DB venueId or Google Places “Shadow Venue” by place_id).
+- Presence/beaconing powers “In Your VUE” (who’s here / people here) and matching (dating/social/business/friends).
+- Messaging + gifts + match rewards are core.
+- Venue chat must be privacy-safe: no chat history from before join; epoch-based resets (default 04:00 local venue time).
+- Store monetization must be server-truth + idempotent (Stripe Checkout + webhooks + reconcile job).
+- Media must be canonical: ALL surfaces resolve through one Media Resolver (signed URLs) with self-heal for missing thumb/poster.
+- UI/ops must be mature: uiAudit, freezeAnimations, error boundaries, logging, Playwright E2E gates.
+Domain: venuevue.social (NOT .com)
+
+Design invariants:
+- PS5 Activity Cards + Pixel/Material You DNA (glass tiles, strong hierarchy).
+- Light Mode = “White & Gold” coherent (not washed-out): opaque glass, tighter shadows, stronger borders, ink text.
+- Overlays (gift reward, match reward) must be theatrical but NEVER block clicks permanently.
+
+──────────────────────────────────────────────────────────────────────────────
+2) REPO ASSUMPTIONS (VERIFY; ADAPT IF DIFFERENT)
+Monorepo:
+- client/ (React + Vite + TS)
+- server/ (Express API)
+- shared/ (shared types/constants)
+- apps/mobile/ (Expo stub; web is primary)
+
+Known core modules (verify paths):
+- client/src/lib/featureFlags.ts
+- client/src/lib/remoteFlags.ts
+- client/src/lib/beaconStore.ts
+- client/src/lib/presenceService.ts
+- server/routes.ts
+
+Known root causes from project history:
+- Click-blocking overlays/backdrops swallowing pointer events.
+- React Query defaults caching failures forever (staleTime Infinity, no retry).
+- Client↔server endpoint drift (legacy /api/beacon/* vs /api/presence/*).
+- Check-in not updating beaconStore venueId/placeId reliably => heartbeats missing IDs.
+- /api/presence/nearby filtering out matches due to lat/lng requirements even when placeId matches.
+- Media call sites not using /api/media/resolve; signed URL expiry; missing thumbs/posters.
+- Stripe redirect and fulfillment regress: success page relied on; webhooks not idempotent; SKU truth mismatch; domain mismatch.
+- Silent server errors swallowed by catch(() => {}) => ghost failures.
+- In-memory-only state causes “falls out of sync” after restart (sessions, rate limits, caches, job state).
+
+──────────────────────────────────────────────────────────────────────────────
+3) NON-NEGOTIABLE OUTPUTS YOU MUST DELIVER
+You MUST produce these artifacts and commit them:
+A) route-inventory.json
+- Every express route, method, auth requirement, request schema, response schema, error codes.
+B) function-map.json
+- Inventory of critical functions (file path, exports, who calls them) to prevent drift.
+C) A unified typed API client (client/src/lib/apiClient.ts or similar)
+- All calls go through it (requestId, error normalization, base URL control).
+D) uiAudit=1 panel upgrades
+- Shows environment fingerprint, active overlays, API failures (last N with requestId), current check-in venueId/placeId, remote flags, feature flags.
+E) Playwright E2E pack
+- Proves the core loop works with fresh restart & deploy.
+F) “validate” scripts
+- npm run validate:routes
+- npm run validate:function-map
+- npm run test:e2e
+G) Idempotent Stripe fulfillment + reconcile job
+- No double fulfillment, no missing fulfillment, ever.
+
+If you skip any of these, you did not complete the task.
+
+──────────────────────────────────────────────────────────────────────────────
+4) PHASED IMPLEMENTATION (SMALL, VERIFIED INCREMENTS)
+You MUST implement phases in order. After each phase, STOP and run the acceptance gate.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 0 — ENVIRONMENT PROOF + OBSERVABILITY (1st priority)
+Goal: eliminate guessing. Every failure becomes actionable.
+
+0.1 Server endpoints:
+- GET /api/health → { buildSha, envName, serverTime }
+- GET /api/routes → runtime list of registered routes
+- GET /api/db/fingerprint → { supabaseUrlHost, projectRef, schemaHash, importantTableCountsHash }
+  *Do NOT leak secrets. Use last 6 chars only for keys.*
+
+0.2 Client uiAudit panel (uiAudit=1):
+Display:
+- App version/build hash, domain, API base URL
+- Feature flags + remote flags
+- Supabase fingerprint (from /api/db/fingerprint)
+- Stripe mode (test/live) + publishable key last6
+- Current user id/role, venue role, active check-in venueId/placeId
+- Beacon radius + lat/lng presence
+- ACTIVE OVERLAYS LIST (names + z-index + pointer-events)
+- LAST 20 API ERRORS (requestId, endpoint, status, normalized error code/message)
+
+0.3 Request correlation:
+- client apiClient attaches X-Request-Id UUID header
+- server logs include requestId, userId, route, status, error code
+- Normalize server errors to a stable shape:
+  { code: "RLS_DENIED"|"NOT_FOUND"|"VALIDATION"|"STRIPE"|"INTERNAL", message, requestId }
+
+Acceptance Gate PHASE 0:
+- uiAudit shows correct env + db fingerprint + routes list.
+- Clicking any currently-broken button yields a toast with requestId + server log line with same requestId.
+
+STOP. Prove with screenshots/log excerpts.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 1 — STOP CONTRACT DRIFT (ROUTES + API CLIENT + LEGACY ENDPOINT SHUTOFF)
+Goal: client cannot call dead routes; server routes are inventory’d; API calls are unified.
+
+1.1 Route inventory generation:
+- Implement a script to introspect express router and write route-inventory.json
+  Include: method, path, auth middleware, handler file reference, request/response schema pointers.
+
+1.2 Kill/forward legacy endpoints:
+- Search repo for /api/beacon/*
+- Either remove them OR forward them to /api/presence/* with a warning log + deprecation counter.
+- Add a build check: fail CI if client references /api/beacon/*
+
+1.3 Unified client apiClient:
+- All fetch/axios calls route through apiClient
+- apiClient has:
+  - baseURL config
+  - requestId header
+  - JSON parse guard
+  - standardized error translation
+  - automatic retries only where safe (GET idempotent)
+
+1.4 Function map generation:
+- Write a script that scans key folders and outputs function-map.json
+- Include call graph where possible (regex-based is fine as baseline).
+
+Acceptance Gate PHASE 1:
+- validate:routes passes
+- validate:function-map passes
+- repo-wide search shows no client calls to dead endpoints
+- /api/routes shows runtime registered routes matching route-inventory.json
+
+STOP. Provide proof outputs.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 2 — “CLICKS WORK” GUARANTEE (OVERLAY SAFETY + ERROR BOUNDARIES)
+Goal: no overlay/backdrop can permanently swallow clicks.
+
+2.1 Global ErrorBoundary:
+- Wrap Router/MainLayout in a top-level ErrorBoundary that renders a recovery UI and logs to server/Sentry.
+- Ensure portalled overlays are inside boundary or have their own boundary.
+
+2.2 Overlay registry + z-index tokens:
+- Create a single OverlayManager/LayerManager that registers active full-screen layers
+- Enforce:
+  - pointer-events: none on visual-only layers
+  - pointer-events: auto only on the dialog surface
+  - Backdrop click always dismisses unless explicitly disabled
+  - ESC dismiss handler
+  - Hard “Dismiss” button always present
+  - Safety timer: overlays auto-close after N seconds unless user is interacting
+
+2.3 Add a uiAudit “Click Blocker Detector”:
+- Lists any fixed element covering > 70% viewport with pointer-events enabled.
+- If detected while no modal is intended, show a red warning.
+
+Acceptance Gate PHASE 2:
+- Playwright test “e2e-click-safety-001”:
+  - Open app, trigger gift overlay, ensure dismiss returns clickability (can click nav + primary CTA).
+  - Trigger match overlay, same check.
+- Manual smoke: 20 clicks across main CTAs with zero no-op clicks.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 3 — QUERY RESILIENCE (NO PERMA-BROKEN UI STATES)
+Goal: transient failures recover without reload; cached error states do not freeze UX.
+
+3.1 Fix React Query defaults:
+- Remove staleTime Infinity globally unless absolutely necessary.
+- Set sane defaults:
+  - staleTime: 15–60s for most queries
+  - retry: 2 with exponential backoff (only idempotent GET)
+  - refetchOnWindowFocus: true for critical surfaces
+  - refetchOnReconnect: true
+
+3.2 Mutation error handling:
+- Centralize mutation error UI and rollback
+- No silent catches. Log requestId always.
+
+Acceptance Gate PHASE 3:
+- Playwright “e2e-query-recovery-001”:
+  - Simulate a failed first request (server returns 500 once), ensure UI recovers and refetches.
+- uiAudit shows query status transitions and last error clears after successful retry.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 4 — BEACONING / PRESENCE CORRECTNESS (CORE PRODUCT LOOP)
+Goal: check-in always updates state; heartbeat always includes correct scope; nearby always returns expected.
+
+4.1 Check-in contract:
+- On check-in success:
+  - If shadow venue → beaconStore.setPlaceId(placeId) and clear venueId
+  - If internal venue → beaconStore.setVenueId(venueId) and clear placeId
+  - Always set lat/lng and radius; remove unintended 2400m cap unless intentional
+- Ensure check-out clears both scopes and stops heartbeat.
+
+4.2 Heartbeat contract:
+- Require exactly one of venueId or placeId (not both; not neither).
+- Server rejects invalid heartbeat with code VALIDATION and clear message.
+
+4.3 Nearby contract:
+- If scope is placeId, do not silently drop rows due to missing lat/lng (or guarantee lat/lng is always set).
+- Document exact filtering rules in route-inventory.json.
+
+4.4 Regression fixture accounts:
+- Ensure test users exist (e.g., bmorexbetty, paris_pete) OR create test harness data in dev.
+- Add Playwright multi-user simulation if possible, or provide a deterministic mock layer for presence.
+
+Acceptance Gate PHASE 4:
+- Playwright “e2e-presence-shadow-001”:
+  - Two users check into same placeId; “People Here / In Your VUE” shows both.
+- uiAudit shows active scope and heartbeat payloads.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 5 — CANONICAL MEDIA RESOLUTION (NO BROKEN IMAGES ANYWHERE)
+Goal: every image/video poster/thumb uses ONE resolver; expired URLs self-heal; no 404 surfaces.
+
+5.1 Implement /api/media/resolve:
+Input: { mediaId | storagePath, kind: "image"|"thumb"|"poster" }
+Output: { url, expiresAt, width?, height?, mime? }
+Rules:
+- Prefer thumb/poster if exists
+- Fall back to original if missing
+- If missing derivative, enqueue repair job or mark “needs_repair” and provide placeholder URL
+
+5.2 Refactor ALL call sites:
+- Profile avatar, profile gallery, story viewer, Tonight’s Look thumbnails, venue images, store item images, badges.
+- Prohibit direct storage URLs in UI. Add lint/build check.
+
+5.3 Self-heal job:
+- A periodic job repairs missing thumbs/posters and backfills metadata.
+- Must have advisory lock to avoid parallel runs.
+
+Acceptance Gate PHASE 5:
+- Playwright “e2e-media-resolve-001”:
+  - Open profile with gallery + story viewer; no broken images; all img src come from /api/media/resolve.
+- Code search proves no direct storage URLs used in client rendering.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 6 — STORE / STRIPE RELIABILITY (IDEMPOTENT + RECONCILABLE)
+Goal: purchases are truthful, durable, and never double-fulfill.
+
+6.1 Server-truth SKUs:
+- Client loads SKU catalog from server only (no hardcoded SKU logic).
+- Server returns: skuId, price, type, eligibility, media refs.
+
+6.2 Checkout session creation:
+- POST /api/store/checkout-session
+- Requires idempotency key: derived from (userId, skuId, dayBucket) or client-generated unique token.
+- success_url and cancel_url must use venuevue.social origin.
+- Return checkoutUrl.
+
+6.3 Webhook fulfillment (idempotent):
+- Verify signature BEFORE parsing body (correct Stripe pattern).
+- Store processed event IDs in a table (stripe_events_processed) with unique constraint.
+- Fulfillment writes must be transactional:
+  - purchases
+  - inventory
+  - gift_transactions (if applicable)
+  - notifications
+- On retry: detect and no-op safely.
+
+6.4 Reconcile / self-heal:
+- Cron job checks recent sessions and Stripe status vs DB.
+- Fix stuck purchases, mark failures, re-run fulfillment safely.
+- Advisory lock prevents concurrent runs.
+- Admin “Store Health” panel shows last run, errors, counts.
+
+Acceptance Gate PHASE 6:
+- Playwright “e2e-store-purchase-001” (Stripe test mode or mocked):
+  - Create checkout session → simulate webhook success → inventory updates → item appears owned after refresh.
+- Verify idempotency:
+  - Send same webhook twice → no duplicate purchase/inventory rows.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 7 — VENUE MENU UPLOAD/IMPORT (END-TO-END CONTRACT + RLS)
+Goal: venue owners can upload/import; users can view; failures are clear.
+
+7.1 Define supported formats (minimal):
+- Start with CSV + JSON only (unless PDF parsing is already stable).
+- Document schema in route-inventory.json.
+
+7.2 Upload pipeline:
+- Client uploads file to server endpoint (NOT directly to storage unless signed policy exists).
+- Server validates file type/size; stores raw file; parses server-side; writes normalized menu rows.
+- RLS: only venue-role can write; all users can read published menus.
+
+7.3 Sanitization:
+- Strip HTML/scripts; enforce allowlisted fields; reject prompt-injection artifacts.
+- Store parsing errors and show them in UI (not silent).
+
+Acceptance Gate PHASE 7:
+- Playwright “e2e-menu-import-001”:
+  - Venue role uploads fixture CSV → menu appears on venue page.
+  - Invalid file yields clear error toast and server error code VALIDATION.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+PHASE 8 — DURABILITY + OPERATIONS (REDIS + SENTRY + OPTIONAL FCM)
+Goal: prevent “falls out of sync” after restarts; catch real errors; ready for launch.
+
+8.1 Redis (Upstash) integration:
+- Use REDIS_URL or UPSTASH_REDIS_REST_URL/TOKEN (whichever repo expects).
+- Move to Redis:
+  - session store (if applicable)
+  - rate limiting (token bucket)
+  - job queue (BullMQ) for media repairs/reconcile
+  - presence cache if needed
+
+8.2 Sentry:
+- Add SENTRY_DSN (server) and VITE_SENTRY_DSN (client).
+- Capture requestId in Sentry context.
+- ErrorBoundary reports to Sentry.
+
+8.3 Optional: FCM push notifications:
+- If org policies block service account keys, use Cloud Run keyless sender or another secure method.
+- Do not block core stabilization on FCM if credentials not available.
+
+Acceptance Gate PHASE 8:
+- Restart server; sessions/rate limits behave consistently.
+- Sentry receives a test error with requestId.
+- Queue-based jobs execute reliably and do not block the web process.
+
+STOP. Provide proof.
+
+──────────────────────────────────────────────────────────────────────────────
+5) PLAYWRIGHT REQUIRED TEST IDS (YOU MUST IMPLEMENT)
+Minimum tests (names must match):
+- e2e-click-safety-001
+- e2e-query-recovery-001
+- e2e-presence-shadow-001
+- e2e-media-resolve-001
+- e2e-store-purchase-001
+- e2e-menu-import-001
+
+Each test must:
+- Assert DOM order and bounding boxes where layout drift is a risk.
+- Fail with clear error messages (no flaky timeouts).
+- Run in CI-ish script: npm run test:e2e
+
+──────────────────────────────────────────────────────────────────────────────
+6) ENFORCEMENT / GUARDRAILS (MUST ADD)
+- Build-time grep checks:
+  - no /api/beacon/* calls in client
+  - no direct storage URLs used in UI rendering
+- Reject optimistic UI lies for high-stakes flows:
+  - Like/Pass, purchases, gifts: UI changes only after server confirms (or uses pending state + rollback)
+- No silent catches anywhere server-side; log + return normalized error with requestId.
+
+──────────────────────────────────────────────────────────────────────────────
+7) WHAT YOU MUST RETURN AS YOUR FINAL “DONE” RESPONSE
+You must provide:
+- A concise list of files changed (paths) + why
+- route-inventory.json + function-map.json included and referenced
+- Commands to run:
+  - npm run validate:routes
+  - npm run validate:function-map
+  - npm run test:e2e
+- Evidence snippets:
+  - uiAudit screenshot or text output showing env fingerprint + overlay registry
+  - Stripe webhook idempotency proof (duplicate webhook no duplicates)
+  - Presence proof (two users see each other in same shadow venue)
+- A short list of remaining known issues (if any) with next test IDs to add
+
+END OF PROMPT

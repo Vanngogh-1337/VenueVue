@@ -4,7 +4,7 @@ import { pool } from '../../db';
 registerJob({
   jobKey: 'boosts_reconcile_hud',
   description: 'Reconcile HUD boost flags with actual active boost rows',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/5 * * * *',
   timeoutMs: 15000,
   priority: 'P0',
   subsystem: 'boosts',

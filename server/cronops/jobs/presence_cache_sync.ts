@@ -5,7 +5,7 @@ import { isRedisEnabled, setPresence as redisSetPresence, deletePresence as redi
 registerJob({
   jobKey: 'presence_cache_sync',
   description: 'Sync presence data from Supabase presence_sessions into local presence_sessions_cache and Redis for fast queries',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/5 * * * *',
   timeoutMs: 30000,
   priority: 'P0',
   subsystem: 'presence',

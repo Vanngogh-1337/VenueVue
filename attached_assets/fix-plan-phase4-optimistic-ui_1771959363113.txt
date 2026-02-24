@@ -1,0 +1,347 @@
+================================================================================
+VENUEVUE FIX PLAN — PHASE 4: FIX OPTIMISTIC UI ROLLBACK (PREVENTS DEAD-END SCREENS)
+================================================================================
+Priority: MEDIUM — UX correctness. Prevents users getting stuck after failed actions.
+Risk:     LOW-MEDIUM — Changes timing of visual feedback; core logic unchanged.
+Depends:  Phase 2 recommended (better error surfacing helps verify these).
+================================================================================
+
+
+ROOT CAUSE SUMMARY
+------------------
+Several interactive flows apply UI changes BEFORE the server confirms the
+action was successful. When the server responds with an error (network failure,
+validation error, permission error), the UI is already in the "success" state
+with no rollback path. The user is left confused and stuck.
+
+The most impactful instances:
+  1. Dating card swipe — card advances before server confirms
+  2. Dating card like/pass state — icons update before server confirms
+  3. Venue like button — optimistic toggle with no rollback on error
+  4. Follow/unfollow — state flips immediately
+
+
+================================================================================
+FIX 4.1 — Dating Card Swipe: Wait for Server Before Advancing
+================================================================================
+Files:  client/src/pages/matches.tsx (or dating card parent component)
+        client/src/components/dating-beacon-card-v2.tsx
+        client/src/components/beacon-card-v2.tsx
+
+Problem:
+  The swipe action pattern (as evidenced by the stopPropagation calls in
+  dating-beacon-card-v2.tsx:73,79,84) fires a mutation and advances the card
+  index optimistically. If the mutation fails:
+    - The card is gone from the deck
+    - The user loses their chance to re-swipe
+    - No error feedback is shown (mutation error falls into the void)
+
+  Pattern to look for in matches.tsx or the card parent:
+    onSwipe(direction) {
+      setCurrentCardIndex(prev => prev + 1);   // <-- optimistic advance
+      swipeMutation.mutate({ ... });
+    }
+
+Change:
+  Move the card advance to the mutation's onSuccess callback:
+
+  Before:
+    const handleSwipe = (type: 'like' | 'pass') => {
+      setCurrentCardIndex(prev => prev + 1);   // optimistic
+      swipeMutation.mutate({ targetUserId: candidate.id, type });
+    };
+
+  After:
+    const handleSwipe = (type: 'like' | 'pass') => {
+      // Visually disable the card during pending state
+      setSwipePending(true);
+      swipeMutation.mutate(
+        { targetUserId: candidate.id, type },
+        {
+          onSuccess: () => {
+            setCurrentCardIndex(prev => prev + 1);
+            setSwipePending(false);
+          },
+          onError: (error) => {
+            setSwipePending(false);
+            toast({
+              title: "Action failed",
+              description: "Couldn't save your swipe. Please try again.",
+              variant: "destructive",
+            });
+          },
+        }
+      );
+    };
+
+  In the card component, add a visual pending state:
+    <div
+      className={`relative ${swipePending ? 'opacity-60 pointer-events-none' : ''}`}
+    >
+      {swipePending && (
+        <div className="absolute inset-0 flex items-center justify-center z-10">
+          <div className="w-6 h-6 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+        </div>
+      )}
+      {/* card content */}
+    </div>
+
+  The server latency at typical speeds (100-200ms) is imperceptible. The card
+  feels instant but the user has a recovery path if the server rejects it.
+
+Why this is safe:
+  The card stack behavior is unchanged. onSuccess still fires in < 500ms for
+  most users. Error paths now have user-visible recovery instead of silent loss.
+
+
+================================================================================
+FIX 4.2 — Dating Card Like/Pass State: Rollback on Error
+================================================================================
+Files:  client/src/components/dating-beacon-card-v2.tsx
+        client/src/components/beacon-card-v2.tsx
+
+Problem:
+  In beacon-card-v2.tsx:82-93, actions call stopPropagation and trigger
+  mutations. If the like/pass UI state is set optimistically:
+
+    const handleLike = (e) => {
+      e.stopPropagation();
+      setLiked(true);           // optimistic
+      likeMutation.mutate(...);
+    };
+
+  On error, setLiked(true) is permanent. The visual state shows "liked" but
+  the server never recorded it.
+
+Change:
+  Use the mutation's isPending state for transient visual feedback instead of
+  local boolean state:
+
+  Before:
+    const [liked, setLiked] = useState(false);
+    const handleLike = (e) => {
+      e.stopPropagation();
+      setLiked(true);
+      likeMutation.mutate(...);
+    };
+
+  After:
+    // No local liked state — derive from mutation + server data
+    const isLiked = likeMutation.isSuccess || initiallyLiked;
+    const isPending = likeMutation.isPending;
+
+    const handleLike = (e) => {
+      e.stopPropagation();
+      if (isPending || isLiked) return;
+      likeMutation.mutate(
+        { targetUserId: candidate.id, type: 'like' },
+        {
+          onError: () => toast({
+            title: "Failed to like",
+            description: "Please try again",
+            variant: "destructive",
+          }),
+        }
+      );
+    };
+
+    // In JSX:
+    <button
+      onClick={handleLike}
+      disabled={isPending || isLiked}
+      className={`... ${isPending ? 'opacity-60' : ''} ${isLiked ? 'text-pink-400' : 'text-white/60'}`}
+    >
+      <Heart className={`... ${isLiked ? 'fill-current' : ''}`} />
+    </button>
+
+  This approach:
+    - Shows pending spinner/opacity during the request
+    - Shows success state permanently only after server confirms
+    - Allows retry on failure (button re-enables after error)
+    - No rollback needed because the optimistic state was never committed
+
+
+================================================================================
+FIX 4.3 — Venue Like Button: Rollback on Error
+================================================================================
+File:   client/src/components/venue-card.tsx
+Line:   102 (disabled={likeMutation.isPending})
+
+Problem:
+  The venue like button correctly uses `disabled={likeMutation.isPending}` but
+  looking at the click handler (line 43: e.stopPropagation()), the like state
+  is likely toggled optimistically in the venue list before the server responds.
+
+Change:
+  The pattern depends on how the like state is managed. Two scenarios:
+
+  Scenario A — Like state is in local useState:
+    Use the same pattern as Fix 4.2. Derive from mutation success, not local
+    state. Rollback is automatic because state was never set optimistically.
+
+  Scenario B — Like state comes from queryClient cache (preferred):
+    Use useMutation with onMutate/onError for proper optimistic updates:
+
+    const likeMutation = useMutation({
+      mutationFn: (venueId: number) => apiRequest('POST', `/api/venues/${venueId}/like`),
+      onMutate: async (venueId) => {
+        // Cancel any outgoing refetches
+        await queryClient.cancelQueries({ queryKey: ['/api/venues'] });
+        // Snapshot the previous value
+        const previousVenues = queryClient.getQueryData(['/api/venues']);
+        // Optimistically update the cache
+        queryClient.setQueryData(['/api/venues'], (old: Venue[]) =>
+          old.map(v => v.id === venueId ? { ...v, isLiked: !v.isLiked } : v)
+        );
+        return { previousVenues };
+      },
+      onError: (err, venueId, context) => {
+        // Rollback to snapshot on error
+        queryClient.setQueryData(['/api/venues'], context?.previousVenues);
+        toast({ title: "Failed to like venue", variant: "destructive" });
+      },
+      onSettled: () => {
+        // Always refetch after error or success
+        queryClient.invalidateQueries({ queryKey: ['/api/venues'] });
+      },
+    });
+
+  Scenario B is the gold standard — it's the React Query recommended pattern
+  for optimistic updates with guaranteed rollback.
+
+Why this is safe:
+  If the current implementation doesn't use optimistic updates (it waits for
+  server), this fix is not needed. Only apply if the like button visually
+  toggles before the server response.
+
+
+================================================================================
+FIX 4.4 — Follow/Unfollow Button: Rollback on Error
+================================================================================
+File:   client/src/components/user-card.tsx
+Line:   336 (disabled={followMutation.isPending})
+
+Problem:
+  The follow button correctly disables during pending state. However, if the
+  follow state is toggled optimistically in local state before server response,
+  an error leaves the user showing "Following" when the server rejected it.
+
+Change:
+  Apply the same React Query optimistic update pattern from Fix 4.3 Scenario B:
+
+    const followMutation = useMutation({
+      mutationFn: (userId: number) =>
+        apiRequest('POST', `/api/users/${userId}/follow`),
+      onMutate: async (userId) => {
+        await queryClient.cancelQueries({ queryKey: ['/api/users', userId] });
+        const previousUser = queryClient.getQueryData(['/api/users', userId]);
+        queryClient.setQueryData(['/api/users', userId], (old: User) => ({
+          ...old,
+          isFollowing: !old.isFollowing,
+          followersCount: old.isFollowing
+            ? old.followersCount - 1
+            : old.followersCount + 1,
+        }));
+        return { previousUser };
+      },
+      onError: (err, userId, context) => {
+        queryClient.setQueryData(['/api/users', userId], context?.previousUser);
+        toast({ title: "Follow action failed", variant: "destructive" });
+      },
+    });
+
+  This provides instant visual feedback (the expected UX) while guaranteeing
+  rollback if the server rejects the action.
+
+
+================================================================================
+FIX 4.5 — MiniProfileModal Wave/Hi Buttons: Prevent Double-Send
+================================================================================
+File:   client/src/components/MiniProfileModal.tsx
+Lines:  240-255
+
+Problem:
+  The wave and hi buttons correctly prevent re-sends with local state:
+    disabled={waveSent || waveMutation.isPending}
+    disabled={hiSent || hiMutation.isPending}
+
+  However, `waveSent` is local useState that resets when the modal closes and
+  reopens. This means:
+    - User sends a wave
+    - Modal closes (waveSent resets to false)
+    - Modal reopens for same user
+    - User sends another wave → duplicate wave sent
+
+Change:
+  Track sent state per userId, not per modal instance:
+
+  Before:
+    const [waveSent, setWaveSent] = useState(false);
+    const [hiSent, setHiSent] = useState(false);
+
+  After:
+    // Use a ref or a simple module-level Set to track sent actions per session
+    const waveSentRef = useRef<Set<number>>(new Set());
+
+    // Or use localStorage for persistence across page loads:
+    const waveSentKey = `wave_sent_${targetUserId}`;
+    const [waveSent, setWaveSent] = useState(
+      () => !!localStorage.getItem(waveSentKey)
+    );
+
+    // In onSuccess:
+    waveMutation.mutate(undefined, {
+      onSuccess: () => {
+        setWaveSent(true);
+        localStorage.setItem(waveSentKey, '1');
+      }
+    });
+
+  The localStorage approach persists across modal re-opens AND page reloads,
+  preventing any duplicate waves even after app restart.
+
+  Optional: Expire the localStorage entry after 24 hours so daily interactions
+  feel natural again:
+    localStorage.setItem(waveSentKey, String(Date.now()));
+    // Check: Date.now() - parseInt(localStorage.getItem(waveSentKey)) < 86400000
+
+Why this is safe:
+  The mutation call itself is unchanged. This only adds a deduplication layer
+  to the button disabled state. Backend should also deduplicate (idempotency),
+  but this prevents the UX of multiple wave toasts to the same person.
+
+
+================================================================================
+VERIFICATION STEPS AFTER PHASE 4
+================================================================================
+
+1. Dating Card Swipe:
+   - Block the /api/beacon/match (or equivalent swipe endpoint) in DevTools
+     Network request blocking.
+   - Try to swipe on a card. Confirm the card stays visible (does not advance).
+   - Confirm an error toast appears.
+   - Unblock the endpoint. Try again. Confirm the card advances after a brief
+     pending state.
+
+2. Venue Like:
+   - Block the /api/venues/:id/like endpoint.
+   - Click the like button on a venue card.
+   - Confirm the heart icon reverts to unliked state after the error.
+   - Confirm an error toast appears.
+
+3. Follow/Unfollow:
+   - Block the /api/users/:id/follow endpoint.
+   - Click follow on a user card.
+   - Confirm the button reverts to "Follow" (not "Following") after the error.
+
+4. Wave/Hi Dedup:
+   - Open a user's MiniProfileModal. Send a wave.
+   - Close the modal. Reopen it for the same user.
+   - Confirm the Wave button is still disabled.
+
+5. General: All interactive buttons should show a loading/pending visual state
+   during the network request. No button should silently fail with no feedback.
+
+================================================================================
+END OF PHASE 4
+================================================================================

@@ -3,7 +3,7 @@ import { registerJob } from '../registry';
 registerJob({
   jobKey: 'hud_ticker_refresh',
   description: 'Refresh HUD ticker data for real-time notification display (stub)',
-  cronExpression: '*/1 * * * *',
+  cronExpression: '*/3 * * * *',
   timeoutMs: 10000,
   priority: 'P1',
   subsystem: 'notifications',

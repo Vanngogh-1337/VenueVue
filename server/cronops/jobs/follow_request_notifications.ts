@@ -4,7 +4,7 @@ import { pool } from '../../db';
 registerJob({
   jobKey: 'follow_request_notifications',
   description: 'Create missing notifications for pending follow requests',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/5 * * * *',
   timeoutMs: 15000,
   priority: 'P0',
   subsystem: 'social',

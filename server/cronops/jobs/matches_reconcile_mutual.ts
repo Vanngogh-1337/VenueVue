@@ -4,7 +4,7 @@ import { pool } from '../../db';
 registerJob({
   jobKey: 'matches_reconcile_mutual',
   description: 'Create matches for mutual likes that are missing a match row',
-  cronExpression: '*/2 * * * *',
+  cronExpression: '*/5 * * * *',
   timeoutMs: 30000,
   priority: 'P0',
   subsystem: 'matching',
