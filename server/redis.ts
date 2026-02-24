@@ -4,8 +4,8 @@ let redis: Redis | null = null;
 let _initialized = false;
 
 export function initRedis() {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL?.replace(/^["']+|["']+$/g, '').trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.replace(/^["']+|["']+$/g, '').trim();
   
   if (!url || !token) {
     console.log('[Redis] Upstash credentials not configured, Redis disabled. Using in-memory fallback.');

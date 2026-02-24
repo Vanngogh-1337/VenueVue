@@ -3,7 +3,7 @@ import * as Sentry from '@sentry/node';
 let _initialized = false;
 
 export function initSentry() {
-  const dsn = process.env.SENTRY_DSN;
+  const dsn = process.env.SENTRY_DSN?.replace(/^["']+|["']+$/g, '').trim();
   if (!dsn) {
     console.log('[Sentry] DSN not configured, error tracking disabled');
     return;
