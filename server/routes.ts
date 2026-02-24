@@ -45,6 +45,7 @@ import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, s
 import { initFirebasePush, saveFcmToken, removeFcmToken, isFirebasePushEnabled } from './firebasePush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
 import { initSentry, captureException, getSentryErrorHandler, setUser as setSentryUser } from './sentry';
+import { initRedis, checkRateLimit, isRedisEnabled } from './redis';
 
 const SERVER_FLAGS = {
   usernameUniquenessV1: true,
@@ -132,8 +133,23 @@ declare module 'express-session' {
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimit(maxRequests: number, windowMs: number) {
-  return (req: any, res: any, next: any) => {
+  const windowSeconds = Math.ceil(windowMs / 1000);
+
+  return async (req: any, res: any, next: any) => {
     const key = `${req.ip || req.connection.remoteAddress || 'unknown'}:${req.path}`;
+
+    if (isRedisEnabled()) {
+      try {
+        const result = await checkRateLimit(key, maxRequests, windowSeconds);
+        if (!result.allowed) {
+          return res.status(429).json({ message: 'Too many requests, please try again later' });
+        }
+        return next();
+      } catch {
+        // Redis failed, fall through to in-memory
+      }
+    }
+
     const now = Date.now();
     const record = rateLimitStore.get(key);
 
@@ -160,6 +176,7 @@ setInterval(() => {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   initSentry();
+  initRedis();
   
   const httpServer = createServer(app);
   
