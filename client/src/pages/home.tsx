@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { MapPin, Users, Zap, LogIn, UserPlus, Building, ArrowLeft, Navigation, Loader2 } from "lucide-react";
+import { MapPin, Users, Zap, LogIn, UserPlus, Building, ArrowLeft, Navigation, Loader2, Shield } from "lucide-react";
 import logoImage from "@assets/Gemini_Generated_Image_1umytx1umytx1umy-removebg-preview_(1)_1769879349191.png";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +52,8 @@ export default function Home() {
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [loginError, setLoginError] = useState(false);
   const [showEmailGuidance, setShowEmailGuidance] = useState(false);
+  const [requires2FA, setRequires2FA] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const loginFormRef = useRef<HTMLFormElement>(null);
   
   const handleVenueImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,8 +210,11 @@ export default function Home() {
     setIsLoading(true);
     setLoginError(false);
     try {
-      const success = await login(sanitizedUsername, loginForm.password);
-      if (!success) {
+      const result = await login(sanitizedUsername, loginForm.password, requires2FA ? twoFactorCode : undefined);
+      if (result === 'requires2FA') {
+        setRequires2FA(true);
+        setTwoFactorCode('');
+      } else if (!result) {
         setLoginError(true);
         setTimeout(() => setLoginError(false), 500);
       }
@@ -592,15 +597,42 @@ export default function Home() {
                     autoComplete="current-password"
                   />
                 </div>
+                {requires2FA && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
+                      <Shield className="h-4 w-4 text-cyan-400 flex-shrink-0" />
+                      <p className="text-xs text-cyan-300">Two-factor authentication is enabled. Enter the code from your authenticator app or a backup code.</p>
+                    </div>
+                    <Label htmlFor="twoFactorCode" className="text-foreground">Authentication Code</Label>
+                    <input
+                      id="twoFactorCode"
+                      name="twoFactorCode"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="Enter 6-digit code"
+                      value={twoFactorCode}
+                      onChange={(e) => setTwoFactorCode(e.target.value.replace(/\s/g, ''))}
+                      className="vv-glass-input text-center tracking-widest text-lg"
+                      data-testid="login-2fa-input"
+                      autoFocus
+                      maxLength={8}
+                    />
+                  </div>
+                )}
                 <button 
                   type="submit"
                   className={`flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white w-full py-3 rounded-lg font-semibold press-scale ${loginError ? 'auth-error-glow' : ''}`}
-                  disabled={isLoading}
+                  disabled={isLoading || (requires2FA && twoFactorCode.length < 6)}
                   data-testid="login-submit"
                 >
                   {isLoading ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('home.loggingInShort')}
+                    </>
+                  ) : requires2FA ? (
+                    <>
+                      <Shield className="h-4 w-4 mr-2" /> Verify & Log In
                     </>
                   ) : (
                     <>
@@ -608,6 +640,15 @@ export default function Home() {
                     </>
                   )}
                 </button>
+                {requires2FA && (
+                  <button
+                    type="button"
+                    className="text-sm text-muted-foreground hover:text-foreground w-full text-center"
+                    onClick={() => { setRequires2FA(false); setTwoFactorCode(''); }}
+                  >
+                    ← Back to login
+                  </button>
+                )}
                 <div className="text-center mt-3">
                   <a href="/forgot-password" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                     {t('home.forgotPassword')}

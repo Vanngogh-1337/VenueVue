@@ -39,7 +39,7 @@ interface AuthState {
 }
 
 export function useAuth(): AuthState & {
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string, twoFactorCode?: string) => Promise<boolean | 'requires2FA'>;
   logout: () => Promise<void>;
   refetchUser: () => void;
 } {
@@ -84,12 +84,12 @@ export function useAuth(): AuthState & {
 
   // Login mutation - uses fetch directly to handle 401 responses without throwing
   const loginMutation = useMutation({
-    mutationFn: async ({ username, password }: { username: string; password: string }) => {
+    mutationFn: async ({ username, password, twoFactorCode }: { username: string; password: string; twoFactorCode?: string }) => {
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, twoFactorCode }),
           credentials: 'include',
         });
         const data = await res.json();
@@ -99,6 +99,9 @@ export function useAuth(): AuthState & {
       }
     },
     onSuccess: (data) => {
+      if (data.requires2FA) {
+        return;
+      }
       if (data.ok || data.success) {
         toast({
           title: "Welcome back!",
@@ -142,9 +145,10 @@ export function useAuth(): AuthState & {
     }
   });
 
-  const login = async (username: string, password: string): Promise<boolean> => {
-    const result = await loginMutation.mutateAsync({ username, password });
-    return result.success;
+  const login = async (username: string, password: string, twoFactorCode?: string): Promise<boolean | 'requires2FA'> => {
+    const result = await loginMutation.mutateAsync({ username, password, twoFactorCode });
+    if (result.requires2FA) return 'requires2FA';
+    return !!(result.ok || result.success);
   };
 
   const logout = async (): Promise<void> => {

@@ -35,6 +35,9 @@ import {
   CheckCircle,
   AlertTriangle,
   Info,
+  Copy,
+  ShieldCheck,
+  ShieldOff,
 } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 
@@ -113,6 +116,11 @@ export default function SecuritySettings() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [twoFASetupData, setTwoFASetupData] = useState<{ secret: string; qrCode: string } | null>(null);
+  const [twoFAVerifyCode, setTwoFAVerifyCode] = useState("");
+  const [twoFADisableCode, setTwoFADisableCode] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [showDisable2FA, setShowDisable2FA] = useState(false);
 
   const { data: authData, isLoading } = useQuery<{ success: boolean; user: UserType }>({
     queryKey: ['/api/auth/user'],
@@ -200,6 +208,60 @@ export default function SecuritySettings() {
         description: error.message || "Failed to log out other sessions.",
         variant: "destructive",
       });
+    },
+  });
+
+  const { data: twoFAStatus, refetch: refetch2FA } = useQuery<{ enabled: boolean }>({
+    queryKey: ['/api/2fa/status'],
+  });
+
+  const setup2FAMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/2fa/setup', {});
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setTwoFASetupData({ secret: data.secret, qrCode: data.qrCode });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to setup 2FA", variant: "destructive" });
+    },
+  });
+
+  const verify2FAMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest('POST', '/api/2fa/verify', { code });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        setBackupCodes(data.backupCodes);
+        setTwoFASetupData(null);
+        setTwoFAVerifyCode("");
+        refetch2FA();
+        toast({ title: "2FA Enabled", description: "Two-factor authentication is now active." });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Verification Failed", description: error.message || "Invalid code", variant: "destructive" });
+    },
+  });
+
+  const disable2FAMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest('POST', '/api/2fa/disable', { code });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        setShowDisable2FA(false);
+        setTwoFADisableCode("");
+        refetch2FA();
+        toast({ title: "2FA Disabled", description: "Two-factor authentication has been removed." });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to disable 2FA", variant: "destructive" });
     },
   });
 
@@ -435,34 +497,165 @@ export default function SecuritySettings() {
           </h2>
           
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
-              <div className="flex items-center gap-3 flex-1">
-                <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-white">Enable 2FA</p>
-                    <span className="px-2 py-0.5 text-xs bg-[var(--neon-cyan)]/20 text-[var(--neon-cyan)] rounded-full">
-                      Coming Soon
-                    </span>
+            {twoFAStatus?.enabled ? (
+              <>
+                <div className="flex items-center justify-between p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+                  <div className="flex items-center gap-3 flex-1">
+                    <ShieldCheck className="h-5 w-5 text-green-400" />
+                    <div>
+                      <p className="text-sm font-medium text-green-400">2FA is Active</p>
+                      <p className="text-xs text-[var(--text-3)]">Your account is protected with two-factor authentication</p>
+                    </div>
                   </div>
-                  <p className="text-xs text-[var(--text-3)]">Add an extra layer of security to your account</p>
+                </div>
+
+                {!showDisable2FA ? (
+                  <Button
+                    onClick={() => setShowDisable2FA(true)}
+                    variant="outline"
+                    className="border-red-500/30 text-red-400 hover:bg-red-500/10"
+                  >
+                    <ShieldOff className="h-4 w-4 mr-2" />
+                    Disable 2FA
+                  </Button>
+                ) : (
+                  <div className="space-y-3 p-4 bg-[var(--surface-2)] rounded-xl">
+                    <p className="text-sm text-[var(--text-2)]">Enter your current authenticator code to disable 2FA:</p>
+                    <Input
+                      value={twoFADisableCode}
+                      onChange={(e) => setTwoFADisableCode(e.target.value.replace(/\s/g, ''))}
+                      placeholder="Enter 6-digit code"
+                      maxLength={8}
+                      className="text-center tracking-widest bg-[var(--surface-3)] border-[var(--border-soft)] text-white"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => disable2FAMutation.mutate(twoFADisableCode)}
+                        disabled={twoFADisableCode.length < 6 || disable2FAMutation.isPending}
+                        className="bg-red-600 text-white hover:bg-red-700"
+                      >
+                        {disable2FAMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm Disable"}
+                      </Button>
+                      <Button variant="outline" onClick={() => { setShowDisable2FA(false); setTwoFADisableCode(""); }} className="border-[var(--border-soft)] text-[var(--text-2)]">
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : backupCodes ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
+                  <AlertTriangle className="h-4 w-4 text-yellow-400 flex-shrink-0" />
+                  <p className="text-xs text-yellow-300">Save these backup codes in a safe place. Each code can only be used once.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 p-4 bg-[var(--surface-2)] rounded-xl">
+                  {backupCodes.map((code, i) => (
+                    <code key={i} className="text-sm text-white font-mono bg-[var(--surface-3)] px-3 py-1.5 rounded text-center">{code}</code>
+                  ))}
+                </div>
+                <Button
+                  onClick={() => {
+                    navigator.clipboard.writeText(backupCodes.join('\n'));
+                    toast({ title: "Copied", description: "Backup codes copied to clipboard" });
+                  }}
+                  variant="outline"
+                  className="border-[var(--neon-cyan)]/30 text-[var(--neon-cyan)] hover:bg-[var(--neon-cyan)]/10"
+                >
+                  <Copy className="h-4 w-4 mr-2" />
+                  Copy All Codes
+                </Button>
+                <Button
+                  onClick={() => setBackupCodes(null)}
+                  className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/90"
+                >
+                  I've Saved My Codes
+                </Button>
+              </div>
+            ) : twoFASetupData ? (
+              <div className="space-y-4">
+                <p className="text-sm text-[var(--text-2)]">Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.):</p>
+                <div className="flex justify-center p-4 bg-white rounded-xl">
+                  <img src={twoFASetupData.qrCode} alt="2FA QR Code" className="w-48 h-48" />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs text-[var(--text-3)]">Or enter this secret manually:</p>
+                  <div className="flex items-center gap-2 p-3 bg-[var(--surface-2)] rounded-lg">
+                    <code className="text-sm text-white font-mono flex-1 break-all">{twoFASetupData.secret}</code>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(twoFASetupData.secret);
+                        toast({ title: "Copied", description: "Secret key copied to clipboard" });
+                      }}
+                      className="text-[var(--text-3)] hover:text-white"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[var(--text-2)]">Enter the 6-digit code from your app to verify:</Label>
+                  <Input
+                    value={twoFAVerifyCode}
+                    onChange={(e) => setTwoFAVerifyCode(e.target.value.replace(/\s/g, ''))}
+                    placeholder="Enter 6-digit code"
+                    maxLength={6}
+                    inputMode="numeric"
+                    className="text-center tracking-widest text-lg bg-[var(--surface-2)] border-[var(--border-soft)] text-white"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => verify2FAMutation.mutate(twoFAVerifyCode)}
+                    disabled={twoFAVerifyCode.length < 6 || verify2FAMutation.isPending}
+                    className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/90"
+                  >
+                    {verify2FAMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                    Verify & Enable
+                  </Button>
+                  <Button variant="outline" onClick={() => { setTwoFASetupData(null); setTwoFAVerifyCode(""); }} className="border-[var(--border-soft)] text-[var(--text-2)]">
+                    Cancel
+                  </Button>
                 </div>
               </div>
-              <Switch disabled />
-            </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between p-4 bg-[var(--surface-2)] rounded-xl">
+                  <div className="flex items-center gap-3 flex-1">
+                    <Shield className="h-5 w-5 text-[var(--neon-cyan)]" />
+                    <div>
+                      <p className="text-sm font-medium text-white">Enable 2FA</p>
+                      <p className="text-xs text-[var(--text-3)]">Add an extra layer of security to your account</p>
+                    </div>
+                  </div>
+                </div>
 
-            <div className="flex items-start gap-3 p-4 bg-[var(--surface-2)]/50 rounded-xl">
-              <Info className="h-5 w-5 text-[var(--neon-cyan)] mt-0.5 flex-shrink-0" />
-              <div className="text-sm text-[var(--text-2)]">
-                <p className="font-medium text-white mb-1">Why use Two-Factor Authentication?</p>
-                <ul className="space-y-1 text-xs">
-                  <li>• Adds an extra layer of protection beyond your password</li>
-                  <li>• Prevents unauthorized access even if your password is compromised</li>
-                  <li>• Uses a time-based code from your authenticator app</li>
-                  <li>• Industry-standard security used by major platforms</li>
-                </ul>
-              </div>
-            </div>
+                <Button
+                  onClick={() => setup2FAMutation.mutate()}
+                  disabled={setup2FAMutation.isPending}
+                  className="bg-[var(--neon-cyan)] text-black hover:bg-[var(--neon-cyan)]/90"
+                >
+                  {setup2FAMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Setting up...</>
+                  ) : (
+                    <><Shield className="h-4 w-4 mr-2" />Setup Two-Factor Authentication</>
+                  )}
+                </Button>
+
+                <div className="flex items-start gap-3 p-4 bg-[var(--surface-2)]/50 rounded-xl">
+                  <Info className="h-5 w-5 text-[var(--neon-cyan)] mt-0.5 flex-shrink-0" />
+                  <div className="text-sm text-[var(--text-2)]">
+                    <p className="font-medium text-white mb-1">Why use Two-Factor Authentication?</p>
+                    <ul className="space-y-1 text-xs">
+                      <li>• Adds an extra layer of protection beyond your password</li>
+                      <li>• Prevents unauthorized access even if your password is compromised</li>
+                      <li>• Uses a time-based code from your authenticator app</li>
+                      <li>• Industry-standard security used by major platforms</li>
+                    </ul>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

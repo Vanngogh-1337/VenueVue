@@ -105,7 +105,10 @@ CREATE TABLE IF NOT EXISTS presence_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_presence_beacon_mode ON presence_sessions(beacon_on, mode);
 CREATE INDEX IF NOT EXISTS idx_presence_updated ON presence_sessions(updated_at);
-CREATE INDEX IF NOT EXISTS idx_presence_place_id_mode ON presence_sessions(place_id, mode, beacon_on);`;
+CREATE INDEX IF NOT EXISTS idx_presence_place_id_mode ON presence_sessions(place_id, mode, beacon_on);
+CREATE INDEX IF NOT EXISTS idx_presence_lat ON presence_sessions(lat);
+CREATE INDEX IF NOT EXISTS idx_presence_lng ON presence_sessions(lng);
+CREATE INDEX IF NOT EXISTS idx_presence_lat_lng ON presence_sessions(lat, lng);`;
       console.warn('[Presence] presence_sessions table not found. Run this SQL in Supabase:\n' + createSQL);
       return { ok: false, error: 'presence_sessions table not configured' };
     }
@@ -477,4 +480,59 @@ export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2
   const dLng = toRad(lng2 - lng1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export interface BoundingBox {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}
+
+export function calculateBoundingBox(lat: number, lng: number, radiusMeters: number): BoundingBox {
+  const R = 6371000;
+  const latDelta = (radiusMeters / R) * (180 / Math.PI);
+  const lngDelta = (radiusMeters / (R * Math.cos((lat * Math.PI) / 180))) * (180 / Math.PI);
+  return {
+    minLat: lat - latDelta,
+    maxLat: lat + latDelta,
+    minLng: lng - lngDelta,
+    maxLng: lng + lngDelta,
+  };
+}
+
+export async function getNearbyPresenceWithBounds(params: {
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  mode: string;
+  excludeUserId: string;
+  ttlSeconds: number;
+}): Promise<{ rows: PresenceRow[]; error?: string }> {
+  const client = getClient();
+  if (!client) return { rows: [], error: _initError || 'No Supabase client' };
+
+  const { lat, lng, radiusMeters, mode, excludeUserId, ttlSeconds } = params;
+  const cutoff = new Date(Date.now() - ttlSeconds * 1000).toISOString();
+  const bounds = calculateBoundingBox(lat, lng, radiusMeters);
+
+  const result = await resilientSelect(client, (cols) =>
+    client
+      .from('presence_sessions')
+      .select(cols)
+      .eq('beacon_on', true)
+      .eq('mode', mode)
+      .gte('updated_at', cutoff)
+      .neq('user_id', excludeUserId)
+      .gte('lat', bounds.minLat)
+      .lte('lat', bounds.maxLat)
+      .gte('lng', bounds.minLng)
+      .lte('lng', bounds.maxLng)
+  );
+
+  if (result.error) {
+    return { rows: [], error: result.error };
+  }
+
+  return { rows: result.data as PresenceRow[] };
 }

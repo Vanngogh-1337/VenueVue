@@ -255,7 +255,11 @@ export const users = pgTable("users", {
   twoFactorSecret: text("two_factor_secret"),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   twoFactorBackupCodes: text("two_factor_backup_codes"),
-});
+}, (table) => [
+  index("idx_users_latitude").on(table.latitude),
+  index("idx_users_longitude").on(table.longitude),
+  index("idx_users_lat_lng").on(table.latitude, table.longitude),
+]);
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
@@ -718,6 +722,7 @@ export const stories = pgTable("stories", {
   flaggedCount: integer("flagged_count").notNull().default(0),
   moderationStatus: text("moderation_status").notNull().default("clean"),
   posterUrl: text("poster_url"),
+  videoVariants: jsonb("video_variants"),
   clientRequestId: text("client_request_id"),
   authorType: text("author_type").notNull().default("user"), // 'user' or 'venue'
   authorVenueId: integer("author_venue_id"), // set when author_type='venue'
@@ -2871,3 +2876,31 @@ export const loginActivity = pgTable("login_activity", {
 export const insertLoginActivitySchema = createInsertSchema(loginActivity).omit({ id: true, loginAt: true });
 export type InsertLoginActivity = z.infer<typeof insertLoginActivitySchema>;
 export type LoginActivity = typeof loginActivity.$inferSelect;
+
+export const backgroundJobs = pgTable("background_jobs", {
+  id: serial("id").primaryKey(),
+  queue: text("queue").notNull(),
+  payload: jsonb("payload").notNull(),
+  status: text("status").notNull().default("queued"),
+  priority: integer("priority").notNull().default(50),
+  attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  error: text("error"),
+  result: jsonb("result"),
+  createdAt: timestamp("created_at").defaultNow(),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  nextRunAt: timestamp("next_run_at").defaultNow(),
+}, (table) => [
+  index("bg_jobs_queue_status_idx").on(table.queue, table.status),
+  index("bg_jobs_next_run_idx").on(table.nextRunAt),
+]);
+
+export const insertBackgroundJobSchema = createInsertSchema(backgroundJobs).omit({
+  id: true,
+  createdAt: true,
+  startedAt: true,
+  finishedAt: true,
+});
+export type InsertBackgroundJob = z.infer<typeof insertBackgroundJobSchema>;
+export type BackgroundJob = typeof backgroundJobs.$inferSelect;

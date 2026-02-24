@@ -29,7 +29,7 @@ const totpAuth = {
   },
 };
 import { z } from "zod";
-import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered, getPresenceClient } from "./supabasePresence";
+import { upsertPresence, getNearbyPresence, getNearbyPresenceWithBounds, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered, getPresenceClient } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
 import { paymentManager } from './paymentProvider';
 import { isModerationV2Enabled } from './moderation';
@@ -3376,11 +3376,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rows = [];
       }
     } else {
-      const result = await getNearbyPresence({
-        mode,
-        excludeUserId: String(userId),
-        ttlSeconds,
-      });
+      const result = hasGeo
+        ? await getNearbyPresenceWithBounds({
+            lat,
+            lng,
+            radiusMeters,
+            mode,
+            excludeUserId: String(userId),
+            ttlSeconds,
+          })
+        : await getNearbyPresence({
+            mode,
+            excludeUserId: String(userId),
+            ttlSeconds,
+          });
       rows = result.rows;
       error = result.error;
       rows.forEach(r => r._scope = 'geo');
@@ -3391,7 +3400,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     if (hasGeo) {
-      const geoResult = await getNearbyPresence({
+      const geoResult = await getNearbyPresenceWithBounds({
+        lat,
+        lng,
+        radiusMeters,
         mode,
         excludeUserId: String(userId),
         ttlSeconds,
@@ -7772,6 +7784,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const resolvedPlaceId = placeId || null;
 
+      const videoVariantsData = multiResVariants.length > 0
+        ? multiResVariants.map(v => ({ label: v.label, url: v.url }))
+        : null;
+
       const story = await storage.createStory({
         userId: req.user.id,
         venueId: resolvedVenueId,
@@ -7788,6 +7804,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         songStartSec: songStartSec != null ? parseInt(songStartSec) : 0,
         expiresAt,
         posterUrl,
+        videoVariants: videoVariantsData,
         clientRequestId: clientRequestId || null,
         authorType: resolvedAuthorType,
         authorVenueId: resolvedAuthorVenueId,
@@ -13846,7 +13863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Search API endpoints
+  // Search API endpoints (pg_trgm fuzzy search with ranked results)
   app.get('/api/search/users', requireAuth, async (req: AuthRequest, res) => {
     try {
       const query = sanitizeInput(req.query.q as string || '');
@@ -13855,27 +13872,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json([]);
       }
       
-      const allUsers = await storage.getAllUsers();
-      const searchLower = query.toLowerCase();
-      
-      const results = allUsers
-        .filter(user => {
-          const username = (user.username || '').toLowerCase();
-          const displayName = (user.displayName || '').toLowerCase();
-          const city = (user.city || '').toLowerCase();
-          return username.includes(searchLower) || 
-                 displayName.includes(searchLower) ||
-                 city.includes(searchLower);
-        })
-        .slice(0, 20)
-        .map(user => ({
-          id: user.id,
-          username: user.username,
-          displayName: user.displayName,
-          profilePictureUrl: user.profilePictureUrl,
-          city: user.city,
-          bio: user.bio,
-        }));
+      const results = await storage.searchUsersFuzzy(query, 20);
       
       res.json(results);
     } catch (error) {
@@ -13892,30 +13889,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json([]);
       }
       
-      const allVenues = await storage.getVenues();
-      const searchLower = query.toLowerCase();
-      
-      const results = allVenues
-        .filter(venue => {
-          const name = (venue.name || '').toLowerCase();
-          const city = (venue.city || '').toLowerCase();
-          const location = (venue.location || '').toLowerCase();
-          const description = (venue.description || '').toLowerCase();
-          return name.includes(searchLower) || 
-                 city.includes(searchLower) ||
-                 location.includes(searchLower) ||
-                 description.includes(searchLower);
-        })
-        .slice(0, 20)
-        .map(venue => ({
-          id: venue.id,
-          name: venue.name,
-          imageUrl: venue.imageUrl,
-          venueType: venue.venueType,
-          city: venue.city,
-          location: venue.location,
-          activeUsers: venue.activeUsers,
-        }));
+      const results = await storage.searchVenuesFuzzy(query, 20);
       
       res.json(results);
     } catch (error) {

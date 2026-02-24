@@ -542,6 +542,10 @@ export interface IStorage {
   getGoogleCalendarToken(userId: number): Promise<UserGoogleCalendarToken | undefined>;
   upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken>;
   deleteGoogleCalendarToken(userId: number): Promise<boolean>;
+
+  // Fuzzy search operations (pg_trgm)
+  searchUsersFuzzy(query: string, limit?: number): Promise<{ id: number; username: string; displayName: string | null; profilePictureUrl: string | null; city: string | null; bio: string | null; similarity: number }[]>;
+  searchVenuesFuzzy(query: string, limit?: number): Promise<{ id: number; name: string; imageUrl: string; venueType: string | null; city: string | null; location: string; activeUsers: number | null; similarity: number }[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -2500,6 +2504,22 @@ export class MemStorage implements IStorage {
   async getGoogleCalendarToken(): Promise<UserGoogleCalendarToken | undefined> { return undefined; }
   async upsertGoogleCalendarToken(data: InsertUserGoogleCalendarToken): Promise<UserGoogleCalendarToken> { return { id: 0, ...data, createdAt: new Date(), updatedAt: new Date() } as UserGoogleCalendarToken; }
   async deleteGoogleCalendarToken(): Promise<boolean> { return true; }
+
+  async searchUsersFuzzy(query: string, limit = 20): Promise<{ id: number; username: string; displayName: string | null; profilePictureUrl: string | null; city: string | null; bio: string | null; similarity: number }[]> {
+    const searchLower = query.toLowerCase();
+    return Array.from(this.users.values())
+      .filter(u => u.username.toLowerCase().includes(searchLower) || (u.displayName?.toLowerCase() || '').includes(searchLower))
+      .slice(0, limit)
+      .map(u => ({ id: u.id, username: u.username, displayName: u.displayName, profilePictureUrl: u.profilePictureUrl, city: u.city, bio: u.bio, similarity: 1 }));
+  }
+
+  async searchVenuesFuzzy(query: string, limit = 20): Promise<{ id: number; name: string; imageUrl: string; venueType: string | null; city: string | null; location: string; activeUsers: number | null; similarity: number }[]> {
+    const searchLower = query.toLowerCase();
+    return Array.from(this.venues.values())
+      .filter(v => v.name.toLowerCase().includes(searchLower) || (v.city?.toLowerCase() || '').includes(searchLower))
+      .slice(0, limit)
+      .map(v => ({ id: v.id, name: v.name, imageUrl: v.imageUrl, venueType: v.venueType, city: v.city, location: v.location, activeUsers: v.activeUsers, similarity: 1 }));
+  }
 }
 
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -5377,6 +5397,63 @@ export class DatabaseStorage implements IStorage {
   async deleteGoogleCalendarToken(userId: number): Promise<boolean> {
     const result = await db.delete(userGoogleCalendarTokens).where(eq(userGoogleCalendarTokens.userId, userId));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async searchUsersFuzzy(query: string, limit = 20): Promise<{ id: number; username: string; displayName: string | null; profilePictureUrl: string | null; city: string | null; bio: string | null; similarity: number }[]> {
+    const results = await db.execute(sql`
+      SELECT id, username, display_name, profile_picture_url, city, bio,
+        GREATEST(
+          similarity(username, ${query}),
+          similarity(COALESCE(display_name, ''), ${query})
+        ) AS sim
+      FROM users
+      WHERE
+        username % ${query}
+        OR display_name % ${query}
+        OR username ILIKE ${'%' + query + '%'}
+        OR display_name ILIKE ${'%' + query + '%'}
+      ORDER BY sim DESC, username ASC
+      LIMIT ${limit}
+    `);
+    return (results.rows as any[]).map(r => ({
+      id: r.id,
+      username: r.username,
+      displayName: r.display_name,
+      profilePictureUrl: r.profile_picture_url,
+      city: r.city,
+      bio: r.bio,
+      similarity: parseFloat(r.sim) || 0,
+    }));
+  }
+
+  async searchVenuesFuzzy(query: string, limit = 20): Promise<{ id: number; name: string; imageUrl: string; venueType: string | null; city: string | null; location: string; activeUsers: number | null; similarity: number }[]> {
+    const results = await db.execute(sql`
+      SELECT id, name, image_url, venue_type, city, location, active_users,
+        GREATEST(
+          similarity(name, ${query}),
+          similarity(COALESCE(city, ''), ${query}),
+          similarity(COALESCE(location, ''), ${query})
+        ) AS sim
+      FROM venues
+      WHERE
+        name % ${query}
+        OR city % ${query}
+        OR name ILIKE ${'%' + query + '%'}
+        OR city ILIKE ${'%' + query + '%'}
+        OR location ILIKE ${'%' + query + '%'}
+      ORDER BY sim DESC, name ASC
+      LIMIT ${limit}
+    `);
+    return (results.rows as any[]).map(r => ({
+      id: r.id,
+      name: r.name,
+      imageUrl: r.image_url,
+      venueType: r.venue_type,
+      city: r.city,
+      location: r.location,
+      activeUsers: r.active_users,
+      similarity: parseFloat(r.sim) || 0,
+    }));
   }
 }
 

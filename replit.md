@@ -57,9 +57,14 @@ Key architectural components and features include:
 -   **Gift Transaction Safety**: Database transactions with row-level locks for atomicity.
 -   **Login Activity Monitoring**: Tracks IP, user-agent, success/failure for login attempts.
 -   **TOTP Two-Factor Authentication**: Full 2FA setup, verification, disable, and backup codes.
--   **Spatial Query Optimization**: B-tree indexes for geo and activity queries.
+-   **Spatial Query Optimization**: B-tree indexes for geo and activity queries. Bounding-box pre-filter for beacon discovery reduces full table scans.
 -   **Upstash Redis Integration**: Used for durable rate limiting, presence caching, and generic cache operations.
 -   **Cloudflare-Ready IP Detection**: Middleware to accurately detect user IPs behind Cloudflare.
+-   **Background Job Queue**: DB-backed async job queue with priority, retry, exponential backoff, and timeout. Stripe webhooks processed via queue instead of blocking main thread.
+-   **Database Connection Pooling**: Hardened Neon Pool with explicit max connections, idle timeout, connection health monitoring, and graceful shutdown.
+-   **Fuzzy Search (pg_trgm)**: Typo-tolerant search using PostgreSQL trigram indexes on users and venues. Ranked by similarity score.
+-   **Video Transcoding Pipeline**: Multi-resolution video variants (360p/720p/1080p) stored as JSONB on stories with frontend quality selector.
+-   **2FA Login Flow**: Complete TOTP two-factor authentication with login challenge UI, QR code setup, backup codes, and security settings page.
 
 ## External Dependencies
 -   **Frontend Framework**: React

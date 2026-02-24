@@ -12,6 +12,11 @@ import { formatDuration } from '@/lib/mediaUtils';
 import { formatTimeAgo as i18nFormatTimeAgo } from '@/i18n/relativeTime';
 import { tryAwardFollowBadge } from '@/badges/badgeService';
 
+export interface VideoVariant {
+  label: string;
+  url: string;
+}
+
 export interface StoryItem {
   id: number;
   type: 'image' | 'video';
@@ -28,6 +33,7 @@ export interface StoryItem {
   filterCss?: string;
   status?: 'PROCESSING' | 'READY' | 'REJECTED';
   privacy?: 'public' | 'followers' | 'private';
+  videoVariants?: VideoVariant[] | null;
 }
 
 interface StoryPlayerProps {
@@ -71,6 +77,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
   const [selectedSong, setSelectedSong] = useState<{id: string; title: string; artist: string} | null>(null);
   const [storyPrivacy, setStoryPrivacy] = useState<'public' | 'followers' | 'private'>('public');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [selectedQuality, setSelectedQuality] = useState<string | null>(null);
+  const [showQualityMenu, setShowQualityMenu] = useState(false);
 
   const STUB_SONGS = [
     { id: 'stub:track1', title: 'Neon Nights', artist: 'DJ Pulse' },
@@ -200,7 +208,32 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
       setStoryPrivacy('public');
     }
     setShowDeleteConfirm(false);
+    setSelectedQuality(null);
+    setShowQualityMenu(false);
   }, [currentStory?.id, currentStory?.privacy]);
+
+  const availableVariants = currentStory?.videoVariants?.filter((v): v is VideoVariant => !!v.url && !!v.label) || [];
+  const activeVideoUrl = (() => {
+    if (currentStory?.type !== 'video') return currentStory?.url || '';
+    if (selectedQuality && availableVariants.length > 0) {
+      const match = availableVariants.find(v => v.label === selectedQuality);
+      if (match) return match.url;
+    }
+    return currentStory?.url || '';
+  })();
+
+  const handleQualityChange = useCallback((label: string) => {
+    const video = videoRef.current;
+    const currentTime = video?.currentTime || 0;
+    setSelectedQuality(label);
+    setShowQualityMenu(false);
+    setTimeout(() => {
+      if (videoRef.current) {
+        videoRef.current.currentTime = currentTime;
+        videoRef.current.play().catch(() => {});
+      }
+    }, 100);
+  }, []);
 
   const getDuration = useCallback(() => {
     if (!currentStory) return IMAGE_DURATION;
@@ -678,6 +711,37 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
                 <span className="text-white text-xs w-7 text-right">{volume}</span>
               </div>
             )}
+            {currentStory.type === 'video' && availableVariants.length > 1 && (
+              <div className="relative">
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowQualityMenu(!showQualityMenu); }}
+                  className="h-8 px-2 rounded-full bg-black/30 flex items-center justify-center gap-1"
+                >
+                  <span className="text-white text-xs font-semibold">{selectedQuality || 'Auto'}</span>
+                </button>
+                {showQualityMenu && (
+                  <div
+                    className="absolute right-0 top-10 bg-black/80 backdrop-blur-md rounded-lg overflow-hidden border border-white/10 z-50"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                  >
+                    {availableVariants.map(v => (
+                      <button
+                        key={v.label}
+                        onClick={(e) => { e.stopPropagation(); handleQualityChange(v.label); }}
+                        className={`block w-full text-left px-4 py-2 text-sm transition-colors ${
+                          (selectedQuality || availableVariants[availableVariants.length - 1]?.label) === v.label
+                            ? 'text-cyan-400 bg-white/10'
+                            : 'text-white hover:bg-white/10'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {currentStory.type === 'video' && (
               <button
                 onClick={(e) => { e.stopPropagation(); setShowSongPicker(!showSongPicker); }}
@@ -709,8 +773,8 @@ export default function StoryPlayer({ stories, initialIndex = 0, currentUser, on
           ) : currentStory.type === 'video' ? (
             <video
               ref={videoRef}
-              key={currentStory.id}
-              src={currentStory.url}
+              key={`${currentStory.id}-${selectedQuality || 'default'}`}
+              src={activeVideoUrl}
               poster={currentStory.posterUrl || undefined}
               autoPlay
               muted={isMuted}

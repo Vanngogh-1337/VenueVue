@@ -10,6 +10,7 @@ import { startModerationWorker, isModerationV2Enabled } from './moderation';
 import { startScheduler as startCronOps, runJob } from './cronops/index';
 import { seedE2EFixtures } from './seed-e2e';
 import { startHarmonyBroker } from './broker/harmonyBroker';
+import { registerJobHandler, startJobQueue, enqueueJob } from './jobQueue';
 import { seedEssentialData } from './seedEssentialData';
 import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { seedChipCatalog } from './seedChipCatalog';
@@ -106,13 +107,19 @@ app.post(
         return res.status(200).json({ received: true, deduplicated: true });
       }
 
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-
       await db.insert(processedWebhookEvents).values({
         eventId: event.id,
         eventType: event.type,
-        result: 'processed',
+        result: 'queued',
       }).onConflictDoNothing();
+
+      const { enqueueJob } = await import('./jobQueue');
+      await enqueueJob('stripe_webhook', {
+        eventId: event.id,
+        eventType: event.type,
+        rawBody: req.body.toString('base64'),
+        signature: sig,
+      }, { priority: 90 });
 
       res.status(200).json({ received: true });
     } catch (error: any) {
@@ -304,6 +311,24 @@ app.use((req, res, next) => {
     })();
 
     startHarmonyBroker();
+
+    registerJobHandler('stripe_webhook', async (payload) => {
+      const { rawBody, signature, eventId, eventType } = payload;
+      const bodyBuffer = Buffer.from(rawBody, 'base64');
+      await WebhookHandlers.processWebhook(bodyBuffer, signature);
+      const { eq } = await import('drizzle-orm');
+      await db.update(processedWebhookEvents)
+        .set({ result: 'processed' })
+        .where(eq(processedWebhookEvents.eventId, eventId));
+      return { eventId, eventType, status: 'processed' };
+    });
+
+    registerJobHandler('notification', async (payload) => {
+      return { delivered: true, ...payload };
+    });
+
+    startJobQueue();
+    console.log('[Server] Background job queue started');
 
     setTimeout(async () => {
       try {
