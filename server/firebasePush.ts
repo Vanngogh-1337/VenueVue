@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 let _firebaseInitialized = false;
 let _messaging: any = null;
 
-export function initFirebasePush() {
+export async function initFirebasePush() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -16,13 +16,13 @@ export function initFirebasePush() {
   }
 
   try {
-    const { initializeApp, cert } = require('firebase-admin/app');
-    const { getMessaging } = require('firebase-admin/messaging');
+    const firebaseAdmin = await import('firebase-admin');
+    const { getMessaging } = await import('firebase-admin/messaging');
 
     const formattedKey = privateKey.replace(/\\n/g, '\n');
 
-    initializeApp({
-      credential: cert({
+    firebaseAdmin.default.initializeApp({
+      credential: firebaseAdmin.default.credential.cert({
         projectId,
         clientEmail,
         privateKey: formattedKey,

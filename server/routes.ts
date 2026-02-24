@@ -182,7 +182,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
   initWebPush();
-  initFirebasePush();
+  await initFirebasePush();
   
   app.set('trust proxy', 1);
   
