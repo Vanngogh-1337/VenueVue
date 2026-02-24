@@ -44,6 +44,7 @@ import path from "path";
 import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, sendPushToUser, isWebPushEnabled } from './webPush';
 import { initFirebasePush, saveFcmToken, removeFcmToken, isFirebasePushEnabled } from './firebasePush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
+import { initSentry, captureException, getSentryErrorHandler, setUser as setSentryUser } from './sentry';
 
 const SERVER_FLAGS = {
   usernameUniquenessV1: true,
@@ -158,6 +159,8 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  initSentry();
+  
   const httpServer = createServer(app);
   
   initWebPush();
@@ -240,6 +243,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: (user as any).role || 'user',
         userType: (user as any).userType || 'user',
       };
+      
+      setSentryUser({ id: String(user.id), username: user.username });
       
       next();
     } catch (error) {
@@ -7661,6 +7666,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         } catch (videoErr) {
           console.error('[Stories] Multi-res transcoding failed, falling back to single resolution:', videoErr);
+          captureException(videoErr instanceof Error ? videoErr : new Error(String(videoErr)), { source: 'story_video_transcode' });
           try {
             const probe = await probeVideo(filePath);
             const processResult = await processVideo(filePath, probe);
@@ -8243,6 +8249,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           probe = await probeVideo(tempPath);
         } catch (probeErr: any) {
           console.error('[Media] Video probe failed:', probeErr);
+          captureException(probeErr instanceof Error ? probeErr : new Error(String(probeErr)), { source: 'video_probe' });
           await supabase.from('story_media').insert({
             user_id: String(userId),
             type: 'video',
@@ -8271,6 +8278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (processResult.posterPath) tempFiles.push(processResult.posterPath);
         } catch (processErr: any) {
           console.error('[Media] Video processing failed:', processErr);
+          captureException(processErr instanceof Error ? processErr : new Error(String(processErr)), { source: 'video_processing' });
           await supabase.from('story_media').insert({
             user_id: String(userId),
             type: 'video',
@@ -10905,6 +10913,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(responseBody);
     } catch (error) {
       console.error('Error sending gift:', error);
+      captureException(error instanceof Error ? error : new Error(String(error)), { source: 'gift_send', userId: (req as AuthRequest).user?.id });
       res.status(500).json({ message: 'Failed to send gift' });
     }
   });
@@ -11097,6 +11106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ url: session.url });
     } catch (error: any) {
       console.error(`[Stripe Checkout] Error for user ${req.user!.id}, priceId="${req.body?.priceId}":`, error?.message || error);
+      captureException(error instanceof Error ? error : new Error(String(error)), { source: 'stripe_checkout', userId: req.user!.id, priceId: req.body?.priceId });
       res.status(500).json({ message: 'Failed to create checkout session' });
     }
   });
@@ -16842,6 +16852,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ ok: false, error: error.message || 'Internal error' });
     }
   });
+
+  app.use(getSentryErrorHandler());
 
   // Places cache proxy endpoint
   app.get('/api/places/details/:placeId', requireAuth, async (req: AuthRequest, res) => {

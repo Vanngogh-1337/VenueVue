@@ -22,13 +22,16 @@ import cors from 'cors';
 import { db } from './db';
 import { processedWebhookEvents } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { captureException } from './sentry';
 
 process.on('uncaughtException', (err) => {
   console.error('[FATAL] Uncaught exception:', err);
+  captureException(err instanceof Error ? err : new Error(String(err)), { source: 'uncaughtException' });
 });
 
 process.on('unhandledRejection', (reason) => {
   console.error('[FATAL] Unhandled rejection:', reason);
+  captureException(reason instanceof Error ? reason : new Error(String(reason)), { source: 'unhandledRejection' });
 });
 
 const app = express();
@@ -114,6 +117,7 @@ app.post(
       res.status(200).json({ received: true });
     } catch (error: any) {
       console.error('Webhook error:', error.message);
+      captureException(error instanceof Error ? error : new Error(String(error)), { source: 'stripe_webhook' });
       res.status(400).json({ error: 'Webhook processing error' });
     }
   }
@@ -219,6 +223,12 @@ app.use((req, res, next) => {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
+
+    captureException(err instanceof Error ? err : new Error(String(err)), {
+      url: _req.url,
+      method: _req.method,
+      userId: (_req as any).user?.id,
+    });
 
     res.status(status).json({ message });
     throw err;
