@@ -30,7 +30,7 @@ export default function Home() {
     confirmPassword: '',
     dob: ''
   });
-  const [registerErrors, setRegisterErrors] = useState<{username?: string; email?: string; password?: string}>({});
+  const [registerErrors, setRegisterErrors] = useState<{username?: string; email?: string; password?: string; dob?: string}>({});
   const [venueRegisterForm, setVenueRegisterForm] = useState({
     venueName: '',
     venueDescription: '',
@@ -41,7 +41,8 @@ export default function Home() {
     username: '',
     email: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    dob: ''
   });
   const [venueRegisterErrors, setVenueRegisterErrors] = useState<{username?: string; email?: string; password?: string}>({});
   const [venueImageFile, setVenueImageFile] = useState<File | null>(null);
@@ -225,7 +226,7 @@ export default function Home() {
     
     // Clear previous errors
     setRegisterErrors({});
-    const errors: {username?: string; email?: string; password?: string} = {};
+    const errors: {username?: string; email?: string; password?: string; dob?: string} = {};
     
     const sanitizedUsername = registerForm.username.trim();
     if (!sanitizedUsername) {
@@ -251,6 +252,20 @@ export default function Home() {
     // Validate password match
     if (registerForm.password !== registerForm.confirmPassword) {
       errors.password = t('home.passwordsDontMatch');
+    }
+    
+    // COPPA: Client-side age validation
+    if (!registerForm.dob) {
+      errors.dob = t('home.dateOfBirthRequired');
+    } else {
+      const dobDate = new Date(registerForm.dob);
+      const today = new Date();
+      let age = today.getFullYear() - dobDate.getFullYear();
+      const m = today.getMonth() - dobDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+      if (age < 13) {
+        errors.dob = t('home.mustBe13OrOlder');
+      }
     }
     
     if (Object.keys(errors).length > 0) {
@@ -410,6 +425,30 @@ export default function Home() {
       return;
     }
     
+    // Validate DOB and COPPA age check
+    if (!venueRegisterForm.dob) {
+      toast({
+        title: t('home.missingFields'),
+        description: t('home.dateOfBirthRequired'),
+        variant: "destructive",
+      });
+      return;
+    } else {
+      const dobDate = new Date(venueRegisterForm.dob);
+      const today = new Date();
+      let age = today.getFullYear() - dobDate.getFullYear();
+      const m = today.getMonth() - dobDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+      if (age < 13) {
+        toast({
+          title: t('home.registrationFailed'),
+          description: t('home.mustBe13OrOlder'),
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    
     setIsRegisterLoading(true);
     try {
       // Upload venue image if provided
@@ -431,6 +470,7 @@ export default function Home() {
           username: sanitizedUsername,
           email: sanitizedEmail,
           password: venueRegisterForm.password,
+          dob: venueRegisterForm.dob,
           userType: 'venue',
           venueName: sanitizedVenueName,
           venueDescription: sanitizedVenueDescription,
@@ -468,7 +508,8 @@ export default function Home() {
         username: '',
         email: '',
         password: '',
-        confirmPassword: ''
+        confirmPassword: '',
+        dob: ''
       });
       setVenueImageFile(null);
       setVenueImagePreview(null);
@@ -716,6 +757,9 @@ export default function Home() {
                       max={new Date().toISOString().split('T')[0]}
                       required
                     />
+                    {registerErrors.dob && (
+                      <p className="text-sm text-red-500" data-testid="dob-error">{registerErrors.dob}</p>
+                    )}
                   </div>
                   <button 
                     type="submit"
@@ -930,6 +974,19 @@ export default function Home() {
                       value={venueRegisterForm.confirmPassword}
                       onChange={handleVenueRegisterChange}
                       className="vv-glass-input"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="venue-reg-dob" className="text-sm text-gray-300">{t('home.dateOfBirth')} *</Label>
+                    <input
+                      id="venue-reg-dob"
+                      type="date"
+                      value={venueRegisterForm.dob}
+                      onChange={(e) => setVenueRegisterForm({...venueRegisterForm, dob: e.target.value})}
+                      className="vv-glass-input"
+                      max={new Date().toISOString().split('T')[0]}
+                      required
                     />
                   </div>
                   

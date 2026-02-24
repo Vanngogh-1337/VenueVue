@@ -34,6 +34,8 @@
     "email": "Email",
     "confirmPassword": "Confirm Password",
     "dateOfBirth": "Date of Birth",
+    "dateOfBirthRequired": "Date of birth is required for registration",
+    "mustBe13OrOlder": "You must be at least 13 years old to register",
     "forgotPassword": "Forgot Password?",
     "registerAsUser": "Register as User",
     "registerAsVenue": "Register as Venue Owner",
