@@ -1,7 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import cookieParser from 'cookie-parser';
 import { storage } from "./storage";
-import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots } from "@shared/schema";
+import { insertVenueSchema, insertCheckInSchema, insertReactionSchema, InsertCheckIn, insertMessageSchema, insertDirectMessageSchema, insertAnnouncementSchema, updateUserProfileSchema, updateBeaconStateSchema, insertEventSchema, insertVenueEventSchema, insertReservationSchema, insertRsvpSchema, insertReportSchema, updateUserPrivacySchema, insertStorySchema, insertNotificationSchema, checkInModes, type DirectMessage, insertVenueOpsConfigSchema, insertVenueTableSchema, insertVenueOpsReservationSchema, insertWaitlistEntrySchema, insertVenueOrderSchema, insertServiceRequestSchema, BEACON_CONSTANTS, clampVueRadius, users, guardianConsents, chipCatalog, giftsCatalog, giftsTransactions, adminAuditLogV2, analyticsEvents, walletLedger, checkIns, stories, messages, matches, venues, storeProducts, venueBadgeListings, userBadges, wallets, badgeCatalog, userProfessionalBadges, moderationItems, moderationAudit, insertModerationItemSchema, userBadgeCase, places, remoteFlags, insertPlaceSchema, messageReactions, SAFE_REACTION_EMOJIS, SAFE_REACTIONS, directMessages, moderationJobs, venueMedia, userMedia, regionalBulletins, insertRegionalBulletinSchema, menuVersions, menuSections, menuItems, insertMenuVersionSchema, insertMenuSectionSchema, insertMenuItemSchema, PLATFORM_EMAILS, userInventory, userInventoryLedger, idempotencyKeys, storeSkus, follows, mediaAssets, purchases, citiesIndex, venueTableAssignments, insertVenueTableAssignmentSchema, proBadgeSlots, loginActivity } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, or, sql, gte, desc, isNotNull, inArray, count as drizzleCount } from "drizzle-orm";
 import crypto from "crypto";
@@ -15,6 +16,18 @@ import { stripeStorage } from "./stripeStorage";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { sanitizeInput, requiredField } from "./utils";
+import * as otplib from 'otplib';
+import { generateTOTP } from '@otplib/uri';
+
+const totpAuth = {
+  generateSecret: () => (otplib as any).generateSecret() as string,
+  keyuri: (account: string, issuer: string, secret: string) => 
+    generateTOTP({ issuer, label: account, secret }),
+  verify: (opts: { token: string; secret: string }) => {
+    const result = (otplib as any).verifySync({ token: opts.token, secret: opts.secret });
+    return result?.valid === true;
+  },
+};
 import { z } from "zod";
 import { upsertPresence, getNearbyPresence, getOwnPresence, clearPresence, clearAllPresence, checkPresenceTable, isPresenceAvailable, isPresenceTableAvailable, getPresenceInitError, haversineDistance, getPresenceByPlaceId, getPresenceByVenueId, getAllPresenceRowsUnfiltered, getPresenceClient } from "./supabasePresence";
 import { normalizeBeaconMode, normalizePresenceState } from "@shared/presenceNormalize";
@@ -26,7 +39,7 @@ import { seedGiftsCatalog } from './seedGiftsCatalog';
 import { seedBadgeCatalog } from './seedBadgeCatalog';
 import { CAP_LIMITS } from '@shared/schema';
 import { mobileAuthMiddleware, signToken } from './mobileAuth';
-import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, type VideoProbeResult } from './videoProcessing';
+import { probeVideo, processVideo, cleanupFile, cleanupFiles, writeBufferToTemp, transcodeMultiResolution, type VideoProbeResult, type MultiResolutionResult } from './videoProcessing';
 import path from "path";
 import { initWebPush, getVapidPublicKey, saveSubscription, removeSubscription, sendPushToUser, isWebPushEnabled } from './webPush';
 import { requestLoggerMiddleware, getRecentLogs, getLogStats } from './requestLogger';
@@ -150,6 +163,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.set('trust proxy', 1);
   
+  app.use(cookieParser());
+  
   const PgStore = pgSession(session);
   app.use(session({
     store: new PgStore({
@@ -168,6 +183,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       httpOnly: true
     }
   }));
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!req.cookies?.csrf_token) {
+      const csrfToken = crypto.randomBytes(32).toString('hex');
+      res.cookie('csrf_token', csrfToken, {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
+        maxAge: 86400000,
+      });
+    }
+    next();
+  });
+
+  function csrfProtection(req: Request, res: Response, next: NextFunction) {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    if (req.path.startsWith('/api/stripe/webhook') || req.path.startsWith('/api/webhooks')) return next();
+    if (req.headers.authorization?.startsWith('Bearer ')) return next();
+    const cookieToken = req.cookies?.csrf_token;
+    const headerToken = req.headers['x-csrf-token'];
+    if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+      return res.status(403).json({ message: 'Invalid CSRF token' });
+    }
+    next();
+  }
+
+  app.use(csrfProtection);
   
   // Authentication middleware
   const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -417,6 +459,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      if (sanitizedPassword.length < 8) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must be at least 8 characters long',
+          code: 'PASSWORD_TOO_SHORT'
+        });
+      }
+      if (!/[A-Z]/.test(sanitizedPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one uppercase letter',
+          code: 'PASSWORD_NO_UPPERCASE'
+        });
+      }
+      if (!/[a-z]/.test(sanitizedPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one lowercase letter',
+          code: 'PASSWORD_NO_LOWERCASE'
+        });
+      }
+      if (!/[0-9]/.test(sanitizedPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one number',
+          code: 'PASSWORD_NO_NUMBER'
+        });
+      }
+      
       // Validate email field is required
       if (!requiredField(sanitizedEmail)) {
         console.log('Missing email');
@@ -622,10 +693,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!user || user.password !== sanitizedPassword) {
         console.log('Login failed: invalid credentials for', sanitizedUsername);
+        try {
+          await db.insert(loginActivity).values({
+            userId: 0,
+            ipAddress: req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
+            userAgent: req.headers['user-agent'] || 'unknown',
+            success: false,
+            failureReason: 'invalid_credentials',
+          });
+        } catch (logErr) {
+          console.warn('[LoginActivity] Failed to log:', logErr);
+        }
         return res.status(401).json({ 
           ok: false,
           code: 'AUTH_INVALID'
         });
+      }
+      
+      // Check if 2FA is enabled
+      if (user.twoFactorEnabled && user.twoFactorSecret) {
+        const twoFactorCode = req.body.twoFactorCode;
+        if (!twoFactorCode) {
+          return res.status(200).json({
+            ok: false,
+            requires2FA: true,
+            message: 'Two-factor authentication code required'
+          });
+        }
+        
+        // Check TOTP code
+        let isValid2FA = totpAuth.verify({ token: twoFactorCode, secret: user.twoFactorSecret });
+        
+        // Check backup codes if TOTP fails
+        if (!isValid2FA && user.twoFactorBackupCodes) {
+          const backupCodes: string[] = JSON.parse(user.twoFactorBackupCodes);
+          const codeIndex = backupCodes.indexOf(twoFactorCode);
+          if (codeIndex !== -1) {
+            isValid2FA = true;
+            backupCodes.splice(codeIndex, 1);
+            await db.update(users).set({ 
+              twoFactorBackupCodes: JSON.stringify(backupCodes) 
+            }).where(eq(users.id, user.id));
+          }
+        }
+        
+        if (!isValid2FA) {
+          return res.status(401).json({
+            ok: false,
+            code: 'AUTH_2FA_INVALID',
+            message: 'Invalid two-factor authentication code'
+          });
+        }
       }
       
       // Check if account is banned
@@ -651,6 +769,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Store user ID in session
       req.session.userId = user.id;
       console.log('Login successful for:', sanitizedUsername);
+      
+      try {
+        await db.insert(loginActivity).values({
+          userId: user.id,
+          ipAddress: req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
+          userAgent: req.headers['user-agent'] || 'unknown',
+          success: true,
+        });
+      } catch (logErr) {
+        console.warn('[LoginActivity] Failed to log:', logErr);
+      }
       
       if (user.isMinor && user.dob) {
         const dob = new Date(user.dob);
@@ -695,6 +824,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: 'Logged out successfully' 
       });
     });
+  });
+
+  app.get('/api/login-activity', requireAuth, async (req: AuthRequest, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+      const activity = await db.select()
+        .from(loginActivity)
+        .where(eq(loginActivity.userId, req.user.id))
+        .orderBy(desc(loginActivity.loginAt))
+        .limit(20);
+      return res.json(activity);
+    } catch (err) {
+      console.error('[LoginActivity] Error fetching:', err);
+      return res.status(500).json({ message: 'Failed to fetch login activity' });
+    }
   });
 
   app.get('/api/auth/username-available', async (req, res) => {
@@ -842,7 +986,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (newPassword.length < 8) {
         return res.status(400).json({
           success: false,
-          message: 'Password must be at least 8 characters'
+          message: 'Password must be at least 8 characters long',
+          code: 'PASSWORD_TOO_SHORT'
+        });
+      }
+      if (!/[A-Z]/.test(newPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one uppercase letter',
+          code: 'PASSWORD_NO_UPPERCASE'
+        });
+      }
+      if (!/[a-z]/.test(newPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one lowercase letter',
+          code: 'PASSWORD_NO_LOWERCASE'
+        });
+      }
+      if (!/[0-9]/.test(newPassword)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Password must contain at least one number',
+          code: 'PASSWORD_NO_NUMBER'
         });
       }
       
@@ -885,6 +1051,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         message: 'Failed to reset password'
       });
+    }
+  });
+
+  app.post('/api/2fa/setup', async (req: AuthRequest, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      if (user.twoFactorEnabled) {
+        return res.status(400).json({ message: '2FA is already enabled' });
+      }
+      
+      const secret = totpAuth.generateSecret();
+      const otpauth = totpAuth.keyuri(user.username, 'VenueVue', secret);
+      
+      await db.update(users).set({ twoFactorSecret: secret }).where(eq(users.id, user.id));
+      
+      const qrDataUrl = await QRCode.toDataURL(otpauth);
+      
+      return res.json({ 
+        secret, 
+        qrCode: qrDataUrl,
+        otpauth 
+      });
+    } catch (err) {
+      console.error('[2FA] Setup error:', err);
+      return res.status(500).json({ message: 'Failed to setup 2FA' });
+    }
+  });
+
+  app.post('/api/2fa/verify', async (req: AuthRequest, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+      const { code } = req.body;
+      if (!code) return res.status(400).json({ message: 'Verification code required' });
+      
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      if (!user.twoFactorSecret) return res.status(400).json({ message: 'Please setup 2FA first' });
+      if (user.twoFactorEnabled) return res.status(400).json({ message: '2FA is already enabled' });
+      
+      const isValid = totpAuth.verify({ token: code, secret: user.twoFactorSecret });
+      if (!isValid) {
+        return res.status(400).json({ message: 'Invalid verification code' });
+      }
+      
+      const backupCodes = Array.from({ length: 8 }, () => 
+        crypto.randomBytes(4).toString('hex')
+      );
+      
+      await db.update(users).set({ 
+        twoFactorEnabled: true,
+        twoFactorBackupCodes: JSON.stringify(backupCodes)
+      }).where(eq(users.id, user.id));
+      
+      return res.json({ 
+        success: true, 
+        message: '2FA enabled successfully',
+        backupCodes 
+      });
+    } catch (err) {
+      console.error('[2FA] Verify error:', err);
+      return res.status(500).json({ message: 'Failed to verify 2FA' });
+    }
+  });
+
+  app.post('/api/2fa/disable', async (req: AuthRequest, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+      const { code } = req.body;
+      if (!code) return res.status(400).json({ message: 'Current 2FA code required' });
+      
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+        return res.status(400).json({ message: '2FA is not enabled' });
+      }
+      
+      const isValid = totpAuth.verify({ token: code, secret: user.twoFactorSecret });
+      if (!isValid) {
+        return res.status(400).json({ message: 'Invalid verification code' });
+      }
+      
+      await db.update(users).set({ 
+        twoFactorEnabled: false,
+        twoFactorSecret: null,
+        twoFactorBackupCodes: null
+      }).where(eq(users.id, user.id));
+      
+      return res.json({ success: true, message: '2FA disabled successfully' });
+    } catch (err) {
+      console.error('[2FA] Disable error:', err);
+      return res.status(500).json({ message: 'Failed to disable 2FA' });
+    }
+  });
+
+  app.get('/api/2fa/status', async (req: AuthRequest, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Not authenticated' });
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: 'User not found' });
+      return res.json({ enabled: user.twoFactorEnabled || false });
+    } catch (err) {
+      return res.status(500).json({ message: 'Failed to check 2FA status' });
     }
   });
   
@@ -7345,6 +7615,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let serverVideoDuration: number | null = null;
       const finalMediaType = req.body.mediaType || reqMediaType || 'image';
       
+      let multiResVariants: Array<{ label: string; url?: string }> = [];
       if (req.file && finalMediaType === 'video') {
         const filePath = req.file.path;
         try {
@@ -7352,17 +7623,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (probe.duration_s > 60) {
             return res.status(400).json({ message: "Story videos must be 60 seconds or less.", duration_s: probe.duration_s });
           }
-          const processResult = await processVideo(filePath, probe);
-          videoTempFiles.push(processResult.processedPath);
-          if (processResult.posterPath) videoTempFiles.push(processResult.posterPath);
-          try {
-            fs.copyFileSync(processResult.processedPath, filePath);
-          } catch (copyErr) {
-            console.error('[Stories] Failed to copy processed video:', copyErr);
+          const multiResult = await transcodeMultiResolution(filePath, 3);
+          for (const v of multiResult.variants) {
+            videoTempFiles.push(v.path);
           }
-          serverVideoDuration = Math.min(processResult.duration_s, 60);
+          if (multiResult.posterPath) videoTempFiles.push(multiResult.posterPath);
+          const bestVariant = multiResult.variants[multiResult.variants.length - 1];
+          if (bestVariant) {
+            try {
+              fs.copyFileSync(bestVariant.path, filePath);
+            } catch (copyErr) {
+              console.error('[Stories] Failed to copy processed video:', copyErr);
+            }
+          }
+          serverVideoDuration = Math.min(multiResult.duration_s, 60);
+          if (isMediaStorageAvailable()) {
+            const provider = getMediaStorageProvider();
+            for (const v of multiResult.variants) {
+              try {
+                const variantBuffer = fs.readFileSync(v.path);
+                const variantUuid = crypto.randomUUID();
+                const variantPath = `stories/${req.user!.id}/${variantUuid}_${v.label}.mp4`;
+                const variantResult = await provider.uploadFile({
+                  objectPath: variantPath,
+                  data: variantBuffer,
+                  contentType: 'video/mp4',
+                  cacheControl: '3600',
+                });
+                multiResVariants.push({ label: v.label, url: variantResult.publicUrl });
+                console.log(`[Stories] Uploaded ${v.label} variant: ${variantPath}`);
+              } catch (varErr) {
+                console.warn(`[Stories] Failed to upload ${v.label} variant:`, varErr);
+              }
+            }
+          }
         } catch (videoErr) {
-          console.error('[Stories] Video processing failed, using raw file:', videoErr);
+          console.error('[Stories] Multi-res transcoding failed, falling back to single resolution:', videoErr);
+          try {
+            const probe = await probeVideo(filePath);
+            const processResult = await processVideo(filePath, probe);
+            videoTempFiles.push(processResult.processedPath);
+            if (processResult.posterPath) videoTempFiles.push(processResult.posterPath);
+            fs.copyFileSync(processResult.processedPath, filePath);
+            serverVideoDuration = Math.min(processResult.duration_s, 60);
+          } catch (fallbackErr) {
+            console.error('[Stories] Video processing fallback also failed, using raw file:', fallbackErr);
+          }
         }
       }
       

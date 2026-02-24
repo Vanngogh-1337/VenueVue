@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { deleteAccount, updateUserProfile } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp, RotateCcw, LogOut } from "lucide-react";
+import { Trash2, AlertTriangle, ArrowLeft, Bell, Eye, Lock, UserPlus, Check, X, Heart, Monitor, ShieldCheck, LifeBuoy, Send, ChevronDown, ChevronUp, RotateCcw, LogOut, Smartphone, Copy, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -398,6 +398,8 @@ export default function Settings() {
           </div>
         </div>
 
+        <TwoFactorAuthSection />
+
         <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="notifications-section">
           <h3 className="text-title flex items-center gap-2 mb-4">
             <Bell className="h-5 w-5 text-cyan-400" />
@@ -683,6 +685,257 @@ export default function Settings() {
         onNavigate={(path) => { handleReplayTourClose(); setLocation(path); }}
       />
       <TooltipCoachmarks tabKey="settings" />
+    </div>
+  );
+}
+
+function TwoFactorAuthSection() {
+  const { toast } = useToast();
+  const [setupData, setSetupData] = useState<{ secret: string; qrCode: string; otpauth: string } | null>(null);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [disableCode, setDisableCode] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [showDisableForm, setShowDisableForm] = useState(false);
+
+  const { data: statusData, isLoading } = useQuery<{ enabled: boolean }>({
+    queryKey: ['/api/2fa/status'],
+  });
+
+  const is2FAEnabled = statusData?.enabled ?? false;
+
+  const setupMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/2fa/setup');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setSetupData(data);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to start 2FA setup.", variant: "destructive" });
+    },
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest('POST', '/api/2fa/verify', { code });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.backupCodes) {
+        setBackupCodes(data.backupCodes);
+      }
+      setSetupData(null);
+      setVerifyCode("");
+      queryClient.invalidateQueries({ queryKey: ['/api/2fa/status'] });
+      toast({ title: "2FA Enabled", description: "Two-factor authentication has been enabled successfully." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Verification Failed", description: error.message || "Invalid verification code. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const disableMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest('POST', '/api/2fa/disable', { code });
+      return res.json();
+    },
+    onSuccess: () => {
+      setShowDisableForm(false);
+      setDisableCode("");
+      queryClient.invalidateQueries({ queryKey: ['/api/2fa/status'] });
+      toast({ title: "2FA Disabled", description: "Two-factor authentication has been disabled." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to disable 2FA. Check your code.", variant: "destructive" });
+    },
+  });
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      toast({ title: "Copied", description: "Copied to clipboard." });
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true">
+        <Skeleton className="h-6 w-48 mb-4" />
+        <Skeleton className="h-4 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="vv-glass vv-glass-v3 vv-glass-card p-5 rounded-2xl" data-glass="true" data-testid="2fa-section">
+      <h3 className="text-title flex items-center gap-2 mb-4">
+        <Smartphone className="h-5 w-5 text-cyan-400" />
+        Two-Factor Authentication
+        <span className={`text-xs px-2 py-0.5 rounded-full ml-2 ${is2FAEnabled ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
+          {is2FAEnabled ? 'Enabled' : 'Disabled'}
+        </span>
+      </h3>
+
+      {!is2FAEnabled && !setupData && !backupCodes && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Add an extra layer of security to your account by enabling two-factor authentication.
+          </p>
+          <Button
+            onClick={() => setupMutation.mutate()}
+            disabled={setupMutation.isPending}
+            className="bg-cyan-600 hover:bg-cyan-700 text-white"
+          >
+            <ShieldAlert className="h-4 w-4 mr-2" />
+            {setupMutation.isPending ? "Setting up..." : "Enable 2FA"}
+          </Button>
+        </div>
+      )}
+
+      {setupData && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Scan the QR code below with your authenticator app (Google Authenticator, Authy, etc.)
+          </p>
+          <div className="flex justify-center p-4 bg-white rounded-xl">
+            <img src={setupData.qrCode} alt="2FA QR Code" className="w-48 h-48" />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-foreground">Manual Entry Key</Label>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-xs font-mono bg-muted p-2 rounded-lg text-cyan-400 break-all select-all">
+                {setupData.secret}
+              </code>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => copyToClipboard(setupData.secret)}
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="2fa-verify-code" className="text-sm font-medium text-foreground">Verification Code</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="2fa-verify-code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={verifyCode}
+                onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="Enter 6-digit code"
+                className="font-mono tracking-widest"
+              />
+              <Button
+                onClick={() => verifyMutation.mutate(verifyCode)}
+                disabled={verifyMutation.isPending || verifyCode.length !== 6}
+                className="bg-cyan-600 hover:bg-cyan-700 text-white"
+              >
+                {verifyMutation.isPending ? "Verifying..." : "Verify"}
+              </Button>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => { setSetupData(null); setVerifyCode(""); }}
+            className="text-muted-foreground"
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+
+      {backupCodes && (
+        <div className="space-y-4">
+          <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
+            <p className="text-sm font-medium text-yellow-400 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              Save Your Backup Codes
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Store these codes in a safe place. Each code can only be used once if you lose access to your authenticator app.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {backupCodes.map((code, i) => (
+              <code key={i} className="text-sm font-mono bg-muted p-2 rounded-lg text-center text-foreground select-all">
+                {code}
+              </code>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => copyToClipboard(backupCodes.join('\n'))}
+            >
+              <Copy className="h-4 w-4 mr-2" />
+              Copy All
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setBackupCodes(null)}
+              className="bg-cyan-600 hover:bg-cyan-700 text-white"
+            >
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {is2FAEnabled && !showDisableForm && !backupCodes && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Your account is protected with two-factor authentication.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => setShowDisableForm(true)}
+            className="border-red-500/30 text-red-400 hover:bg-red-500/10"
+          >
+            Disable 2FA
+          </Button>
+        </div>
+      )}
+
+      {showDisableForm && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Enter your authenticator code to disable two-factor authentication.
+          </p>
+          <div className="flex items-center gap-2">
+            <Input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={disableCode}
+              onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, ''))}
+              placeholder="Enter 6-digit code"
+              className="font-mono tracking-widest"
+            />
+            <Button
+              onClick={() => disableMutation.mutate(disableCode)}
+              disabled={disableMutation.isPending || disableCode.length !== 6}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {disableMutation.isPending ? "Disabling..." : "Confirm Disable"}
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => { setShowDisableForm(false); setDisableCode(""); }}
+            className="text-muted-foreground"
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

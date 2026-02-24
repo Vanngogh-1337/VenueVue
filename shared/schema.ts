@@ -252,6 +252,9 @@ export const users = pgTable("users", {
   venueCity: text("venue_city"),
   venueImageUrl: text("venue_image_url"),
   isActive: boolean("is_active").default(true),
+  twoFactorSecret: text("two_factor_secret"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  twoFactorBackupCodes: text("two_factor_backup_codes"),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -2836,3 +2839,20 @@ export const processedWebhookEvents = pgTable("processed_webhook_events", {
   processedAt: timestamp("processed_at").defaultNow(),
   result: text("result"),
 });
+
+// =====================================================================
+// LOGIN ACTIVITY TABLE (Infrastructure Hardening)
+// =====================================================================
+export const loginActivity = pgTable("login_activity", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  loginAt: timestamp("login_at").defaultNow(),
+  success: boolean("success").default(true),
+  failureReason: text("failure_reason"),
+});
+
+export const insertLoginActivitySchema = createInsertSchema(loginActivity).omit({ id: true, loginAt: true });
+export type InsertLoginActivity = z.infer<typeof insertLoginActivitySchema>;
+export type LoginActivity = typeof loginActivity.$inferSelect;

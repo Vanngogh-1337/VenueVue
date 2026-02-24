@@ -189,3 +189,115 @@ export async function writeBufferToTemp(buffer: Buffer, ext: string): Promise<st
   fs.writeFileSync(tempPath, buffer);
   return tempPath;
 }
+
+export interface TranscodeProfile {
+  label: string;      // '360p', '720p', '1080p'
+  width: number;
+  height: number;
+  bitrate: string;    // '1M', '2.5M', '4M'
+  audioBitrate: string; // '96k', '128k', '128k'
+}
+
+export const TRANSCODE_PROFILES: TranscodeProfile[] = [
+  { label: '360p', width: 640, height: 360, bitrate: '1M', audioBitrate: '96k' },
+  { label: '720p', width: 1280, height: 720, bitrate: '2.5M', audioBitrate: '128k' },
+  { label: '1080p', width: 1920, height: 1080, bitrate: '4M', audioBitrate: '128k' },
+];
+
+export interface MultiResolutionResult {
+  variants: Array<{
+    label: string;
+    path: string;
+    width: number;
+    height: number;
+    bitrate: string;
+  }>;
+  posterPath: string;
+  duration_s: number;
+}
+
+export async function transcodeMultiResolution(
+  inputPath: string, 
+  maxProfiles: number = 3
+): Promise<MultiResolutionResult> {
+  const probe = await probeVideo(inputPath);
+  const effectiveDuration = Math.min(probe.duration_s, 60);
+  const effectiveFps = Math.min(probe.fps, 30);
+  
+  // Only generate profiles up to the source resolution
+  const sourceMaxDim = Math.max(probe.width, probe.height);
+  const applicableProfiles = TRANSCODE_PROFILES.filter(p => 
+    Math.max(p.width, p.height) <= sourceMaxDim || p.label === '360p'
+  ).slice(0, maxProfiles);
+  
+  const variants: MultiResolutionResult['variants'] = [];
+  
+  for (const profile of applicableProfiles) {
+    const outputPath = getTempPath(`_${profile.label}.mp4`);
+    
+    // Maintain aspect ratio: scale to fit within profile dimensions
+    const scaleFilter = `scale=${profile.width}:${profile.height}:force_original_aspect_ratio=decrease,pad=${profile.width}:${profile.height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`;
+    
+    const args: string[] = [
+      '-y',
+      '-i', inputPath,
+      '-t', String(effectiveDuration),
+      '-vf', scaleFilter,
+      '-c:v', 'libx264',
+      '-preset', 'fast',
+      '-crf', '23',
+      '-maxrate', profile.bitrate,
+      '-bufsize', String(parseFloat(profile.bitrate.replace('M', '')) * 2) + 'M',
+      '-pix_fmt', 'yuv420p',
+      '-r', String(effectiveFps),
+      '-c:a', 'aac',
+      '-b:a', profile.audioBitrate,
+      '-ac', '2',
+      '-ar', '44100',
+      '-movflags', '+faststart',
+      '-threads', '2',
+      outputPath,
+    ];
+    
+    try {
+      await execFileAsync('ffmpeg', args, { timeout: 180000 });
+      variants.push({
+        label: profile.label,
+        path: outputPath,
+        width: profile.width,
+        height: profile.height,
+        bitrate: profile.bitrate,
+      });
+    } catch (err: any) {
+      console.warn(`[VideoTranscode] ${profile.label} failed:`, err.message);
+      cleanupFile(outputPath);
+    }
+  }
+  
+  if (variants.length === 0) {
+    throw new Error('All transcoding profiles failed');
+  }
+  
+  // Generate poster from highest quality variant
+  const bestVariant = variants[variants.length - 1];
+  const posterPath = getTempPath('.jpg');
+  const posterSeekTime = Math.min(0.5, effectiveDuration * 0.1);
+  
+  try {
+    await execFileAsync('ffmpeg', [
+      '-y', '-i', bestVariant.path,
+      '-ss', String(posterSeekTime),
+      '-vframes', '1',
+      '-q:v', '3',
+      posterPath,
+    ], { timeout: 15000 });
+  } catch {
+    console.warn('[VideoTranscode] Poster extraction failed');
+  }
+  
+  return {
+    variants,
+    posterPath: fs.existsSync(posterPath) ? posterPath : '',
+    duration_s: effectiveDuration,
+  };
+}

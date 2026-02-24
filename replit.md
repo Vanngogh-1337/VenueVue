@@ -72,6 +72,12 @@ Core architectural decisions and features include:
 -   **Web Zero-Downtime UX**: SkeletonCard loading states on chat/admin/map pages, ProgressiveImage component with blur-up placeholders, OfflineBanner with TanStack Query auto-retry on reconnect.
 -   **E2E Test Fixtures**: `server/seed-e2e.ts` seeds test users (u_admin, u_venueOwner, u_staff, u_userA, u_userB, u_minor16) and shadow venues for automated testing.
 -   **Infrastructure Assessment**: Full audit documented in `docs/INFRASTRUCTURE_ASSESSMENT.md` covering 8 critical failure points, 10 security gaps, competitive analysis, and $275-725/mo financial model.
+-   **CSRF Protection**: Double-submit cookie pattern with `x-csrf-token` header validation on all state-changing requests. Skips webhooks and Bearer token auth. Frontend apiRequest auto-sends CSRF token.
+-   **Password Complexity**: Registration and password reset enforce min 8 chars, uppercase, lowercase, number requirements.
+-   **Login Activity Monitoring**: `login_activity` table tracks IP, user-agent, success/failure for every login attempt. GET /api/login-activity endpoint. Database indexes on user_id+login_at.
+-   **TOTP Two-Factor Authentication**: Full 2FA with TOTP setup (QR code), verify, disable, status endpoints. Login enforces 2FA when enabled. Backup codes support with consumption. Settings UI in /settings page.
+-   **Multi-Resolution Video Transcoding**: `transcodeMultiResolution` pipeline produces 360p/720p/1080p adaptive variants. Wired into story upload pipeline with Supabase storage upload per variant. Graceful fallback to single-resolution on failure.
+-   **Spatial Query Optimization**: B-tree indexes on places(lat,lng), login_activity(user_id,login_at), places(place_id) for geo and activity queries.
 
 ## White Glove Protocol
 Owner-invoked quality assurance process for maintaining state integrity. Invoke by saying: **"Run White Glove"**. Full documentation at `docs/WHITE_GLOVE_PROTOCOL.md`. Verification script at `scripts/white-glove.ts`. Business invariants at `docs/invariants.json`. The protocol runs 6 layers of verification: Invariant Gate, Impact Trace, Server-Side Guards, E2E Regression, Deployment Log Audit, and Desired State Confirmation. It produces a pass/fail scorecard against the 26 business invariants.
