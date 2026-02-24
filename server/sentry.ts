@@ -9,6 +9,12 @@ export function initSentry() {
     return;
   }
 
+  const sentryDsnPattern = /^https:\/\/[a-f0-9]+@[^/]+\.ingest(\.[a-z]+)?\.sentry\.io\/\d+$/;
+  if (!sentryDsnPattern.test(dsn)) {
+    console.log('[Sentry] Invalid DSN format (expected https://<key>@<org>.ingest.sentry.io/<project>), error tracking disabled');
+    return;
+  }
+
   Sentry.init({
     dsn,
     environment: process.env.NODE_ENV || 'development',
